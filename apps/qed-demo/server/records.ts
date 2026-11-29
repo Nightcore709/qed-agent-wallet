@@ -13,7 +13,7 @@
  *  - It never claims physical erasure. SQLite may leave earlier bytes in free pages and the write-ahead log, and every copy
  *    of the database made before (a backup, a migration copy) keeps what it held, key included, until its data key is
  *    destroyed (server/sealed-expiry.ts: SEALED_WINDOW_DAYS plus KEY_ROTATION_DAYS, run by the operator).
- *  - It is refused while the person's on-chain wallet holds funds or has a job in flight (moneyInFlight).
+ *  - It is refused while the person's blockchain wallet holds funds or has a job in flight (moneyInFlight).
  *
  * The purge (purgeCandidates, runPurge): after a person's retention period (erasures.retain_until) the financial records
  * kept for them can be removed, but only in a run an approver named by QED_PURGE_APPROVERS approves with a fresh passkey,
@@ -184,8 +184,8 @@ export const TABLES: Record<string, Rule> = {
   lots: { scope: 'person', where: OWN_WS, onDelete: 'keep', keep: FIN('Tax lots') },
   realised: { scope: 'person', where: OWN_WS, onDelete: 'keep', keep: FIN('Realised gains and losses') },
   receipts: { scope: 'person', where: OWN_WS, onDelete: 'keep', keep: FIN('The hash-chained receipts of what was done') },
-  chain_books: { scope: 'person', where: OWN_WS, onDelete: 'keep', keep: FIN('Where the on-chain wallet\'s books have been read to') },
-  chain_movements: { scope: 'person', where: OWN_WS, onDelete: 'keep', keep: FIN('The on-chain wallet\'s movements as entered in the books') },
+  chain_books: { scope: 'person', where: OWN_WS, onDelete: 'keep', keep: FIN('Where the blockchain wallet\'s books have been read to') },
+  chain_movements: { scope: 'person', where: OWN_WS, onDelete: 'keep', keep: FIN('The blockchain wallet\'s movements as entered in the books') },
   chain_recon: { scope: 'person', where: OWN_WS, onDelete: 'keep', keep: FIN('Append-only reconciliation with the wallet service') },
   chain_closings: { scope: 'person', where: OWN_WS, onDelete: 'keep', keep: FIN('The owner-approved closing of a replaced chain\'s books: append-only') },
   recon_runs: { scope: 'person', where: OWN_WS, onDelete: 'keep', keep: FIN('Reconciliation results') },
@@ -247,6 +247,8 @@ export const TABLES: Record<string, Rule> = {
   idea_events: { scope: 'person', where: OWN_WS, onDelete: 'keep', keep: FIN('The steps of an idea that led to an order or an instruction') },
   // Spend (R13): a person's review of a recurring payment is theirs; mandates and revocations are financial records
   subscription_reviews: { scope: 'person', where: OWN_WS, onDelete: 'delete' },
+  // Spending (R15): dated history from outside QED's execution (practice or imported); the owner's to remove, and never a financial record of QED's own
+  spending_history: { scope: 'person', where: OWN_WS, onDelete: 'delete' },
   // agent commerce (R13): what the person signed QED may buy, and each purchase with its receipt
   commerce_mandates: { scope: 'person', where: OWN_WS, onDelete: 'keep', keep: FIN('What the person signed QED may buy, append-only') },
   commerce_purchases: { scope: 'person', where: OWN_WS, onDelete: 'keep', keep: FIN('Each purchase QED made or refused, with the quotes compared and the receipt') },
@@ -321,7 +323,7 @@ export function exportPerson(db: Db, personId: string, now: number): PersonExpor
   const workspaces = exportWorkspaces(db, personId)
   return {
     format: 'qed-export/1', exportedAt: now, personId, tables, workspaces, counts: Object.fromEntries(Object.entries(tables).map(([k, v]) => [k, v.length])), notIncluded,
-    notes: ['Amounts are paise. Business workspaces you belong to are in "workspaces": the records you can read there, with your role. Another person\'s own workspace is not included, and no other member\'s sign-in details are in any workspace.', 'Market data, terms and service state name nobody and are not included.', 'This is a paper build: the balances and trades are simulated.'],
+    notes: ['Amounts are in the smallest unit of the currency the record names: paise for rupees, and for a conversion (fx_fills) the currencies in sell_ccy and buy_ccy (CNY, CNH and HKD each count in hundredths; CNH is a market convention, not an ISO 4217 code, and is never the same money as CNY). Business workspaces you belong to are in "workspaces": the records you can read there, with your role. Another person\'s own workspace is not included, and no other member\'s sign-in details are in any workspace.', 'Market data, terms and service state name nobody and are not included.', 'This is a paper build: the balances and trades are simulated.'], // rupee-ok: a note on units for every currency
   }
 }
 
@@ -339,14 +341,14 @@ export function moneyInFlight(db: Db, personId: string): string[] {
   if (p) out.push(`${p} payment has not settled`)
   const m = n(`SELECT COUNT(*) n FROM earn_milestones WHERE user_id = ? AND state IN ('funded', 'submitted', 'refund-asked', 'disputed')`, personId)
   if (m) out.push(`${m} paid-work milestone holds money that has not been released or returned`)
-  // The on-chain wallet (test tokens on a local chain: valueless, but the books treat them as held): a job in the escrow, an
+  // The blockchain wallet (test tokens on a local chain: valueless, but the books treat them as held): a job in the escrow, an
   // offer waiting to be funded, and any balance in the wallet's three holders. A deletion would leave them with no owner.
   const cj = n(`SELECT COUNT(*) n FROM earn_milestones WHERE user_id = ? AND state IN ('chain-funded', 'chain-offered')`, personId)
   if (cj) out.push(`${cj} on-chain job is in flight (funded in the escrow, or offered and waiting to be funded)`)
   // the wallet's holders, chosen in code here, not by a LIKE pattern: nothing in the server may select accounts by a pattern a chain account matches (server/test-tokens.test.ts)
   const held = db.all<{ code: string; t: string }>(`SELECT a.code code, b.amount_text t FROM balances b JOIN accounts a ON a.id = b.account_id WHERE a.user_id = ? AND substr(a.code, 1, 6) = 'chain:' AND b.amount_text <> '0'`, personId).filter((r) => /^chain:(treasury|reserve|owner):/.test(r.code))
-  if (held.length) out.push(`your on-chain wallet holds test tokens in ${held.length} of its accounts; move them out first`)
-  if (db.get(`SELECT 1 FROM chain_books WHERE user_id = ? AND backfill = 'needed'`, personId) && db.get('SELECT 1 FROM meta WHERE key = ?', `vault.workspace:${personId}`)) out.push('your on-chain wallet\'s history has not been read into your books yet, so what it holds is not known')
+  if (held.length) out.push(`your blockchain wallet holds test tokens in ${held.length} of its accounts; move them out first`)
+  if (db.get(`SELECT 1 FROM chain_books WHERE user_id = ? AND backfill = 'needed'`, personId) && db.get('SELECT 1 FROM meta WHERE key = ?', `vault.workspace:${personId}`)) out.push('your blockchain wallet\'s history has not been read into your books yet, so what it holds is not known')
   const b = n(`SELECT COUNT(*) n FROM bills WHERE user_id = ? AND state = 'paying'`, personId)
   if (b) out.push(`${b} bill is being paid`)
   const h = n('SELECT COUNT(*) n FROM holds WHERE user_id = ? AND released_at IS NULL', personId)

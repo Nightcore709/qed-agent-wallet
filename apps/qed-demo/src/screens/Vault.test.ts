@@ -1,5 +1,5 @@
 /**
- * The on-chain wallet's words and figures (design "Bounds", DESIGN.md B7; the finish review of 23 Nov before it): each
+ * The blockchain wallet's words and figures (design "Bounds", DESIGN.md B7; the finish review of 23 Nov before it): each
  * limit says which it is and which one binds; the theft figure adds up from the figures beside it; the wallet's screens
  * carry no internal decision codes and no token tickers (amounts in the owner's units, the contracts' own names one step
  * down); payees and venues read as a person names them; the mandate is drawn as a bound, one row per limit; setting the
@@ -32,6 +32,7 @@ describe('the eight currencies\' test tokens on the wallet tab (money-model S5)'
   it('venues and the service\'s wording in each token\'s own units and words, with no tickers', () => {
     expect(venueReserves({ r0: '92000000000', token0: 'tEUR', r1: '15000000', token1: 'tJPY' })).toBe('€92,000.00 and 1,50,00,000 test yen')
     expect(venueName({ label: 'tEUR/tBHD · 0.30%', token0: 'tEUR', token1: 'tBHD', feeBps: 30 })).toBe('Euros and dinars, 0.30% fee')
+    expect(venueName({ label: 'tCNY/tCNH · 0.30%', token0: 'tCNY', token1: 'tCNH', feeBps: 30 })).toBe('Onshore renminbi and offshore renminbi, 0.30% fee')
     expect(inUnits('Converted 10.00 tEUR → 1,628 tJPY; the yen reserve holds tJPY')).toBe('Converted €10.00 → 1,628 test yen; the yen reserve holds test yen')
     expect(inUnits('tEUR/tJPY at 163.04 tJPY per tEUR')).toBe('test euros and test yen at 163.04 test yen per test euro')
   })

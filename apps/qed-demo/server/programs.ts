@@ -7,6 +7,7 @@
  * validate, describe consequences from recorded data, state what is authorised, and plan the actions of one run
  * deterministically. No model output is needed, or used, to run a program.
  */
+import { basisFor } from '../shared/price-rights.ts'
 import { registerPaperMandate } from './bank-mandates.ts'
 import { signedOf } from './channel-terms.ts'
 import { consumeApproval, createApproval } from './approvals.ts'
@@ -14,16 +15,17 @@ import { AppError, audit, bad, type Db, emit, ist, addDays, j, newId, notFound, 
 import { householdHome, requireRupeeHome } from './home-currency.ts'
 import { getProfile, householdModel, monthlyRuns, TZ_VERSION, zoneOf } from './household.ts'
 import { available, balance } from './ledger.ts'
-import { dateText, hardshipText, limitAdvice, liquidity } from './liquidity.ts'
+import { dateText, dayStart, hardshipText, limitAdvice, liquidity, monthStart, programUsage, runsCounted } from './liquidity.ts'
 import { freshness } from './market.ts'
 import { crossCheck } from './policy.ts'
 import { exchangeCostsStatus, type Instrument, instrument, term, isCalibrated } from './registry.ts'
 import { sha256hex } from './receipts.ts'
 import { describeSchedule, firstDue, nextDue, scheduleZone } from './schedule.ts'
-import { DEFAULT_ZONE, isZone, whenIn } from '../shared/zone.ts'
+import { DEFAULT_ZONE, isZone, whenIn, zonedParts } from '../shared/zone.ts'
 import type { Authority, Ctx, OrderParams, PaymentParams, Pillar, PlannedAction, RunMode, Schedule } from './types.ts'
 import { smallestMarketBuy } from './venues.ts'
 import { commitments, exitPrice, holdings, limitFor, worstCase } from './valuation.ts'
+import { isUsVenue } from './us-equities.ts'
 import { payeeWarning } from './lookalike.ts'
 import { addedWhen, holdFor, waitWords } from './new-payee.ts'
 import { passwordWork, recordPrepared } from './prepared.ts'
@@ -35,13 +37,16 @@ import { swpEstimate, type Leg, neededByInstant, payoutAt, planWithdrawal, RULE_
 import { checkerB, exactCheck, type Plan, PLAN_KEYS, ZERO_PLAN } from '../shared/kernel/index.ts'
 import { fromAmountText } from '../shared/amount-text.ts'
 import { floorToStep, fraction, mulDiv, notional, parseDec, parsePrice, priceToNumber, quantityFor, toNum } from '../shared/fixed.ts'
-import { homeMoney, homeMoneyExact } from '../shared/home-money.ts'
+import { homeMinor, homeMoney, homeMoneyExact } from '../shared/home-money.ts'
+import { type Currency, nameWithCode } from '../shared/currency.ts'
 import { canonical } from '../shared/sha256.ts'
+import { allowedSql } from './deployment.ts'
+import { programAuthorityProof } from './approval-proof.ts'
 
 export type ProgramKind = 'invest' | 'sweep' | 'swp' | 'paydown' | 'bills' | 'exit' | 'floor' | 'rebalance' | 'split' | 'goal'
 export type Tier = 'certified' | 'bounded' | 'each-time'
 
-export interface Figure { label: string; value: string; basis: 'recorded' | 'live' | 'estimate' | 'modelled' | 'historical' | 'limit'; note?: string }
+export interface Figure { label: string; value: string; basis: 'recorded' | 'live' | 'generated' | 'unrecorded' | 'estimate' | 'modelled' | 'historical' | 'limit'; note?: string }
 export interface DataInput { instrumentId: string; name: string; priceType: string; price: string; provider: string; sourceTs: number | null; recvTs: number; ageMs: number; stale: boolean }
 export interface Analysis {
   tier: Tier
@@ -85,6 +90,8 @@ export interface AuthDoc {
   basis: string[]
   params: unknown
   authority: Authority
+  /** R15-FA-05: what earlier versions already used of this version's limits when it was prepared, with the figures. */
+  carriedForward?: string[]
 }
 
 const DAY = 86_400_000
@@ -104,7 +111,7 @@ class Fields {
   paise(raw: Raw, field: string, opts: { min?: number; max?: number; label?: string } = {}): number {
     const v = raw[field]
     const label = opts.label ?? 'The amount'
-    if (typeof v !== 'number' || !Number.isSafeInteger(v)) { this.err(field, `${label} must be a whole number of paise.`); return 0 }
+    if (typeof v !== 'number' || !Number.isSafeInteger(v)) { this.err(field, `${label} must be a whole number of ${homeMinor()}.`); return 0 }
     if (v < (opts.min ?? 1)) this.err(field, `${label} must be at least ${amountText(opts.min ?? 1, 2)}.`)
     if (v > (opts.max ?? 100_000_000_000)) this.err(field, `${label} is too large.`)
     return v
@@ -118,6 +125,8 @@ class Fields {
     const id = raw[field]
     const inst = typeof id === 'string' ? instrument(db, id) : undefined
     if (!inst || !inst.tradable) { this.err(field, 'Choose something QED can trade.'); return null }
+    // A US share is traded only by an order the owner places and approves (policy: us-owner-only), never by an instruction.
+    if (isUsVenue(inst)) { this.err(field, 'US shares and ETFs can only be bought or sold by an order you place and approve yourself, not by an instruction.'); return null }
     if (!kinds.includes(inst.kind)) { this.err(field, 'That instrument cannot be used for this kind of instruction.'); return null }
     if (categories && inst.kind === 'mutual_fund' && !categories.includes(inst.meta.category ?? '')) { this.err(field, 'Choose a liquid, overnight or arbitrage fund for parked cash.'); return null }
     return inst
@@ -184,12 +193,20 @@ const limitLines = (a: Authority): string[] => [
   `At most ${amountText(a.maxPerMonth)} in one calendar month.`,
   ...(a.maxRuns !== null ? [`At most ${a.maxRuns} run${a.maxRuns === 1 ? '' : 's'} in total.`] : []),
 ]
-/** The most the authority can move before it ends: the tightest of its monthly, daily and run-count limits. */
-export function ceilingPaise(a: Authority, now: number): number {
-  const from = ist(now), to = ist(a.expiresAt)
+/**
+ * The most the authority can move before it ends: the tightest of its monthly, daily and run-count limits. The months and the
+ * days are calendar months and calendar days in the household's own time zone, the ones the engine's limits count (policy.ts
+ * within-month-limit and within-day-limit, from liquidity.ts monthStart and dayStart): every one the authority touches, from
+ * now to its end. Counted on the IST calendar, a household elsewhere was told one monthly limit too few at a month end; counted
+ * in 24-hour days, a day limit was a day short across a 23-hour day (R15 review CE-1).
+ * Every caller that acts for a household names its zone (CE-2). With no zone, the start is taken on the latest-running calendar
+ * on earth and the end on the earliest-starting one, so the figure is never under what any household's engine would allow.
+ */
+export function ceilingPaise(a: Authority, now: number, zone?: string): number {
+  const from = zone ? zonedParts(now, zone) : zonedParts(now - 12 * 3_600_000, 'UTC'), to = zone ? zonedParts(a.expiresAt, zone) : zonedParts(a.expiresAt + 14 * 3_600_000, 'UTC')
   const months = (to.y - from.y) * 12 + (to.m - from.m) + 1
   let total = months * a.maxPerMonth
-  if (a.maxPerDay !== null) total = Math.min(total, Math.ceil((a.expiresAt - now) / DAY + 1) * a.maxPerDay)
+  if (a.maxPerDay !== null) total = Math.min(total, (Math.round((Date.parse(`${to.date}T00:00:00Z`) - Date.parse(`${from.date}T00:00:00Z`)) / DAY) + 1) * a.maxPerDay)
   if (a.maxRuns !== null) total = Math.min(total, a.maxRuns * a.maxPerRun)
   return total
 }
@@ -208,13 +225,13 @@ export function freeCashFlow(ctx: Ctx, userId: string, now: number, self = ''): 
 
 /** Annualised change of a fund's NAV over the trailing `days`, from published NAVs on record. Historical, never a forecast. */
 export function trailingReturn(db: Db, instrumentId: string, days: number): { annualised: number; from: string; to: string; observations: number } | null {
-  const last = db.get<{ value_date: string; value: string }>('SELECT value_date, value FROM daily_values WHERE instrument_id = ? ORDER BY value_date DESC LIMIT 1', instrumentId)
+  const last = db.get<{ value_date: string; value: string }>('SELECT value_date, value FROM daily_values WHERE instrument_id = ? AND ' + allowedSql('source') + ' ORDER BY value_date DESC LIMIT 1', instrumentId)
   if (!last) return null
-  const first = db.get<{ value_date: string; value: string }>('SELECT value_date, value FROM daily_values WHERE instrument_id = ? AND value_date <= ? ORDER BY value_date DESC LIMIT 1', instrumentId, addDays(last.value_date, -days))
+  const first = db.get<{ value_date: string; value: string }>('SELECT value_date, value FROM daily_values WHERE instrument_id = ? AND ' + allowedSql('source') + ' AND value_date <= ? ORDER BY value_date DESC LIMIT 1', instrumentId, addDays(last.value_date, -days))
   if (!first) return null
   const span = (Date.parse(last.value_date) - Date.parse(first.value_date)) / DAY
   if (span < days * 0.8) return null
-  const n = db.get<{ n: number }>('SELECT COUNT(*) n FROM daily_values WHERE instrument_id = ? AND value_date BETWEEN ? AND ?', instrumentId, first.value_date, last.value_date)!.n
+  const n = db.get<{ n: number }>('SELECT COUNT(*) n FROM daily_values WHERE instrument_id = ? AND ' + allowedSql('source') + ' AND value_date BETWEEN ? AND ?', instrumentId, first.value_date, last.value_date)!.n
   const growth = Number(last.value) / Number(first.value)
   return { annualised: Math.pow(growth, 365 / span) - 1, from: first.value_date, to: last.value_date, observations: n }
 }
@@ -291,7 +308,7 @@ function worstAfter(ctx: Ctx, userId: string, now: number, deltaPaise: number): 
 // ---- invest
 interface InvestP { instrumentId: string; amount: number; schedule: Schedule }
 const invest: KindSpec<InvestP> = {
-  kind: 'invest', pillar: 'grow', label: 'Invest regularly', blurb: 'Buy a fixed rupee amount of one fund or asset on a schedule.',
+  kind: 'invest', pillar: 'grow', label: 'Invest regularly', blurb: 'Buy a fixed rupee amount of one fund or asset on a schedule.', // rupee-ok: a kind closed to households in another currency (HOME_KINDS)
   parse(ctx, _u, raw, now) {
     const f = new Fields()
     const inst = f.instrument(ctx.db, raw, 'instrumentId', ['mutual_fund', 'crypto_spot', 'etf', 'equity', 'tbill', 'gsec'])
@@ -493,7 +510,7 @@ const legSummary = (l: Leg, target: number): string => `Withdraw ${amountText(Ma
 const owedText = (w: Withdrawal): string | null => (w.owed ? `${amountText(w.shortfall)} of the ${amountText(w.target)} was not withdrawn this run, and later runs do not make it up: ${w.shortfallWhy.join(' ')}`.trim() : null)
 /** A plan with no added funds, reserve or deadline: exactly as it was before the liquidity-aware plan (R13), document and behaviour. */
 const swpLegacy: KindSpec<SwpP> = {
-  kind: 'swp', pillar: 'grow', label: 'Withdraw regularly', blurb: 'Redeem a fixed rupee amount of one fund into your bank account each week or month, while the units last.',
+  kind: 'swp', pillar: 'grow', label: 'Withdraw regularly', blurb: 'Redeem a fixed rupee amount of one fund into your bank account each week or month, while the units last.', // rupee-ok: closed to other currencies
   parse(ctx, _u, raw, now) {
     const f = new Fields()
     const inst = f.instrument(ctx.db, raw, 'instrumentId', ['mutual_fund'])
@@ -524,7 +541,7 @@ const swpLegacy: KindSpec<SwpP> = {
     else if (value < p.amount) warnings.push(`Your units are worth ${amountText(value)} at the latest NAV, less than one withdrawal of ${amountText(p.amount)}: the first run would sell everything and end it.`)
     if (p.amount > a.maxPerRun) refusals.push(`Each withdrawal is ${amountText(p.amount)} but the limit for one run is ${amountText(a.maxPerRun)}.`)
     if (perMonth > a.maxPerMonth) warnings.push(`The schedule asks for about ${amountText(whole(perMonth))} a month but the monthly limit is ${amountText(a.maxPerMonth)}: later runs in a month will be refused.`)
-    warnings.push('A withdrawal sells units at the NAV published for its day. If the fund falls, the same rupees take more units and the units run out sooner. A fall in value is not a limit this plan can stop.')
+    warnings.push('A withdrawal sells units at the NAV published for its day. If the fund falls, the same rupees take more units and the units run out sooner. A fall in value is not a limit this plan can stop.') // rupee-ok: a withdrawal from a rupee fund
     if (a.runMode === 'approve') warnings.push('It asks you before every run. A request you do not answer within 24 hours lapses, and that withdrawal does not happen.')
     const exitText = est ? (est.exitLoad > 0 ? `about ${amountText(est.exitLoad, 2)} on the next withdrawal` : 'none on the next withdrawal') : 'worked out once you hold units'
     return {
@@ -573,7 +590,7 @@ const swpLegacy: KindSpec<SwpP> = {
   },
 }
 const swp: KindSpec<SwpP> = {
-  kind: 'swp', pillar: 'grow', label: 'Withdraw regularly', blurb: 'Redeem a fixed rupee amount from one fund, or from several in an order QED explains, into your bank account each week or month, while the units last.',
+  kind: 'swp', pillar: 'grow', label: 'Withdraw regularly', blurb: 'Redeem a fixed rupee amount from one fund, or from several in an order QED explains, into your bank account each week or month, while the units last.', // rupee-ok: closed to other currencies
   parse(ctx, _u, raw, now) {
     const f = new Fields()
     const inst = f.instrument(ctx.db, raw, 'instrumentId', ['mutual_fund'])
@@ -634,7 +651,7 @@ const swp: KindSpec<SwpP> = {
     }
     if (p.amount > a.maxPerRun) refusals.push(`Each withdrawal is ${amountText(p.amount)} but the limit for one run is ${amountText(a.maxPerRun)}.`)
     if (perMonth > a.maxPerMonth) warnings.push(`The schedule asks for about ${amountText(whole(perMonth))} a month but the monthly limit is ${amountText(a.maxPerMonth)}: later runs in a month will be refused.`)
-    warnings.push('A withdrawal sells units at the NAV published for its day. If a fund falls, the same rupees take more units and the units run out sooner. A fall in value is not a limit this plan can stop.')
+    warnings.push('A withdrawal sells units at the NAV published for its day. If a fund falls, the same rupees take more units and the units run out sooner. A fall in value is not a limit this plan can stop.') // rupee-ok: a withdrawal from a rupee fund
     const owed = owedText(w)
     if (owed) warnings.push(`If it ran now: ${owed}`)
     if (a.runMode === 'approve') warnings.push('It asks you before every run. A request you do not answer within 24 hours lapses, and that withdrawal does not happen. The reserve and the day you need the money by are checked again at the moment each sale is sent.')
@@ -724,7 +741,7 @@ const paydown: KindSpec<PaydownP> = {
     const plan = { ...ZERO_PLAN }
     for (const k of PLAN_KEYS) {
       const v = rp[k] ?? 0
-      if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || !Number.isInteger(v)) f.err(`plan.${k}`, 'Enter a whole number of rupees, zero or more.')
+      if (typeof v !== 'number' || !Number.isFinite(v) || v < 0 || !Number.isInteger(v)) f.err(`plan.${k}`, 'Enter a whole number of rupees, zero or more.') // rupee-ok: the debt plan, closed to other currencies
       else plan[k] = v
     }
     if (PLAN_KEYS.every((k) => plan[k] === 0)) f.err('plan', 'Choose at least one amount.')
@@ -939,7 +956,7 @@ const exit: KindSpec<ExitP> = {
       tier: 'bounded', tierReason: 'It only ever sells, which lowers risk. It does not promise a price: it sells at what buyers offer after the trigger.',
       headline: dist !== null ? `Sells if the price falls ${pct(Math.max(0, dist), 2)} from here` : 'Waiting for a usable price',
       figures: [
-        ...(t.bid ? [{ label: 'Price a sale would get now', value: t.bid.toLocaleString('en-IN'), basis: 'live' as const, note: input ? `${input.priceType} from ${input.provider}` : undefined }] : []),
+        ...(t.bid ? [{ label: 'Price a sale would get now', value: t.bid.toLocaleString('en-IN'), basis: basisFor(input?.provider), note: input ? `${input.priceType} from ${input.provider}` : undefined }] : []),
         ...(level !== null ? [{ label: 'Sells at or below', value: level.toLocaleString('en-IN', { maximumFractionDigits: 2 }), basis: 'recorded' as const, note: p.mode === 'trail' ? `${p.trailPct}% under the highest price seen while this is active` : undefined }] : []),
         { label: 'Would sell', value: `${(Number(qty) / 10 ** inst.baseScale).toString()} ${inst.kind === 'mutual_fund' ? 'units' : inst.base_asset}`, basis: 'recorded', note: p.sellBps === 10_000 ? 'Everything free to sell at that moment' : `${p.sellBps / 100}% of what is free to sell at that moment` },
         ...(gross > 0 ? [{ label: 'Proceeds at the trigger price', value: `about ${amountText(whole(gross - costs))}`, basis: 'estimate' as const, note: rules ? `After the ${pct(Number(rules.feeRate), 2)} fee and 1% tax deducted at source; the fill can be up to ${(a.maxSlippageBps / 100).toFixed(2)}% lower` : 'At the trigger NAV; the executing NAV can differ' }] : []),
@@ -984,6 +1001,9 @@ const exit: KindSpec<ExitP> = {
 
 // ---- the floor controller
 interface FloorP { buffer: number }
+/** US shares and ETFs are owner-only (policy: us-owner-only), so the floor cannot sell one: they count as zero in its worst case (valuation.ts) and are never sale candidates. */
+const US_FLOOR_NOTE = 'US shares and ETFs count as zero in your worst case, because the floor does not sell them: only you can place a US order. Sell them yourself if you need the money.'
+const floorCanSell = (inst: Instrument): boolean => !isUsVenue(inst)
 function floorPlan(ctx: Ctx, userId: string, p: FloorP, a: Authority, now: number): { deficit: number; sells: { inst: Instrument; qty: bigint; value: number }[]; valid: boolean; reasons: string[]; cushion: number } {
   const hs = holdings(ctx.db, ctx.market, userId, now)
   const w = worstCase(ctx.db, ctx.market, userId, now, hs)
@@ -992,7 +1012,7 @@ function floorPlan(ctx: Ctx, userId: string, p: FloorP, a: Authority, now: numbe
   const deficit = Math.ceil((-w.cushion + p.buffer) * 1.002) + 100
   // Selling value X of a holding with limit λ raises the worst case by about X × (λ − cost of selling).
   // The cost allows for the venue fee, tax deducted at source and the full price tolerance of the authority.
-  const gains = hs.filter((h) => h.value && h.limit > 0).map((h) => {
+  const gains = hs.filter((h) => h.value && h.limit > 0 && floorCanSell(instrument(ctx.db, h.instrumentId)!)).map((h) => {
     const inst = instrument(ctx.db, h.instrumentId)!
     const rules = inst.kind === 'crypto_spot' ? ctx.venues.crypto.rules(inst) : null
     const cost = rules ? Number(rules.feeRate) + Number(rules.tdsRate) + a.maxSlippageBps / 10_000 : 0.0001
@@ -1029,6 +1049,7 @@ const floor: KindSpec<FloorP> = {
     if (a.runMode === 'approve') warnings.push(ASKS_BEFORE_SELLING)
     if (w.illustrative) warnings.push('One or more limits are illustrative, not calibrated on that instrument\'s own history. The floor is only as good as its limits.')
     if (!w.valid) warnings.push(`The worst case cannot be relied on right now: ${w.invalidReasons.join('; ')}.`)
+    if (hs.some((h) => isUsVenue(instrument(ctx.db, h.instrumentId)!))) warnings.push(`${US_FLOOR_NOTE}`)
     if (hs.some((h) => h.kind === 'mutual_fund')) warnings.push('Fund holdings can only be sold at a later NAV, so a fall between two NAVs larger than the limit breaks the floor for that holding.')
     return {
       tier: 'bounded', tierReason: 'A conditional protection. It holds if no fall between two checks exceeds each holding\'s limit and the sale can execute.',
@@ -1037,12 +1058,13 @@ const floor: KindSpec<FloorP> = {
         { label: 'Worst case now', value: amountText(w.gHat), basis: 'limit', note: 'Cash and deposits, plus holdings after their limits, less card debt and what is due in 30 days' },
         { label: 'Your floor', value: amountText(w.line), basis: 'recorded' },
         { label: 'Cushion', value: amountText(w.cushion), basis: 'limit' },
-        { label: 'Holdings that can fall', value: amountText(w.holdingsValue), basis: 'live', note: `Worth ${amountText(w.holdingsWorst)} after their limits` },
+        { label: 'Holdings that can fall', value: amountText(w.holdingsValue), basis: basisFor(...hs.map((h) => h.provider)), note: `Worth ${amountText(w.holdingsWorst)} after their limits` },
       ],
       consequences: [
         'QED recomputes your worst case whenever prices or balances change.',
         `If it falls below your floor, QED sells the same share of every holding that can fall, enough to bring the worst case back to the floor${p.buffer ? ` plus ${amountText(p.buffer)}` : ''}.`,
         'It never buys back. Rebuilding the holdings afterwards is your decision.',
+        US_FLOOR_NOTE,
         'If prices go stale or QED is offline, it cannot act. You are told when it could not watch, and for how long.',
       ],
       warnings, refusals: [], inputs: hs.map((h) => inputFor(ctx, instrument(ctx.db, h.instrumentId)!, now)).filter((x): x is DataInput => !!x),
@@ -1055,7 +1077,7 @@ const floor: KindSpec<FloorP> = {
       may: [`Sell part of any holding that can fall in value, whenever your worst case is below your floor, until it is back at the floor${p.buffer ? ` plus ${amountText(p.buffer)}` : ''}.`],
       limits: [`Sell no lower than ${(a.maxSlippageBps / 100).toFixed(2)}% under the best bid at that moment.`, 'Sell the same share of each such holding; never more than is needed.'],
       conditions: ['Only on fresh prices: a holding whose price is stale is not sold on that price.', 'Proceeds go to your bank account.'],
-      never: ['Buy anything, ever.', 'Send money to anyone.', 'Act after the end date, or while paused or revoked.'],
+      never: ['Buy anything, ever.', 'Send money to anyone.', `Sell a US share or ETF. ${US_FLOOR_NOTE}`, 'Act after the end date, or while paused or revoked.'],
     }
   },
   due(ctx, prog, p, version, now) {
@@ -1066,7 +1088,9 @@ const floor: KindSpec<FloorP> = {
     const w = worstCase(ctx.db, ctx.market, prog.user_id, now)
     if (!w.valid) return [{ occurrence: '', trigger: { unevaluable: w.invalidReasons.join('; ') }, memo: { ...prog.memo, blindSince: prog.memo.blindSince ?? now, blindWhy: w.invalidReasons.join('; ') } }]
     const memo = { ...prog.memo, lastChecked: now, lastCushion: w.cushion, blindSince: null, blindWhy: null }
-    if (w.cushion >= 0 || w.holdingsValue <= 0) return [{ occurrence: '', trigger: {}, memo }]
+    // Only what the floor may sell counts: a breach with nothing but US shares left starts no run, so no refused order repeats every minute.
+    const sellable = holdings(ctx.db, ctx.market, prog.user_id, now).some((h) => (h.value ?? 0) > 0 && floorCanSell(instrument(ctx.db, h.instrumentId)!))
+    if (w.cushion >= 0 || !sellable) return [{ occurrence: '', trigger: {}, memo: { ...memo, onlyUsLeft: w.cushion < 0 } }]
     void p
     return [{ occurrence: `breach-v${version}-${Math.floor(now / 60_000)}`, trigger: { worstCase: w.gHat, line: w.line, cushion: w.cushion }, memo }]
   },
@@ -1126,8 +1150,8 @@ const rebalance: KindSpec<RebalanceP> = {
       tier: 'bounded', tierReason: 'Bounded by your limits and your floor. Selling one holding to buy another changes what can fall; it is not a no-regret move.',
       headline: s.needs ? `Out of balance by ${pct(s.drift, 1)}: it would trade at the next run` : `Within the ${pct(p.bandBps / 10_000, 1)} band`,
       figures: [
-        ...s.rows.map((r) => ({ label: r.inst.name, value: `${pct(r.weight, 1)} now, ${pct(r.target, 0)} target`, basis: 'live' as const, note: `${amountText(r.value)}; ${r.diff === 0 ? 'on target' : r.diff > 0 ? `buy about ${amountText(whole(r.diff))}` : `sell about ${amountText(whole(-r.diff))}`}` })),
-        { label: 'Total in this mix', value: amountText(s.total), basis: 'live' },
+        ...s.rows.map((r) => ({ label: r.inst.name, value: `${pct(r.weight, 1)} now, ${pct(r.target, 0)} target`, basis: basisFor(ctx.market.get(r.inst.id, r.inst.kind === 'mutual_fund' ? 'nav' : 'bid')?.provider), note: `${amountText(r.value)}; ${r.diff === 0 ? 'on target' : r.diff > 0 ? `buy about ${amountText(whole(r.diff))}` : `sell about ${amountText(whole(-r.diff))}`}` })),
+        { label: 'Total in this mix', value: amountText(s.total), basis: basisFor(...s.rows.map((r) => ctx.market.get(r.inst.id, r.inst.kind === 'mutual_fund' ? 'nav' : 'bid')?.provider)) },
         { label: 'Most it may buy in one run', value: amountText(a.maxPerRun), basis: 'recorded' },
       ],
       consequences: [
@@ -1274,6 +1298,17 @@ export const kindSpec = (kind: string): KindSpec<Raw> => {
 }
 export const kindCatalogue = (): { kind: ProgramKind; pillar: Pillar; label: string; blurb: string }[] => Object.values(KINDS).map((k) => ({ kind: k.kind, pillar: k.pillar, label: k.label, blurb: k.blurb }))
 
+/**
+ * The kinds a household is offered. A household whose home currency is not the rupee is offered only the kinds it may use
+ * (HOME_KINDS); the others buy, sell or plan in rupees and work in rupees only, so they are named once, plainly, instead of being
+ * offered and then refused (R15, D-197). `closedNote` is that sentence, or null for a rupee household.
+ */
+export function kindsOffered(home: Currency): { kinds: ReturnType<typeof kindCatalogue>; closedNote: string | null } {
+  const all = kindCatalogue()
+  const closed = home === 'INR' ? [] : all.filter((k) => !HOME_KINDS.has(k.kind))
+  return { kinds: all.filter((k) => !closed.includes(k)), closedNote: closed.length ? `Other kinds of instruction (${closed.map((k) => k.label.toLowerCase()).join(', ')}) work in rupees only, and your home currency is ${nameWithCode(home)}, so they are not offered.` : null } // rupee-ok: says the other kinds work in rupees only
+}
+
 // ------------------------------------------------------------------------------------------------ drafts and documents
 
 /** The params with every schedule they hold stating `zone`. The instruction's own words and its next run both read it. */
@@ -1288,7 +1323,7 @@ export interface Draft { kind: ProgramKind; pillar: Pillar; title: string; param
 
 /** Validate, analyse on current recorded data, and produce the exact document an approval would bind to. Persists nothing. */
 /** The kinds that move only the household's own bank account in its home currency. */
-const HOME_KINDS: ReadonlySet<string> = new Set(['goal', 'bills'])
+export const HOME_KINDS: ReadonlySet<string> = new Set(['goal', 'bills'])
 export function buildDraft(ctx: Ctx, userId: string, kind: string, rawParams: unknown, rawAuthority: unknown, now: number, self = ''): Draft {
   const spec = kindSpec(kind)
   if (typeof rawParams !== 'object' || rawParams === null) throw bad('The instruction details are missing.')
@@ -1310,8 +1345,8 @@ export function buildDraft(ctx: Ctx, userId: string, kind: string, rawParams: un
     v: 2, kind: spec.kind, timeZone: zone, tzVersion: TZ_VERSION, title, may: d.may, limits: [...(d.limits ?? []), ...(sellOnly ? [] : limitLines(authority))],
     ceiling: sellOnly
       ? 'It can sell up to everything it names. It can never spend money, buy anything or pay anyone.'
-      : `Taken together, the limits let it move at most ${amountText(ceilingPaise(authority, now))} before ${whenIn(authority.expiresAt, zone)}.`,
-    ceilingPaise: sellOnly ? null : ceilingPaise(authority, now),
+      : `Taken together, the limits let it move at most ${amountText(ceilingPaise(authority, now, zone))} before ${whenIn(authority.expiresAt, zone)}.`,
+    ceilingPaise: sellOnly ? null : ceilingPaise(authority, now, zone),
     notLimited: sellOnly
       ? ['The price it sells at: it takes what buyers offer, down to the tolerance stated above.', 'Venue fees and tax deducted at source on each sale.']
       : ['The price or NAV at which an order executes.', 'Venue fees, stamp duty and tax, which come out of the amounts above rather than on top of them, except a loan prepayment charge where one is named.'],
@@ -1403,6 +1438,17 @@ export function saveDraft(ctx: Ctx, userId: string, input: { kind?: string; para
  * or with the other drafts of the same question (X02); and authority that runs past the end the owner gave (C1).
  */
 export interface Contradiction { id: string; text: string }
+/**
+ * Whether a scheduled instruction can run more than once before it ends: not when its schedule runs once, nor when its run count is
+ * one. It is about how many times it can run, never how long its authority lasts. An instruction with no schedule of its own (bills
+ * as they fall due, a sweep, a protective sale) is not judged here.
+ */
+export function runsMoreThanOnce(params: unknown, authority: Pick<Authority, 'maxRuns'>): boolean {
+  const s = (params as { schedule?: { type?: string } } | null)?.schedule
+  return !!s && s.type !== 'once' && authority.maxRuns !== 1
+}
+/** What the owner is told when they asked for one run and the instruction can repeat (X02): the proposal's warning and the draft's contradiction begin alike. */
+export const onceSentence = (kind: string, words: string, what: 'proposal' | 'instruction'): string => `You asked for one ${kind === 'invest' ? 'purchase' : kind === 'swp' ? 'withdrawal' : 'run'} (you wrote “${words}”), and this ${what} can run more than once before it ends.`
 export function contradictionsOf(db: Db, userId: string, programId: string, kind: string, params: unknown, authority: Authority, now: number = Date.now()): Contradiction[] {
   const out: Contradiction[] = []
   const p = params as { amount?: number; schedule?: Schedule }
@@ -1414,9 +1460,9 @@ export function contradictionsOf(db: Db, userId: string, programId: string, kind
   const m = /^proposal:(.+)$/.exec(origin)
   if (m) {
     const row = db.get<{ analysis_json: string; turn_id: string | null }>('SELECT analysis_json, turn_id FROM proposals WHERE id = ? AND user_id = ?', m[1]!, userId)
-    const a = parse<{ ownerFigures?: number[]; ownerTotals?: number[]; ownerEndsAt?: number | null; ownerPeriod?: string | null }>(row?.analysis_json, {})
+    const a = parse<{ ownerFigures?: number[]; ownerTotals?: number[]; ownerEndsAt?: number | null; ownerPeriod?: string | null; ownerOnce?: string | null }>(row?.analysis_json, {})
     const used = figuresIn({ params, authority })
-    const ceiling = kind === 'exit' || kind === 'floor' ? null : ceilingPaise(authority, now)
+    const ceiling = kind === 'exit' || kind === 'floor' ? null : ceilingPaise(authority, now, zoneOf(getProfile(db, userId))) // the calendar the document's own ceiling was counted on (buildDraft)
     // A total the owner wrote is honoured by a ceiling within it, not by appearing as a number (X02).
     for (const f of a.ownerFigures ?? []) if (!used.has(f) && !(a.ownerTotals?.includes(f) && ceiling !== null && ceiling <= f)) out.push({ id: `dropped-figure-${f}`, text: `You wrote ${amountText(f)} when you asked, and this instruction does not use that figure anywhere. If it was a limit, it is not in force.` })
     const total = a.ownerTotals?.length ? Math.min(...a.ownerTotals) : null
@@ -1428,6 +1474,8 @@ export function contradictionsOf(db: Db, userId: string, programId: string, kind
       if (others.length && ceiling <= total && ceiling + theirs > total) out.push({ id: `turn-total-${total}`, text: `You wrote ${amountText(total)} in total, and with the ${others.length === 1 ? 'other instruction' : `${others.length} other instructions`} from the same question this can move up to ${amountText(ceiling + theirs)} in all. Discard one, lower their limits, or accept that the total you wrote is not in force.` })
     }
     if (typeof a.ownerEndsAt === 'number' && authority.expiresAt > a.ownerEndsAt + 86_400_000) out.push({ id: 'period-longer-than-asked', text: `You asked for ${a.ownerPeriod ?? 'a shorter period'}, and this instruction's authority runs until ${whenIst(authority.expiresAt)}, after ${whenIst(a.ownerEndsAt)}. Set the end date yourself, or accept that the end you gave is not in force.` })
+    // The owner asked for one run ("once", read by server/ai.ts ownerCadence): an instruction that can run more than once is held until they say which they meant (X02).
+    if (typeof a.ownerOnce === 'string' && a.ownerOnce && runsMoreThanOnce(params, authority)) out.push({ id: 'runs-more-than-once', text: `${onceSentence(kind, a.ownerOnce, 'instruction')} Set it to run once, or accept that it will repeat.` })
   }
   return out
 }
@@ -1475,7 +1523,7 @@ export function figuresIn(v: unknown, rupees = false, out = new Set<number>()): 
  */
 const ended = (p: { state: string }): AppError | null => (p.state === 'revoked' || p.state === 'completed' || p.state === 'expired' ? refused('program_ended', 'That program has ended. Start a new one instead.') : null)
 
-export function requestProgramApproval(ctx: Ctx, userId: string, programId: string, acknowledge: string[] = []): { approvalId: string; version: number; draft: Draft; expiresAt: number; nonce: string; contradictions: Contradiction[] } {
+export function requestProgramApproval(ctx: Ctx, userId: string, programId: string, acknowledge: string[] = [], opts: { amendment?: boolean } = {}): { approvalId: string; version: number; draft: Draft; expiresAt: number; nonce: string; contradictions: Contradiction[] } {
   const { db } = ctx
   const now = ctx.clock.now()
   return db.tx(() => {
@@ -1483,10 +1531,42 @@ export function requestProgramApproval(ctx: Ctx, userId: string, programId: stri
     if (ENDED.has(p.state)) throw endedRefusal()
     const closed = closedOrigin(db, userId, p)
     if (closed) throw closed
-    const v = db.get<{ version: number; params_json: string; authority_json: string }>(`SELECT version, params_json, authority_json FROM program_versions WHERE program_id = ? AND state = 'draft' ORDER BY version DESC LIMIT 1`, programId)
+    const resignDraft = (version: number): boolean => !!db.get(`SELECT 1 FROM program_events WHERE program_id = ? AND kind = 'resign-drafted' AND json_extract(detail_json, '$.version') = ?`, programId, version)
+    const drafts = db.all<{ version: number; params_json: string; authority_json: string }>(`SELECT version, params_json, authority_json FROM program_versions WHERE program_id = ? AND state = 'draft' ORDER BY version DESC`, programId)
+    // An amendment the person drafted (a draft that is not a re-sign's copy). Signed only when asked for as the amendment.
+    let v = drafts.find((d) => !resignDraft(d.version))
+    let again = false
+    // R3A-5 (c), AR4-2: an instruction in force whose signature no longer counts (D-225) is signed again in one step, and "again"
+    // always means the terms that were in force: their copy as a new version (made once; a second press reuses it), so the history
+    // shows who signed which version. A draft amendment stays a draft, its own choice ({ amendment: true }), never reached by this.
+    if (!opts.amendment && p.live_version !== null && !programAuthorityProof(db, userId, programId, p.live_version).ok) {
+      again = true
+      v = drafts.find((d) => resignDraft(d.version))
+      if (!v) {
+        const live = db.get<{ params_json: string; authority_json: string; analysis_json: string; document: string; content_hash: string }>('SELECT params_json, authority_json, analysis_json, document, content_hash FROM program_versions WHERE program_id = ? AND version = ?', programId, p.live_version)!
+        const next = (db.get<{ m: number }>('SELECT MAX(version) m FROM program_versions WHERE program_id = ?', programId)!.m ?? 0) + 1
+        db.run(`INSERT INTO program_versions (program_id, version, params_json, authority_json, analysis_json, document, content_hash, state, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, 'draft', ?)`, programId, next, live.params_json, live.authority_json, live.analysis_json, live.document, live.content_hash, now)
+        programEvent(db, programId, userId, 'resign-drafted', 'owner', { version: next, sameTermsAs: p.live_version }, now)
+        v = { version: next, params_json: live.params_json, authority_json: live.authority_json }
+      }
+      // AR4-3: what the person accepted when they signed the terms in force is asked again, in the same words, in what is signed
+      // now: it is in the document the passkey signs (doc.accepted), so nothing is accepted for them; the sheet shows it
+      const liveApproval = db.get<{ document: string }>(`SELECT a.document FROM program_versions v JOIN approvals a ON a.id = v.approval_id WHERE v.program_id = ? AND v.version = ?`, programId, p.live_version)
+      const acceptedBefore = parse<{ accepted?: string[] }>(liveApproval?.document, {}).accepted ?? []
+      const live = db.get<{ params_json: string; authority_json: string }>('SELECT params_json, authority_json FROM program_versions WHERE program_id = ? AND version = ?', programId, p.live_version)!
+      const before = contradictionsOf(db, userId, programId, p.kind, JSON.parse(live.params_json), JSON.parse(live.authority_json), now)
+      acknowledge = [...acknowledge, ...before.filter((c) => acceptedBefore.includes(c.text)).map((c) => c.id)]
+    }
     if (!v) throw refused('no_draft', 'There is no draft to approve.')
     const draft = buildDraft(ctx, userId, p.kind, JSON.parse(v.params_json), JSON.parse(v.authority_json), now, programId)
     if (draft.analysis.refusals.length) throw new AppError(409, 'cannot_approve', draft.analysis.refusals[0]!, { refusals: draft.analysis.refusals.join(' | ') })
+    // R15-FA-05: an amended version signed from now on counts what the instruction's earlier versions used, and says so with
+    // the figures. A first version has nothing to carry, so its document is exactly as before.
+    // AR4-4: terms signed again are the terms in force byte for byte (no carriesForward is added); what the earlier versions used
+    // still counts, because a re-signed version counts the runs of the version it signs again (liquidity.ts runsCounted)
+    const amended = !again && db.get<{ n: number }>(`SELECT COUNT(*) n FROM program_versions WHERE program_id = ? AND state IN ('live', 'superseded')`, programId)!.n > 0
+    if (amended) draft.authority.carriesForward = true
+    const carried = amended || (again && draft.authority.carriesForward === true) ? carriedForwardLines(db, programId, draft.authority, now) : []
     const contradictions = contradictionsOf(db, userId, programId, p.kind, draft.params, draft.authority, now)
     const open = contradictions.filter((c) => !acknowledge.includes(c.id))
     if (open.length) throw new AppError(409, 'contradiction_unresolved', open[0]!.text, { contradictions: j(open) })
@@ -1500,12 +1580,16 @@ export function requestProgramApproval(ctx: Ctx, userId: string, programId: stri
     }).filter((w): w is string => !!w) : []
     // What a password session prepared (RISK-076): this request, the draft and the payees it names, in what is signed.
     const prepared = passwordWork(db, userId, { request: true, draft: { programId, version: v.version }, payeeHandles: p.kind === 'bills' ? (draft.params as { payeeHandles?: string[] }).payeeHandles ?? [] : [] }, now)
-    if (contradictions.length || drafted || looks.length || prepared.length) {
+    if (amended || again || contradictions.length || drafted || looks.length || prepared.length) {
       const doc = draft.doc as unknown as Record<string, unknown>
+      doc.authority = draft.authority
+      if (carried.length) doc.carriedForward = carried
       if (contradictions.length) doc.accepted = contradictions.map((c) => c.text)
       if (drafted) doc.drafted = drafted
       if (looks.length) doc.payeesLookAlike = looks
       if (prepared.length) doc.prepared = prepared
+      // AR4-4: signed again, the parameters and limits are those in force, unchanged; the sheet says so, and that nothing starts afresh
+      if (again) doc.signedAgain = `The same parameters and limits as version ${p.live_version}, unchanged, signed again because its signature no longer counts. What version ${p.live_version} already used counts towards them: signing again starts no limit for a day, a month or the number of runs afresh.`
       draft.document = canonical(draft.doc); draft.contentHash = sha256hex(draft.document)
     }
     // The terms are stored as they are signed: a goal's limits count the contribution days left, so a draft saved before
@@ -1514,9 +1598,24 @@ export function requestProgramApproval(ctx: Ctx, userId: string, programId: stri
     db.run('UPDATE program_versions SET params_json = ?, authority_json = ?, analysis_json = ?, document = ?, content_hash = ? WHERE program_id = ? AND version = ?', j(draft.params), j(draft.authority), j(draft.analysis), draft.document, draft.contentHash, programId, v.version)
     // Its size is the most its authority can move before it ends (ceilingPaise), whatever the size of each run: an
     // instruction split into small runs needs the same signatures as one large payment (R13 review, R06).
-    const a = createApproval(db, userId, { purpose: 'program-version', subject: `program:${programId}@${v.version}`, document: draft.document, sizePaise: ceilingPaise(draft.authority, now) }, now)
+    const a = createApproval(db, userId, { purpose: 'program-version', subject: `program:${programId}@${v.version}`, document: draft.document, sizePaise: ceilingPaise(draft.authority, now, zoneOf(getProfile(db, userId))) }, now)
     return { approvalId: a.id, version: v.version, draft, expiresAt: a.expires_at, nonce: a.nonce, contradictions }
   })
+}
+
+/**
+ * R15-FA-05: the sheet's lines for an amended version: what the instruction's earlier versions have already used of this
+ * version's day, month and run limits, at the time it is prepared. None for a first version.
+ */
+function carriedForwardLines(db: Db, programId: string, a: Authority, now: number): string[] {
+  const earlier = db.get<{ n: number }>(`SELECT COUNT(*) n FROM program_versions WHERE program_id = ? AND state IN ('live', 'superseded')`, programId)!.n
+  if (earlier === 0) return []
+  const by = earlier === 1 ? 'the earlier version' : 'earlier versions'
+  const out = [`This version counts what ${by} of this instruction already used: its limits for a day, a month and the number of runs are not started again. At the time this was prepared:`]
+  if (a.maxPerDay !== null) out.push(`${amountText(programUsage(db, programId, dayStart(now)))} of today's ${amountText(a.maxPerDay)} is already used by ${by}.`)
+  out.push(`${amountText(programUsage(db, programId, monthStart(now)))} of this month's ${amountText(a.maxPerMonth)} is already used by ${by}.`)
+  if (a.maxRuns !== null) { const n = runsCounted(db, programId, -1, { carriesForward: true }, ['done', 'partial', 'executing']); out.push(`${n} of the ${a.maxRuns} run${a.maxRuns === 1 ? '' : 's'} in all ${n === 1 ? 'is' : 'are'} already used by ${by}.`) }
+  return out
 }
 
 /** States in which an instruction has ended for good: it is not amended, signed again or put back in force (saveDraft says so too). */
@@ -1536,8 +1635,16 @@ export function activateProgram(ctx: Ctx, userId: string, programId: string, app
     if (ENDED.has(p.state)) throw endedRefusal()
     const closed = closedOrigin(db, userId, p)
     if (closed) throw closed
-    const v = db.get<{ version: number; params_json: string; authority_json: string; document: string; content_hash: string }>(`SELECT version, params_json, authority_json, document, content_hash FROM program_versions WHERE program_id = ? AND state = 'draft' ORDER BY version DESC LIMIT 1`, programId)
-    if (!v) throw refused('no_draft', 'There is no draft to activate.')
+    // the draft the approval was given for (a re-sign's copy and an amendment can both be drafts: AR4-2), else the newest
+    const asked = /^program:.+@(\d+)$/.exec(db.get<{ subject: string }>('SELECT subject FROM approvals WHERE id = ? AND user_id = ?', approvalId, userId)?.subject ?? '')
+    const v = db.get<{ version: number; params_json: string; authority_json: string; document: string; content_hash: string }>(`SELECT version, params_json, authority_json, document, content_hash FROM program_versions WHERE program_id = ? AND state = 'draft' ${asked ? 'AND version = ?' : ''} ORDER BY version DESC LIMIT 1`, ...(asked ? [programId, Number(asked[1])] : [programId]))
+    if (!v) {
+      // the approval names terms that are no longer the draft (replaced by a newer draft, or discarded while another stands): said as
+      // what changed, with what the new terms need; "no draft" only when there is none at all
+      const now_ = db.get<{ version: number }>(`SELECT version FROM program_versions WHERE program_id = ? AND state = 'draft' ORDER BY version DESC LIMIT 1`, programId)
+      if (asked && now_) throw new AppError(409, 'approval_mismatch', `The terms changed after you approved them: your approval is for version ${asked[1]}, and the draft is now version ${now_.version}. The new terms need their own approval.`)
+      throw refused('no_draft', 'There is no draft to activate.')
+    }
     consumeApproval(db, userId, approvalId, `program:${programId}@${v.version}`, sha256hex(v.document), now)
     const authority = JSON.parse(v.authority_json) as Authority
     if (authority.expiresAt <= now) throw refused('expired', 'The end date has already passed. Choose a later one.')

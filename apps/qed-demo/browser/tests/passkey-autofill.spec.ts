@@ -21,7 +21,7 @@ test('a passkey offered in the handle field signs in with a passkey session, and
   await expect(page.getByRole('heading', { name: 'Device sign-in is set up' })).toBeVisible()
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByRole('button', { name: 'Sign out' }).click()
-  await expect(page.getByRole('button', { name: 'Sign in with your fingerprint, Face ID or device PIN' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Sign in with your fingerprint, face or device PIN' })).toBeVisible()
 
   // the sign-in form's handle field is marked for passkey suggestions
   await expect(page.getByLabel('Handle')).toHaveAttribute('autocomplete', 'username webauthn')

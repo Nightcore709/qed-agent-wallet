@@ -1,0 +1,125 @@
+{
+ "at": "2026-11-28T14:25:09.445Z",
+ "schema": "11",
+ "users": [
+  {
+   "id": "usr_1m8h88zpdcn296jsdy8",
+   "handle": "ownermx0hv83b",
+   "kind": "person"
+  }
+ ],
+ "actions": [
+  {
+   "id": "act_1m8h890b7gme1knewwe",
+   "user_id": "usr_1m8h88zpdcn296jsdy8",
+   "state": "done"
+  }
+ ],
+ "receipts": 1,
+ "credentials": 1,
+ "quotesByProvider": {
+  "synthetic": 34,
+  "synthetic-markets": 41
+ },
+ "dailyBySource": {
+  "synthetic": 2574,
+  "synthetic-markets": 3293
+ },
+ "providerStatus": [
+  {
+   "provider": "synthetic",
+   "state": "live",
+   "messages": 51,
+   "last_ok": 1795875908293,
+   "last_error_at": null
+  },
+  {
+   "provider": "synthetic-markets",
+   "state": "live",
+   "messages": 50,
+   "last_ok": 1795875908369,
+   "last_error_at": null
+  }
+ ],
+ "holdings": [],
+ "standIns": {},
+ "chainBooks": [
+  {
+   "user_id": "usr_1m8h88zpdcn296jsdy8",
+   "rail_workspace": "qed-67712a063bf0ccf383ff9e0a"
+  }
+ ],
+ "boundary": {
+  "public": true,
+  "denied": [
+   "amfi",
+   "binance",
+   "bis",
+   "cbb-recorded",
+   "coinbase",
+   "coindcx",
+   "fbil-recorded",
+   "fed-h10",
+   "fed-h15",
+   "finnhub",
+   "frankfurter",
+   "french-data-library",
+   "hkma-recorded",
+   "mfapi-history",
+   "nyfed"
+  ],
+  "stored": {
+   "total": 0,
+   "rows": []
+  },
+  "heldDenied": {
+   "households": 0,
+   "instruments": []
+  }
+ },
+ "migrationCopies": [
+  "mc-20261128T142402Z-3b92d5.manifest.json"
+ ],
+ "backups": [
+  "bk-20261128T142004Z-3dc721.manifest.json",
+  "bk-20261128T142455Z-d7badb.manifest.json"
+ ],
+ "secrets": {
+  "master.key": {
+   "plaintext": false,
+   "sealed": true
+  },
+  "cosigner.key": {
+   "plaintext": false,
+   "sealed": true
+  }
+ },
+ "wallet": {
+  "qed-67712a063bf0ccf383ff9e0a": {
+   "status": 200,
+   "treasury": "9999700",
+   "contracts": {
+    "vault": "0x8939a3985c891eb4204B3c330336997303086f33",
+    "reserve": "0x97e9FD289C43A6f4c738059d912463725Fd6BDD2",
+    "execution": "0x7287AEe3E8fc5f226C141d527E37f3a97ABA15ab",
+    "lens": "0xB5C9304397adefE51B42227226DCb4A77C764C3d",
+    "tUSD": "0xFb0677f851411e4048b38CbD39c734C4487c5f65",
+    "tEUR": "0x35Db6Bc4D306bb0777A4275D24AA7901f596798E",
+    "tETH": "0xE002e07463C0ebEdD8f2de7A5c087F3C36178963",
+    "pools": [
+     "0x742354748B2EEF27ec3bb828a086908b81f008BF",
+     "0xbA8A31203d15965aC8489002A3C5C83644E0F92F",
+     "0xC3B1685A335c4e983ad6f8eA045a6fc274832100",
+     "0xB4681AF37F627d8E35E3f8DB19517092D67De74f",
+     "0x4eA9a88fAF3cCb0C4A88C940B87059C6CDe4ed2E"
+    ],
+    "treasuryPolicy": "0x98736cc27e708efc513De11377393445Ea4AF5b2",
+    "asset": "0xcd677e5a0144E87620CcB544344ff626501afddC",
+    "reserveAsset": "0xFb0677f851411e4048b38CbD39c734C4487c5f65",
+    "ownerAccount": "0x0D3602AffE2898141cd8672d703fD003406765B1"
+   },
+   "mandate": "active"
+  }
+ },
+ "chainBlock": 78
+}

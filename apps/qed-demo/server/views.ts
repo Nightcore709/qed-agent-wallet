@@ -2,14 +2,15 @@
  * Read models for the interface. Everything here is derived from recorded state at the moment of the request;
  * nothing is cached in the API process, so two devices always see the same thing.
  */
+import { recoveryPrompt } from './passkeys.ts'
 import { packReason } from './dispute-pack.ts'
 import { fromAmountText, numberOrNull } from '../shared/amount-text.ts'
 import { homeMoneyExact } from '../shared/home-money.ts'
-import { type Db, parse } from './core.ts'
+import { type Db, parse, whenIst } from './core.ts'
 import { engineStatus } from './engine.ts'
 import { escrowNeeds } from './escrow.ts'
 import { heldIds } from './notify.ts'
-import { getProfile, nextMonthly, recordedSpending } from './household.ts'
+import { getProfile, nextMonthly, recordedSpending, zoneOf } from './household.ts'
 import { freshness, type Market, rowToTick } from './market.ts'
 import { ceilingPaise, describeSchedule, kindSpec, nextDue } from './programs.ts'
 import { monthStart, programUsage } from './liquidity.ts'
@@ -21,7 +22,15 @@ import { type Authority, type OrderParams, type PaymentParams, type Schedule } f
 import { withStories } from './performance.ts'
 import { billCover, commitments, overview } from './valuation.ts'
 import { goalNeeds } from './goals.ts'
-import { NOT_OFFERED } from './securities.ts'
+import { isSecurity, NOT_OFFERED, sessionOf } from './securities.ts'
+import { CALENDAR_STATUS, isUsVenue, usHoursText, usSession } from './us-equities.ts'
+import { usPriceState } from './us-prices.ts'
+import { boundaryContextFrom, registryView } from './price-boundary.ts'
+import { allowedSql } from './deployment.ts'
+import { attributionOf, providerRecord } from '../shared/price-rights.ts'
+import { unitsWord } from '../shared/unit-word.ts'
+import { money as moneyOf, moneyText } from '../shared/currency.ts'
+import { stoppedOf, unprovenAuthority } from './authority-rests.ts'
 
 type Row = Record<string, unknown>
 
@@ -31,9 +40,13 @@ export function describeAction(db: Db, kind: string, params: OrderParams | Payme
   const p = params as OrderParams
   const inst = instrument(db, p.instrumentId)
   const name = inst?.name ?? p.instrumentId
-  if (p.side === 'buy') return `Buy ${p.amount ? money(p.amount) + ' of' : ''} ${name}`.replace(/\s+/g, ' ')
-  const qty = p.qty && inst ? `${Number(p.qty) / 10 ** inst.baseScale} ${inst.kind === 'mutual_fund' ? 'units of' : inst.base_asset}` : 'all'
-  return inst?.kind === 'mutual_fund' ? `Redeem ${qty} ${name}` : `Sell ${qty}${p.type === 'stop' ? ` if the price falls to ${Number(p.stopPrice).toLocaleString('en-IN')}` : ''}`
+  // a US order's amount is in US dollars, never rupees
+  const amountText = (v?: string): string => (inst?.quote_asset === 'USD' && inst.venue === 'paper-us-exchange' ? moneyText(moneyOf('USD', BigInt(v ?? '0'))) : money(v))
+  if (p.side === 'buy') return `Buy ${p.amount ? amountText(p.amount) + ' of' : ''} ${name}`.replace(/\s+/g, ' ')
+  // a share, ETF or bill is named in words, not by its ticker code ("Sell 17 Nippon India ETF Nifty 50 BeES", not "Sell 17 EQ:NIFTYBEES")
+  const named = !!inst && (inst.kind === 'equity' || inst.kind === 'etf' || inst.kind === 'tbill' || inst.kind === 'gsec')
+  const qty = p.qty && inst ? `${Number(p.qty) / 10 ** inst.baseScale} ${inst.kind === 'mutual_fund' ? 'units of' : named ? `${unitsWord(inst.kind, '')} of` : inst.base_asset}` : 'all'
+  return inst?.kind === 'mutual_fund' ? `Redeem ${qty} ${name}` : `Sell ${qty}${named ? ` ${name}` : ''}${p.type === 'stop' ? ` if the price falls to ${Number(p.stopPrice).toLocaleString('en-IN')}` : ''}`
 }
 
 export function actionView(db: Db, r: Row): Row {
@@ -44,6 +57,8 @@ export function actionView(db: Db, r: Row): Row {
     what: describeAction(db, String(r.kind), params), params, instrument: inst ? { id: inst.id, name: inst.name, kind: inst.kind, baseAsset: inst.base_asset, baseScale: inst.baseScale } : null,
     decision: parse<Row>(r.policy_json, {}), result: parse<Row>(r.result_json, {}), times: parse<Row>(r.times_json, {}), reconState: r.recon_state, receiptId: r.receipt_id, approvalId: r.approval_id, error: r.error,
     createdAt: r.created_at, updatedAt: r.updated_at,
+    // what an order still has set aside (money for a purchase, units for a sale), in the minor units / atoms of what it sets aside; null when nothing is
+    ...(r.kind === 'order' && (r.state === 'working' || r.state === 'submitting') ? (() => { const t = db.get<{ t: string }>('SELECT amount_text t FROM holds WHERE user_id = ? AND ref = ? AND released_at IS NULL', String(r.user_id), `act:${String(r.id)}`)?.t; return t === undefined ? {} : { setAside: t } })() : {}),
   }
 }
 
@@ -105,12 +120,14 @@ export function programSummary(db: Db, r: Row, now: number): Row {
     id: r.id, kind: r.kind, pillar: r.pillar, title: r.title, state: r.state, liveVersion: r.live_version, hasDraft: !!db.get(`SELECT 1 FROM program_versions WHERE program_id = ? AND state = 'draft'`, String(r.id)),
     nextDueAt: r.next_due_at, pausedReason: r.paused_reason, origin: r.origin, createdAt: r.created_at, updatedAt: r.updated_at,
     authority, params, schedule, scheduleText: schedule ? describeSchedule(schedule) : null, following: schedule && typeof r.next_due_at === 'number' ? [r.next_due_at, ...(() => { const out: number[] = []; let t = r.next_due_at as number; for (let i = 0; i < 2; i++) { const n = nextDue(schedule!, t); if (n === null) break; out.push(n); t = n } return out })()] : [],
-    ceiling: authority && r.kind !== 'exit' && r.kind !== 'floor' ? ceilingPaise(authority, now) : null,
+    ceiling: authority && r.kind !== 'exit' && r.kind !== 'floor' ? ceilingPaise(authority, now, zoneOf(getProfile(db, String(r.user_id)))) : null, // the household's own calendar, whoever asks (R15 review CE-2)
     // What this instruction has used of its monthly limit: the figure the policy check itself counts (policy.ts, within-month-limit).
     usedThisMonth: authority && r.kind !== 'exit' && r.kind !== 'floor' ? Number(programUsage(db, String(r.id), monthStart(now))) : null,
     tier: analysis.tier ?? null, tierReason: analysis.tierReason ?? null, headline: analysis.headline ?? null, contentHash: v?.content_hash ?? null, approvedAt: v?.approved_at ?? null,
     lastRun: lastRun ? runView(db, lastRun, false) : null, counts: { done: counts?.done ?? 0, missed: counts?.missed ?? 0, refused: counts?.refused ?? 0, waiting: counts?.waiting ?? 0 },
     watching: memo.blindSince ? { since: memo.blindSince, why: memo.blindWhy } : null, lastChecked: memo.lastChecked ?? null, lastBid: memo.lastBid ?? null, high: memo.high ?? null,
+    // R3A-5 (b): an instruction whose signature no longer counts is stopped, and says so with the reason (never "In force")
+    stopped: (r.state === 'active' || r.state === 'paused') && typeof r.live_version === 'number' ? stoppedOf(db, String(r.user_id), String(r.id), r.live_version) : null,
   }
 }
 
@@ -126,6 +143,8 @@ export function programDetail(db: Db, userId: string, id: string, now: number): 
     // how the owner signed this version, as the approval recorded it (a passkey today; a password on accounts made before passkeys)
     approvalMethod: v.approval_id ? db.get<{ method: string | null }>('SELECT method FROM approvals WHERE id = ?', String(v.approval_id))?.method ?? null : null,
     params: parse<Row>(v.params_json, {}), authority: parse<Row>(v.authority_json, {}), analysis: parse<Row>(v.analysis_json, {}), doc: parse<Row>(v.document, {}), document: v.document,
+    // R3A-5: a draft made by "Sign it again" (the same terms as the version in force), not an amendment
+    resign: !!db.get(`SELECT 1 FROM program_events WHERE program_id = ? AND kind = 'resign-drafted' AND json_extract(detail_json, '$.version') = ?`, id, Number(v.version)),
   }))
   return {
     ...programSummary(db, r, now), versions,
@@ -135,15 +154,19 @@ export function programDetail(db: Db, userId: string, id: string, now: number): 
 }
 
 export function marketView(db: Db, market: Market, now: number): Row {
-  const quotes = db.all<Row>('SELECT * FROM quotes').map(rowToTick)
+  const quotes = db.all<Row>(`SELECT * FROM quotes WHERE ${allowedSql('provider')}`).map(rowToTick)
   return {
     asOf: now,
     instruments: instruments(db).map((i) => {
       const mine = quotes.filter((q) => q.instrumentId === i.id)
-      const q = Object.fromEntries(mine.map((t) => [t.type, { price: t.price, size: t.size ?? null, sourceTs: t.sourceTs, precision: t.precision, recvTs: t.recvTs, provider: t.provider, ...freshness(t, i, now) }]))
-      return { id: i.id, kind: i.kind, name: i.name, base: i.base_asset, quote: i.quote_asset, provider: i.provider, venue: i.venue, tradable: i.tradable === 1, baseScale: i.baseScale, meta: i.meta, quotes: q }
+      const q = Object.fromEntries(mine.map((t) => [t.type, { price: t.price, size: t.size ?? null, sourceTs: t.sourceTs, precision: t.precision, recvTs: t.recvTs, provider: t.provider, known: providerRecord(t.provider) !== null, synthetic: providerRecord(t.provider)?.class === 'synthetic', attribution: attributionOf(t.provider), ...freshness(t, i, now) }]))
+      return { id: i.id, kind: i.kind, name: i.name, base: i.base_asset, quote: i.quote_asset, provider: i.provider, venue: i.venue, tradable: i.tradable === 1, baseScale: i.baseScale, meta: i.meta, quotes: q,
+        // a US share's session as the server reckons it (New York hours and the holiday list), so the screen never guesses it
+        ...(isUsVenue(i) ? { session: { open: sessionOf(i, now).open, hours: usHoursText(), why: usSession(now).why, holiday: usSession(now).holiday, note: CALENDAR_STATUS }, usPrice: usPriceState(market, i.id, now) } : {}) }
     }),
     providers: db.all<Row>('SELECT provider, state, since, last_ok, last_error, last_error_at, messages, reconnects FROM provider_status ORDER BY provider'),
+    // the price boundary's register (shared/price-rights.ts): each provider's licence, source, coverage and cadence, and for each use whether a third party may be shown it here
+    rights: registryView(boundaryContextFrom(process.env)),
     clock: db.get<Row>('SELECT ts, reference, offset_ms, uncertainty_ms FROM clock_checks ORDER BY id DESC LIMIT 1') ?? null,
     terms: db.all<Row>('SELECT id, kind, name, value_json, source, source_url, as_of, status FROM terms ORDER BY kind, id').map((t) => ({ ...t, value: parse<Row>(t.value_json, {}), value_json: undefined })),
     // what the mandate names that QED does not trade yet, each with its reason (securities.ts)
@@ -163,6 +186,12 @@ export const DAILY_POINTS = 2000
 /** Most recorded samples a streamed series sends; a denser record is thinned evenly (every `step`-th sample, and the last). */
 export const RECORDED_POINTS = 600
 
+/** The price boundary's answer for a chart: the providers its points came from, each with its licence, coverage and attribution (shared/price-rights.ts). */
+function historyRights(sources: string[]): Row {
+  const bc = boundaryContextFrom(process.env), reg = registryView(bc)
+  return { sources, providers: Object.fromEntries(sources.map((id) => [id, reg[id] ?? { id, known: false }])) }
+}
+
 /** A price series for a chart. Daily instruments return published values; streamed ones return recorded samples. */
 export function history(db: Db, id: string, opts: { days?: number; hours?: number }): Row {
   const inst = instrument(db, id)
@@ -170,16 +199,17 @@ export function history(db: Db, id: string, opts: { days?: number; hours?: numbe
   if (inst.kind === 'mutual_fund' || inst.kind === 'fx_reference' || inst.kind === 'rate') {
     const days = Math.min(Math.max(opts.days ?? 365, 5), 5000)
     const from = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10)
-    const rows = db.all<{ value_date: string; value: string; source: string }>('SELECT value_date, value, source FROM daily_values WHERE instrument_id = ? AND value_date >= ? ORDER BY value_date', id, from)
+    const rows = db.all<{ value_date: string; value: string; source: string }>(`SELECT value_date, value, source FROM daily_values WHERE instrument_id = ? AND value_date >= ? AND ${allowedSql('source')} ORDER BY value_date`, id, from)
     const step = Math.max(1, Math.ceil(rows.length / DAILY_POINTS))
     const pts = rows.filter((_, i) => i % step === 0 || i === rows.length - 1)
-    return { id, kind: 'daily', priceType: inst.kind === 'mutual_fund' ? 'nav' : inst.kind === 'rate' ? 'rate' : 'reference', points: pts.map((r) => ({ t: r.value_date, v: Number(r.value) })), observations: rows.length, step, from: rows[0]?.value_date ?? null, to: rows[rows.length - 1]?.value_date ?? null, note: 'Published values. History before this engine first ran was back-filled from the publisher\'s record and is historical, not live.' }
+    return { id, kind: 'daily', priceType: inst.kind === 'mutual_fund' ? 'nav' : inst.kind === 'rate' ? 'rate' : 'reference', points: pts.map((r) => ({ t: r.value_date, v: Number(r.value) })), observations: rows.length, step, from: rows[0]?.value_date ?? null, ...historyRights([...new Set(rows.map((r) => r.source))]), to: rows[rows.length - 1]?.value_date ?? null, note: 'Published values. History before this engine first ran was back-filled from the publisher\'s record and is historical, not live.' }
   }
   const hours = Math.min(Math.max(opts.hours ?? 6, 1), 24 * 14)
-  const type = inst.kind === 'crypto_spot' ? 'bid' : 'last'
-  const rows = db.all<{ recv_ts: number; price: string }>('SELECT recv_ts, price FROM quote_history WHERE instrument_id = ? AND price_type = ? AND recv_ts >= ? ORDER BY recv_ts', id, type, Date.now() - hours * 3600_000)
+  // what buyers offer: the price a holding is valued at and a sale fetches, and the one the chart says it draws ("the price buyers offer"); a share, ETF or bill chart used the last price, a mid-point the screen's quote never shows (R15)
+  const type = inst.kind === 'crypto_spot' || isSecurity(inst) ? 'bid' : 'last'
+  const rows = db.all<{ recv_ts: number; price: string; provider: string | null }>(`SELECT recv_ts, price, provider FROM quote_history WHERE instrument_id = ? AND price_type = ? AND recv_ts >= ? AND ${allowedSql('provider')} ORDER BY recv_ts`, id, type, Date.now() - hours * 3600_000)
   const step = Math.max(1, Math.ceil(rows.length / RECORDED_POINTS))
-  return { id, kind: 'recorded', priceType: type, points: rows.filter((_, i) => i % step === 0 || i === rows.length - 1).map((r) => ({ t: r.recv_ts, v: Number(r.price) })), observations: rows.length, step, from: rows[0]?.recv_ts ?? null, to: rows[rows.length - 1]?.recv_ts ?? null, note: 'Samples this engine recorded while it was running. Gaps are times it was not running or the source was silent.' }
+  return { id, kind: 'recorded', priceType: type, points: rows.filter((_, i) => i % step === 0 || i === rows.length - 1).map((r) => ({ t: r.recv_ts, v: Number(r.price) })), observations: rows.length, step, from: rows[0]?.recv_ts ?? null, to: rows[rows.length - 1]?.recv_ts ?? null, ...historyRights([...new Set(rows.map((r) => r.provider ?? 'unknown'))]), note: 'Samples this engine recorded while it was running. Gaps are times it was not running or the source was silent.' }
 }
 
 /** Open notices, most pressing first. Notices that say exactly the same thing are shown once, with how often it was said. */
@@ -228,6 +258,15 @@ export function sinceView(db: Db, userId: string, since: number, now: number): R
 /** What is waiting on the owner: each item says why, by when, and what happens if they do nothing. */
 export function needsYou(db: Db, userId: string, now: number): Row[] {
   const out: Row[] = []
+  // D-225 and R-4 (R15): what is in force or waiting but no longer rests on a signature that counts (a passkey since
+  // suspended or removed; an approval from before 20 Nov by password; one signed under an origin since changed): it stops at
+  // its next use, so it is said here first, protective instructions first, with the one action, until the list is empty
+  for (const x of unprovenAuthority(db, userId)) {
+    out.push({ type: 'sign-again', kind: x.kind, id: x.id, href: x.href, title: x.kind === 'instruction' ? `${x.title}: sign it again${x.protective ? ' (it protects you)' : ''}` : `${x.title}: approve it again`, detail: String(x.reason ?? '').replace(/^The approval is not proven by a passkey: /, 'Its approval no longer counts: '), deadline: null, ifNothing: x.kind === 'instruction' ? `It does not run until you sign it again${x.protective ? ', and it protects you' : ''}.` : x.action })
+  }
+  // D-266: after a recovery, the question whether the old device is lost or stolen, until it is answered (at every sign-in)
+  const rec = recoveryPrompt(db, userId, now)
+  if (rec) out.push({ type: 'recovery-device', id: rec.requestId, href: '/security#recovery-device', title: 'Is the device you recovered from lost or stolen?', detail: `Your account was recovered on ${whenIst(rec.completedAt)}. The passkey${rec.passkeys.length === 1 ? '' : 's'} it had before still work${rec.passkeys.length === 1 ? 's' : ''}, and what ${rec.passkeys.length === 1 ? 'it' : 'they'} signed stays in force: ${rec.passkeys.map((p) => `${p.name} (${p.resting.length ? `${p.resting.length} thing${p.resting.length === 1 ? '' : 's'} rest on it` : 'nothing rests on it'})`).join('; ')}.`, deadline: null, ifNothing: 'They keep working, for whoever holds the device.' })
   for (const r of db.all<Row>(`SELECT r.*, p.title FROM runs r JOIN programs p ON p.id = r.program_id WHERE r.user_id = ? AND r.state IN ('awaiting_approval', 'objection_window') ORDER BY r.deadline_at`, userId)) {
     const d = parse<{ summary?: string[] }>(r.decision_json, {})
     out.push(r.state === 'awaiting_approval'
@@ -285,7 +324,7 @@ export function homeView(db: Db, market: Market, userId: string, now: number): R
     programs: listPrograms(db, userId, now).filter((p) => p.state === 'active' || p.state === 'paused' || p.state === 'draft'),
     inFlight: listActions(db, userId, { open: true }),
     recon: lastRecon(db, userId), receipts: verifyChain(db, userId), engine: engineStatus(db, now), stop: user?.stop_at ? { at: user.stop_at, reason: user.stop_reason, protectiveContinues: user.stop_protective === 1 } : null,
-    // the on-chain wallet in the books: test tokens, kept apart from every rupee figure above (server/chain-books.ts)
+    // the blockchain wallet in the books: test tokens, kept apart from every rupee figure above (server/chain-books.ts)
     chainBooks: { comparison: lastChainComparison(db, userId), words: TEST_TOKEN_WORDS },
     spending: { recorded30d: spent30, assumedMonthly: profile.spending, exceeds: spent30 > profile.spending },
     downtime: db.all<Row>('SELECT from_ts, to_ts, missed_runs FROM downtime ORDER BY id DESC LIMIT 3'),

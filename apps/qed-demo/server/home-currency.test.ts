@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { balance, verifyLedger } from './ledger.ts'
 import { account } from './ledger.ts'
 import { defaultsFor, DEFAULT_OPENING, getProfile, homeCurrencyOf, openHousehold, saveProfile, validateProfile } from './household.ts'
-import { basisWords, fromRupeeFigure, HOME_OFFERED, homeBasis, homeRefusal, inHomeCurrency, thresholdIn, withHome } from './home-currency.ts'
+import { basisWords, fromRupeeFigure, homeOffered, homeBasis, homeRefusal, inHomeCurrency, thresholdIn, withHome } from './home-currency.ts'
 import { dayStart, liquidity, monthStart } from './liquidity.ts'
 import { goalEnds, goalsView } from './goals.ts'
 import { flatten, runJourney, screenViews } from './screen-text-fixture.ts'
@@ -58,7 +58,8 @@ describe('choosing a home currency at set-up', () => {
     expect(homeBasis('AED')!.label).toBe('synthetic')
   })
   it('offers the currencies counted in hundredths, and refuses the yen and the dinar with the reason', () => {
-    expect(HOME_OFFERED).toEqual(['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD'])
+    // CNY, CNH (synthetic rates, like AED and SGD) and HKD (HKMA cross) are counted in hundredths and have a rate: offered
+    expect(homeOffered()).toEqual(['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD', 'CNY', 'CNH', 'HKD'])
     expect(homeRefusal('JPY')).toMatch(/not one hundredth/)
     expect(validateProfile({ homeCurrency: 'BHD' }).homeCurrency).toMatch(/Bahraini dinar cannot be a home currency yet/)
     expect(validateProfile({ homeCurrency: 'XXX' as never }).homeCurrency).toMatch(/Choose one of/)

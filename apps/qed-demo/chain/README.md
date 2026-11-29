@@ -1255,6 +1255,8 @@ reading to a `pay` proposal is the backend's decision.
 | `GET /workspaces/:workspaceId/movements` | `?fromBlock=`, `?toBlock=` (default: the workspace's deployment block to the latest), `?blocks=` (up to 64 heights, comma-separated) | `200 { network, head, range, finality, holders, tokens, movements, canonical }`: every Transfer of the workspace's two tokens into or out of its treasury vault, reserve vault or owner account, and the escrow's JobSettled for work it commissioned, ordered by block and log index, each with its block hash and time, confirmations, counterparty, the job that sent it (or null) and, for a conversion, each pool hop with the pool's fee and reserves before it; `canonical` is the hash the chain holds now at each height asked (null above the head); at most 2,000 movements, cut at a whole block (`range.complete` false) | `422 invalid_query`, `422 unsupported_read` (the baseline workspace) |
 | `GET /workspaces/:workspaceId/decisions` | `?limit=` or `?jobId=` | `200 { decisions: DecisionRecord[] }` | `422 invalid_query` |
 | `GET /workspaces/:workspaceId/decisions/verify` | none | `200 { ok, records, brokenAt, head }` | |
+| `GET /workspaces/:workspaceId/clearing` (R15) | none | `200` the clearing house as this workspace may see it: `clearing`, `token`, `terms { text, hash }`, `network`, `account`, `sameToken`, `house` (`members`, `maxMembers` 64, `open`, `maxOpen` 128, `perHousehold` 8, `mine`, `minimum`), `member`, `left`, and for a member its `obligations` (open and closed, with the nettings and payment that changed each), `nettings`, `claims`, `totals` and `preview` (what a netting would cancel now). A workspace that has not joined sees the terms, the house's figures and the claims addressed to it | |
+| `POST /workspaces/:workspaceId/clearing/net` (R15) | `{}` (QED computes the maximal netting of every open obligation and its certificate) or `{ netting }` (one you supply instead), and `Idempotency-Key`. No approval: the contract lets anyone ask | `202` `Accepted`; the job applies the netting, which the contract checks | `404 not_a_member` (this workspace has not joined; nothing was started), `400 idempotency_key_required` |
 
 ```text
 GET /workspaces/baseline/jobs/8c597194-…
@@ -1310,6 +1312,17 @@ GET /workspaces/baseline/decisions?limit=1
 
 GET /workspaces/baseline/decisions/verify
 200 {"ok":true,"records":5,"brokenAt":null,"head":"0c9998cabf6716f31ba1417331d9d81f8bf0aaaa8ebe5610f5b9b0e3b070e0a9"}
+
+GET /workspaces/alice-home/clearing
+200 {"clearing":"0x…","token":{ … },"terms":{"text":"…","hash":"0x…"},"network":"…","account":"0x…","sameToken":true,
+     "house":{"members":2,"maxMembers":64,"open":1,"maxOpen":128,"perHousehold":8,"mine":1,"minimum":"…"},"member":true,"left":false,
+     "obligations":[ … ],"nettings":[ … ],"claims": …,"totals": …,"preview": … }
+    (schematic: the fields rail/clearing.ts view() returns, not a captured run)
+
+POST /workspaces/alice-home/clearing/net        Idempotency-Key: <your key>
+> {}
+202 {"jobId":"…"}
+    (schematic, as above; the job's result names the obligations reduced and the certificate the contract checked)
 ```
 
 ## What is vendored, and how "unmodified" stays checkable

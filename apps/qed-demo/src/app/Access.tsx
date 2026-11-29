@@ -613,13 +613,13 @@ export function RecoveredStep({ codes, onDone }: { codes: string[]; onDone: () =
           <div className="onboard-icon"><ShieldCheck aria-hidden="true" /></div>
           <div className="stack" style={{ ['--gap' as string]: '8px' }}>
             <h1 ref={h} tabIndex={-1}>You are back in</h1>
-            <p className="muted">Your new passkey signs you in to this account. To protect your money while a recovery could still have been someone else, it cannot approve payments, instructions or changes to your on-chain wallet yet.</p>
+            <p className="muted">Your new passkey signs you in to this account. To protect your money while a recovery could still have been someone else, it cannot approve payments, instructions or changes to your blockchain wallet yet.</p>
           </div>
           <ol className="ax-steps" aria-label="Approving payments again">
             <li className="done"><Check aria-hidden="true" /><span>Signed in with your new passkey.</span></li>
             <li className={asked ? 'done' : 'now'}><Fingerprint aria-hidden="true" /><span>{asked ? `Approval authority asked for: it is given ${fmt.full(asked.effectiveAt)}, unless it is stopped.` : 'Ask for approval authority with this passkey.'}</span></li>
             <li><LifeBuoy aria-hidden="true" /><span>It waits {authorityWait(session.delays)}. Your other devices, email addresses and recovery contacts are told, and any of them can stop it.</span></li>
-            <li><KeyRound aria-hidden="true" /><span>Your on-chain wallet then accepts this passkey only under its own rules: its recovery key and its delay, or its other signers.</span></li>
+            <li><KeyRound aria-hidden="true" /><span>Your blockchain wallet then accepts this passkey only under its own rules: its recovery key and its delay, or its other signers.</span></li>
           </ol>
           {asked ? <div role="status"><Note tone="ok" title="Asked">You can look at everything and prepare payments meanwhile. Security and recovery shows the request, and stops it if it was not you.</Note></div> : null}
           {asked?.recoveryCodes ? <Note tone="wait" title="Save these recovery codes now"><p className="small" style={{ marginBottom: 8 }}>They were made with your request and work from {fmt.full(asked.effectiveAt)}, when this passkey can approve; they then replace any codes made before.</p><SavedCodes codes={asked.recoveryCodes} /></Note> : null}

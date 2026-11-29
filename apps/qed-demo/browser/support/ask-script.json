@@ -2,6 +2,163 @@
   "about": "Replies of the scripted test double used by the browser suite's isolated stack (QED_AI_PROVIDER=scripted, QED_TEST_STACK=1). Not a model: the interface says so. The first entry whose pattern matches the question supplies the reply; $open:KIND is the newest open proposal of that kind in the conversation, $payee:CATEGORY the token of the payee of that category.",
   "turns": [
     {
+        "match": "^Invest ₹10,000 in a fund that does not exist",
+        "reply": {
+            "answer": "Here is an instruction to invest.",
+            "proposals": [
+                {
+                    "kind": "invest",
+                    "title": "Invest",
+                    "rationale": "As asked.",
+                    "paramsJson": "{\"instrumentId\":\"amfi:000000\",\"amount\":1000000,\"schedule\":{\"type\":\"once\"}}",
+                    "runMode": "approve",
+                    "supersedes": null,
+                    "limits": {"maxPerRun": null, "maxPerMonth": null, "maxRuns": null, "endsInDays": null}
+                }
+            ],
+            "questions": [],
+            "withdraw": [],
+            "cites": [],
+            "links": []
+        }
+    },
+    {
+        "match": "^I want to invest 10000",
+        "reply": {
+            "answer": "A spread across three funds is one way to think about it. This is analysis, not a trade.",
+            "proposals": [
+                {
+                    "kind": "order",
+                    "title": "Buy Bitcoin",
+                    "rationale": "Your risk appetite is high.",
+                    "paramsJson": "{\"instrumentId\":\"coindcx:BTCINR\",\"side\":\"buy\",\"amount\":300}",
+                    "runMode": "approve",
+                    "supersedes": null,
+                    "limits": {"maxPerRun": null, "maxPerMonth": null, "maxRuns": null, "endsInDays": null}
+                }
+            ],
+            "questions": [],
+            "withdraw": [],
+            "cites": [],
+            "links": []
+        }
+    },
+    {
+        "match": "^draft it: holiday",
+        "reply": {
+            "answer": "Opened a holiday fund for USD 3,000 as a draft.",
+            "proposals": [
+                {
+                    "kind": "goal",
+                    "title": "Holiday fund",
+                    "rationale": "Sets money aside each month toward the amount.",
+                    "paramsJson": "{\"name\":\"Holiday\",\"target\":300000,\"date\":\"2027-03-31\"}",
+                    "runMode": "approve",
+                    "supersedes": null,
+                    "limits": {
+                        "maxPerRun": null,
+                        "maxPerMonth": null,
+                        "maxRuns": null,
+                        "endsInDays": null
+                    }
+                }
+            ],
+            "questions": [],
+            "withdraw": [],
+            "cites": [
+                "position.bank"
+            ],
+            "links": []
+        }
+    },
+    {
+        "match": "छुट्टी",
+        "reply": {
+            "answer": "I can set USD 3,000 aside for your holiday.",
+            "proposals": [
+                {
+                    "kind": "goal",
+                    "title": "Holiday fund",
+                    "rationale": "Sets money aside each month toward the amount.",
+                    "paramsJson": "{\"name\":\"Holiday\",\"target\":300000,\"date\":\"2027-03-31\"}",
+                    "runMode": "approve",
+                    "supersedes": null,
+                    "limits": {
+                        "maxPerRun": null,
+                        "maxPerMonth": null,
+                        "maxRuns": null,
+                        "endsInDays": null
+                    }
+                }
+            ],
+            "questions": [],
+            "withdraw": [],
+            "cites": [
+                "position.bank"
+            ],
+            "links": []
+        }
+    },
+    {
+        "match": "^draft it",
+        "reply": {
+            "answer": "Drafted it as a one-off standing instruction to clear the card.",
+            "proposals": [
+                {
+                    "kind": "paydown",
+                    "title": "Clear the credit card balance",
+                    "rationale": "Clears the card.",
+                    "paramsJson": "{\"plan\":{\"card\":1300}}",
+                    "runMode": "approve",
+                    "supersedes": null,
+                    "limits": {
+                        "maxPerRun": null,
+                        "maxPerMonth": null,
+                        "maxRuns": null,
+                        "endsInDays": null
+                    }
+                }
+            ],
+            "questions": [],
+            "withdraw": [],
+            "cites": [
+                "position.creditCardOwed"
+            ],
+            "links": []
+        }
+    },
+    {
+        "match": "right time to invest in the market",
+        "reply": {
+            "answer": "I can't tell you whether now is a good time, because nobody can know where prices go next and I don't forecast. What your records do show is ₹1,300 owed on your credit card at a modelled rate of about 43% a year, which is far more than any fund in your data rose over the past year. Clearing that first looks like the stronger move, so I've proposed it as a one-off standing instruction. After that, your spare of about ₹230 a month could go into a small regular investment, which spreads your buying over time instead of betting on one moment.",
+            "proposals": [
+                {
+                    "kind": "paydown",
+                    "title": "Clear the ₹1,300 credit card balance",
+                    "rationale": "The card charges more than any fund rose.",
+                    "paramsJson": "{\"plan\":{\"card\":1300}}",
+                    "runMode": "approve",
+                    "supersedes": null,
+                    "limits": {
+                        "maxPerRun": null,
+                        "maxPerMonth": null,
+                        "maxRuns": null,
+                        "endsInDays": null
+                    }
+                }
+            ],
+            "questions": [],
+            "withdraw": [],
+            "cites": [
+                "position.creditCardOwed",
+                "cashFlow.monthlySpareAfterOutflowsAndInstalments",
+                "position.bank",
+                "rates.rate.card.apr"
+            ],
+            "links": []
+        }
+    },
+    {
       "match": "dollar reserve",
       "reply": {
         "answer": "Here is a standing policy for the vault: keep at least 10 test dollars free in the dollar reserve. Once you sign it, QED's engine tops the reserve up from the treasury in tranches, each within your mandate and checked by the co-signer and the contract. The trade-off: test rupees leave the treasury whenever the reserve is short.",

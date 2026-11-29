@@ -43,6 +43,8 @@ export const CALENDARS: Readonly<Record<string, Calendar>> = {
   SG: { id: 'SG', name: 'Singapore', zone: 'Asia/Singapore', weekend: [0, 6], holidays: {}, sources: [SYNTHETIC_FOREIGN('Singapore', 'Saturdays and Sundays')] },
   JP: { id: 'JP', name: 'Japan', zone: 'Asia/Tokyo', weekend: [0, 6], holidays: {}, sources: [SYNTHETIC_FOREIGN('Japan', 'Saturdays and Sundays')] },
   BH: { id: 'BH', name: 'Bahrain', zone: 'Asia/Bahrain', weekend: [5, 6], holidays: {}, sources: [SYNTHETIC_FOREIGN('Bahrain', 'Fridays and Saturdays (the weekend as generally reported, NOT VERIFIED)')] },
+  CN: { id: 'CN', name: 'Mainland China', zone: 'Asia/Shanghai', weekend: [0, 6], holidays: {}, sources: [SYNTHETIC_FOREIGN('mainland China', 'Saturdays and Sundays (the renminbi market\'s make-up working days are not applied)')] },
+  HK: { id: 'HK', name: 'Hong Kong', zone: 'Asia/Hong_Kong', weekend: [0, 6], holidays: {}, sources: [SYNTHETIC_FOREIGN('Hong Kong', 'Saturdays and Sundays')] },
 }
 
 /** The calendars of the venues QED trades on, in words: what decides their days, and whether it is cited or synthetic. */

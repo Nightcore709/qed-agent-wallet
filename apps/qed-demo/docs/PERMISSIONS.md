@@ -6,7 +6,7 @@ fails if this file and the code differ. Do not edit by hand.
 How to read it (ASVS 5.0 V8.1.1, V8.2.1):
 
 - **Session**: `yes`, the route refuses a request without a live session (401); `no`, it is a sign-in, sign-up, recovery or
-  public read, protected instead by the Origin and `X-QED-Client` checks, rate limits and a uniform answer.
+  public read (marked "none: public": committed files only, no session), protected instead by the Origin and `X-QED-Client` checks, rate limits and a uniform answer.
 - **Least role**: the lowest role in the workspace the session acts in that may call it (owner > admin > approver > operator
   > viewer); `the person` means it is about the signed-in person, whatever workspace they act in. Every object is then
   loaded with the workspace's id in the query: no route takes a user id (object-level access).
@@ -19,7 +19,7 @@ How to read it (ASVS 5.0 V8.1.1, V8.2.1):
   own; `reads`, a GET.
 - Business-workspace roles and what each may do: `server/workspaces.ts`; field-level rules: `SECURITY.md`, "Authorization".
 
-304 routes.
+329 routes.
 
 | Method | Path | Session | Least role | Further checks | Writes |
 |---|---|---|---|---|---|
@@ -54,6 +54,9 @@ How to read it (ASVS 5.0 V8.1.1, V8.2.1):
 | POST | `/api/security/passkeys/begin` | yes | the person (any workspace) | none | own |
 | POST | `/api/security/passkeys/finish` | yes | the person (any workspace) | none | own |
 | POST | `/api/security/recovery-codes/again` | yes | the person (any workspace) | none | one |
+| GET | `/api/security/recovery-prompt` | yes | the person (any workspace) | none | reads |
+| POST | `/api/security/recovery-prompt` | yes | the person (any workspace) | none | one |
+| GET | `/api/security/passkeys/:id/resting` | yes | the person (any workspace) | none | reads |
 | POST | `/api/security/passkeys/:id/remove` | yes | the person (any workspace) | none | own |
 | POST | `/api/security/passkeys/:id/suspend` | yes | the person (any workspace) | none | own |
 | POST | `/api/security/passkeys/:id/unsuspend` | yes | the person (any workspace) | none | one |
@@ -87,6 +90,9 @@ How to read it (ASVS 5.0 V8.1.1, V8.2.1):
 | POST | `/api/household` | yes | admin | none | one |
 | PATCH | `/api/profile` | yes | admin | fresh passkey; household set up | one |
 | GET | `/api/home` | yes | viewer | household set up | reads |
+| GET | `/api/spending` | yes | viewer | household set up | reads |
+| GET | `/api/spending/forecast` | yes | viewer | household set up | reads |
+| POST | `/api/spending/example-history/remove` | yes | operator | household set up | one |
 | GET | `/api/liquidity` | yes | viewer | household set up | reads |
 | GET | `/api/passbook` | yes | viewer | household set up | reads |
 | GET | `/api/tax` | yes | viewer | none | reads |
@@ -101,6 +107,9 @@ How to read it (ASVS 5.0 V8.1.1, V8.2.1):
 | POST | `/api/watchlist` | yes | operator | household set up; rate limit | one |
 | POST | `/api/watchlist/remove` | yes | operator | household set up; rate limit | one |
 | GET | `/api/grow/compare` | yes | viewer | household set up | reads |
+| GET | `/api/capacity` | yes | viewer | household set up | reads |
+| GET | `/api/grow/returns` | yes | viewer | household set up | reads |
+| GET | `/api/grow/us-returns` | yes | viewer | household set up | reads |
 | GET | `/api/market/history` | yes | viewer | none | reads |
 | GET | `/api/engine` | yes | viewer | none | reads |
 | GET | `/api/incidents` | yes | viewer | none | reads |
@@ -195,6 +204,10 @@ How to read it (ASVS 5.0 V8.1.1, V8.2.1):
 | GET | `/api/money` | yes | viewer | household set up | reads |
 | POST | `/api/fx/goals` | yes | operator | household set up | one |
 | POST | `/api/fx/goals/:id/remove` | yes | operator | household set up | one |
+| GET | `/api/cnhk` | yes | viewer | household set up | reads |
+| POST | `/api/cnhk/sheet` | yes | operator | household set up | one |
+| POST | `/api/cnhk/order` | yes | operator | household set up | own |
+| POST | `/api/cnhk/orders/:id/cancel` | yes | operator | household set up | one |
 | POST | `/api/fx/quote` | yes | operator | household set up | one |
 | POST | `/api/fx/convert` | yes | operator | household set up | one |
 | GET | `/api/abroad` | yes | viewer | household set up | reads |
@@ -246,6 +259,13 @@ How to read it (ASVS 5.0 V8.1.1, V8.2.1):
 | POST | `/api/bounties/:id/claims` | yes | operator | none | own |
 | POST | `/api/bounties/claims/:id/reveal` | yes | operator | none | own |
 | POST | `/api/bounties/:id/settle` | yes | operator | none | own |
+| GET | `/api/clearing` | yes | viewer | none | reads |
+| GET | `/api/clearing/offer` | yes | viewer | none | reads |
+| POST | `/api/clearing/claims` | yes | owner | none | own |
+| POST | `/api/clearing/claims/:hash/accept` | yes | owner | none | own |
+| POST | `/api/clearing/obligations/:id/pay` | yes | owner | none | own |
+| POST | `/api/clearing/net` | yes | owner | none | own |
+| POST | `/api/clearing/leave` | yes | owner | fresh passkey, past its cool-off | own |
 | GET | `/api/earn/chain` | yes | viewer | none | reads |
 | POST | `/api/earn/chain/problems/preview` | yes | operator | none | own |
 | POST | `/api/earn/chain/jobs` | yes | operator | none | own |
@@ -296,6 +316,7 @@ How to read it (ASVS 5.0 V8.1.1, V8.2.1):
 | POST | `/api/vault/run/economy` | yes | operator | none | own |
 | POST | `/api/vault/liabilities/:id/settle` | yes | operator | none | own |
 | POST | `/api/vault/language/:fn` | yes | operator | none | own |
+| POST | `/api/ask/draft` | yes | operator | household set up | own |
 | POST | `/api/ask` | yes | operator | household set up | own |
 | GET | `/api/conversations` | yes | viewer | none | reads |
 | GET | `/api/conversations/:id` | yes | viewer | none | reads |
@@ -308,6 +329,7 @@ How to read it (ASVS 5.0 V8.1.1, V8.2.1):
 | POST | `/api/proposals/suggest` | yes | operator | household set up | one |
 | POST | `/api/proposals/:id/dismiss` | yes | operator | own proposal, or owner or admin | one |
 | GET | `/api/lab` | yes | viewer | household set up | reads |
+| GET | `/api/lab/stress` | yes | viewer | household set up | reads |
 | GET | `/api/lab/research` | yes | viewer | none | reads |
 | GET | `/api/lab/certificates` | yes | viewer | household set up | reads |
 | POST | `/api/lab/certificates/check` | yes | viewer | rate limit | one |
@@ -323,7 +345,10 @@ How to read it (ASVS 5.0 V8.1.1, V8.2.1):
 | GET | `/api/evidence/cases/:id` | yes | viewer | none | reads |
 | GET | `/api/evidence/cases/:id/export` | yes | viewer | none | reads |
 | GET | `/api/judge` | yes | viewer | none | reads |
-| GET | `/api/judge/recorded` | yes | viewer | none | reads |
-| GET | `/api/judge/recorded/:run/cases/:id` | yes | viewer | none | reads |
-| GET | `/api/judge/adversarial` | yes | viewer | none | reads |
+| GET | `/api/judge/demo` | no | none: public | public: committed files only, no session, rate limited per address | reads |
+| GET | `/api/judge/demo/cases/:id` | no | none: public | public: committed files only, no session, rate limited per address | reads |
+| GET | `/api/judge/recorded` | no | none: public | public: committed files only, no session, rate limited per address | reads |
+| GET | `/api/judge/recorded/:run/cases/:id` | no | none: public | public: committed files only, no session, rate limited per address | reads |
+| GET | `/api/judge/adversarial` | no | none: public | public: committed files only, no session, rate limited per address | reads |
+| GET | `/api/judge/october` | no | none: public | public: committed files only, no session, rate limited per address | reads |
 | POST | `/api/wallet-proposals/:id/draft` | yes | operator | household set up | own |

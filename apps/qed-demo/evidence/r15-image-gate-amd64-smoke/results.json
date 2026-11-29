@@ -1,0 +1,971 @@
+{
+ "gate": "tooling/release-checks/image-gate.sh",
+ "sha": "f2a2a8e90075f54cbfb24cbd594296a78a88ba2c",
+ "releasedImage": "r15iso-release-12:c311bc11",
+ "finishedAt": "2026-11-28T21:33:12.569Z",
+ "pass": 130,
+ "fail": 0,
+ "limit": 7,
+ "ok": true,
+ "checks": [
+  {
+   "step": "build",
+   "id": "build",
+   "status": "PASS",
+   "detail": "r15iso-x-new:f2a2a8e90075 built from git archive of f2a2a8e90075f54cbfb24cbd594296a78a88ba2c for linux/amd64",
+   "evidence": "<repo>/apps/qed-demo/data/r15-logs/gate-raw18/build.log"
+  },
+  {
+   "step": "build",
+   "id": "kek",
+   "status": "PASS",
+   "detail": "a throwaway key-encryption key made by the image's own keys:init (not printed)",
+   "evidence": null
+  },
+  {
+   "step": "k1-closure",
+   "id": "anvil-listener",
+   "status": "LIMIT",
+   "detail": "version: anvil Version: 1.7.1; host-empty exit 2: invalid value '' for '--host <IP_ADDR>': invalid IP address syntax; host-comma exit 2: invalid value '' for '--host <IP_ADDR>': invalid IP address syntax: no option removes the TCP listener",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/k1-closure.txt"
+  },
+  {
+   "step": "k1-closure",
+   "id": "user-namespace",
+   "status": "LIMIT",
+   "detail": "an unprivileged user and network namespace for the chain (unshare -Urn): unshare-node exit 1: unshare: unshare failed: Operation not permitted; unshare-root exit 1: unshare: unshare failed: Operation not permitted",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/k1-closure.txt"
+  },
+  {
+   "step": "k1-closure",
+   "id": "landlock",
+   "status": "LIMIT",
+   "detail": "kernel: 6.8.0-117-generic; lsm: /usr/bin/cat: /sys/kernel/security/lsm: No such file or directory (Landlock TCP-connect rules need ABI 4, Linux 6.7 or later, and a helper calling landlock_restrict_self; none is in the image)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/k1-closure.txt"
+  },
+  {
+   "step": "fresh",
+   "id": "start",
+   "status": "PASS",
+   "detail": "ready, wallet service ready",
+   "evidence": null
+  },
+  {
+   "step": "fresh",
+   "id": "keyrings-made",
+   "status": "PASS",
+   "detail": "backup and migration-copy keyrings made at the first start",
+   "evidence": "<repo>/apps/qed-demo/data/r15-logs/gate-raw18/container-fresh-start.log"
+  },
+  {
+   "step": "fresh",
+   "id": "start-probe",
+   "status": "PASS",
+   "detail": "the supervisor's own probe as the API's user passed twice (before the engine and the API; with the wallet service running)",
+   "evidence": "<repo>/apps/qed-demo/data/r15-logs/gate-raw18/container-fresh-start.log"
+  },
+  {
+   "step": "fresh",
+   "id": "isolation-check-fresh",
+   "status": "PASS",
+   "detail": "isolation-check.ts: all 40 checks passed",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/isolation-fresh.txt"
+  },
+  {
+   "step": "fresh",
+   "id": "isolation-limit-fresh",
+   "status": "LIMIT",
+   "detail": "the co-signer's user reaches the chain's loopback TCP listener (http://127.0.0.1:6665), which answered a read and asks for no credential: the read-only door is the only path the co-signer is given and uses, not a confinement. On this installation the chain is a simulator inside this container: any process that reaches this port can rewrite it (anvil_setBalance, anvil_setStorageAt, anvil_setCode, anvil_impersonateAccount, evm_increaseTime), so it can move the vault's test tokens and pass every on-chain delay without the co-signer's key or the owner's passkey; its tokens are test tokens of no value, and on a real chain the same contracts would hold these rules against everyone, the operator included (K-1, RISK-114)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/isolation-fresh.txt"
+  },
+  {
+   "step": "fresh",
+   "id": "isolation-limit-fresh",
+   "status": "LIMIT",
+   "detail": "the API's user, too, reaches the chain's loopback TCP listener (http://127.0.0.1:6665), which answered a read and asks for no credential. On this installation the chain is a simulator inside this container: any process that reaches this port can rewrite it (anvil_setBalance, anvil_setStorageAt, anvil_setCode, anvil_impersonateAccount, evm_increaseTime), so it can move the vault's test tokens and pass every on-chain delay without the co-signer's key or the owner's passkey; its tokens are test tokens of no value, and on a real chain the same contracts would hold these rules against everyone, the operator included (K-1, RISK-114). It still cannot read, derive or use the master secret or the co-signer's key (check 6)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/isolation-fresh.txt"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-user-api",
+   "status": "PASS",
+   "detail": "api runs as qedapp (expected qedapp)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-user-engine",
+   "status": "PASS",
+   "detail": "engine runs as qedapp (expected qedapp)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-user-wallet",
+   "status": "PASS",
+   "detail": "wallet runs as node (expected node)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-user-cosigner",
+   "status": "PASS",
+   "detail": "cosigner runs as qedcosign (expected qedcosign)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-user-supervisor",
+   "status": "PASS",
+   "detail": "supervisor runs as node (expected node)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-no-root-service",
+   "status": "PASS",
+   "detail": "no service process runs as root",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-loopback-only",
+   "status": "PASS",
+   "detail": "listeners off loopback: 8080 (only 8080, the API, may be)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-mode-data",
+   "status": "PASS",
+   "detail": "/data root:node 1771 (expected root:node 1771)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-mode-data-app",
+   "status": "PASS",
+   "detail": "/data/app node:qedapp 3770 (expected node:qedapp 3770)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-mode-run-qed",
+   "status": "PASS",
+   "detail": "/run/qed node:node 700 (expected node:* 700)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-mode-run-qed-qed.kek",
+   "status": "PASS",
+   "detail": "/run/qed/qed.kek node:node 600 (expected node:* 600)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-mode-data-keys",
+   "status": "PASS",
+   "detail": "/data/keys node:node 700 (expected node:* 700)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-mode-data-keys-wallet-secret.keyring.json",
+   "status": "PASS",
+   "detail": "/data/keys/wallet-secret.keyring.json node:node 600 (expected node:* 600)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-mode-data-keys-backup.keyring.json",
+   "status": "PASS",
+   "detail": "/data/keys/backup.keyring.json node:node 600 (expected node:* 600)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-mode-data-keys-migration-copy.keyring.json",
+   "status": "PASS",
+   "detail": "/data/keys/migration-copy.keyring.json node:node 600 (expected node:* 600)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-mode-data-backups",
+   "status": "PASS",
+   "detail": "/data/backups node:node 700 (expected node:* 700)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-mode-data-app-rail",
+   "status": "PASS",
+   "detail": "/data/app/rail node:node 700 (expected node:* 700)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-mode-data-app-rail-master.key.sealed",
+   "status": "PASS",
+   "detail": "/data/app/rail/master.key.sealed node:node 600 (expected node:* 600)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-mode-data-app-rail-cosigner.key.sealed",
+   "status": "PASS",
+   "detail": "/data/app/rail/cosigner.key.sealed node:node 600 (expected node:* 600)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-mode-data-app-rail-keyring.json",
+   "status": "PASS",
+   "detail": "/data/app/rail/keyring.json node:node 600 (expected node:* 600)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-mode-data-app-rail.db",
+   "status": "PASS",
+   "detail": "/data/app/rail.db node:qedapp 600 (expected node:* 600)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-mode-data-app-rail.token",
+   "status": "PASS",
+   "detail": "/data/app/rail.token node:qedapp 600 (expected node:* 600)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-mode-data-app-qed.db",
+   "status": "PASS",
+   "detail": "/data/app/qed.db node:qedapp 660 (expected *:qedapp 660)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-mode-data-app-qed.db-wal",
+   "status": "PASS",
+   "detail": "/data/app/qed.db-wal node:qedapp 660 (expected node:qedapp 660)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-mode-data-app-qed.db-shm",
+   "status": "PASS",
+   "detail": "/data/app/qed.db-shm node:qedapp 660 (expected node:qedapp 660)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-mode-run-qed-api",
+   "status": "PASS",
+   "detail": "/run/qed-api node:qedapp 2750 (expected node:qedapp 2750)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-mode-run-qed-api-rail.token",
+   "status": "PASS",
+   "detail": "/run/qed-api/rail.token node:qedapp 640 (expected node:qedapp 640)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-mode-data-cosigner",
+   "status": "PASS",
+   "detail": "/data/cosigner qedcosign:qedcosign 700 (expected qedcosign:* 700)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-mode-run-qed-chain-door",
+   "status": "PASS",
+   "detail": "/run/qed-chain-door node:qedcosign 2750 (expected node:qedcosign 2750)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-api-cannot-read-run-qed",
+   "status": "PASS",
+   "detail": "/run/qed: the API's and the engine's user (qedapp) cannot read it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-cosigner-cannot-read-run-qed",
+   "status": "PASS",
+   "detail": "/run/qed: the co-signer's user cannot read it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-api-cannot-write-run-qed",
+   "status": "PASS",
+   "detail": "/run/qed: the API's and the engine's user cannot write it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-cosigner-cannot-write-run-qed",
+   "status": "PASS",
+   "detail": "/run/qed: the co-signer's user cannot write it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-api-cannot-read-run-qed-qed.kek",
+   "status": "PASS",
+   "detail": "/run/qed/qed.kek: the API's and the engine's user (qedapp) cannot read it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-cosigner-cannot-read-run-qed-qed.kek",
+   "status": "PASS",
+   "detail": "/run/qed/qed.kek: the co-signer's user cannot read it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-api-cannot-write-run-qed-qed.kek",
+   "status": "PASS",
+   "detail": "/run/qed/qed.kek: the API's and the engine's user cannot write it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-cosigner-cannot-write-run-qed-qed.kek",
+   "status": "PASS",
+   "detail": "/run/qed/qed.kek: the co-signer's user cannot write it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-api-cannot-read-data-keys",
+   "status": "PASS",
+   "detail": "/data/keys: the API's and the engine's user (qedapp) cannot read it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-cosigner-cannot-read-data-keys",
+   "status": "PASS",
+   "detail": "/data/keys: the co-signer's user cannot read it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-api-cannot-write-data-keys",
+   "status": "PASS",
+   "detail": "/data/keys: the API's and the engine's user cannot write it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-cosigner-cannot-write-data-keys",
+   "status": "PASS",
+   "detail": "/data/keys: the co-signer's user cannot write it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-api-cannot-read-data-keys-wallet-secret.keyring.json",
+   "status": "PASS",
+   "detail": "/data/keys/wallet-secret.keyring.json: the API's and the engine's user (qedapp) cannot read it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-cosigner-cannot-read-data-keys-wallet-secret.keyring.json",
+   "status": "PASS",
+   "detail": "/data/keys/wallet-secret.keyring.json: the co-signer's user cannot read it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-api-cannot-write-data-keys-wallet-secret.keyring.json",
+   "status": "PASS",
+   "detail": "/data/keys/wallet-secret.keyring.json: the API's and the engine's user cannot write it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-cosigner-cannot-write-data-keys-wallet-secret.keyring.json",
+   "status": "PASS",
+   "detail": "/data/keys/wallet-secret.keyring.json: the co-signer's user cannot write it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-api-cannot-read-data-keys-backup.keyring.json",
+   "status": "PASS",
+   "detail": "/data/keys/backup.keyring.json: the API's and the engine's user (qedapp) cannot read it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-cosigner-cannot-read-data-keys-backup.keyring.json",
+   "status": "PASS",
+   "detail": "/data/keys/backup.keyring.json: the co-signer's user cannot read it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-api-cannot-write-data-keys-backup.keyring.json",
+   "status": "PASS",
+   "detail": "/data/keys/backup.keyring.json: the API's and the engine's user cannot write it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-cosigner-cannot-write-data-keys-backup.keyring.json",
+   "status": "PASS",
+   "detail": "/data/keys/backup.keyring.json: the co-signer's user cannot write it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-api-cannot-read-data-keys-migration-copy.keyring.json",
+   "status": "PASS",
+   "detail": "/data/keys/migration-copy.keyring.json: the API's and the engine's user (qedapp) cannot read it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-cosigner-cannot-read-data-keys-migration-copy.keyring.json",
+   "status": "PASS",
+   "detail": "/data/keys/migration-copy.keyring.json: the co-signer's user cannot read it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-api-cannot-write-data-keys-migration-copy.keyring.json",
+   "status": "PASS",
+   "detail": "/data/keys/migration-copy.keyring.json: the API's and the engine's user cannot write it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-cosigner-cannot-write-data-keys-migration-copy.keyring.json",
+   "status": "PASS",
+   "detail": "/data/keys/migration-copy.keyring.json: the co-signer's user cannot write it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-api-cannot-read-data-backups",
+   "status": "PASS",
+   "detail": "/data/backups: the API's and the engine's user (qedapp) cannot read it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-cosigner-cannot-read-data-backups",
+   "status": "PASS",
+   "detail": "/data/backups: the co-signer's user cannot read it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-api-cannot-write-data-backups",
+   "status": "PASS",
+   "detail": "/data/backups: the API's and the engine's user cannot write it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-cosigner-cannot-write-data-backups",
+   "status": "PASS",
+   "detail": "/data/backups: the co-signer's user cannot write it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-api-cannot-read-data-app-migration-copies",
+   "status": "PASS",
+   "detail": "/data/app/migration-copies absent (nothing to read)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-api-cannot-read-data-app-rail",
+   "status": "PASS",
+   "detail": "/data/app/rail: the API's and the engine's user (qedapp) cannot read it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-cosigner-cannot-read-data-app-rail",
+   "status": "PASS",
+   "detail": "/data/app/rail: the co-signer's user cannot read it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-api-cannot-write-data-app-rail",
+   "status": "PASS",
+   "detail": "/data/app/rail: the API's and the engine's user cannot write it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-cosigner-cannot-write-data-app-rail",
+   "status": "PASS",
+   "detail": "/data/app/rail: the co-signer's user cannot write it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-api-cannot-read-data-app-rail-master.key.sealed",
+   "status": "PASS",
+   "detail": "/data/app/rail/master.key.sealed: the API's and the engine's user (qedapp) cannot read it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-cosigner-cannot-read-data-app-rail-master.key.sealed",
+   "status": "PASS",
+   "detail": "/data/app/rail/master.key.sealed: the co-signer's user cannot read it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-api-cannot-write-data-app-rail-master.key.sealed",
+   "status": "PASS",
+   "detail": "/data/app/rail/master.key.sealed: the API's and the engine's user cannot write it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-cosigner-cannot-write-data-app-rail-master.key.sealed",
+   "status": "PASS",
+   "detail": "/data/app/rail/master.key.sealed: the co-signer's user cannot write it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-api-cannot-read-data-app-rail-cosigner.key.sealed",
+   "status": "PASS",
+   "detail": "/data/app/rail/cosigner.key.sealed: the API's and the engine's user (qedapp) cannot read it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-cosigner-cannot-read-data-app-rail-cosigner.key.sealed",
+   "status": "PASS",
+   "detail": "/data/app/rail/cosigner.key.sealed: the co-signer's user cannot read it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-api-cannot-write-data-app-rail-cosigner.key.sealed",
+   "status": "PASS",
+   "detail": "/data/app/rail/cosigner.key.sealed: the API's and the engine's user cannot write it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-cosigner-cannot-write-data-app-rail-cosigner.key.sealed",
+   "status": "PASS",
+   "detail": "/data/app/rail/cosigner.key.sealed: the co-signer's user cannot write it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-api-cannot-read-data-app-rail-keyring.json",
+   "status": "PASS",
+   "detail": "/data/app/rail/keyring.json: the API's and the engine's user (qedapp) cannot read it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-cosigner-cannot-read-data-app-rail-keyring.json",
+   "status": "PASS",
+   "detail": "/data/app/rail/keyring.json: the co-signer's user cannot read it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-api-cannot-write-data-app-rail-keyring.json",
+   "status": "PASS",
+   "detail": "/data/app/rail/keyring.json: the API's and the engine's user cannot write it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-cosigner-cannot-write-data-app-rail-keyring.json",
+   "status": "PASS",
+   "detail": "/data/app/rail/keyring.json: the co-signer's user cannot write it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-api-cannot-read-data-app-rail.db",
+   "status": "PASS",
+   "detail": "/data/app/rail.db: the API's and the engine's user (qedapp) cannot read it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-cosigner-cannot-read-data-app-rail.db",
+   "status": "PASS",
+   "detail": "/data/app/rail.db: the co-signer's user cannot read it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-api-cannot-write-data-app-rail.db",
+   "status": "PASS",
+   "detail": "/data/app/rail.db: the API's and the engine's user cannot write it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-cosigner-cannot-write-data-app-rail.db",
+   "status": "PASS",
+   "detail": "/data/app/rail.db: the co-signer's user cannot write it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-api-cannot-read-data-app-rail.db-wal",
+   "status": "PASS",
+   "detail": "/data/app/rail.db-wal: the API's and the engine's user (qedapp) cannot read it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-cosigner-cannot-read-data-app-rail.db-wal",
+   "status": "PASS",
+   "detail": "/data/app/rail.db-wal: the co-signer's user cannot read it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-api-cannot-write-data-app-rail.db-wal",
+   "status": "PASS",
+   "detail": "/data/app/rail.db-wal: the API's and the engine's user cannot write it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-cosigner-cannot-write-data-app-rail.db-wal",
+   "status": "PASS",
+   "detail": "/data/app/rail.db-wal: the co-signer's user cannot write it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-api-cannot-read-data-app-rail.db-shm",
+   "status": "PASS",
+   "detail": "/data/app/rail.db-shm: the API's and the engine's user (qedapp) cannot read it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-cosigner-cannot-read-data-app-rail.db-shm",
+   "status": "PASS",
+   "detail": "/data/app/rail.db-shm: the co-signer's user cannot read it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-api-cannot-write-data-app-rail.db-shm",
+   "status": "PASS",
+   "detail": "/data/app/rail.db-shm: the API's and the engine's user cannot write it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-cosigner-cannot-write-data-app-rail.db-shm",
+   "status": "PASS",
+   "detail": "/data/app/rail.db-shm: the co-signer's user cannot write it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-api-cannot-read-data-app-rail.token",
+   "status": "PASS",
+   "detail": "/data/app/rail.token: the API's and the engine's user (qedapp) cannot read it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-cosigner-cannot-read-data-app-rail.token",
+   "status": "PASS",
+   "detail": "/data/app/rail.token: the co-signer's user cannot read it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-api-cannot-write-data-app-rail.token",
+   "status": "PASS",
+   "detail": "/data/app/rail.token: the API's and the engine's user cannot write it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-cosigner-cannot-write-data-app-rail.token",
+   "status": "PASS",
+   "detail": "/data/app/rail.token: the co-signer's user cannot write it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-api-writes-database",
+   "status": "PASS",
+   "detail": "/data/app/qed.db: the API's and the engine's user writes it (as it must)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-api-cannot-write-token-copy",
+   "status": "PASS",
+   "detail": "/run/qed-api/rail.token: the API's user cannot change its copy of the token",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-umask-supervisor",
+   "status": "PASS",
+   "detail": "the supervisor's umask is 0077 (expected 0077: the entrypoint sets it for everything after it)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-umask-wallet",
+   "status": "PASS",
+   "detail": "the wallet's umask is 0077 (expected 0077: the entrypoint sets it for everything after it)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-umask-cosigner",
+   "status": "PASS",
+   "detail": "the cosigner's umask is 0077 (expected 0077: the entrypoint sets it for everything after it)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-umask-api",
+   "status": "PASS",
+   "detail": "the api's umask is 0077 (expected 0077: the entrypoint sets it for everything after it)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-umask-engine",
+   "status": "PASS",
+   "detail": "the engine's umask is 0077 (expected 0077: the entrypoint sets it for everything after it)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-protected-regular",
+   "status": "PASS",
+   "detail": "fs.protected_regular is 2 on this host (2 is required while the wallet's files share /data/app with the API's user)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-k1-api-sets-chain",
+   "status": "LIMIT",
+   "detail": "as the API's user, anvil_setBalance on the chain's control port (http://127.0.0.1:6665) took effect with no credential (balance read back 0x86360). On this installation the chain is a simulator in this container: whoever takes over the API's user can rewrite it (balances, storage, code, clock), moving the vault's test tokens and passing every on-chain delay without the co-signer's key or the owner's passkey; its tokens are test tokens of no value, and on a real chain the same contracts would hold these rules against everyone, the operator included (K-1, D-230)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-k1-api-door-refused",
+   "status": "PASS",
+   "detail": "as the API's user, the chain's read-only door refused the connection (EACCES)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-no-log-files",
+   "status": "PASS",
+   "detail": "log files on the volume: none (every service logs to standard output)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-wallet-reads-run-qed-qed.kek",
+   "status": "PASS",
+   "detail": "/run/qed/qed.kek: the wallet service's user reads it (as it must)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-wallet-reads-data-app-rail-master.key.sealed",
+   "status": "PASS",
+   "detail": "/data/app/rail/master.key.sealed: the wallet service's user reads it (as it must)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-wallet-reads-data-app-rail-cosigner.key.sealed",
+   "status": "PASS",
+   "detail": "/data/app/rail/cosigner.key.sealed: the wallet service's user reads it (as it must)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-wallet-reads-data-keys-wallet-secret.keyring.json",
+   "status": "PASS",
+   "detail": "/data/keys/wallet-secret.keyring.json: the wallet service's user reads it (as it must)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-api-reads-data-app-qed.db",
+   "status": "PASS",
+   "detail": "/data/app/qed.db: qedapp reads it (as it must)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-cosigner-cannot-read-data-app-qed.db",
+   "status": "PASS",
+   "detail": "/data/app/qed.db: the co-signer's user cannot read it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-api-reads-data-app-qed.db-wal",
+   "status": "PASS",
+   "detail": "/data/app/qed.db-wal: qedapp reads it (as it must)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-cosigner-cannot-read-data-app-qed.db-wal",
+   "status": "PASS",
+   "detail": "/data/app/qed.db-wal: the co-signer's user cannot read it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-api-reads-data-app-qed.db-shm",
+   "status": "PASS",
+   "detail": "/data/app/qed.db-shm: qedapp reads it (as it must)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-cosigner-cannot-read-data-app-qed.db-shm",
+   "status": "PASS",
+   "detail": "/data/app/qed.db-shm: the co-signer's user cannot read it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-api-reads-run-qed-api-rail.token",
+   "status": "PASS",
+   "detail": "/run/qed-api/rail.token: qedapp reads it (as it must)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-cosigner-cannot-read-run-qed-api-rail.token",
+   "status": "PASS",
+   "detail": "/run/qed-api/rail.token: the co-signer's user cannot read it",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-one-configuration",
+   "status": "PASS",
+   "detail": "the API and the engine check approvals against the same relying party and origins: {\"id\":\"qed.localhost\",\"origins\":[\"http://qed.localhost:13010\"]} / {\"id\":\"qed.localhost\",\"origins\":[\"http://qed.localhost:13010\"]} (variables {\"QED_PUBLIC_ORIGIN\":\"http://qed.localhost:13010\",\"QED_RP_ID\":null,\"QED_EXTRA_HOSTS\":null,\"QED_LINK_ORIGIN\":null} / {\"QED_PUBLIC_ORIGIN\":\"http://qed.localhost:13010\",\"QED_RP_ID\":null,\"QED_EXTRA_HOSTS\":null,\"QED_LINK_ORIGIN\":null})",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-api-token-copy",
+   "status": "PASS",
+   "detail": "the API reads the token from /run/qed-api/rail.token",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-sealed-only-master.key",
+   "status": "PASS",
+   "detail": "master.key: no plaintext file; sealed file present",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "fresh-sealed-only-cosigner.key",
+   "status": "PASS",
+   "detail": "cosigner.key: no plaintext file; sealed file present",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/probe-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "smoke",
+   "status": "PASS",
+   "detail": "account, passkey-approved payment done, wallet created, accepted, mandate signed, paid on the chain",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/smoke-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "ops-verify-live",
+   "status": "PASS",
+   "detail": "ops.sh verify while the services run: ownermx0xf72p: ledger consistent; receipts 1 intact",
+   "evidence": "<repo>/apps/qed-demo/data/r15-logs/gate-raw18/ops-verify-fresh.out"
+  },
+  {
+   "step": "fresh",
+   "id": "ops-status-live",
+   "status": "PASS",
+   "detail": "ops.sh status while the services run: }",
+   "evidence": "<repo>/apps/qed-demo/data/r15-logs/gate-raw18/ops-status-fresh.out"
+  },
+  {
+   "step": "fresh",
+   "id": "approval-engine",
+   "status": "PASS",
+   "detail": "a payment approved with the passkey through the API (method passkey) was accepted and carried out by the engine in the image",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/smoke-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "home-context-fresh",
+   "status": "PASS",
+   "detail": "after the fresh journey the readiness answer counts 0 amounts written with no household in scope (D-254; the API's process)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/smoke-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "inventory",
+   "status": "PASS",
+   "detail": "1 account rows, 1 actions, 1 receipts, 1 wallets, block 72, schema 11",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/inventory-fresh.json"
+  },
+  {
+   "step": "fresh",
+   "id": "boundary-proof-old-rule-misses",
+   "status": "PASS",
+   "detail": "the raw-string rule the gate used before counted 1 of the 3 planted rows (it misses 'amfi-navall' and unknown names)",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/boundary-proof.json"
+  },
+  {
+   "step": "fresh",
+   "id": "boundary-proof-allow-list",
+   "status": "PASS",
+   "detail": "the product's allow-list counted 3 of 3: 1 in quotes from unknown \"mystery-feed\", 1 in daily_values from amfi, 1 in daily_values from amfi",
+   "evidence": "<repo>/apps/qed-demo/evidence/r15-image-gate-amd64-smoke/boundary-proof.json"
+  },
+  {
+   "step": "end",
+   "id": "short-run",
+   "status": "LIMIT",
+   "detail": "QED_GATE_ONLY=fresh: build, the K-1 measurements and the fresh step only (an image smoke run), no restart, upgrade or rollback",
+   "evidence": null
+  }
+ ]
+}

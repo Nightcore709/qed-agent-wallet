@@ -15,6 +15,7 @@ import { balance, post, releaseHold, verifyLedger } from './ledger.ts'
 import { issueReceipt, verifyChain } from './receipts.ts'
 import type { Ctx, PaymentParams } from './types.ts'
 import { venueHolding } from './venues.ts'
+import { homeMinor } from '../shared/home-money.ts'
 
 export interface ReconResult { ok: boolean; checked: string[]; breaks: string[]; repaired: string[]; inFlight: string[] }
 
@@ -86,14 +87,14 @@ export function reconcileUser(ctx: Ctx, userId: string): ReconResult {
   }
   checked.push('Money shown as "in progress" equals what is actually in flight')
   const clrPay = balance(db, userId, 'clear:pay')
-  if (clrPay !== pendingOnRail) breaks.push(`Payments in progress show ${clrPay} paise in the ledger; the rail has ${pendingOnRail} paise in flight.`)
+  if (clrPay !== pendingOnRail) breaks.push(`Payments in progress show ${clrPay} ${homeMinor()} in the ledger; the rail has ${pendingOnRail} ${homeMinor()} in flight.`)
   // open: with the registrar, or with the fund house waiting for the NAV ('funded', since v8)
   const mfOpen = fromAmountText(db.get<{ s: string }>(`SELECT amount_sum(amount) s FROM pv_orders WHERE user_id = ? AND venue = 'paper-mf' AND side = 'buy' AND state IN ('accepted', 'funded')`, userId)?.s, 'the open fund purchases')
   const mfBookedLag = fromAmountText(db.get<{ s: string }>(
     `SELECT amount_sum(o.amount) s FROM pv_orders o WHERE o.user_id = ? AND o.venue = 'paper-mf' AND o.side = 'buy' AND o.state IN ('filled', 'rejected')
      AND EXISTS (SELECT 1 FROM actions a WHERE a.user_id = o.user_id AND a.economic_id = o.client_ref AND a.state IN ('working', 'submitting'))`, userId)?.s, 'the fund purchases still being booked')
   const clrMf = balance(db, userId, 'clear:mf')
-  if (clrMf !== mfOpen + mfBookedLag) breaks.push(`Fund purchases awaiting units show ${clrMf} paise in the ledger; the registrar has ${mfOpen + mfBookedLag} paise of open orders.`)
+  if (clrMf !== mfOpen + mfBookedLag) breaks.push(`Fund purchases awaiting units show ${clrMf} ${homeMinor()} in the ledger; the registrar has ${mfOpen + mfBookedLag} ${homeMinor()} of open orders.`)
 
   // 5. Reservations must belong to something still in flight, or to a payment on hold, whose money stays set aside until
   // its wait ends or it is cancelled (new-payee.ts; execute.ts hold).
@@ -114,14 +115,14 @@ export function reconcileUser(ctx: Ctx, userId: string): ReconResult {
   const chain = verifyChain(db, userId)
   if (!chain.ok) breaks.push(`The receipt chain is broken at receipt ${chain.brokenAt}.`)
 
-  // 7. The on-chain wallet's books against the wallet service's balances, as last compared (server/chain-books.ts, which
+  // 7. The blockchain wallet's books against the wallet service's balances, as last compared (server/chain-books.ts, which
   // compares on this same schedule and raises its own notice). A disagreement is a break here too; unknown is not.
   const onChain = lastChainComparison(db, userId)
   let chainBreak: string | null = null
   if (onChain) {
-    checked.push(`The test tokens in the books equal the on-chain wallet's balances (compared ${new Date(onChain.at).toISOString()})`)
+    checked.push(`The test tokens in the books equal the blockchain wallet's balances (compared ${new Date(onChain.at).toISOString()})`)
     if (onChain.state === 'disagrees') breaks.push(chainBreak = disagreementText(onChain))
-    else if (onChain.state === 'unknown') inFlight.push(`The on-chain wallet was not compared: ${onChain.why ?? 'the wallet service did not answer'}`)
+    else if (onChain.state === 'unknown') inFlight.push(`The blockchain wallet was not compared: ${onChain.why ?? 'the wallet service did not answer'}`)
   }
 
   const ok = breaks.length === 0

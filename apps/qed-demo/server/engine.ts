@@ -19,6 +19,8 @@
  *      stops acting at once and reports it, rather than acting beside the other.
  * Guards 1 and 2 hold only on one computer, as SQLite itself does: the database must not be shared over a network.
  */
+import { inServerScope } from './home-currency.ts'
+import { declareDeployment } from './deployment.ts'
 import { randomBytes } from 'node:crypto'
 import { chmodSync } from 'node:fs'
 import { hostname } from 'node:os'
@@ -27,7 +29,9 @@ import { bankTick } from './bank.ts'
 import { reconcileAllPurchases } from './commerce.ts'
 import { abroadTick } from './abroad.ts'
 import { type Clock, type Config, type Db, emit, ist, j, openDb, parse, systemClock } from './core.ts'
-import { applyDueChanges } from './passkeys.ts'
+import { applyDueChanges, relyingParty } from './passkeys.ts'
+import { expectRelyingParty, recordEngineRelyingParty } from './approval-proof.ts'
+import { unprovenAuthority } from './authority-rests.ts'
 import { applyDueDeletions } from './records.ts'
 import { recoveryTick } from './recovery.ts'
 import { configureDelivery, dispatchQueued } from './delivery.ts'
@@ -38,7 +42,7 @@ import { disputeTick } from './owner.ts'
 import { retryRevocations } from './revocation.ts'
 import { escrowTick } from './escrow.ts'
 import { buildProviders, checkClock, Market, type Provider, refreshCoindcxRules } from './market.ts'
-import { assertPresentationDb, SyntheticProvider, syntheticBook } from './synthetic.ts'
+import { assertPresentationDb, bookFetcher, SyntheticProvider } from './synthetic.ts'
 import { flushHeld, incidentOpen, openIncident, probeStorage, resolveIncident, storageErrorKind } from './incidents.ts'
 import { railPolicySchedule } from './rail.ts'
 import { chainBooksSchedule } from './chain-books.ts'
@@ -50,6 +54,7 @@ import { runTick, schedulerTick, triggerTick } from './runner.ts'
 import type { Ctx } from './types.ts'
 import { buildVenues } from './venues.ts'
 import { SecuritiesProvider } from './securities.ts'
+import { usPriceAdapter } from './us-prices.ts'
 import { securitiesTick } from './securities-books.ts'
 
 export const HEARTBEAT_MS = 3000
@@ -102,6 +107,12 @@ export interface EngineOptions {
   onFenced?: (why: string) => void
 }
 
+/** Every workspace's items resting on approvals that no longer verify: kind, id and title only (no reasons, no figures). */
+export function unprovenAtStart(db: Db): { workspace: string; kind: string; id: string; title: string }[] {
+  return db.all<{ id: string }>(`SELECT DISTINCT user_id id FROM programs WHERE state IN ('active', 'paused') UNION SELECT DISTINCT user_id FROM commerce_mandates WHERE state = 'active' UNION SELECT DISTINCT user_id FROM actions WHERE origin = 'owner' AND state IN ('planned', 'awaiting_approval', 'held', 'submitting', 'working') UNION SELECT DISTINCT user_id FROM pv_orders WHERE venue = 'paper-cnhk' AND state IN ('new', 'accepted')`)
+    .flatMap((w) => unprovenAuthority(db, w.id).map((x) => ({ workspace: w.id, kind: x.kind, id: x.id, title: x.title })))
+}
+
 export class Engine {
   readonly ctx: Ctx
   readonly db: Db
@@ -147,11 +158,14 @@ export class Engine {
     this.live = opts.live ?? true
     this.onFenced = opts.onFenced
     this.db = openDb(cfg.dbPath)
+    // the relying party whose passkey signatures approve, as the API's (R15, review F-1): from the same configuration
+    if ('apiPort' in cfg) expectRelyingParty(this.db, relyingParty(cfg as Config))
     // Presentation mode: a database of its own, no limits calibrated on provider history, synthetic prices only.
     if (cfg.presentation) assertPresentationDb(this.db)
     seedRegistry(this.db, { presentation: !!cfg.presentation })
+    declareDeployment(this.db, 'engine')
     const market = new Market(this.db, this.clock)
-    this.ctx = { db: this.db, clock: this.clock, market, venues: buildVenues(this.db, market, this.clock, cfg.presentation ? syntheticBook : undefined) }
+    this.ctx = { db: this.db, clock: this.clock, market, venues: buildVenues(this.db, market, this.clock, bookFetcher(cfg.presentation === true)) }
     this.startedAt = this.clock.now()
   }
 
@@ -160,6 +174,13 @@ export class Engine {
     const now = this.clock.now()
     // Guard 1: the operating system's lock. Throws EngineLocked while another engine (any pid, any clock) holds it.
     this.lock = holdEngineLock(this.cfg.dbPath, this.db, now)
+    // the relying party this engine checks approvals against, for the API's readiness to compare with its own (R15, F-1)
+    recordEngineRelyingParty(this.db)
+    // R-4 (R15 re-review): instructions, mandates and waiting actions resting on approvals the proof now refuses (a password
+    // approval from before 20 Nov, an origin since changed, a passkey since suspended or removed), listed once at start, ids
+    // and titles only; Home's "needs you" tells each owner before any of them runs (server/views.ts needsYou)
+    const unproven = unprovenAtStart(this.db)
+    if (unproven.length) log('engine', 'warn', 'resting on approvals that no longer verify; each stops at its next use', { items: unproven })
     try {
       // Guard 2: a fresh heartbeat of another live process here. One that stopped cleanly said so and does not count.
       const hb = this.db.get<{ pid: number; beat_at: number; started_at: number; detail_json: string }>(`SELECT pid, beat_at, started_at, detail_json FROM heartbeats WHERE service = 'engine'`)
@@ -178,7 +199,9 @@ export class Engine {
     emit(this.db, now, null, 'engine', { state: 'started', pid: process.pid })
     if (this.live) {
       // the paper securities desks' prices are synthetic in both modes (securities.ts): no live data exists for them
-      this.providers = [...(this.cfg.presentation ? [new SyntheticProvider(this.ctx.market)] : buildProviders(this.ctx.market)), new SecuritiesProvider(this.ctx.market)]
+      // US prices are observed only when the owner added a Finnhub key and this is not presentation mode; otherwise they are synthetic (us-prices.ts)
+      const us = usPriceAdapter(this.ctx.market, process.env, !!this.cfg.presentation)
+      this.providers = [...(this.cfg.presentation ? [new SyntheticProvider(this.ctx.market)] : [...buildProviders(this.ctx.market), ...(this.ctx.market.denied.size ? [new SyntheticProvider(this.ctx.market, { only: this.ctx.market.denied })] : [])]), new SecuritiesProvider(this.ctx.market, { observedUs: us.observedUs }), ...(us.id === 'synthetic' ? [] : [us])]
       for (const p of this.providers) p.start()
     }
     this.timer = setInterval(() => void this.tick(), 1000)
@@ -191,7 +214,7 @@ export class Engine {
       this.mailTimer = setInterval(() => {
         if (mailing || this.stopped || this.stopping) return
         mailing = true
-        dispatchQueued(this.db, adapter, this.clock.now()).then((r) => {
+        inServerScope('run', 'email dispatch', () => dispatchQueued(this.db, adapter, this.clock.now())).then((r) => {
           // counts only: never an address, a body or a link
           if (r.sent || r.failed || r.retrying) log('engine', r.failed ? 'warn' : 'info', 'email dispatch', { sent: r.sent, failed: r.failed, retrying: r.retrying })
         }).catch((e: unknown) => log('engine', 'error', 'email dispatch stopped by an error', { error: e instanceof Error ? e.name : 'error' })).finally(() => { mailing = false })
@@ -280,7 +303,8 @@ export class Engine {
   }
 
   /** One pass over everything that may have become due. Never overlaps with itself. */
-  async tick(): Promise<void> {
+  async tick(): Promise<void> { return inServerScope('tick', 'engine tick', () => this.tickInScope()) }
+  private async tickInScope(): Promise<void> {
     if (this.busy || this.stopped || this.stopping) return
     // Guard 3, before anything is read or done: an engine that is no longer the one engine does nothing.
     if (!this.stillOwner()) { this.fence('Another engine has written the heartbeat row since this engine last did.'); return }
@@ -330,7 +354,7 @@ export class Engine {
       // abroadTick: payments abroad whose value date has begun are credited on paper (server/abroad.ts, R13)
       if (now - this.last.bank >= 30_000) { bankTick(ctx); disputeTick(ctx); retryRevocations(ctx); abroadTick(ctx); this.last.bank = now }
       if (now - this.last.recon >= 30_000) { for (const u of this.db.all<{ id: string }>(`SELECT id FROM users`)) this.recordRecon(u.id, reconcileUser(ctx, u.id), now); this.last.recon = now }
-      // The on-chain wallets' books, on the same cadence: final movements booked and the books compared with the wallet
+      // The blockchain wallets' books, on the same cadence: final movements booked and the books compared with the wallet
       // service's balances (server/chain-books.ts). Not awaited: the comparison it stores is read by the next reconciliation.
       if (this.live && now - this.last.chainBooks >= 30_000) {
         this.last.chainBooks = now
@@ -341,8 +365,8 @@ export class Engine {
       // Notifications: plan new notices, escalate what waited too long for an acknowledgement, gather digests (notify.ts).
       if (now - this.last.notify >= 60_000) { notifyTick(this.db, now); this.last.notify = now }
       // The clock check asks Binance for its time: in presentation mode no provider is contacted, so it is not run.
-      if (this.live && !this.cfg.presentation && now - this.last.clock >= 10 * 60_000) { this.last.clock = now; checkClock(this.db, this.clock).catch(() => { /* recorded as absent; the status page shows the last successful check */ }) }
-      if (this.live && !this.cfg.presentation && now - this.last.rules >= 6 * 3600_000) { this.last.rules = now; refreshCoindcxRules(this.db, instruments(this.db).filter((i) => i.provider === 'coindcx'), now).catch(() => { /* seeded rules stay in force */ }) }
+      if (this.live && !this.cfg.presentation && this.ctx.market.allows('binance') && now - this.last.clock >= 10 * 60_000) { this.last.clock = now; checkClock(this.db, this.clock).catch(() => { /* recorded as absent; the status page shows the last successful check */ }) }
+      if (this.live && !this.cfg.presentation && this.ctx.market.allows('coindcx') && now - this.last.rules >= 6 * 3600_000) { this.last.rules = now; refreshCoindcxRules(this.db, instruments(this.db).filter((i) => i.provider === 'coindcx'), now).catch(() => { /* seeded rules stay in force */ }) }
       if (now - this.last.prune >= 3600_000) { this.prune(now); this.last.prune = now }
       // A standing policy on the on-chain vault is ticked on a five-minute grid, once per slot. The owner signed the
       // policy; the vault service decides each tranche. If that service is not running this does nothing. Looked at every

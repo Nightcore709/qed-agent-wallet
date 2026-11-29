@@ -9,6 +9,9 @@
  * The receipt is its own page: a slip with a counterfoil, whose fingerprint this browser recomputes, and which downloads
  * as the exact record that was fingerprinted.
  */
+import { homeMinor } from '../../shared/home-money.ts'
+import { usSaleWait } from '../lib/us-sale.ts'
+import { usStamp } from '../lib/us-order-state.ts'
 import { awaitsRepeat, RepeatHeld } from '../ui/repeat.tsx'
 import { Check as Tick, Download, FileSearch, X } from 'lucide-react'
 import { type ReactNode, useMemo, useState } from 'react'
@@ -16,14 +19,16 @@ import { dayText, istDay } from '../../shared/day-text.ts'
 import { decisionWords } from '../../shared/latency.ts'
 import { canonical, sha256 } from '../../shared/sha256.ts'
 import { api, fmt, sourceName, useData, useNow } from '../lib/core.ts'
+import { bookSubject } from '../lib/book-words.ts'
 import { expiredLine, standsUntilLine } from '../lib/order-expiry.ts'
 import { fundStages } from '../lib/fund-stages.ts'
 import type { ActionView, Check, Receipt, RecordView } from '../lib/types.ts'
 import { Btn, Crumb, Field, Link, Note, Problem, Seal, Stamp, StateStamp, stateWord, useAction, useSession, needsAttention } from '../ui/kit.tsx'
 import { type CaseSummary, receiptOutcome } from '../ui/records.ts'
-import { checkLabel, inProgressLine, useMedia } from './Activity.tsx'
-import { atTime, heldWords, IF_NO_ANSWER, railAnswerBy } from '../lib/words.ts'
+import { checkLabel, Fold, inProgressLine, useMedia } from './Activity.tsx'
+import { atTime, heldWords, IF_NO_ANSWER, railAnswerBy, railName } from '../lib/words.ts'
 import { unitsWord } from '../ui/prices.ts'
+import { orderCurrency, orderMoney, orderPrice } from '../lib/order-money.ts'
 
 const TERMINAL = new Set(['blocked', 'done', 'partial', 'rejected', 'failed', 'cancelled', 'expired'])
 /** Ended without using any of its limit: nothing went ahead. */
@@ -53,9 +58,10 @@ function later(from: number | undefined | null, to: number | undefined | null): 
 }
 
 /** What happened, in one or two sentences, from the recorded result. */
-function outcome(a: ActionView, now = Date.now(), paused = false): string {
+export function outcome(a: ActionView, now = Date.now(), paused = false): string {
   const r = a.result, i = a.instrument
-  const moved = fmt.money(n(r.movedPaise), true)
+  const cur = orderCurrency(a)
+  const moved = cur ? orderMoney(cur, n(r.movedMinor)) : fmt.money(n(r.movedPaise), true)
   if (a.state === 'blocked') return `QED refused this before anything was sent: ${a.error ?? 'a check failed'} No money moved.`
   // a payment on hold: approved, its money set aside, waiting until its terms' time (server/new-payee.ts)
   if (a.state === 'held') return `You approved it, and it waits before it is sent. ${heldWords(a, now, paused)}`
@@ -64,7 +70,7 @@ function outcome(a: ActionView, now = Date.now(), paused = false): string {
     const rail = String(r.rail ?? '')
     // a contribution to a goal is set aside inside the household's own bank: nobody is paid (server/setaside.ts)
     if (a.state === 'done' && a.params.purpose === 'goal') return `${moved} was set aside for ${a.params.payeeName ?? 'your goal'}, inside your bank. No instruction can spend it; only you can release it, with your passkey.`
-    if (a.state === 'done') return `${moved} was paid to ${a.params.payeeName ?? 'the payee'}${rail ? ` ${rail === 'internal' ? 'inside your bank' : `by ${rail.toUpperCase()}`}` : ''}.${r.railState === 'reversed' ? ' The rail reversed it afterwards and the money came back.' : ''}`
+    if (a.state === 'done') return `${moved} was paid to ${a.params.payeeName ?? 'the payee'}${rail ? ` ${rail === 'internal' ? 'inside your bank' : `by ${railName(rail)}`}` : ''}.${r.railState === 'reversed' ? ' The rail reversed it afterwards and the money came back.' : ''}`
     if (a.state === 'failed') return `The payment did not go through: ${a.error ?? 'the rail gave no reason.'} The money was returned to your bank account.`
     if (a.state === 'cancelled') return 'Cancelled before it was sent. No money moved.'
     return inProgressLine(a, now, paused)
@@ -76,12 +82,15 @@ function outcome(a: ActionView, now = Date.now(), paused = false): string {
   if (!filled && a.state === 'expired') return `${expiredLine(a) ?? 'It expired'}. Nothing was ${buy ? 'bought' : 'sold'}.${back}`
   if (!filled) return a.state === 'cancelled' ? `Cancelled with nothing done.${a.error ? ` ${a.error}` : ''}${back}` : `Nothing was ${buy ? 'bought' : 'sold'}: ${a.error ?? stateWord(a.state).toLowerCase()}${back}`
   const avg = n(r.filledAmount) / 100 / (n(r.filledQty) / 10 ** i.baseScale)
-  const what = `${qtyText(r.filledQty, i.baseScale)} ${fund ? `units of ${i.name}` : i.baseAsset}`
-  const costs = [n(r.fees) ? `${fund ? 'an exit load of' : 'a venue fee of'} ${fmt.money(n(r.fees), true)}` : '', n(r.taxes) ? `${fund ? 'stamp duty of' : 'tax deducted at source of'} ${fmt.money(n(r.taxes), true)}` : ''].filter(Boolean).join(' and ')
+  // a share, ETF, bill or bond is named for what it is, never by its ticker code; a purchase's tax is stamp duty, a coin sale's is deducted at source
+  const sec = ['etf', 'equity', 'tbill', 'gsec'].includes(i.kind)
+  const what = `${qtyText(r.filledQty, i.baseScale)} ${fund || sec ? `${unitsWord(i.kind, '')} of ${i.name}` : i.baseAsset}`
+  const costs = [n(r.fees) ? `${fund ? 'an exit load of' : 'a venue fee of'} ${orderMoney(cur, n(r.fees))}` : '', n(r.taxes) ? `${fund || buy ? 'stamp duty of' : 'tax deducted at source of'} ${orderMoney(cur, n(r.taxes))}` : ''].filter(Boolean).join(' and ')
   const part = a.state === 'done' ? '' : a.result.expired === true ? ` ${expiredLine(a) ?? ''}.` : ` Only part was done; the rest was ${a.state === 'expired' ? 'left to lapse' : 'cancelled'}${a.error ? ` (${a.error.replace(/\.$/, '')})` : ''}.`
-  const at = `at ${fund ? 'a NAV' : 'an average'} of ${rupee(String(avg), fund ? 4 : 2)}${costs ? `, with ${costs}` : ''}`
-  return buy ? `Bought ${what} ${at}. ${moved} left your bank account.${part}`
-    : `${fund ? 'Redeemed' : 'Sold'} ${what} ${at}. ${moved} ${fund && r.payoutAt ? `reaches your bank account ${fmt.dayTime(n(r.payoutAt))}` : 'reached your bank account'}.${part}`
+  const at = `at ${fund ? 'a NAV' : 'an average'} of ${orderPrice(cur, String(avg), fund ? 4 : 2)}${costs ? `, with ${costs}` : ''}`
+  const wallet = cur ? 'your US-dollar balance' : 'your bank account'
+  return buy ? `Bought ${what} ${at}. ${moved} left ${wallet}.${part}`
+    : `${fund ? 'Redeemed' : 'Sold'} ${what} ${at}. ${moved} ${(fund || cur) && r.payoutAt ? `reaches ${wallet} ${fmt.dayTime(n(r.payoutAt))}` : `reached ${wallet}`}.${part}`
 }
 
 /**
@@ -190,10 +199,11 @@ function evidenceText(f: Fill, fund: boolean): string {
   const e = f.evidence
   if (fund) return `The NAV for ${navDay(f.navDate) ?? 'the applicable day'}, as published${e.provider ? ` by ${sourceName(e.provider)}` : ''}${e.receivedAt ? `, received ${fmt.dayTime(e.receivedAt)}` : ''}.`
   if (!e.snapshotId) return 'No price record was kept for this fill.'
-  return `${e.provider ? `${sourceName(e.provider)}'s` : 'The venue\'s'} order book${e.ageMsAtExecution !== null ? `, ${e.ageMsAtExecution} ms old when used` : ''}${e.receivedAt ? `; received ${fmt.time(e.receivedAt, true)}` : ''}${e.sourceTs ? `, the source's own time ${fmt.time(e.sourceTs, true)}` : '; the source gives no time of its own'}.${decisionWords(e)}`
+  return `${bookSubject(e.provider)}${e.ageMsAtExecution !== null ? `, ${e.ageMsAtExecution} ms old when used` : ''}${e.receivedAt ? `; received ${fmt.time(e.receivedAt, true)}` : ''}${e.sourceTs ? `, the source's own time ${fmt.time(e.sourceTs, true)}` : '; the source gives no time of its own'}.${decisionWords(e)}`
 }
 
-function Fills({ fills, a }: { fills: Fill[]; a: { instrument: ActionView['instrument'] } }) {
+function Fills({ fills, a }: { fills: Fill[]; a: { instrument: ActionView['instrument']; params: Record<string, unknown> } }) {
+  const cur = orderCurrency(a)
   const scale = a.instrument?.baseScale ?? 0, fund = a.instrument?.kind === 'mutual_fund'
   const narrow = useMedia('(max-width: 759px)')
   // on a phone each fill is its figures one under another, so that no amount has to be scrolled to
@@ -203,10 +213,10 @@ function Fills({ fills, a }: { fills: Fill[]; a: { instrument: ActionView['instr
         <p className="ac-fill-when">{fmt.dayTime(f.executedAt)}</p>
         <dl>
           <div><dt>{fund ? 'Units' : 'Quantity'}</dt><dd>{qtyText(f.qty, scale)}</dd></div>
-          <div><dt>{fund ? 'NAV' : 'Price'}</dt><dd>{rupee(f.price, fund ? 4 : 2)}</dd></div>
-          <div><dt>Value</dt><dd>{fmt.money(n(f.amount), true)}</dd></div>
-          <div><dt>{fund ? 'Exit load' : 'Fee'}</dt><dd>{fmt.money(n(f.fee), true)}</dd></div>
-          <div><dt>{fund ? 'Stamp duty' : 'Tax'}</dt><dd>{fmt.money(n(f.tax), true)}</dd></div>
+          <div><dt>{fund ? 'NAV' : 'Price'}</dt><dd>{orderPrice(cur, f.price, fund ? 4 : 2)}</dd></div>
+          <div><dt>Value</dt><dd>{orderMoney(cur, n(f.amount))}</dd></div>
+          <div><dt>{fund ? 'Exit load' : 'Fee'}</dt><dd>{orderMoney(cur, n(f.fee))}</dd></div>
+          <div><dt>{fund ? 'Stamp duty' : 'Tax'}</dt><dd>{orderMoney(cur, n(f.tax))}</dd></div>
         </dl>
         <p className="small muted">{evidenceText(f, fund)}</p>
       </li>
@@ -220,7 +230,7 @@ function Fills({ fills, a }: { fills: Fill[]; a: { instrument: ActionView['instr
           {fills.map((f) => (
             <tr key={f.id}>
               <td className="date">{fmt.dayTime(f.executedAt)}<span className="sub muted ac-fill-source">{evidenceText(f, fund)}</span></td>
-              <td className="num">{qtyText(f.qty, scale)}</td><td className="num">{rupee(f.price, fund ? 4 : 2)}</td><td className="num">{fmt.money(n(f.amount), true)}</td><td className="num">{fmt.money(n(f.fee), true)}</td><td className="num">{fmt.money(n(f.tax), true)}</td>
+              <td className="num">{qtyText(f.qty, scale)}</td><td className="num">{orderPrice(cur, f.price, fund ? 4 : 2)}</td><td className="num">{orderMoney(cur, n(f.amount))}</td><td className="num">{orderMoney(cur, n(f.fee))}</td><td className="num">{orderMoney(cur, n(f.tax))}</td>
             </tr>
           ))}
         </tbody>
@@ -281,12 +291,15 @@ export function RecordScreen({ id }: { id: string }) {
   const hasCase = !!caseId && !!cases.data?.cases.some((c) => c.id === caseId)
 
   // the figure: what moved and which way, or what was asked for when nothing moved
-  const moved = n(a.result.movedPaise), asked = moved || n(a.params.amount)
+  const cur = orderCurrency(a)
+  const moved = cur ? n(a.result.movedMinor) : n(a.result.movedPaise), asked = moved || n(a.params.amount)
+  const acct = cur ? 'your US-dollar balance' : 'your bank account'
   const outward = a.kind === 'payment' || a.params.side === 'buy'
   const finished = a.state === 'done' || a.state === 'partial'
-  const figure = finished && moved ? `${outward ? MINUS : '+'}${fmt.money(moved, true)}` : asked ? fmt.money(asked, true) : null
+  const figure = finished && moved ? `${outward ? MINUS : '+'}${orderMoney(cur, moved)}` : asked ? orderMoney(cur, asked) : null
   const refunded = a.disputes.find((d) => d.state === 'resolved_refund')
-  const figureSays = finished && moved ? (outward ? (refunded ? `Left your bank account; refunded on your dispute ${fmt.dayTime(refunded.updated_at)}` : 'Left your bank account') : fund && a.result.payoutAt ? `Reaches your bank account ${fmt.dayTime(n(a.result.payoutAt))}` : 'Reached your bank account')
+  const figureSays = finished && moved ? (outward ? (refunded ? `Left ${acct}; refunded on your dispute ${fmt.dayTime(refunded.updated_at)}` : `Left ${acct}`) : (fund || cur) && a.result.payoutAt ? `Reaches ${acct} ${fmt.dayTime(n(a.result.payoutAt))}` : `Reached ${acct}`)
+    : !done && usSaleWait(a) ? usSaleWait(a)!
     : !done ? (a.state === 'awaiting_approval' ? 'Waiting for your approval: nothing has moved' : held ? 'Approved and set aside: it leaves your bank when its wait ends' : 'Asked for; not settled yet')
     : a.state === 'failed' && (a.kind === 'payment' || (fund && outward)) ? 'Asked for; the money was returned to your bank account' : 'Asked for; nothing moved'
   const tone = a.state === 'done' && !attention ? 'ok' : a.state === 'blocked' || a.state === 'failed' || a.state === 'rejected' || attention ? 'void' : done ? 'plain' : 'hold'
@@ -297,7 +310,7 @@ export function RecordScreen({ id }: { id: string }) {
     ? <>Set aside <b>{fmt.money(n(a.params.amount), true)}</b> for <b>{a.params.payeeName}</b>, from your bank account into its set-aside <span className="faint">({a.params.payeeHandle})</span>, inside your bank.</>
     : a.kind === 'payment'
     ? <>Pay <b>{fmt.money(n(a.params.amount), true)}</b>{n(a.params.charge) ? ` plus a charge of ${fmt.money(n(a.params.charge), true)}` : ''} to <b>{a.params.payeeName}</b> <span className="faint">({a.params.payeeHandle})</span>{a.params.memo ? <>, “{a.params.memo}”</> : null}{a.result.rail ? `, ${String(a.result.rail) === 'internal' ? 'inside your bank' : `by ${String(a.result.rail).toUpperCase()}`}` : ''}.</>
-    : <>{a.params.side === 'sell' ? (fund ? 'Redeem' : 'Sell') : (fund ? 'Invest in' : 'Buy')} <b>{a.instrument?.name}</b>: <b>{a.params.amount ? fmt.money(n(a.params.amount), true) : a.params.qty ? `${qtyText(a.params.qty, a.instrument?.baseScale ?? 0)} ${fund ? 'units' : a.instrument?.baseAsset ?? ''}` : 'everything free to sell'}</b>, {a.params.type === 'nav' ? 'at the applicable NAV' : a.params.type === 'limit' ? `only at ${rupee(String(a.params.limitPrice))} or better` : a.params.type === 'stop' ? `when buyers offer ${rupee(String(a.params.stopPrice))} or less` : 'at once, at the prices on the book'}{a.params.type !== 'nav' && a.params.type !== 'limit' && typeof a.params.maxSlippageBps === 'number' ? `, at worst ${(a.params.maxSlippageBps / 100).toFixed(2)}% from the best price at that moment` : ''}.</>
+    : <>{a.params.side === 'sell' ? (fund ? 'Redeem' : 'Sell') : (fund ? 'Invest in' : 'Buy')} <b>{a.instrument?.name}</b>: <b>{a.params.amount ? orderMoney(cur, n(a.params.amount)) : a.params.qty ? `${qtyText(a.params.qty, a.instrument?.baseScale ?? 0)} ${fund ? 'units' : a.instrument?.baseAsset ?? ''}` : 'everything free to sell'}</b>, {a.params.type === 'nav' ? 'at the applicable NAV' : a.params.type === 'limit' ? `only at ${orderPrice(cur, String(a.params.limitPrice))} or better` : a.params.type === 'stop' ? `when buyers offer ${rupee(String(a.params.stopPrice))} or less` : 'at once, at the prices on the book'}{a.params.type !== 'nav' && a.params.type !== 'limit' && typeof a.params.maxSlippageBps === 'number' ? `, at worst ${(a.params.maxSlippageBps / 100).toFixed(2)}% from the best price at that moment` : ''}.</>
 
   return (
     <div className="rec">
@@ -307,7 +320,7 @@ export function RecordScreen({ id }: { id: string }) {
           <h1>{a.what}</h1>
           <p>{a.origin === 'owner' ? <span className="by-you">By your hand.</span> : a.origin === 'commerce' ? <span className="by-qed">By QED, within your commerce mandate, from a simulated service.</span> : <span className="by-qed">By QED, under {program}.</span>} On paper: no real money moved.</p>
         </div>
-        <div className="ac-tags"><StateStamp state={a.state} recon={a.reconState} /></div>
+        <div className="ac-tags">{usStamp(a) && !needsAttention(a.state, a.reconState) ? <Stamp tone={usStamp(a)!.tone}>{usStamp(a)!.word}</Stamp> : <StateStamp state={a.state} recon={a.reconState} />}</div>
       </header>
 
       <div className="ac-pair ac-rec-top">
@@ -316,6 +329,7 @@ export function RecordScreen({ id }: { id: string }) {
           {figure ? <p className={`ac-hero-fig ${finished && moved && !outward ? 'in' : ''} ${finished && moved ? '' : 'unmoved'}`} data-resolve="">{figure}</p> : null}
           <p className="ac-hero-says">{figureSays}</p>
           <p className="ac-hero-outcome">{outcome(a, now, paused)}{refunded ? ' It was refunded on your dispute: the money came back to your bank account.' : ''}</p>
+          {hasCase ? <p><Link className="btn sm ac-case-link" to={`/evidence/${encodeURIComponent(caseId!)}`}><FileSearch aria-hidden="true" />Open the evidence</Link></p> : null}
           {held && a.params.hold ? <p className="ac-hold-why">{a.params.hold.why}</p> : null}
           {awaitsRepeat(a) ? <RepeatHeld a={a} onChanged={reload} /> : null}
           {known ? <Note tone={known.tone} title={known.title}>{known.text}</Note> : null}
@@ -330,12 +344,10 @@ export function RecordScreen({ id }: { id: string }) {
             <div><dt>Venue's record</dt><dd className={a.reconState === 'break' ? 'void' : ''}>{venueRecord}</dd></div>
             <div><dt>Checks</dt><dd className={failed ? 'void' : ''}>{checks.length ? (failed ? `Refused on ${failed} of ${checks.length}` : `All ${checks.length} passed`) : done ? 'None recorded' : 'Made at the moment it is sent'}</dd></div>
           </dl>
-          {hasCase ? <Link className="btn sm ac-case-link" to={`/evidence/${encodeURIComponent(caseId!)}`}><FileSearch aria-hidden="true" />Its evidence case</Link> : null}
         </aside>
       </div>
 
-      <section className="panel ac-sheet" aria-labelledby="sheet-h">
-        <div className="panel-head"><h2 id="sheet-h">What was asked, and under what</h2><p>Each as recorded, with when it was decided</p></div>
+      <Fold className="ac-sheet" title="What was asked, and under what">
         <dl className="ac-rows">
           <div><dt>Asked</dt><dd>{asks}</dd><dd className="ac-rows-when">{fmt.dayTime(a.createdAt)}</dd></div>
           <div><dt>By</dt><dd>{a.origin === 'owner' ? 'You, by hand from this interface' : a.origin === 'commerce' ? 'QED, buying from a simulated service within the commerce mandate you signed' : <>QED, under {program}{a.program?.version ? `, version ${a.program.version}` : ''}{a.run ? `, for the run due ${fmt.dayTime(a.run.dueAt)}` : ''}</>}</dd></div>
@@ -347,18 +359,15 @@ export function RecordScreen({ id }: { id: string }) {
           <div><dt>Venue's record</dt><dd className={a.reconState === 'break' ? 'void' : ''}>{venueRecord}</dd><dd className="ac-rows-when">{t.reconciled ? fmt.time(t.reconciled, true) : ''}</dd></div>
           <div><dt>Receipt</dt><dd>{a.receiptId ? <><Link to={`/receipts/${a.receiptId}`}>Receipt no. {rcp.data?.seq ?? ''}</Link>{rcp.data ? `, ${chainPlace(rcp.data.seq, chain.data?.chain ?? null, false)}.` : ''}</> : 'None yet: one is issued when it finishes, whatever the outcome.'}</dd><dd className="ac-rows-when">{rcp.data ? fmt.time(rcp.data.ts, true) : ''}</dd></div>
         </dl>
-      </section>
+      </Fold>
 
-      <div className={`ac-pair even ${checks.length ? '' : 'one'}`}>
         {checks.length ? (
-          <section className="panel ac-checks-panel" aria-labelledby="chk-h">
-            <div className="panel-head"><h2 id="chk-h">{failed ? 'The checks, and what refused it' : 'The checks it passed'}</h2><p>Each as recorded the moment it was decided</p></div>
+          <Fold className="ac-checks-panel" title={failed ? 'The checks, and what refused it' : 'The checks it passed'} hint={failed ? `Refused on ${failed} of ${checks.length}` : `All ${checks.length} passed`}>
             <Checks checks={checks} plain />
-          </section>
+          </Fold>
         ) : null}
 
-        <section className="panel ac-stages" aria-labelledby="path-h">
-          <div className="panel-head"><h2 id="path-h">Every stage, with its time</h2><p>This computer's clock, in India time</p></div>
+        <Fold className="ac-stages" title="Every stage, with its time" hint="India time">
           <ol className="timeline ac-timeline">
             <Step title={a.origin === 'owner' ? 'You asked for it' : 'QED started it'} at={a.createdAt}>
               {a.origin === 'owner' ? 'By hand, from this interface.' : a.origin === 'commerce' ? <>Within the commerce mandate you signed, checked against it again when it was sent. <Link to="/pay">Spend</Link> shows the purchase and its receipt.</> : <>Under your instruction {a.program ? <Link to={`/instructions/${a.program.id}`}>{a.program.title}</Link> : ''}{a.program?.version ? `, version ${a.program.version}` : ''}{a.run ? `, for the run due ${fmt.dayTime(a.run.dueAt)}` : ''}.</>}
@@ -404,7 +413,7 @@ export function RecordScreen({ id }: { id: string }) {
 
             {t.reconciled
               ? <Step title={a.reconState === 'reconciled' ? 'Compared with the venue\'s own record: they agree' : a.reconState === 'break' ? 'Compared with the venue\'s own record: they do not agree' : 'Nothing to compare'} at={t.reconciled} tone={a.reconState === 'break' ? 'bad' : undefined}>
-                  {a.reconState === 'reconciled' ? `Every fill and every rupee the venue shows for this ${sentLabel} is in your ledger, and nothing is left reserved.` : a.reconState === 'break' ? (body.reconciliation?.breaks ?? []).join(' ') : 'Nothing reached a venue, so there is no venue record to compare with.'}
+                  {a.reconState === 'reconciled' ? `Every fill and every amount the venue shows for this ${sentLabel} is in your ledger, and nothing is left reserved.` : a.reconState === 'break' ? (body.reconciliation?.breaks ?? []).join(' ') : 'Nothing reached a venue, so there is no venue record to compare with.'}
                 </Step>
               : done ? <Step title="Not yet compared with the venue's record" tone="todo">The engine does this within a few seconds of the finish.</Step> : null}
 
@@ -412,18 +421,15 @@ export function RecordScreen({ id }: { id: string }) {
               ? <Step title="Receipt issued" at={rcp.data?.ts}><Link to={`/receipts/${a.receiptId}`}>Receipt no. {rcp.data?.seq ?? ''}</Link>. It is chained to the receipt before it, so a later change to either would show.</Step>
               : <Step title="No receipt yet" tone="todo">One is issued when it finishes, whatever the outcome.</Step>}
           </ol>
-        </section>
-      </div>
+        </Fold>
 
       {fills.length ? (
-        <section className="panel ac-fills-panel" aria-labelledby="fills-h">
-          <div className="panel-head"><h2 id="fills-h">{fund ? 'Allotment' : 'Fills'} and the price each used</h2></div>
+        <Fold className="ac-fills-panel" title={`${fund ? 'Allotment' : 'Fills'} and the price each used`}>
           <Fills fills={fills} a={a} />
-        </section>
+        </Fold>
       ) : null}
 
-      <details className="panel ac-refs">
-        <summary>References and fingerprints</summary>
+      <Fold className="ac-refs" title="References and fingerprints">
         <dl className="kv small">
           <dt>Reference</dt><dd className="code">{a.economicId}</dd>
           <dt>Record</dt><dd className="code">{a.id}</dd>
@@ -434,7 +440,7 @@ export function RecordScreen({ id }: { id: string }) {
           {rcp.data ? <><dt>Receipt</dt><dd>No. {rcp.data.seq}, <span className="code">{fmt.hash(rcp.data.hash)}</span>; follows <span className="code">{fmt.hash(rcp.data.prev_hash)}</span></dd></> : null}
           {body.ledgerEntries?.length ? <><dt>Ledger</dt><dd>Entr{body.ledgerEntries.length === 1 ? 'y' : 'ies'} {body.ledgerEntries.join(', ')}</dd></> : null}
         </dl>
-      </details>
+      </Fold>
 
       {!done ? (
         <section className="panel ac-stop" aria-labelledby="stop-h">
@@ -488,22 +494,24 @@ const TIME_WORD: [string, string][] = [['decided', 'Checked'], ['submitting', 'S
 
 /** What an order cost against its reference, and whether the ledger moved exactly that (R7-096). */
 interface Costs { reference: { kind: 'book' | 'nav'; price: number; mid: number | null; spreadBps: number | null; source: string | null; receivedAt: number | null; ageMsAtExecution: number | null; navDate: string | null }; averagePrice: number; slippageBps: number | null; fee: string; tax: string; deliveredQty: string; cashAccount: string; cashExpected: string; cashBooked: string; ledgerAgrees: boolean }
-const price = (v: number): string => `₹${v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+const priceInr = (v: number): string => `₹${v.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
 /** How the average price sat against its reference: worse or better by how much, or exactly at it. */
 export function slippageWords(bps: number | null): string {
   if (bps === null) return ''
   if (bps === 0) return '; exactly at the reference'
   return `; ${Math.abs(bps / 100).toFixed(3)}% ${bps > 0 ? 'worse' : 'better'} than the reference`
 }
-function CostClauses({ c, unit, scale, buy }: { c: Costs; unit: string; scale: number; buy: boolean }) {
+function CostClauses({ c, unit, scale, buy, cur }: { c: Costs; unit: string; scale: number; buy: boolean; cur?: 'USD' | null }) {
   const r = c.reference
+  const price = (v: number): string => (cur ? orderPrice(cur, String(v)) : priceInr(v))
+  const money = (v: number): string => orderMoney(cur ?? null, v)
   return <>
     <dt>Reference</dt><dd>{r.kind === 'nav' ? `The NAV ${price(r.price)} for ${navDay(r.navDate) ?? 'its day'}${r.source ? `, from ${sourceName(r.source)}` : ''}` : `The best ${buy ? 'ask' : 'bid'}, ${price(r.price)}, on ${r.source ? `${sourceName(r.source)}'s` : 'the'} order book it filled against${r.ageMsAtExecution !== null ? `, ${r.ageMsAtExecution} ms old when used` : ''}`}</dd>
     {r.spreadBps !== null ? <><dt>Spread then</dt><dd>{(r.spreadBps / 100).toFixed(3)}% between the best bid and ask</dd></> : null}
     <dt>Average price</dt><dd>{price(c.averagePrice)}{slippageWords(c.slippageBps)}</dd>
-    <dt>Fee and tax</dt><dd>{fmt.money(Number(c.fee), true)} fee{Number(c.tax) > 0 ? `, ${fmt.money(Number(c.tax), true)} ${r.kind === 'nav' ? 'stamp duty' : 'tax deducted at source'}` : ''}</dd>
+    <dt>Fee and tax</dt><dd>{money(Number(c.fee))} fee{Number(c.tax) > 0 ? `, ${money(Number(c.tax))} ${r.kind === 'nav' || buy ? 'stamp duty' : 'tax deducted at source'}` : ''}</dd>
     <dt>Delivered</dt><dd>{(Number(c.deliveredQty) / 10 ** scale).toLocaleString('en-IN', { maximumFractionDigits: scale })} {unit}</dd>
-    <dt>Ledger</dt><dd>{c.ledgerAgrees ? <>Agrees: it moved exactly {fmt.money(Math.abs(Number(c.cashBooked)), true)} {Number(c.cashBooked) < 0 ? 'out of' : 'into'} {c.cashAccount === 'bank' ? 'your bank account' : 'fund clearing'}, as these fills come to.</> : <Stamp tone="void">{`Differs: it moved ${c.cashBooked} paise; the fills come to ${c.cashExpected}`}</Stamp>}</dd>
+    <dt>Ledger</dt><dd>{c.ledgerAgrees ? <>Agrees: it moved exactly {money(Math.abs(Number(c.cashBooked)))} {Number(c.cashBooked) < 0 ? 'out of' : 'into'} {c.cashAccount === 'bank' ? 'your bank account' : c.cashAccount === 'bank:USD' ? 'your US-dollar balance' : c.cashAccount === 'recv:USD' ? 'US dollars on their way' : 'fund clearing'}, as these fills come to.</> : <Stamp tone="void">{`Differs: it moved ${c.cashBooked} ${homeMinor()}; the fills come to ${c.cashExpected}`}</Stamp>}</dd>
   </>
 }
 
@@ -549,11 +557,11 @@ export function ReceiptScreen({ id }: { id: string }) {
           <dl className="clauses ac-clauses">
             <dt>Outcome</dt><dd><Stamp tone={tone}>{word}</Stamp>{b.reason ? <span className="ac-clause-more">{String(b.reason)}</span> : null}</dd>
             {typeof b.amount === 'string' ? <><dt>Amount</dt><dd>{fmt.money(n(b.amount), true)}</dd></> : null}
-            {b.costs ? <CostClauses c={b.costs as Costs} unit={String((b.instrument as { unit?: string } | undefined)?.unit ?? '')} scale={Number((b.instrument as { scale?: number } | undefined)?.scale ?? 0)} buy={(b.params as { side?: string } | undefined)?.side === 'buy'} /> : null}
+            {b.costs ? <CostClauses c={b.costs as Costs} unit={String((b.instrument as { unit?: string } | undefined)?.unit ?? '')} scale={Number((b.instrument as { scale?: number } | undefined)?.scale ?? 0)} cur={(b.params as { currency?: string } | undefined)?.currency === 'USD' ? 'USD' : null} buy={(b.params as { side?: string } | undefined)?.side === 'buy'} /> : null}
             {b.program ? <><dt>Under</dt><dd><Link to={`/instructions/${b.program.id}`}>{b.program.title}</Link>, version {b.program.version}. Fingerprint <span className="code">{fmt.hash(b.program.contentHash)}</span></dd></> : null}
             {b.approval ? <><dt>Approved</dt><dd>{b.approval.confirmedAt ? fmt.full(b.approval.confirmedAt) : 'Not confirmed'}, {METHOD[b.approval.method ?? ''] ?? 'by you'}. Document <span className="code">{fmt.hash(b.approval.documentHash)}</span></dd></> : null}
             {checks.length ? <><dt>Checks</dt><dd><Checks checks={checks} /></dd></> : null}
-            {b.venue ? <><dt>Venue</dt><dd>{(presentation ? VENUE_PRESENTATION : VENUE)[b.venue.name ?? ''] ?? b.venue.name}. Its record says: {String(b.venue.state ?? 'nothing')}{b.venue.rail ? `, by ${b.venue.rail === 'internal' ? 'internal transfer' : b.venue.rail.toUpperCase()}` : ''}{b.venue.reference ? <>, reference <span className="code">{b.venue.reference}</span></> : null}{b.venue.reason ?? b.venue.rejectReason ? `. ${b.venue.reason ?? b.venue.rejectReason}` : ''}</dd></> : null}
+            {b.venue ? <><dt>Venue</dt><dd>{(presentation ? VENUE_PRESENTATION : VENUE)[b.venue.name ?? ''] ?? b.venue.name}. Its record says: {String(b.venue.state ?? 'nothing')}{b.venue.rail ? `, by ${b.venue.rail === 'internal' ? 'internal transfer' : railName(b.venue.rail)}` : ''}{b.venue.reference ? <>, reference <span className="code">{b.venue.reference}</span></> : null}{b.venue.reason ?? b.venue.rejectReason ? `. ${b.venue.reason ?? b.venue.rejectReason}` : ''}</dd></> : null}
             {b.venue?.fills?.length ? <><dt>Fills</dt><dd><ul className="ac-slip-fills">{b.venue.fills.map((f) => <li key={f.id}>{fmt.precise(f.executedAt)}: {unit ? `${qtyText(f.qty, unit.scale)} ${unit.unit}` : `${f.qty} of the venue's smallest unit`} at {rupee(f.price, fundFill ? 4 : 2)}, worth {fmt.money(n(f.amount), true)}; {fundFill ? 'exit load' : 'fee'} {fmt.money(n(f.fee), true)}, {fundFill ? 'stamp duty' : 'tax'} {fmt.money(n(f.tax), true)}. <span className="muted">{evidenceText(f, fundFill)}</span></li>)}</ul></dd></> : null}
             {b.ledgerEntries?.length ? <><dt>Ledger</dt><dd>Entr{b.ledgerEntries.length === 1 ? 'y' : 'ies'} {b.ledgerEntries.join(', ')} in your ledger.</dd></> : null}
             {b.reconciliation ? <><dt>Compared</dt><dd>{b.reconciliation.state === 'reconciled' ? 'The ledger and the venue\'s own record agree.' : b.reconciliation.state === 'break' ? `They do not agree: ${b.reconciliation.breaks.join(' ')}` : 'Nothing reached a venue, so there was nothing to compare.'} Checked {fmt.full(b.reconciliation.checkedAt)}.</dd></> : null}

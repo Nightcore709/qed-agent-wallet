@@ -208,7 +208,7 @@ test('forgot password: a link from the outbox sets a new password, ends every se
   // every session ended, the other device's too; nobody was signed in by the link; every address was told
   expect(query('SELECT COUNT(*) n FROM sessions WHERE user_id = ? AND revoked_at IS NULL', u!.id)).toEqual([{ n: 0 }])
   await other.reload()
-  await expect(other.getByRole('button', { name: 'Sign in with your fingerprint, Face ID or device PIN' })).toBeVisible()
+  await expect(other.getByRole('button', { name: 'Sign in with your fingerprint, face or device PIN' })).toBeVisible()
   expect(await has(page, email, 'QED: Your password was reset')).toBe(true)
   // the old password no longer opens it; the new one does
   await page.getByRole('button', { name: 'Go to sign in' }).click()
@@ -305,7 +305,7 @@ test('a lost passkey: an email link and a saved code start a recovery that waits
   await expect(page.getByText(`Signed in as Test ${handle}`)).toBeVisible()
   // signed out and in again with the new passkey
   await page.getByRole('button', { name: 'Sign out' }).click()
-  await page.getByRole('button', { name: 'Sign in with your fingerprint, Face ID or device PIN' }).click()
+  await page.getByRole('button', { name: 'Sign in with your fingerprint, face or device PIN' }).click()
   await expect(page.getByText(`Signed in as Test ${handle}`)).toBeVisible()
   const session = await page.evaluate(async () => (await fetch('/api/session')).json()) as Record<string, unknown>
   expect(session).toMatchObject({ authenticated: true, authMethod: 'passkey', passkeyAuthority: 'signin', stepUpFresh: false })
@@ -574,7 +574,7 @@ test('suspected compromise: every session ends from "If something is wrong", and
   const t = await addAuthenticator(thief)
   await t.load(stolen)
   await thief.goto('/')
-  await thief.getByRole('button', { name: 'Sign in with your fingerprint, Face ID or device PIN' }).click()
+  await thief.getByRole('button', { name: 'Sign in with your fingerprint, face or device PIN' }).click()
   await expect(thief.getByText(`Signed in as Test ${handle}`)).toBeVisible()
   // the owner, on the device with the other passkey: "If something is wrong", then end every session
   await owner.goto('/security')
@@ -583,19 +583,21 @@ test('suspected compromise: every session ends from "If something is wrong", and
   await shots(owner, 'if-wrong')
   await wrong.getByRole('button', { name: 'End every session' }).click()
   await owner.getByRole('button', { name: 'End every session, this one too' }).click()
-  await expect(owner.getByRole('button', { name: 'Sign in with your fingerprint, Face ID or device PIN' })).toBeVisible()
+  await expect(owner.getByRole('button', { name: 'Sign in with your fingerprint, face or device PIN' })).toBeVisible()
   const [u] = query<{ id: string }>('SELECT id FROM users WHERE handle = ?', handle)
   expect(query('SELECT COUNT(*) n FROM sessions WHERE user_id = ? AND revoked_at IS NULL', u!.id)).toEqual([{ n: 0 }])
   await thief.reload()
-  await expect(thief.getByRole('button', { name: 'Sign in with your fingerprint, Face ID or device PIN' })).toBeVisible()
+  await expect(thief.getByRole('button', { name: 'Sign in with your fingerprint, face or device PIN' })).toBeVisible()
   // back in with the passkey still held; the stolen one suspended at once
-  await owner.getByRole('button', { name: 'Sign in with your fingerprint, Face ID or device PIN' }).click()
+  await owner.getByRole('button', { name: 'Sign in with your fingerprint, face or device PIN' }).click()
   await expect(owner.getByText(`Signed in as Test ${handle}`)).toBeVisible()
   await owner.goto('/security')
   // it leaves a single usable passkey, so it needs one of the saved codes, which the thief does not have (H2)
   await owner.getByRole('textbox', { name: 'A saved recovery code, to suspend' }).fill(codes[0]!)
   await owner.getByRole('button', { name: 'Suspend now' }).click()
+  // the page tells what rests on it first; the suspension is made by the button it offers
+  await owner.getByRole('alert').filter({ hasText: /now\?/ }).getByRole('button', { name: 'Suspend it' }).click()
   await expect(owner.getByText(/Suspended .*: it cannot sign in, confirm or approve/)).toBeVisible()
-  await thief.getByRole('button', { name: 'Sign in with your fingerprint, Face ID or device PIN' }).click()
+  await thief.getByRole('button', { name: 'Sign in with your fingerprint, face or device PIN' }).click()
   await expect(thief.getByText(/could not be verified|could not be used/)).toBeVisible()
 })

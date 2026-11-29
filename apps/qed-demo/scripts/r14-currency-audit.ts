@@ -3,7 +3,10 @@
  * should not carry, in the text and in what the stylesheet writes (::before and ::after), and for an amount field whose
  * sign is not the household's. Reads the interface of a running stack (scripts/design-fixture.ts or a browser stack).
  *
- *   QED_UI=http://localhost:13670 node scripts/r14-currency-audit.ts [currency ...]      default: USD EUR GBP AED SGD
+ *   QED_UI=http://localhost:13670 node scripts/r14-currency-audit.ts [currency ...] [--review-build]      default currencies: USD EUR GBP AED SGD
+ *
+ * D-268: it makes accounts and presses controls, so the interface is NAMED (QED_UI; no default), unknown arguments are refused, and the review build's
+ * ports (5174 to 5176) are taken only with --review-build.
  *
  * Prints one line per finding and writes evidence/design/r14-core/currency-audit.json. A rupee sign is expected, and
  * listed apart as such, where the screen is about rupees whatever the household's currency: test rupees on the on-chain
@@ -12,10 +15,12 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { chromium, type Page } from '@playwright/test'
+import { namedStack, parseArgs, refuse } from './lib/target.ts'
 
 const app = join(import.meta.dirname, '..')
-const base = process.env.QED_UI ?? 'http://localhost:5174'
-const currencies = process.argv.slice(2).length ? process.argv.slice(2) : ['USD', 'EUR', 'GBP', 'AED', 'SGD']
+let parsedArgs: ReturnType<typeof parseArgs>, base: string
+try { parsedArgs = parseArgs(process.argv.slice(2), { positional: true }); base = namedStack(process.env.QED_UI, 'QED_UI', parsedArgs.bare.has('review-build')); for (const c of parsedArgs.rest) if (!/^[A-Z]{3}$/.test(c)) throw new Error(`"${c}" is not a currency code. Nothing was done.`) } catch (e) { refuse(e) }
+const currencies = parsedArgs.rest.length ? parsedArgs.rest : ['USD', 'EUR', 'GBP', 'AED', 'SGD']
 const ROUTES = ['/', '/pay', '/save', '/holdings', '/earn', '/protect', '/safeguards', '/activity', '/passbook', '/instructions', '/instructions/new', '/instructions/new?kind=goal', '/instructions/new?kind=bills', '/security', '/workspace', '/ask', '/notifications', '/readiness', '/more', '/evidence', '/tax', '/subscriptions', '/commerce', '/desk', '/lab', '/vault', '/data']
 const SIGN: Record<string, string> = { USD: 'USD', EUR: '€', GBP: '£', AED: 'AED', SGD: 'SGD', INR: '₹' }
 

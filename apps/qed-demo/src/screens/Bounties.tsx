@@ -168,8 +168,8 @@ export function failureOf(e: { status: number; code: string; message: string }):
   switch (e.code) {
     case 'claim_rejected': return { title: 'Refused by QED\'s checks: the judge rejects this claim', say: e.message, next: 'Nothing was recorded or sent. A claim the judge rejects can never be paid: check a different claim.' }
     case 'bounty_not_open': return { title: 'Refused by QED\'s checks: this bounty is not open', say: e.message, next: 'Nothing was recorded or sent, and this claim earns nothing: only the commitment made first is paid. Choose a bounty that is open.' }
-    case 'vault_not_set_up': return { title: 'Your household has no on-chain wallet yet', say: e.message, next: 'A claim is made by a key of its vault service and the pool is paid into the wallet.', to: { href: '/vault', label: 'Set up your on-chain wallet' } }
-    case 'unknown_workspace': return { title: 'The vault service no longer knows this wallet', say: 'Its data was replaced since the wallet was set up.', next: 'Set the wallet up again; the old wallet\'s claims stay with the old data.', to: { href: '/vault', label: 'Set up your on-chain wallet again' } }
+    case 'vault_not_set_up': return { title: 'Your household has no blockchain wallet yet', say: e.message, next: 'A claim is made by a key of its vault service and the pool is paid into the wallet.', to: { href: '/vault', label: 'Set up your blockchain wallet' } }
+    case 'unknown_workspace': return { title: 'The vault service no longer knows this wallet', say: 'Its data was replaced since the wallet was set up.', next: 'Set the wallet up again; the old wallet\'s claims stay with the old data.', to: { href: '/vault', label: 'Set up your blockchain wallet again' } }
     case 'not_permitted': return { title: 'Your role cannot do this', say: e.message, next: 'Ask the workspace\'s owner or an operator to claim it.' }
     case 'rail_off': case 'rail_unavailable': case 'rail_misconfigured': case 'bounties_unavailable': return { title: 'The wallet service is not answering', say: e.message, next: 'Nothing was sent. Start the vault service, then try again.' }
     case 'rail_starting': return { title: 'The wallet service is starting', say: e.message, next: 'Nothing was sent. Try again in a moment.' }
@@ -189,8 +189,8 @@ export function unavailableWords(l: { code?: string; reason?: string | null }): 
   const stands = 'The bounties\' statements and the Sepolia record on this page do not depend on it.'
   const reason = l.reason ?? ''
   switch (l.code) {
-    case 'vault_not_set_up': return { title: 'Set up your on-chain wallet to claim', say: reason, next: `Set it up, then come back here to make a claim. ${stands}`, to: { href: '/vault', label: 'Set up your on-chain wallet' }, retry: false }
-    case 'unknown_workspace': return { title: 'The vault service no longer knows this wallet', say: 'Its data was replaced since the wallet was set up.', next: 'Set the wallet up again to claim.', to: { href: '/vault', label: 'Set up your on-chain wallet again' }, retry: false }
+    case 'vault_not_set_up': return { title: 'Set up your blockchain wallet to claim', say: reason, next: `Set it up, then come back here to make a claim. ${stands}`, to: { href: '/vault', label: 'Set up your blockchain wallet' }, retry: false }
+    case 'unknown_workspace': return { title: 'The vault service no longer knows this wallet', say: 'Its data was replaced since the wallet was set up.', next: 'Set the wallet up again to claim.', to: { href: '/vault', label: 'Set up your blockchain wallet again' }, retry: false }
     case 'bounties_off': return { title: 'The bounty board is turned off on this vault service', say: reason || 'It was started with its bounty board turned off.', next: stands, retry: false }
     case 'bounties_unavailable': return { title: 'The bounty board is not on this chain', say: reason || 'The vault service could not set it up.', next: `${stands} Its records say why.`, retry: true }
     case 'rail_starting': return { title: 'The wallet service is starting', say: reason, next: `${stands} Try again in a moment.`, retry: true }

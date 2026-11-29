@@ -306,16 +306,22 @@ function runCase(o: AssembleOptions, runId: string): UnsealedCase {
   const failing = checks.filter((x) => !x.pass)
 
   // 5: what moved, by the ledger's own entries
+  // The asset a position is booked in (a fund's units are MF:<code>, not "units"), read from the fill's own lines.
+  const ledgerAsset = (l: { entries: { seq: number; lines: { account: string; asset: string }[] }[] }, seqs: number[], account: string): string | undefined => l.entries.filter((e) => seqs.includes(e.seq)).flatMap((e) => e.lines).find((x) => x.account === account)?.asset
   const seqs = [...bodies.values()].flatMap((b) => arr<number>(b.ledgerEntries))
   const ledger = ledgerOf(db, ws, seqs)
   const moved: MovedEntry[] = actions.flatMap((a) => {
-    const b = bodies.get(a.receipt_id ?? '') as { costs?: { filledAmount?: string; fee?: string; tax?: string; deliveredQty?: string }; instrument?: { id: string; name?: string; unit: string; scale: number } } | undefined
+    const b = bodies.get(a.receipt_id ?? '') as { costs?: { filledAmount?: string; fee?: string; tax?: string; deliveredQty?: string; cashAccount?: string }; instrument?: { id: string; name?: string; unit: string; scale: number } } | undefined
     if (!b?.costs) return []
     const fills = ledger.entries.filter((e) => arr<number>((b as { ledgerEntries?: unknown }).ledgerEntries).includes(e.seq) && e.ref.startsWith('fill:')).map((e) => e.seq)
-    const paid = BigInt(b.costs.filledAmount ?? '0') + BigInt(b.costs.fee ?? '0')
+    // A fund order is paid in from the bank at once (its own entry, ref mf:...:pay) and its units are allotted later at the NAV (the fill's entry): the
+    // bank's leg is the pay-in, and what left it includes the stamp duty, which the allotment books as its own expense.
+    const mine = arr<number>((b as { ledgerEntries?: unknown }).ledgerEntries)
+    const payIns = b.costs.cashAccount === 'clear:mf' ? ledger.entries.filter((e) => mine.includes(e.seq) && e.ref.startsWith('mf:') && e.ref.endsWith(':pay')).map((e) => e.seq) : []
+    const paid = BigInt(b.costs.filledAmount ?? '0') + BigInt(b.costs.fee ?? '0') + (payIns.length ? BigInt(b.costs.tax ?? '0') : 0n)
     return [
-      { what: `paid for ${String(b.instrument?.name ?? b.instrument?.id ?? 'the order')}, fee included`, asset: 'INR', decimals: 2, amount: String(paid), from: 'bank', text: rupees(paid), ...(fills.length ? { evidence: { entries: fills } } : {}) },
-      { what: `delivered ${String(b.instrument?.unit ?? '')}`, asset: String(b.instrument?.unit ?? ''), decimals: Number(b.instrument?.scale ?? 0), amount: String(b.costs.deliveredQty ?? '0'), to: `pos:${String(b.instrument?.id ?? '')}`, text: units(b.costs.deliveredQty ?? '0', Number(b.instrument?.scale ?? 0), String(b.instrument?.unit ?? '')), ...(fills.length ? { evidence: { entries: fills } } : {}) },
+      { what: `paid for ${String(b.instrument?.name ?? b.instrument?.id ?? 'the order')}, ${payIns.length ? 'fee and duty' : 'fee'} included`, asset: 'INR', decimals: 2, amount: String(paid), from: 'bank', text: rupees(paid), ...(payIns.length ? { evidence: { entries: payIns } } : fills.length ? { evidence: { entries: fills } } : {}) },
+      { what: `delivered ${String(b.instrument?.unit ?? '')}`, asset: ledgerAsset(ledger, fills, `pos:${String(b.instrument?.id ?? '')}`) ?? String(b.instrument?.unit ?? ''), decimals: Number(b.instrument?.scale ?? 0), amount: String(b.costs.deliveredQty ?? '0'), to: `pos:${String(b.instrument?.id ?? '')}`, text: units(b.costs.deliveredQty ?? '0', Number(b.instrument?.scale ?? 0), String(b.instrument?.unit ?? '')), ...(fills.length ? { evidence: { entries: fills } } : {}) },
     ]
   })
   const firstCosts = (bodies.get(receipts[0] ?? '') as { costs?: Json } | undefined)?.costs ?? null
@@ -376,7 +382,7 @@ function runCase(o: AssembleOptions, runId: string): UnsealedCase {
       moved, balances: ledger.balances, entries: ledger.entries, costs: firstCosts,
       receipts: receipts.map((id) => ({ id, hash: db.get<{ hash: string; seq: number }>('SELECT hash FROM receipts WHERE id = ?', id)?.hash ?? null, seq: db.get<{ seq: number }>('SELECT seq FROM receipts WHERE id = ?', id)?.seq ?? null })),
       consequence: actions.map((a) => `${a.state === 'done' ? 'Done' : a.state === 'blocked' ? 'Refused before anything was sent' : a.state}: ${a.error ?? (bodies.get(a.receipt_id ?? '') as { what?: string } | undefined)?.what ?? ''}`).join(' '),
-      units: 'Amounts are integers in the asset\'s smallest unit (paise for INR). Ledger balances are the sum of postings, debit positive.',
+      units: 'Amounts are integers in the asset\'s smallest unit (paise for INR). Ledger balances are the sum of postings, debit positive.', // rupee-ok: a note on units for every currency
     }),
     6: titled(6, {
       revision: revision(), venue: { kind: 'paper', names: [...new Set(actions.map((a) => a.venue))], note: 'A paper venue run by this installation, with its own books: no order reached an exchange.' },
@@ -653,7 +659,10 @@ async function vaultCase(o: AssembleOptions, jobId: string): Promise<UnsealedCas
     const r = obj(await V.item('receipts', h).catch(() => ({})))
     const stored = obj(r.stored)
     const ephemeral = !!r.network && r.network !== health.network
-    transactions.push({ hash: h, chain: ephemeral ? 'ephemeral' : 'vault', status: String(stored.status ?? ''), block: String(stored.block ?? ''), gasUsed: String(stored.gasUsed ?? ''), from: (stored.from as string) ?? null, to: (stored.to as string) ?? null, events: arr<{ name: string; address?: string; args?: Json }>(stored.events), network: r.network ?? null, ...(stored.error ? { error: stored.error } : {}), chainWhenAssembled: r.chain ?? null } as TxEntry)
+    // D-245: a receipt whose every stored event names its contract recorded QED's own contracts' events too
+    const evs = arr<{ name: string; address?: string; args?: Json; contract?: string }>(stored.events)
+    const recorded = evs.length > 0 && evs.every((x) => typeof x.contract === 'string') ? 'release-and-qed' as const : 'release' as const
+    transactions.push({ hash: h, chain: ephemeral ? 'ephemeral' : 'vault', status: String(stored.status ?? ''), block: String(stored.block ?? ''), gasUsed: String(stored.gasUsed ?? ''), from: (stored.from as string) ?? null, to: (stored.to as string) ?? null, events: evs, eventsRecorded: recorded, network: r.network ?? null, ...(stored.error ? { error: stored.error } : {}), chainWhenAssembled: r.chain ?? null } as TxEntry)
   }
   const ev = obj(result.evidence)
   const moved: MovedEntry[] = [], balances: BalanceEntry[] = []

@@ -148,3 +148,12 @@
   .bt-claim { padding: var(--s4); }
   .bt-step { padding: var(--s2); }
 }
+
+/* R15 (UX-B): the radio of each choice is a 24 px target (WCAG 2.5.8); axe measured the browser's 18 px */
+.bt-pick label input, .bt-payto label input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--brand); }
+
+/* R15 (UX-B): the list of tries was a grid with one `auto` column, which WebKit sizes to its longest unbreakable string (a
+   hash, an argument list): 102 px past the edge at 390 and 172 at 320, where Chrome and Firefox fit. The column may shrink and
+   long strings wrap. */
+.bt-tries { grid-template-columns: minmax(0, 1fr); }
+.bt-tries li, .bt-tries li > * { min-width: 0; overflow-wrap: anywhere; }

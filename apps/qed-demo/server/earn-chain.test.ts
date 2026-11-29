@@ -74,7 +74,7 @@ const view = async (db: Db, who: Asker, at: number) => (await earnChainView(CFG,
 describe('the Earn journey on the chain', () => {
   it('a job for another QED account is kept in the same Earn records; one key makes one job; the paper flow never changes its milestones itself', async () => {
     const { db, asha, kiran } = await world()
-    // a handle that does not exist and one without an on-chain wallet are answered alike, with no name (RISK-071)
+    // a handle that does not exist and one without a blockchain wallet are answered alike, with no name (RISK-071)
     type Refusal = { status: number; code: string; message: string }
     const refusal = (handle: string): Promise<Refusal> => createChainJob(CFG, db, asha.who, JOB({ clientHandle: handle }), T0).then(() => ({ status: 200, code: 'created', message: '' }), (e: unknown) => e as Refusal)
     const nobody = await refusal('nobody'), noVault = await refusal('kiran')

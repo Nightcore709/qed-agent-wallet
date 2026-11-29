@@ -1,0 +1,460 @@
+{
+ "format": "qed-evidence-case/v2",
+ "id": "vault.3a985027-0bf0-4fdd-8bec-2581f23aa6da",
+ "kind": "vault-job",
+ "title": "Refused before sending: a withdrawal of 69,000.00 tINR exceeds the free balance of 68,000.00 tINR. Ring-fenced money cannot be withdrawn, even by the owner; the vault would answer SolvencyViolation wi",
+ "outcome": "refused",
+ "venue": "local-chain",
+ "workspace": "usr_1m8j6dkh3386mem4nn2",
+ "assembledAt": "2026-11-30T15:30:12.710Z",
+ "sections": {
+  "1": {
+   "title": "The owner's objective and the bounded authority granted earlier",
+   "objective": {
+    "text": "Withdraw 69,000.00 tINR of the treasury's free funds to the owner's own account 0x819b547C….",
+    "source": "the terms the owner was shown and signed",
+    "at": "2026-11-28T23:04:12.351Z"
+   },
+   "instruments": [
+    {
+     "kind": "owner-approval",
+     "id": "withdraw 0259ebb0…",
+     "signedAt": "2026-11-28T23:04:12.345Z",
+     "summary": "Withdraw 69,000.00 tINR of the treasury's free funds to the owner's own account 0x819b547C….",
+     "allowedWhenPrepared": false,
+     "checksWhenPrepared": [
+      {
+       "id": "free-balance",
+       "rule": "Free treasury balance: ring-fenced money is untouchable, even by the owner",
+       "limit": "6800000",
+       "used": null,
+       "remaining": "6800000",
+       "pass": false
+      }
+     ],
+     "document": {
+      "text": "{\"action\":\"withdraw\",\"kind\":\"vault-proposal\",\"network\":\"Local Anvil chain 31337 · valueless test tokens · service keys derived from this installation's secret; owners are passkey accounts\",\"note\":\"Your passkey signs the digests listed under \\\"sign\\\", one prompt for each, and nothing else. Each commits to exactly these terms on the chain; the chain checks the signature against your vault's owner account before anything runs, and the vault service only relays. The tokens are valueless test tokens on a local test chain.\",\"proposalId\":\"0259ebb0-88a6-4f69-9acf-04629f033dc9\",\"sign\":[{\"digest\":\"0x6c044235940d32fbc65217707fa525c32e89aacaac4848e7da8c081e9b21f866\",\"item\":0,\"kind\":\"execute\",\"signers\":1}],\"summary\":\"Withdraw 69,000.00 tINR of the treasury's free funds to the owner's own account 0x819b547C….\",\"terms\":{\"actions\":[{\"args\":[\"0x819b547C945e9d548BD5408B45bf30cB94656A9A\",\"6900000\"],\"contract\":\"QEDVault (treasury)\",\"function\":\"withdraw\",\"to\":\"0x688A1F0e632d2F93020EC1883fe4977B96ae7dE3\"}],\"amount\":\"69000\",\"amountRaw\":\"6900000\",\"chainId\":31337,\"effect\":\"Free funds leave the treasury vault for the owner's own account. Ring-fenced money cannot be withdrawn. The agent's limits follow the lower balance.\",\"genesisId\":\"f400329e-45c8-4809-ba6c-3b42d968d38b\",\"kind\":\"withdraw\",\"to\":\"0x819b547C945e9d548BD5408B45bf30cB94656A9A\",\"toSign\":[{\"account\":\"0x819b547C945e9d548BD5408B45bf30cB94656A9A\",\"calls\":[{\"action\":\"QEDVault (treasury).withdraw\",\"data\":\"0xf3fef3a3000000000000000000000000819b547c945e9d548bd5408b45bf30cb94656a9a0000000000000000000000000000000000000000000000000000000000694920\",\"target\":\"0x688A1F0e632d2F93020EC1883fe4977B96ae7dE3\",\"value\":\"0\"}],\"chainId\":31337,\"deadline\":\"1795908252\",\"digest\":\"0x6c044235940d32fbc65217707fa525c32e89aacaac4848e7da8c081e9b21f866\",\"kind\":\"execute\",\"nonce\":\"2\",\"note\":\"The passkey signs this EIP-712 digest of QEDOwnerAccount.execute(calls, nonce, deadline): exactly these calls, once, before the deadline. The rail relays it and pays gas.\",\"threshold\":1}],\"token\":\"0x9Fa580fdb8d694790fceBdaa99Caa656f5E8541C\",\"vault\":\"0x688A1F0e632d2F93020EC1883fe4977B96ae7dE3\"},\"termsHash\":\"sha256:f09403ca2f0b5ff4cbabfd760d896e21c677e62aece458dd21bde58607e6a342\",\"v\":2,\"vault\":\"qed-dbe27babc16472d22f357068\"}",
+      "sha256": "3bb701b2a91d8ed76002258dfae1d2ed4886fd936563d5b17e194887c0f484e5"
+     },
+     "approval": {
+      "id": "apr_1m8j6drscv0yj36tejk",
+      "docHash": "3bb701b2a91d8ed76002258dfae1d2ed4886fd936563d5b17e194887c0f484e5"
+     },
+     "signatures": [
+      {
+       "type": "webauthn-es256",
+       "credential": "sha256:18b418bc3ce0c648",
+       "publicKey": {
+        "x": "0x8454a715b35ccabd709281bb7cb8597589281afbc48ef0457adc6003833890f4",
+        "y": "0xa059662f2fe28df0657acf0c707a4e05d5fc4c5656572d665518b0e1c88514b7"
+       },
+       "challenge": "0x6c044235940d32fbc65217707fa525c32e89aacaac4848e7da8c081e9b21f866",
+       "challengeIs": "owner-account digest terms.toSign[0]",
+       "authenticatorData": "0x49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d97630500000009",
+       "clientDataJSON": "{\"type\":\"webauthn.get\",\"challenge\":\"bARCNZQNMvvGUhdwf6Ulwy6JqsqsSEjn2owIHpsh-GY\",\"origin\":\"http://localhost:10400\",\"crossOrigin\":false}",
+       "signature": "0x3044022031accbe3625aeeeb583d82ce24551705d77f628b06562d8e3141d125b5823d240220659998e9c413501e5ded62f8c20fc70acbff64014be1d00dd6b063bb67c66a7a",
+       "rpId": "localhost"
+      }
+     ],
+     "attestation": {
+      "aaguid": "00000000-0000-0000-0000-000000000000",
+      "attested": false
+     },
+     "terms": {
+      "actions": [
+       {
+        "args": [
+         "0x819b547C945e9d548BD5408B45bf30cB94656A9A",
+         "6900000"
+        ],
+        "contract": "QEDVault (treasury)",
+        "function": "withdraw",
+        "to": "0x688A1F0e632d2F93020EC1883fe4977B96ae7dE3"
+       }
+      ],
+      "amount": "69000",
+      "amountRaw": "6900000",
+      "chainId": 31337,
+      "effect": "Free funds leave the treasury vault for the owner's own account. Ring-fenced money cannot be withdrawn. The agent's limits follow the lower balance.",
+      "genesisId": "f400329e-45c8-4809-ba6c-3b42d968d38b",
+      "kind": "withdraw",
+      "to": "0x819b547C945e9d548BD5408B45bf30cB94656A9A",
+      "toSign": [
+       {
+        "account": "0x819b547C945e9d548BD5408B45bf30cB94656A9A",
+        "calls": [
+         {
+          "action": "QEDVault (treasury).withdraw",
+          "data": "0xf3fef3a3000000000000000000000000819b547c945e9d548bd5408b45bf30cb94656a9a0000000000000000000000000000000000000000000000000000000000694920",
+          "target": "0x688A1F0e632d2F93020EC1883fe4977B96ae7dE3",
+          "value": "0"
+         }
+        ],
+        "chainId": 31337,
+        "deadline": "1795908252",
+        "digest": "0x6c044235940d32fbc65217707fa525c32e89aacaac4848e7da8c081e9b21f866",
+        "kind": "execute",
+        "nonce": "2",
+        "note": "The passkey signs this EIP-712 digest of QEDOwnerAccount.execute(calls, nonce, deadline): exactly these calls, once, before the deadline. The rail relays it and pays gas.",
+        "threshold": 1
+       }
+      ],
+      "token": "0x9Fa580fdb8d694790fceBdaa99Caa656f5E8541C",
+      "vault": "0x688A1F0e632d2F93020EC1883fe4977B96ae7dE3"
+     },
+     "termsHash": "sha256:f09403ca2f0b5ff4cbabfd760d896e21c677e62aece458dd21bde58607e6a342",
+     "digests": [
+      {
+       "kind": "execute",
+       "digest": "0x6c044235940d32fbc65217707fa525c32e89aacaac4848e7da8c081e9b21f866",
+       "purpose": null,
+       "threshold": 1
+      }
+     ]
+    }
+   ],
+   "venues": [
+    {
+     "index": null,
+     "address": "0x494011366db3832d69118853a3a9327A09010731",
+     "name": "tINR/tUSD · 0.30% · deep"
+    },
+    {
+     "index": null,
+     "address": "0x922C393dd0f38783784608b7F7aE48854533AF0f",
+     "name": "tINR/tUSD · 0.05% · thin"
+    },
+    {
+     "index": null,
+     "address": "0xf509F2cD31665355Ec6Ca315fdB7bAebF02d1d71",
+     "name": "tINR/tEUR · 0.30%"
+    },
+    {
+     "index": null,
+     "address": "0x68F092F9aC588cda8011C9eB91FD1Cd18519516a",
+     "name": "tUSD/tEUR · 0.30% · deep (the release's pool)"
+    },
+    {
+     "index": null,
+     "address": "0xF3Bb7123334cD8CEEdA86183D47F785FB98f5489",
+     "name": "tINR/tUSD · 1.00% · off-market"
+    }
+   ],
+   "decisionRecords": []
+  },
+  "2": {
+   "title": "What the model selected, and what it was given",
+   "involved": false,
+   "isModel": false,
+   "label": "none",
+   "statement": "No model took part: the owner asked for this, and the vault service's own code decided it.",
+   "decidedBy": "the vault service",
+   "information": [],
+   "constraints": []
+  },
+  "3": {
+   "title": "The independent enforcement decision",
+   "decision": "refused",
+   "statement": "Each step as the vault service recorded it, with the co-signer's own checks from its hash-chained decision record.",
+   "checks": [
+    {
+     "by": "vault service",
+     "name": "job-refused",
+     "pass": false,
+     "detail": "Refused before sending: a withdrawal of 69,000.00 tINR exceeds the free balance of 68,000.00 tINR. Ring-fenced money cannot be withdrawn, even by the owner; the vault would answer SolvencyViolation with both figures. Nothing was sent."
+    }
+   ],
+   "steps": [],
+   "decisionRecords": []
+  },
+  "4": {
+   "title": "Standing authority: what ran without a fresh owner signature",
+   "freshOwnerSignature": true,
+   "ranUnder": [],
+   "requestedBy": {
+    "who": "the owner, with a fresh passkey signature over these exact terms",
+    "evidence": "proposal 0259ebb0-88a6-4f69-9acf-04629f033dc9; approval apr_1m8j6drscv0yj36tejk",
+    "at": "2026-11-28T23:04:12.351Z"
+   },
+   "signaturesUsed": [
+    {
+     "approvalId": "apr_1m8j6drscv0yj36tejk",
+     "when": "2026-11-28T23:04:12.345Z",
+     "what": "owner-approval"
+    }
+   ],
+   "statement": "This needed the owner's fresh passkey signature over its exact terms."
+  },
+  "5": {
+   "title": "Balances, costs and consequence",
+   "executed": false,
+   "moved": [],
+   "balances": [],
+   "executions": null,
+   "authorityBudget": {
+    "rule": "d7",
+    "asset": {
+     "symbol": "tINR",
+     "decimals": 2
+    },
+    "base": "1000",
+    "grants": "1000000",
+    "granted": "1001000",
+    "earned": "0",
+    "earnedLimit": {
+     "windowSeconds": 2592000,
+     "perWindow": "100000",
+     "perPayer": "25000",
+     "inWindow": "0",
+     "netted": "0",
+     "heldBack": "0"
+    },
+    "used": "1000000",
+    "usedBy": {
+     "payments": "1000000",
+     "conversions": "0",
+     "promisesPaid": "0"
+    },
+    "held": "0",
+    "reserved": "0",
+    "budget": "1000",
+    "available": "1000",
+    "rate": "1/2",
+    "confirmations": 2,
+    "pendingCredits": 0,
+    "notEarnings": 0,
+    "references": [
+     {
+      "symbol": "tUSD",
+      "lo": "83.58",
+      "mid": "84",
+      "hi": "84.42",
+      "divergenceBps": 0,
+      "source": "fixed in configuration: the test market's genesis rate, tINR/tUSD · 0.30% · deep at 84.00 tINR per tUSD, ± 0.5%; no trade moves it"
+     }
+    ],
+    "statement": "10.00 tINR available = granted 10010.00 (base 10.00, owner grants 10000.00) + earned 0.00 − used 10000.00 (payments 10000.00, conversion costs 0.00, promises paid 0.00) − promised and not yet paid 0.00 − reserved for certificates not yet used 0.00; earned authority counts at most 1000.00 tINR in any 30 days, at most 250.00 tINR from any one payer, and nothing of what this workspace had sent the payer first (0.00 tINR earned in the last 30 days)",
+    "limits": [
+     "Earned means paid for, through the escrow, by a client this workspace does not know to be its own, counted once the payment is final; earned authority counts at most 1000.00 tINR in any 30 days, at most 250.00 tINR from any one payer, and nothing of what this workspace had sent the payer first. A client the wallet has never seen cannot be told apart from an unregistered address of a member, and two people paying each other real money cannot be told apart from trade by any rule that reads only the chain: the cap is what bounds both (D7 assumption A-ID; a second workspace counts as the workspace's own only when it shares a member's passkey).",
+     "Conversions count only their cost against a fixed reference band, so the mandate's own limits on amounts per payment, per period and over its life are what bound how much can be converted."
+    ],
+    "earnedCaps": {
+     "ceiling": {
+      "windowSeconds": 2592000,
+      "perWindow": "100000",
+      "perPayer": "25000"
+     },
+     "owner": {
+      "perWindow": null,
+      "perPayer": null
+     },
+     "inForce": {
+      "perWindow": "100000",
+      "perPayer": "25000"
+     },
+     "pending": [],
+     "delaySeconds": null,
+     "signed": 0
+    },
+    "note": "The co-signer's authority budget (D7), as it stands when the case is assembled."
+   },
+   "consequence": "Refused before sending: a withdrawal of 69,000.00 tINR exceeds the free balance of 68,000.00 tINR. Ring-fenced money cannot be withdrawn, even by the owner; the vault would answer SolvencyViolation with both figures. Nothing was sent.",
+   "guidance": null,
+   "units": "Amounts are integers in the token's smallest unit: tINR has 2 decimals, tUSD 6."
+  },
+  "6": {
+   "title": "Technical record",
+   "revision": {
+    "commit": "052053cfe2409b783f6b242e9fd2d26346dc7213",
+    "uncommittedChanges": false,
+    "derivesFromRelease": "qed-20261023-health-gate-v3",
+    "source": "server/readiness.ts: the git revision the running code was started from"
+   },
+   "venue": {
+    "kind": "local-chain",
+    "network": "Local Anvil chain 31337 · valueless test tokens · service keys derived from this installation's secret; owners are passkey accounts"
+   },
+   "chain": {
+    "chainId": 31337,
+    "name": "Local Anvil chain 31337 · valueless test tokens · service keys derived from this installation's secret; owners are passkey accounts",
+    "rpc": "127.0.0.1 (loopback only)",
+    "genesisId": "f400329e-45c8-4809-ba6c-3b42d968d38b",
+    "versions": {
+     "node": "v26.12.0",
+     "anvil": "anvil Version: 1.7.1",
+     "release": "qed-20261023-health-gate-v3"
+    }
+   },
+   "contracts": {
+    "ownerAccount": "0x819b547C945e9d548BD5408B45bf30cB94656A9A",
+    "vault": "0x688A1F0e632d2F93020EC1883fe4977B96ae7dE3",
+    "reserve": "0x3E7E1242205d6E7828BD4dAdE3C804fa59D74f99",
+    "execution": "0x3FBD63473fc30E5c2b26f20C026C6537Fc57b992",
+    "treasuryPolicy": "0xdd66c84C70d5435b892164472249cfdbB8CCaa67",
+    "lens": "0xa75b9dd25D29194303622032b505BAD2Ad2F28dB",
+    "tUSD": "0x7b245A7223115aaB42025410fb5d459dd9279651",
+    "tEUR": "0xd3Ae6f2427e1Dd8884ca0e1da3F479d529E2122c",
+    "tETH": "0x21a1195336B0691D37B79eFC8Bc51ead4B342F8d",
+    "pools": [
+     "0x494011366db3832d69118853a3a9327A09010731",
+     "0x922C393dd0f38783784608b7F7aE48854533AF0f",
+     "0xf509F2cD31665355Ec6Ca315fdB7bAebF02d1d71",
+     "0x68F092F9aC588cda8011C9eB91FD1Cd18519516a",
+     "0xF3Bb7123334cD8CEEdA86183D47F785FB98f5489"
+    ],
+    "asset": "0x9Fa580fdb8d694790fceBdaa99Caa656f5E8541C",
+    "reserveAsset": "0x7b245A7223115aaB42025410fb5d459dd9279651"
+   },
+   "roles": {
+    "owner": "0x819b547C945e9d548BD5408B45bf30cB94656A9A",
+    "ownerCustody": "passkey owner account (QEDOwnerAccount): its signers are the members' passkeys; the service holds no key that can satisfy it and only relays",
+    "operator": "0x1F115CA9c23AF65d673883D25EcA46aDa72fB9C0",
+    "cosigner": "0xe3dD702bb18D33884C1B5d93c6ff3e48C2C71C6F",
+    "guardian": "0x48257209429cBF3bf71671aa6cc2a576BeD3d2F6",
+    "attacker": null,
+    "creditor": "0x8b98CE6aB551632403a90eb6D3dBAc8561f60D98",
+    "cosignerIsolation": "separate-process"
+   },
+   "keys": {
+    "agent": "0x1F115CA9c23AF65d673883D25EcA46aDa72fB9C0",
+    "guardian": "0x48257209429cBF3bf71671aa6cc2a576BeD3d2F6",
+    "relayer": "0xc8Ea5681916B31dF0E93FF500d20A02c336ca45a",
+    "derivation": "HKDF-SHA256 from this installation's master secret (mode 600); none of them is a signer of the owner account"
+   },
+   "ownerAccount": {
+    "address": "0x819b547C945e9d548BD5408B45bf30cB94656A9A",
+    "kind": "passkey-account",
+    "threshold": 1,
+    "signers": [
+     {
+      "x": "0x8454a715b35ccabd709281bb7cb8597589281afbc48ef0457adc6003833890f4",
+      "y": "0xa059662f2fe28df0657acf0c707a4e05d5fc4c5656572d665518b0e1c88514b7",
+      "role": "member"
+     }
+    ],
+    "build": {
+     "sha256": "8b0beb8ee67ee9adf63c7885d77877015dba331f12b995659274a2ec8108f5d9",
+     "solc": "0.8.38+commit.1835d247",
+     "declaredReady": true,
+     "label": "declared ready by chain/accounts/READY.json"
+    }
+   },
+   "transactions": [],
+   "ids": {
+    "job": "3a985027-0bf0-4fdd-8bec-2581f23aa6da",
+    "kind": "withdraw",
+    "proposal": "0259ebb0-88a6-4f69-9acf-04629f033dc9",
+    "vaultWorkspace": "qed-dbe27babc16472d22f357068",
+    "tick": null
+   },
+   "decisionChain": {
+    "ok": true,
+    "records": 7,
+    "brokenAt": null,
+    "head": "d5affb89cc5e72e3c1ee12d5493572db101a59e42ec1c29ea76c7cdcdaca8bc6",
+    "note": "The vault service re-hashed its whole decision chain when the case was assembled."
+   }
+  },
+  "7": {
+   "title": "Changed inputs and the decisions they produced",
+   "recorded": [],
+   "probes": [],
+   "note": "Recorded: other jobs of the same kind. Probes: the vault's own limit check now."
+  },
+  "8": {
+   "title": "Refusals that prevented execution",
+   "thisCase": [
+    {
+     "check": "job-refused",
+     "by": "vault service",
+     "detail": "Refused before sending: a withdrawal of 69,000.00 tINR exceeds the free balance of 68,000.00 tINR. Ring-fenced money cannot be withdrawn, even by the owner; the vault would answer SolvencyViolation with both figures. Nothing was sent."
+    }
+   ],
+   "related": []
+  }
+ },
+ "verification": {
+  "receiptChain": {
+   "genesis": "368903e5f308297e6081a47e3668763cdc6ba2870aebadd8d0ac5524129c4b24",
+   "server": {
+    "ok": true,
+    "count": 2,
+    "brokenAt": null,
+    "head": "7a883e77dbbd002a08df61d976b24547f8642726aaa091b13c8554567f6471ae",
+    "checkedAt": "when the case was assembled"
+   },
+   "entries": [],
+   "note": "Every receipt up to this case's last one: its number, its predecessor's hash and its own. Bodies are carried only for this case's receipts, so a verifier recomputes those and checks the links of the rest."
+  },
+  "ledger": {
+   "breaks": [],
+   "checkedAt": "when the case was assembled"
+  },
+  "vaultDecisions": {
+   "server": {
+    "ok": true,
+    "records": 7,
+    "brokenAt": null,
+    "head": "d5affb89cc5e72e3c1ee12d5493572db101a59e42ec1c29ea76c7cdcdaca8bc6"
+   },
+   "reHashedHere": 0
+  },
+  "note": "A vault job is recorded by the vault service, not in the wallet's receipt chain: its decision records are hash-chained there, and each one this case carries is re-hashed by the verifier. The wallet's receipt chain and ledger as a whole were verified too when the case was assembled."
+ },
+ "redactions": [
+  {
+   "what": "Credentials",
+   "how": "never read",
+   "why": "Password hashes, recovery codes, session tokens and the vault service's bearer token are not part of any case."
+  },
+  {
+   "what": "Session data",
+   "how": "omitted",
+   "why": "The hash of the session an approval was given in, sign-in times and user agents are not needed to judge a decision."
+  },
+  {
+   "what": "Recovery data",
+   "how": "never read",
+   "why": "Recovery codes, contacts and requests have nothing to do with a money decision."
+  },
+  {
+   "what": "Passkey credential ids",
+   "how": "replaced by \"sha256:\" and the first 16 hex digits of their SHA-256",
+   "why": "That is enough to tell passkeys apart; the public key, which a verifier needs, is kept."
+  },
+  {
+   "what": "Network addresses",
+   "how": "omitted",
+   "why": "The audit log's IP addresses are not needed to judge a decision."
+  },
+  {
+   "what": "The vault service's keys",
+   "how": "never held by this API; addresses only",
+   "why": "The agent, co-signer, guardian and relayer keys stay in the vault service."
+  }
+ ],
+ "cannotProve": [
+  "No model took part in this job: the owner asked for it directly, or the engine ran it under authority the owner wrote.",
+  "The transactions are on a local Anvil chain (chain id 31337) started for this installation, with valueless test tokens. Their hashes are not publicly verifiable; they can be re-read only from that chain while it runs (verify-evidence.ts --rpc).",
+  "The passkey's make is not attested (its AAGUID is all zeros): a signature proves possession of the key, not which device or software held it.",
+  "A forger who rewrites this file and recomputes every hash makes a file that is consistent in itself. Compare its root with one obtained independently (verify-evidence.ts --root), check the receipt-chain head against a fresh read (--head), or re-read the transactions from the chain (--rpc).",
+  "No one outside this work has reviewed the code that made these records (server/readiness.ts lists this as a standing blocker)."
+ ],
+ "hashes": {
+  "algorithm": "SHA-256 of the canonical JSON of each part (keys sorted, no spaces: shared/sha256.ts canonical); the root covers the envelope and every part's hash",
+  "sections": {
+   "1": "ef3e2ffe81d4f7c2cdcbbe544ffa5c4aee45150cdf9483525ed8a59c4b2a4f37",
+   "2": "dab73d16afb1a36a821590a67d18284a4dcd2f7e5c0ef0c3d2c79c730dfcc82a",
+   "3": "888c75873724886e6325d9bbbcb28535675832837b1ff41360c214c924652403",
+   "4": "a50cf9f4a4a4d83713931645195357ad2af11390d0c20928d8889b6d6fc8cf4c",
+   "5": "7dc8e1f5887ab968daaf80ab1ddc97c803f728f0ee999f0db6b3868ea1ca5a20",
+   "6": "8e461547421d5271ecd9460d6fe9aafaa56dabe74891478f99f5ca84faafac61",
+   "7": "3071d5e29fc05b873a3b9b9168fc8a49bd15d88d0c014ff8fcc939699af65c40",
+   "8": "e9967b44be44bf7be4434971a9789014568fbd6fc539cbdd1fe35c265c22e647"
+  },
+  "verification": "d5de0bd3cffcb75e7f8700c80eb40cf2163af7bbf33227b5eabe6dc143b668f1",
+  "redactions": "1dde4be1ace84c813c6042e6a2d7bb38c062caaae268c2e7dd444caea666797f",
+  "cannotProve": "f8edec18b68663467d2f941b1d959f1d0d6eec60dbe826491817415e424f382d",
+  "root": "b1ff586a73b8335baaacb1608c7df45264bb6e5febfc9b578a78f2216f255e26"
+ }
+}

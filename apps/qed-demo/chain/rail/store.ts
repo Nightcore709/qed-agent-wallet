@@ -136,6 +136,10 @@ export class Store {
   setMeta(key: string, value: unknown) {
     this.run("INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", key, j(value));
   }
+  /** The keys of meta entries that start with `prefix` (the clearing house's claims, rail/clearing.ts). */
+  metaKeys(prefix: string): string[] {
+    return this.all("SELECT key FROM meta WHERE substr(key, 1, ?) = ? ORDER BY key", prefix.length, prefix).map((r) => String(r.key));
+  }
   /** Durable counter: returns the next value (1, 2, 3 …). */
   next(counter: string): number {
     return this.tx(() => {

@@ -18,6 +18,7 @@ import { sha256hex } from './receipts.ts'
 import { makeKit, T0 } from './testkit.ts'
 import { buildVenues } from './venues.ts'
 import { addMember, createBusiness, ROLES, type Role } from './workspaces.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 const DAY = 86_400_000
 const code = (fn: () => unknown): string | undefined => { try { fn() } catch (e) { return e instanceof AppError ? e.code : String(e) } return undefined }
@@ -107,7 +108,7 @@ describe('N-016 and N-004: channel parameters are never wider than the signed in
     const expiresAt = k.clock.now() + 30 * DAY
     const d = saveDraft(k.ctx, k.userId, { kind: 'bills', params: { payeeHandles: ['power@upi'], capPerBill: 300_000 }, authority: { expiresAt, maxPerRun: 300_000, maxPerMonth: 1_000_000 } })
     const req = requestProgramApproval(k.ctx, k.userId, d.programId, [])
-    confirmApproval(k.db, k.userId, req.approvalId, { method: 'passkey', docHash: sha256hex(req.draft.document) }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, req.approvalId, k.clock.now())
     activateProgram(k.ctx, k.userId, d.programId, req.approvalId)
     const [m] = channelTermsOf(k.db, k.userId, d.programId)
     expect(m).toMatchObject({ channel: 'e-mandate', institution: 'paper-rail', simulated: true, perPayment: 300_000, perMonth: 1_000_000, expiresAt, scope: ['power@upi'], reference: expect.stringMatching(/^PB-MANDATE-/) })

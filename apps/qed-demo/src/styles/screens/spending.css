@@ -1,0 +1,69 @@
+/* The spending glance on Spend (R15, lane SPENDING; DESIGN.md M6 and M14). Quiet solid bars from the existing part tokens on
+   one scale that starts at zero; every value is printed beside its bar; nothing glows or is outlined. Tokens only. */
+
+.spg { display: grid; gap: var(--s3); min-width: 0; padding: var(--s5) var(--s6); }
+.spg > * { min-width: 0; }
+.spg-h { font-size: var(--t-small); font-weight: 650; letter-spacing: 0; color: var(--ink-2); }
+.spg-total { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: var(--s2); font-size: var(--t-fig-m); font-weight: 650; letter-spacing: -.02em; line-height: 1.1; font-variant-numeric: tabular-nums lining-nums; overflow-wrap: anywhere; }
+.spg-total small { white-space: nowrap; font-size: var(--t-small); font-weight: 500; letter-spacing: 0; color: var(--ink-3); line-height: 1.4; } /* a line height of its own: the caption's box no longer depends on which font is drawn first (the 320 px spec measured it one line or two by the font that had loaded) */
+.spg-total.none { font-size: var(--t-h2); color: var(--ink-3); }
+.spg-cover { font-size: var(--t-micro); color: var(--ink-3); line-height: 1.4; }
+
+.spg-bars { display: grid; gap: var(--s2); }
+.spg-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px var(--s3); }
+.spg-lab { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--s2); line-height: 1.3; min-width: 0; }
+.spg-lab b { font-size: var(--t-small); font-weight: 620; }
+.spg-lab small { font-size: var(--t-micro); color: var(--ink-3); }
+.spg-track { grid-column: 1 / -1; display: block; height: 10px; border-radius: var(--r-pill); background: color-mix(in oklab, var(--ink) 8%, transparent); overflow: hidden; }
+.spg-track i { display: block; height: 100%; border-radius: var(--r-pill); }
+.spg-row.now .spg-track i, .spg-fcbar .sch { background: var(--part-pay); }
+.spg-row.then .spg-track i, .spg-fcbar .low { background: var(--part-held); }
+.spg-val { font-size: var(--t-body); font-weight: 650; font-variant-numeric: tabular-nums lining-nums; text-align: right; white-space: nowrap; }
+
+.spg-sentence { font-size: var(--t-body); line-height: 1.5; color: var(--ink); }
+.spg-quiet { font-size: var(--t-small); color: var(--ink-3); line-height: 1.5; }
+.spg-acts { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); }
+.spg-toggle { appearance: none; border: 0; background: none; padding: 0; min-height: 44px; display: inline-flex; align-items: center; gap: 8px; font: inherit; font-size: var(--t-small); font-weight: 600; color: var(--brand); cursor: pointer; }
+.spg-toggle::before { content: ""; width: 6px; height: 6px; border-right: 1.75px solid currentColor; border-bottom: 1.75px solid currentColor; transform: rotate(-45deg); transition: transform var(--d1) var(--ease-out); }
+.spg-toggle[aria-expanded="true"]::before { transform: rotate(45deg); }
+.spg-panel { display: grid; gap: var(--s3); min-width: 0; padding-top: var(--s3); border-top: 1px solid var(--rule); }
+.spg-q { font-size: var(--t-body); font-weight: 650; }
+.spg-tx, .spg-fc { display: grid; gap: var(--s3); margin-top: var(--s3); min-width: 0; }
+.spg-tx h4, .spg-fc h4 { font-size: var(--t-small); font-weight: 650; color: var(--ink-2); margin-top: var(--s2); }
+.spg-lead { font-size: var(--t-body); font-weight: 560; line-height: 1.5; }
+.spg-cat { color: var(--ink-3); }
+.spg-tag { margin-right: var(--s2); font-size: var(--t-micro); font-weight: 650; color: var(--ink-2); }
+.spg-apart { display: grid; gap: var(--s2); padding: var(--s3); border-radius: var(--r-sm); background: color-mix(in oklab, var(--ink) 5%, transparent); }
+.spg-apart h5 { font-size: var(--t-small); font-weight: 650; }
+.spg-apart ul { display: grid; gap: var(--s2); list-style: none; padding: 0; }
+.spg-apart li { display: grid; gap: 2px; font-size: var(--t-small); }
+.spg-apart li span { color: var(--ink-3); }
+.spg-list { display: grid; gap: var(--s2); list-style: none; padding: 0; }
+.spg-list li { display: flex; justify-content: space-between; gap: var(--s4); font-size: var(--t-small); }
+.spg-list li span { display: grid; min-width: 0; }
+.spg-list small { color: var(--ink-3); font-size: var(--t-micro); }
+.spg-list b { font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
+
+.spg-fcbar { display: flex; height: 12px; border-radius: var(--r-pill); overflow: hidden; background: color-mix(in oklab, var(--ink) 8%, transparent); gap: 3px; }
+.spg-fcbar i, .spg-key i { display: block; height: 100%; }
+.spg-fcbar .band, .spg-key .band { background: repeating-linear-gradient(135deg, var(--part-kept-line) 0 1.5px, transparent 1.5px 5px), var(--part-kept); }
+.spg-key { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); font-size: var(--t-small); color: var(--ink-2); }
+.spg-key span { display: inline-flex; align-items: center; gap: 7px; }
+.spg-key i { width: 14px; height: 10px; border-radius: 3px; flex: none; }
+.spg-key .sch { background: var(--part-pay); } .spg-key .low { background: var(--part-held); }
+
+/* a phone, and 200% zoom (a 640 px viewport): the label takes a row of its own and the bar and its value share the next */
+@media (max-width: 640px) {
+  .spg { padding: var(--s3) var(--s4); gap: 6px; }
+  /* R15 UX-A: the two reveal controls are 32 px tall here (24 px is the floor), so the block is 24 px shorter and the first step of the pay form stays on the first screen */
+  .spg-toggle { min-height: 32px; }
+  .spg-acts { gap: 0 var(--s5); }
+}
+@media (forced-colors: active) {
+  .spg-track, .spg-fcbar { border: 1px solid CanvasText; background: Canvas; }
+  .spg-track i, .spg-fcbar i { background: CanvasText !important; }
+}
+
+/* Home's part (Spending.tsx SpendingBrief, R16): the two bars and one sentence, in a card of Home's board */
+.spb .spg-bars { gap: var(--s3); }
+.spb-line { margin-top: var(--s3); font-size: var(--t-small); color: var(--ink-2); line-height: 1.5; }

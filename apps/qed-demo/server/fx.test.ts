@@ -14,13 +14,14 @@ import { worstCase } from './valuation.ts'
 import { balancesByCurrency, CBB_PEG, convertApproved, LRS_HELD_NOTE, moneyView, FX_RECORDED, prepareConversion, priceConversion, pricedTotal, referenceRates, SYNTHETIC_CROSSES } from './fx.ts'
 import { money, plainMoney } from '../shared/currency.ts'
 import { divRound, parseRatio, pow10, ratio } from '../shared/instrument.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 /** 20 Nov 2026, 10:30 IST: after the recorded reference rates (18 Nov, 13:00 IST). */
 const T1 = Date.parse('2026-11-20T05:00:00Z')
 const kitAt = (opts: Parameters<typeof makeKit>[0] = {}) => makeKit({ start: T1, ...opts })
 
 function approve(k: ReturnType<typeof makeKit>, q: { approvalId: string; docHash: string }): void {
-  confirmApproval(k.db, k.userId, q.approvalId, { method: 'passkey', docHash: q.docHash }, k.clock.now())
+  approveWithPasskey(k.db, k.userId, q.approvalId, k.clock.now())
 }
 const assetSums = (k: ReturnType<typeof makeKit>) => k.db.all<{ asset_id: string; s: string }>('SELECT asset_id, amount_sum(amount_text) s FROM postings GROUP BY asset_id')
 

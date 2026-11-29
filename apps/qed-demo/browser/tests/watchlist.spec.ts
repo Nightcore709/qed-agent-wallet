@@ -46,7 +46,7 @@ test('two names watched with their source and time, one removed, the ticket open
   const bank = () => s.query<{ v: string }>(`SELECT b.amount_text v FROM balances b JOIN accounts a ON a.id = b.account_id WHERE a.user_id = ? AND a.code = 'bank'`, u!.id)[0]!.v
   const bank0 = bank()
 
-  await page.goto(`${s.base}/holdings`)
+  await page.goto(`${s.base}/holdings?tab=research`)
   const panel = page.locator('#watching')
   await expect(panel.getByRole('heading', { name: 'Watching', exact: true })).toBeVisible()
   // the empty state says what this is and how to add
@@ -67,8 +67,7 @@ test('two names watched with their source and time, one removed, the ticket open
   for (const id of ['amfi:120716', 'xchg:NIFTYBEES']) {
     const row = panel.locator(`.gr-watch-row[data-instrument="${id}"]`)
     await expect(row.locator('.gr-watch-px b')).toHaveText(/₹\s?[\d,]+\.\d{2,4}/, { timeout: 30_000 })
-    await expect(row.locator('.gr-watch-px')).toContainText('a rupee price')
-    await expect(row.locator('.gr-watch-src')).toContainText('Synthetic')
+    await expect(row.locator('.gr-watch-src')).toContainText('Simulated')
     await expect(row.locator('.gr-watch-src')).toContainText(/From synthetic/)
     await expect(row.locator('.gr-watch-src')).toContainText(/heard .* at \d\d:\d\d:\d\d|NAV for/)
     await expect(row.locator('.gr-watch-chg')).toContainText(/Since you added it|No price was on record|No price has arrived/)
@@ -107,10 +106,11 @@ test('two names watched with their source and time, one removed, the ticket open
   expect(s.query<{ n: number }>('SELECT COUNT(*) n FROM actions WHERE user_id = ?', u!.id)[0]!.n).toBe(0)
   expect(s.query<{ n: number }>(`SELECT COUNT(*) n FROM approvals WHERE user_id = ? AND confirmed_at IS NOT NULL`, u!.id)[0]!.n).toBe(0)
   expect(bank()).toBe(bank0)
+  await page.goto(`${s.base}/holdings`)
   await expect(page.getByText('You hold no investments yet')).toBeVisible()
 
   // "Test an idea" goes to the idea flow with this name already read
-  await page.goto(`${s.base}/holdings`)
+  await page.goto(`${s.base}/holdings?tab=research`)
   await page.locator('#watching .gr-watch-row').first().getByRole('link', { name: /Test an idea/ }).click()
   await expect(page).toHaveURL(/\/holdings\/idea\?text=/)
 })

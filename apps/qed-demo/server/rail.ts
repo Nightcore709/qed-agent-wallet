@@ -23,6 +23,8 @@ import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { approvalLapsed, createApproval, getApproval, LAPSED_TEXT, signApproval } from './approvals.ts'
+import { approvalProof, approvalProofById } from './approval-proof.ts'
+import { approvalsSignedBy, type Resting } from './authority-rests.ts'
 import { rateLimit, type Session } from './auth.ts'
 import { log } from './log.ts'
 import { AppError, audit, bad, type Config, type Db, emit, j, notFound, parse, refused, whenIst } from './core.ts'
@@ -43,8 +45,8 @@ export interface Asker { workspaceId: string; personId: string; role: Role; sess
 
 // What the person is told when the wallet's service does not answer (R14): what is wrong, that nothing of theirs changed,
 // and what to do. How to start the service is the operator's matter and is said on the wallet's page behind a disclosure.
-const OFF = 'The on-chain wallet\'s service is not answering, so nothing on the chain can be read or done just now. Nothing was sent, and nothing in your wallet has changed. Try again in a minute.'
-const STARTING = 'The on-chain wallet\'s service is starting: its chain, contracts and co-signer must all answer before it is ready, which usually takes under a minute. Nothing needs doing; try again shortly.'
+const OFF = 'The blockchain wallet\'s service is not answering, so nothing on the chain can be read or done just now. Nothing was sent, and nothing in your wallet has changed. Try again in a minute.'
+const STARTING = 'The blockchain wallet\'s service is starting: its chain, contracts and co-signer must all answer before it is ready, which usually takes under a minute. Nothing needs doing; try again shortly.'
 const BASELINE = 'The vault service on this QED installation runs in baseline-parity mode: one vault owned by the release\'s development key, for the parity tests only. Owners\' vaults need the multi-tenant mode: start it with "npm start" in apps/qed-demo/chain on a data folder of that mode.'
 const SHARED_OWNER = 'Only the owner of this workspace can set up its vault: it makes every signing member\'s passkey a signer of the vault\'s owner account.'
 const CUSTODY = 'Your vault is owned by an account on the chain whose signers are your passkeys, as they were when you set it up. The vault service holds no key that can act as the owner: every owner action needs your passkey\'s signature over the exact digest shown, and the chain checks it before anything runs. The agent, co-signer, guardian and relayer keys are the service\'s own, derived from a secret on this QED installation; none of them can sign for the owner.'
@@ -133,7 +135,7 @@ function answer(r: RailReply): Json {
     // its own words only for the answers that say what to do and name nothing inside it (the chain starting, a workspace
     // being made, a part this chain does not have)
     if (e.code && SAYABLE.has(e.code) && typeof e.message === 'string') throw new AppError(503, e.code, e.message.slice(0, 300))
-    throw new AppError(503, 'rail_unavailable', 'The on-chain wallet\'s service could not finish that. Nothing was changed, and your passkey and your device are not the cause. Try again in a minute; if it fails again, the fault is in the service itself, and whoever runs this QED can read the reason in its log.')
+    throw new AppError(503, 'rail_unavailable', 'The blockchain wallet\'s service could not finish that. Nothing was changed, and your passkey and your device are not the cause. Try again in a minute; if it fails again, the fault is in the service itself, and whoever runs this QED can read the reason in its log.')
   }
   throw new AppError(r.status === 401 ? 503 : r.status, e.code ?? 'rail_refused', e.message ?? 'The on-chain vault service refused that request.')
 }
@@ -210,6 +212,32 @@ function plannedSigners(db: Db, ws: string): { members: { personId: string; name
 const isShared = (db: Db, ws: string): boolean => db.get<{ kind: string }>('SELECT kind FROM users WHERE id = ?', ws)?.kind === 'business'
 
 /** Everything the vault's first screen needs, or a plain statement of why there is nothing to show. */
+/**
+ * AR4-1: a blockchain wallet's standing policy, which the wallet service holds (not this database), when its approval was signed by
+ * this passkey: asked of the service, each wallet the passkey's person signs for, within `timeoutMs`. A wallet that cannot be asked
+ * in time is said as such ("could not be checked"), never left out as if nothing rested on it.
+ */
+export async function policyRestingOn(cfg: RailCfg, db: Db, personId: string, credentialId: string, timeoutMs = 3000): Promise<{ resting: Resting[]; unchecked: string[] }> {
+  const spaces = [personId, ...db.all<{ workspace_id: string }>('SELECT workspace_id FROM memberships WHERE person_id = ? AND removed_at IS NULL', personId).map((m) => m.workspace_id)]
+  const signed = new Set(approvalsSignedBy(db, credentialId))
+  const resting: Resting[] = [], unchecked: string[] = []
+  for (const ws of [...new Set(spaces)]) {
+    const v = vaultOf(db, ws)
+    if (!v) continue
+    const name = ws === personId ? 'Your blockchain wallet' : `The blockchain wallet of ${db.get<{ name: string | null }>('SELECT display_name name FROM users WHERE id = ?', ws)?.name ?? 'a shared workspace'}`
+    const cannot = `${name}: its standing policy could not be checked (the wallet service did not answer in time). If this passkey signed it, it stops too, and the wallet page says so.`
+    if (!railToken(cfg)) { unchecked.push(cannot); continue }
+    try {
+      const st = await must(cfg, 'GET', at(v, '/state'), undefined, {}, timeoutMs)
+      const pol = (st as Json).policy as { status?: string; approvalId?: string | null } | null | undefined
+      if (pol?.status === 'active' && pol.approvalId && signed.has(pol.approvalId)) {
+        resting.push({ workspaceId: ws, kind: 'wallet-policy', id: pol.approvalId, title: `${name}'s standing policy`, protective: false, href: '/vault', action: 'It moves nothing until you sign it again on the blockchain wallet page with the passkey you use now.' })
+      }
+    } catch { unchecked.push(cannot) }
+  }
+  return { resting, unchecked }
+}
+
 export async function railOverview(cfg: RailCfg, db: Db, rp: RelyingParty, who: Asker): Promise<Json> {
   const v = vaultOf(db, who.workspaceId)
   const shared = isShared(db, who.workspaceId)
@@ -239,13 +267,17 @@ export async function railOverview(cfg: RailCfg, db: Db, rp: RelyingParty, who: 
   const fresh = rememberSigners(db, who.workspaceId, workspace, Date.now())
   const live = workspace.status === 'ready' || workspace.status === 'awaiting-acceptance'
   const [state, scheduled] = live ? await Promise.all([must(cfg, 'GET', at(v, '/state')), must(cfg, 'GET', at(v, '/scheduled'))]) : [null, { scheduled: [] }]
-  return { available: true, health, ...base, passkeys: passkeysOf(fresh), workspace, state, scheduled: (scheduled as Json).scheduled ?? [] }
+  // R3A-5 (d): a standing policy whose approval no longer counts (D-225) is said in its own place, with why
+  const pol = (state as Json | null)?.policy as { status?: string; approvalId?: string | null } | null | undefined
+  const polProof = pol?.status === 'active' && pol.approvalId ? approvalProofById(db, who.workspaceId, pol.approvalId) : null
+  const policyStopped = polProof && !polProof.ok ? polProof.detail.replace(/^The approval is not proven by a passkey: /, '').replace(/\. Nothing is done on it.*$/, '') : null
+  return { available: true, health, ...base, passkeys: passkeysOf(fresh), workspace, state: state ? { ...(state as Json), policyStopped } : state, policyStopped, scheduled: (scheduled as Json).scheduled ?? [] }
 }
 
 // ------------------------------------------------------------------------------------------------ test tokens (S5)
 
 const SETUP_UNFINISHED = 'A wallet set-up you started earlier stopped part of the way, and the wallet service is finishing it with the settings and passkeys you chose then, not these. Nothing was changed. Open the wallet again in a minute: once it says it is waiting for you, accept it with the passkey you used that first time. You can turn the time-lock on or off afterwards on the Security screen.'
-const SHARED_CURRENCIES = 'A shared workspace\'s vault takes the default test tokens (test rupees, test dollars, test euros) for now: another set needs as many members\' passkey signatures as the vault\'s admin threshold, which this screen does not collect yet. Nothing was set up.'
+const SHARED_CURRENCIES = 'A shared workspace\'s vault takes the default test tokens (test rupees, test dollars, test euros) for now: another set needs as many members\' passkey signatures as the vault\'s admin threshold, which this screen does not collect yet. Nothing was set up.' // rupee-ok: names the default wallet test tokens
 /** A currency set from a request: three different currencies of the eight; null for the default (nothing to sign). */
 function currencySet(x: unknown): AssetSet | null {
   try { const s = checkAssetSet(x); return isDefaultSet(s) ? null : s } catch (e) { if (e instanceof AssetSetError) throw bad(e.message); throw e }
@@ -644,6 +676,10 @@ export async function railExecute(cfg: RailCfg, db: Db, who: Asker, proposalId: 
     const gone = used.length ? db.all<{ name: string }>(`SELECT name FROM webauthn_credentials WHERE id IN (${used.map(() => '?').join(',')}) AND (suspended_at IS NOT NULL OR removed_at IS NOT NULL)`, ...used) : []
     if (gone.length) throw refused('signer_suspended', `The passkey "${gone[0]!.name}" signed this and has been suspended or removed since. Nothing was sent: sign it again with a passkey that can sign.`)
   }
+  // R15 (review F-1), after the more specific refusals above (a signer suspended since it signed says so in its own words): sent only on passkey signatures that verify over exactly these terms (each digest, each device, each
+  // member), whatever the row says; the owner account checks the same assertions again on chain
+  const proof = approvalProof(db, a)
+  if (!proof.ok) throw refused('approval_unproven', proof.detail)
   db.run('UPDATE approvals SET consumed_at = COALESCE(consumed_at, ?) WHERE id = ?', now, a.id)
   const approval = { approvalId: a.id, docHash: `sha256:${a.doc_hash}`, termsHash: doc.termsHash, confirmedAt: new Date(a.confirmed_at).toISOString(), method: a.method ?? 'passkey', ...(signatures ? { signatures } : {}) }
   const accepted = await must(cfg, 'POST', at(v, `/proposals/${proposalId}/execute`), { approval }, { 'Idempotency-Key': a.id })
@@ -680,6 +716,14 @@ export async function railRun(cfg: RailCfg, db: Db, who: Asker, what: string, bo
   // conversions, signed with the passkey, are not affected. Refused here, before the vault service is asked.
   if ((what === 'policy/tick' || what === 'policy/run') && db.get<{ stop_at: number | null }>('SELECT stop_at FROM users WHERE id = ?', who.workspaceId)?.stop_at != null) {
     throw refused('paused', 'QED is paused, so the standing policy does not run, on its own or on request. Resume QED to run it; nothing was converted. A conversion you sign yourself still works.')
+  }
+  // D-225 (R15): nor while the approval that put the policy in force no longer counts (railPolicySchedule says the same)
+  if (what === 'policy/tick' || what === 'policy/run') {
+    const st = await rail(cfg, 'GET', at(v, '/state')).catch(() => null)
+    const pol = st?.status === 200 ? (st.json.policy as { approvalId?: string | null } | null) : null
+    const ap = pol?.approvalId
+    const signed = ap ? approvalProofById(db, who.workspaceId, ap) : pol && ap === null ? { ok: false, detail: 'The approval is not proven by a passkey: it was put in force before QED recorded which approval signed it (before 20 Nov), so it cannot be checked.' } : null
+    if (signed && !signed.ok) throw refused('policy_unsigned', `The standing policy no longer counts: ${signed.detail.replace(/^The approval is not proven by a passkey: /, '')} Sign the policy again with the passkey you use now; nothing was converted.`)
   }
   const accepted = await must(cfg, 'POST', at(v, `/${what}`), shape(body), { 'Idempotency-Key': `ui-${keyOf(body)}` })
   audit(db, now, who.workspaceId, 'owner', `vault.${what.replace('/', '-')}`, String(accepted.jobId ?? ''), {})
@@ -754,8 +798,14 @@ export async function railPolicySchedule(cfg: RailCfg, db: Db, now: number, aske
     // Each workspace's line is its own event (R13 review, lead L-08): the engine's line for everyone names no workspace.
     if (db.get<{ stop_at: number | null }>('SELECT stop_at FROM users WHERE id = ?', ws)?.stop_at != null) { paused.push(`not ticked in ${v.railId}: paused by the owner`); emit(db, now, ws, 'vault', { what: paused.at(-1) }); continue }
     const st = await rail(cfg, 'GET', at(v, '/state')).catch(() => null)
-    const policy = st?.status === 200 ? (st.json.policy as { id: number; status: string; targetMet: boolean } | null) : null
+    const policy = st?.status === 200 ? (st.json.policy as { id: number; status: string; targetMet: boolean; approvalId?: string | null } | null) : null
     if (!policy || policy.status !== 'active' || policy.targetMet) continue
+    // D-225 (R15): QED asks for a tick only while the approval that put the policy in force still counts (its passkeys not
+    // suspended or removed since). The chain's own check is its registered signers: until a signer is removed there, the
+    // policy's signature stays valid on chain, and a caller holding the wallet service's token could still ask for ticks.
+    // R3A-7: a policy the wallet service stored without its approval (before 20 Nov) fails closed: it is signed again
+    const signed = policy.approvalId ? approvalProofById(db, ws, policy.approvalId) : policy.approvalId === null ? { ok: false, detail: 'The approval is not proven by a passkey: it was put in force before QED recorded which approval signed it (before 20 Nov), so it cannot be checked' } : null
+    if (signed && !signed.ok) { paused.push(`not ticked in ${v.railId}: the standing policy ${signed.detail.replace(/^The approval is not proven by a passkey: /, 'no longer counts: ')}`); emit(db, now, ws, 'vault', { what: paused.at(-1) }); continue }
     const key = `sched-${policy.id}-${slot}`
     if (asked?.has(key)) { waiting++; continue }
     await refusedTicks(cfg, db, ws, v, now)
@@ -792,7 +842,7 @@ async function refusedTicks(cfg: RailCfg, db: Db, ws: string, v: VaultRecord, no
   if (r?.status !== 200) return
   const ticks = ((r.json.jobs ?? []) as { kind: string; status: string; result?: { outcome?: string; summary?: string } | null }[]).filter((j) => (j.kind === 'policy-tick' || j.kind === 'policy-run') && j.status === 'done').slice(0, 3)
   if (ticks.length === 3 && ticks.every((j) => j.result?.outcome === 'refused')) {
-    notice(db, ws, { level: 'action', kind: 'vault-policy-refused', title: 'Your on-chain wallet\'s standing policy keeps being refused', body: `Its last three ticks converted nothing. ${refusalReason(ticks[0]!.result?.summary)} It tries again every five minutes. You can grant the agent more authority, change the policy in Grow, or revoke it; each tick's full record is on the wallet's "Automatic conversions" page.`, subject: ws, dedupe: `vault-policy-refused:${ws}`, rolling: true }, now)
+    notice(db, ws, { level: 'action', kind: 'vault-policy-refused', title: 'Your blockchain wallet\'s standing policy keeps being refused', body: `Its last three ticks converted nothing. ${refusalReason(ticks[0]!.result?.summary)} It tries again every five minutes. You can grant the agent more authority, change the policy in Grow, or revoke it; each tick's full record is on the wallet's "Automatic conversions" page.`, subject: ws, dedupe: `vault-policy-refused:${ws}`, rolling: true }, now)
   } else if (ticks[0] && ticks[0].result?.outcome !== 'refused') resolveNotices(db, ws, `vault-policy-refused:${ws}`, now)
 }
 

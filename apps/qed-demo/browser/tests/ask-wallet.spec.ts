@@ -1,5 +1,5 @@
 /**
- * A wallet action proposed through Ask (N-009), driven through the interface: a household with an on-chain wallet and a
+ * A wallet action proposed through Ask (N-009), driven through the interface: a household with a blockchain wallet and a
  * signed mandate asks for a standing policy; the proposal is shown as one for the wallet, with QED's own checks; the
  * owner signs its exact vault terms once with the passkey and the job runs on the local chain. The proposer here is the
  * suite's scripted test double, which the interface labels as not a model: this shows the path and its controls, not
@@ -9,7 +9,7 @@ import { expect, test } from '../support/test.ts'
 import { query } from '../support/stack.ts'
 import { approve, household } from '../support/vault.ts'
 
-test('Ask proposes a standing policy for the on-chain wallet; the owner signs its exact terms once and it runs on the chain', async ({ browser }) => {
+test('Ask proposes a standing policy for the blockchain wallet; the owner signs its exact terms once and it runs on the chain', async ({ browser }) => {
   test.setTimeout(240_000)
   const a = await household(browser)
   // a mandate first: a wallet proposal is checked against it
@@ -21,14 +21,14 @@ test('Ask proposes a standing policy for the on-chain wallet; the owner signs it
   await a.page.getByRole('button', { name: 'Ask', exact: true }).click()
   await expect(a.page.getByText('Written by a scripted test double, not a model')).toBeVisible({ timeout: 30_000 })
   const card = a.page.getByRole('article', { name: 'Keep 10 test dollars in the dollar reserve' })
-  await expect(card.getByText(/for your on-chain wallet/)).toBeVisible()
+  await expect(card.getByText(/for your blockchain wallet/)).toBeVisible()
   await expect(card.getByText(/Once you sign it, QED's engine runs it on its own/)).toBeVisible()
   // no paper draft is offered for a wallet proposal
   await expect(card.getByRole('link', { name: /Open as a draft/ })).toHaveCount(0)
   await card.getByRole('button', { name: 'Review the exact terms and sign' }).click()
   const sheet = a.page.getByRole('dialog')
   // the scripted double is named as such everywhere, never as a model (claims review F5)
-  await expect(sheet.getByText('On-chain wallet, proposed by a scripted test double, not a model')).toBeVisible()
+  await expect(sheet.getByText('Blockchain wallet, proposed by a scripted test double, not a model')).toBeVisible()
   await expect(sheet.getByText(/Drafted by a scripted test double, not a model; no licensed adviser reviewed it/)).toBeVisible()
   await expect(a.page.getByText('Proposed by the model')).toHaveCount(0)
   await sheet.getByRole('button', { name: 'Approve and send to the wallet with your passkey' }).click()

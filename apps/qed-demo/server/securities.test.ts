@@ -29,7 +29,7 @@ function order(k: Kit, ref: string, instrumentId: string, side: 'buy' | 'sell', 
 }
 function owner(k: Kit, eid: string, params: OrderParams) {
   const inst = k.inst(params.instrumentId)
-  return createAction(k.ctx, { userId: k.userId, origin: 'owner', kind: 'order', venue: inst.venue, economicId: eid, params, approvalId: k.approveOwner(`action:${eid}`) })
+  return k.ownerAction({ userId: k.userId, origin: 'owner', kind: 'order', venue: inst.venue, economicId: eid, params })
 }
 const sound = (k: Kit) => { expect(verifyLedger(k.db, k.userId)).toEqual([]); expect(verifyChain(k.db, k.userId).ok).toBe(true) }
 
@@ -39,7 +39,7 @@ describe('the registry offers them, with their terms', () => {
     for (const id of [ETF, GOLD, SHARE, 'xchg:TCS', 'xchg:HDFCBANK', BILL, BOND, 'amfi:118719']) expect(k.inst(id).tradable).toBe(1)
     expect(k.inst(ETF).venue).toBe('paper-exchange')
     expect(k.inst(BILL).venue).toBe('paper-gsec')
-    expect(NOT_OFFERED.map((x) => x.id).sort()).toEqual(['futures-options', 'fx-trades', 'reits-invits', 'us-equities'])
+    expect(NOT_OFFERED.map((x) => x.id).sort()).toEqual(['futures-options', 'fx-trades', 'reits-invits']) // the title keeps its register name; US shares moved out of this list in R14 (us-equities.test.ts), so three kinds are left
     for (const n of NOT_OFFERED) expect(n.reason.length).toBeGreaterThan(40)
   })
   it('states the data of each: a recorded anchor with its date and source, or a round number, and never live', () => {
@@ -71,12 +71,14 @@ describe('hours', () => {
     expect(sessionOf(k.inst(BILL), at('2026-11-18', '16:59')).open).toBe(true)
     expect(sessionOf(k.inst(BILL), at('2026-11-18', '17:00')).open).toBe(false)
     expect(new Date(sessionOf(k.inst(ETF), at('2026-11-20', '16:00')).nextOpenAt! + 19_800_000).toISOString().slice(0, 16)).toBe('2026-11-23T09:15') // Friday evening: Monday
-    expect(closedText(k.inst(ETF), at('2026-11-21', '11:00'))).toMatch(/closed.*9:15 am to 3:30 pm India time.*holidays are not modelled/)
+    expect(closedText(k.inst(ETF), at('2026-11-21', '11:00'))).toMatch(/closed.*9:15 am to 3:30 pm India time, Monday to Friday\./)
+    expect(closedText(k.inst(BILL), at('2026-11-21', '11:00'))).toMatch(/NOT VERIFIED/)
   })
   it('settlement skips weekends: a Friday sale settles on Monday', () => {
     expect(settlementDate('2026-11-20', 1)).toBe('2026-11-23')
     expect(settlementDate('2026-11-18', 1)).toBe('2026-11-19')
-    expect(settlementDate('2026-11-19', 3)).toBe('2026-11-24')
+    expect(settlementDate('2026-11-19', 3, 'gsec')).toBe('2026-11-24') // the government desk counts weekdays only (its holiday lists were not read)
+    expect(settlementDate('2026-11-19', 3)).toBe('2026-11-25') // the exchange also skips Tue 24 Nov, a clearing holiday (in-calendar.test.ts)
   })
 })
 
@@ -165,11 +167,13 @@ describe('paper exchange', () => {
     k.clock.advance(31_000); await k.venues.exchange!.tick()
     expect(k.venues.exchange!.get('old')!.state).toBe('rejected')
   })
-  it('refuses a sale of more than is held, a fractional lot, a limit order, and an amount that buys nothing', async () => {
+  it('refuses a sale of more than is held, a fractional lot, a stop order, a limit order with no price, and an amount that buys nothing', async () => {
     const k = makeKit(); quote(k, SHARE, '999.00', '1000.00')
     expect(order(k, 'a', SHARE, 'sell', { qty: 1n }).rejectReason).toMatch(/not hold that many|nothing is held/)
-    const lim = k.venues.exchange!.submit({ clientRef: 'l', userId: k.userId, instrumentId: SHARE, side: 'buy', type: 'limit', amount: 500_000n, limitPrice: '990' })
-    expect(lim.state).toBe('rejected'); expect(lim.rejectReason).toMatch(/market orders only/)
+    const stop = k.venues.exchange!.submit({ clientRef: 'l', userId: k.userId, instrumentId: SHARE, side: 'buy', type: 'stop', amount: 500_000n, stopPrice: '990' })
+    expect(stop.state).toBe('rejected'); expect(stop.rejectReason).toMatch(/market and limit orders only/)
+    const none = k.venues.exchange!.submit({ clientRef: 'l2', userId: k.userId, instrumentId: SHARE, side: 'buy', type: 'limit', amount: 500_000n })
+    expect(none.state).toBe('rejected'); expect(none.rejectReason).toMatch(/limit price above zero/)
     order(k, 'tiny', SHARE, 'buy', { amount: 50_000n }); await k.venues.exchange!.tick() // ₹500 against a ₹1,000 share
     expect(k.venues.exchange!.get('tiny')!.state).toBe('rejected')
     expect(k.venues.exchange!.get('tiny')!.rejectReason).toMatch(/less than the smallest lot/)

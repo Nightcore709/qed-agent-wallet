@@ -82,7 +82,7 @@ test('a fund purchase: the NAV day in words, each state with its day on the reco
   const [fund] = s.query<{ name: string }>('SELECT name FROM instruments WHERE id = ?', FUND)
 
   // the sheet: the NAV day as a day, and why, before anything is signed
-  await page.goto(`${s.base}/holdings`)
+  await page.goto(`${s.base}/holdings?tab=trade`)
   await page.getByLabel('What', { exact: true }).selectOption(FUND)
   await page.getByLabel('With how much').fill('25000')
   await page.getByRole('button', { name: 'See what this would do' }).click()
@@ -133,6 +133,8 @@ test('a fund purchase: the NAV day in words, each state with its day on the reco
   await expect(stages.getByText(new RegExp(`^${words(`${units} units at ₹`)}[\\d,]+\\.\\d{4}, ${words(`the NAV for ${navDay}.`)}$`))).toBeVisible()
   await expect(stages.getByText(new RegExp(`^Money received by the fund house, ${DAY.source}$`))).toBeVisible()
   expect(await page.locator('main').innerText()).not.toMatch(ISO)
+  // the active pill fades to its settled colour on arrival; axe reads the colour at the moment it looks
+  await page.evaluate(() => Promise.all(document.getAnimations().filter((x) => x.effect?.getComputedTiming().iterations !== Infinity).map((x) => x.finished.catch(() => undefined))))
   expect((await new AxeBuilder({ page: page as never }).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations).toEqual([])
 
   // Grow, on a computer: what it was bought at, and why it changed in three lines that add up to the change shown
@@ -160,6 +162,8 @@ test('a fund purchase: the NAV day in words, each state with its day on the reco
     await expect(story.locator('.gr-why-lines')).toContainText('stamp duty ₹1.25')
     await expect(story.locator('.gr-why-rate')).toContainText(/Not shown until you have held it for a year \(\d+ days? so far\).*money-weighted: an XIRR/)
     expect(await page.locator('main').innerText()).not.toMatch(ISO)
+    // the active pill fades to its settled colour on arrival; axe reads the colour at the moment it looks
+    await page.evaluate(() => Promise.all(document.getAnimations().filter((x) => x.effect?.getComputedTiming().iterations !== Infinity).map((x) => x.finished.catch(() => undefined))))
     expect((await new AxeBuilder({ page: page as never }).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations).toEqual([])
   }
   // the ledger agrees with what Grow said was put in, and the order was sent once

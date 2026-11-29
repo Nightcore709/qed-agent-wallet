@@ -2,7 +2,7 @@
  * The deployment smoke test, against a RUNNING stack (scripts/deploy/supervise.ts; docs/DEPLOY.md, "Rehearsal"): the
  * probes, then one owner signed up with a passkey made by the software authenticator the security suite uses
  * (server/softauthn.ts), a paper household, a payee, and a paper payment approved with that passkey and carried out by
- * the engine; then the on-chain wallet (R14): created with that passkey as its owner, accepted (the opening grant of test
+ * the engine; then the blockchain wallet (R14): created with that passkey as its owner, accepted (the opening grant of test
  * tokens arrives), a mandate signed, a payment made on the chain, each followed to its finished job. Local rehearsals
  * only: on a real deployment the first owner signs up in a browser with a real passkey.
  *
@@ -13,17 +13,23 @@
  *   node scripts/deploy/smoke.ts --base http://127.0.0.1:10200 --origin http://qed.localhost:10200 [--payee <handle>]
  *        [--amount <paise>] [--no-wait] [--no-wallet] [--out <report.json>]
  *
- * --no-wallet leaves the on-chain wallet out (a stack started with QED_WALLET=off; with --no-wait it is left out too).
+ * --buy <instrument id> (e.g. coindcx:BTCINR) also buys it with the passkey, as the order screen does, and waits for the fill:
+ * the household then holds it (the image gate's release-12 volume, so that a public start meets a holding of a denied market).
+ * --sell-after then sells all of it the same way (closed dealings at that price: the lead's L2 case in the image gate).
+ * --auth-file <path> saves the passkey made at sign-up there (mode 600; it holds a private key: a scratch folder, never
+ * evidence); with --signin the next run signs in with it instead of signing up, as the same household (the gate's L2 case).
+ * Every report also records the readiness answer's count of money written with no household in scope (homeContext, D-254).
+ * --no-wallet leaves the blockchain wallet out (a stack started with QED_WALLET=off; with --no-wait it is left out too).
  * --origin is the public origin the stack was started with (its host is sent as Host); --payee slow@paper leaves the
  * payment pending for 90 s (the restart rehearsal); --no-wait returns once the engine has it. Prints and writes a report
  * with ids, states and timings only: no cookie, token, key or recovery code.
  */
-import { writeFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { request } from 'node:http'
 import { parseArgs } from 'node:util'
-import { SoftAuthenticator } from '../../server/softauthn.ts'
+import { PersistentAuthenticator, type SavedAuthenticator } from '../lib/persistent-authenticator.ts'
 
-const { values: v } = parseArgs({ options: { base: { type: 'string' }, origin: { type: 'string' }, payee: { type: 'string' }, amount: { type: 'string' }, 'no-wait': { type: 'boolean' }, 'no-wallet': { type: 'boolean' }, out: { type: 'string' }, handle: { type: 'string' } } })
+const { values: v } = parseArgs({ options: { base: { type: 'string' }, origin: { type: 'string' }, payee: { type: 'string' }, amount: { type: 'string' }, 'no-wait': { type: 'boolean' }, 'no-wallet': { type: 'boolean' }, out: { type: 'string' }, handle: { type: 'string' }, buy: { type: 'string' }, 'sell-after': { type: 'boolean' }, 'auth-file': { type: 'string' }, signin: { type: 'boolean' } } })
 if (!v.base || !v.origin) { console.error('Usage: node scripts/deploy/smoke.ts --base <http://127.0.0.1:port> --origin <public origin> [--payee h] [--amount paise] [--no-wait] [--out f]'); process.exit(2) }
 const base = new URL(v.base), origin = v.origin.replace(/\/$/, ''), hostHeader = new URL(origin).host
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
@@ -63,47 +69,79 @@ try {
   step('live', { status: (await call('GET', '/api/live')).status })
   if (ready?.status !== 200) throw new Error('the stack did not become ready')
 
-  const auth = new SoftAuthenticator({ origin, rpId: new URL(origin).hostname })
-  const handle = v.handle ?? `owner${Date.now().toString(36)}`
-  const b = must(await call('POST', '/api/auth/passkey/signup/begin', { handle, displayName: 'Rehearsal Owner' }), 'sign-up begin')
-  const f = await call('POST', '/api/auth/passkey/signup/finish', { challengeId: b.challengeId, response: auth.create(b.options) })
-  const fj = must(f, 'sign-up finish')
-  cookie = f.cookie ?? ''
-  csrf = String(fj.csrf)
-  step('signed up with a passkey', { handle, userId: fj.userId, cookie: cookie.split('=')[0], recoveryCodes: Array.isArray(fj.recoveryCodes) ? fj.recoveryCodes.length : 0, rpId: b.options?.rp?.id })
-  must(await call('POST', '/api/household', {}), 'household')
-  step('paper household opened', {})
-  // The paper bank's name check answers before a payee is saved, and does not know this address: as on the page, the
-  // owner confirms exactly the answer shown (nameCheckAccepted names it) and adds it. (Without this the script stopped
-  // here from the day the name check arrived, R13, until R14: it had not been run against the release.)
-  const offered = { name: 'Rehearsal Landlord', handle: v.payee ?? 'rehearsal.landlord@upi', category: 'housing' }
-  let added = await call('POST', '/api/payees', offered)
-  const nameCheck = added.status === 409 && added.json.error?.code === 'payee_check' ? String(added.json.error.fields?.nameCheck ?? '') : null
-  if (nameCheck) added = await call('POST', '/api/payees', { ...offered, nameCheckAccepted: nameCheck })
-  const payee = must(added, 'payee')
-  step('payee added', { payeeId: payee.id, nameCheck: nameCheck ?? 'match' })
-  const amount = Number(v.amount ?? 123_400)
-  const pv = must(await call('POST', '/api/actions/preview', { kind: 'payment', purpose: 'spend', payeeId: payee.id, amount }), 'preview')
-  const pb = must(await call('POST', `/api/approvals/${pv.approvalId}/passkey`, {}), 'approval challenge')
-  const conf = must(await call('POST', `/api/approvals/${pv.approvalId}/confirm`, { challengeId: pb.challengeId, response: auth.get(pb.options), docHash: pv.docHash }), 'approval confirm')
-  step('payment approved with the passkey', { approvalId: pv.approvalId, amountPaise: amount, method: conf.method, complete: conf.complete })
-  const act = must(await call('POST', '/api/actions', { approvalId: pv.approvalId }), 'submit')
-  step('payment submitted to the engine', { actionId: act.id, state: act.state })
-  report.actionId = act.id
-  let last: Record<string, any> = act
-  for (let i = 0; i < (v['no-wait'] ? 40 : 480); i++) {
-    const a = (await call('GET', `/api/actions/${act.id}`)).json
-    if (a && a.state) last = a
-    if (v['no-wait'] && ['submitting', 'working', 'done'].includes(String(last.state))) break
-    if (String(last.state) === 'done' || String(last.state) === 'failed') break
-    await sleep(250)
+  // a software passkey (server/softauthn.ts), restorable from --auth-file (scripts/lib/persistent-authenticator.ts)
+  const saved: SavedAuthenticator | undefined = v.signin && v['auth-file'] ? JSON.parse(readFileSync(v['auth-file'], 'utf8')) as SavedAuthenticator : undefined
+  const auth = new PersistentAuthenticator(origin, saved)
+  if (v.signin) {
+    // the same household again, by its saved passkey (--auth-file): sign in, then go straight to --buy
+    const lb = must(await call('POST', '/api/auth/passkey/login/begin', {}), 'sign-in begin')
+    const lf = await call('POST', '/api/auth/passkey/login/finish', { challengeId: lb.challengeId, response: auth.get(lb.options) })
+    const lj = must(lf, 'sign-in finish')
+    cookie = lf.cookie ?? ''
+    csrf = String(lj.csrf)
+    step('signed in with the saved passkey', { userId: lj.userId })
+    report.ok = true
+  } else {
+    const handle = v.handle ?? `owner${Date.now().toString(36)}`
+    const b = must(await call('POST', '/api/auth/passkey/signup/begin', { handle, displayName: 'Rehearsal Owner' }), 'sign-up begin')
+    const f = await call('POST', '/api/auth/passkey/signup/finish', { challengeId: b.challengeId, response: auth.create(b.options) })
+    const fj = must(f, 'sign-up finish')
+    cookie = f.cookie ?? ''
+    csrf = String(fj.csrf)
+    step('signed up with a passkey', { handle, userId: fj.userId, cookie: cookie.split('=')[0], recoveryCodes: Array.isArray(fj.recoveryCodes) ? fj.recoveryCodes.length : 0, rpId: b.options?.rp?.id })
+    must(await call('POST', '/api/household', {}), 'household')
+    step('paper household opened', {})
+    // The paper bank's name check answers before a payee is saved, and does not know this address: as on the page, the
+    // owner confirms exactly the answer shown (nameCheckAccepted names it) and adds it. (Without this the script stopped
+    // here from the day the name check arrived, R13, until R14: it had not been run against the release.)
+    const offered = { name: 'Rehearsal Landlord', handle: v.payee ?? 'rehearsal.landlord@upi', category: 'housing' }
+    let added = await call('POST', '/api/payees', offered)
+    const nameCheck = added.status === 409 && added.json.error?.code === 'payee_check' ? String(added.json.error.fields?.nameCheck ?? '') : null
+    if (nameCheck) added = await call('POST', '/api/payees', { ...offered, nameCheckAccepted: nameCheck })
+    const payee = must(added, 'payee')
+    step('payee added', { payeeId: payee.id, nameCheck: nameCheck ?? 'match' })
+    const amount = Number(v.amount ?? 123_400)
+    const pv = must(await call('POST', '/api/actions/preview', { kind: 'payment', purpose: 'spend', payeeId: payee.id, amount }), 'preview')
+    const pb = must(await call('POST', `/api/approvals/${pv.approvalId}/passkey`, {}), 'approval challenge')
+    const conf = must(await call('POST', `/api/approvals/${pv.approvalId}/confirm`, { challengeId: pb.challengeId, response: auth.get(pb.options), docHash: pv.docHash }), 'approval confirm')
+    step('payment approved with the passkey', { approvalId: pv.approvalId, amountPaise: amount, method: conf.method, complete: conf.complete })
+    const act = must(await call('POST', '/api/actions', { approvalId: pv.approvalId }), 'submit')
+    step('payment submitted to the engine', { actionId: act.id, state: act.state })
+    report.actionId = act.id
+    let last: Record<string, any> = act
+    for (let i = 0; i < (v['no-wait'] ? 40 : 480); i++) {
+      const a = (await call('GET', `/api/actions/${act.id}`)).json
+      if (a && a.state) last = a
+      if (v['no-wait'] && ['submitting', 'working', 'done'].includes(String(last.state))) break
+      if (String(last.state) === 'done' || String(last.state) === 'failed') break
+      await sleep(250)
+    }
+    step('payment as the engine left it', { state: last.state, economicId: last.economicId ?? null, receipt: last.receiptId ?? null, rail: (last.result as Record<string, unknown> | undefined)?.railState ?? null })
+    const receipts = must(await call('GET', '/api/receipts'), 'receipts')
+    step('receipts', { count: Array.isArray(receipts.receipts) ? receipts.receipts.length : null, chain: receipts.chain ?? receipts.verify ?? null })
+    report.ok = v['no-wait'] ? true : String(last.state) === 'done'
   }
-  step('payment as the engine left it', { state: last.state, economicId: last.economicId ?? null, receipt: last.receiptId ?? null, rail: (last.result as Record<string, unknown> | undefined)?.railState ?? null })
-  const receipts = must(await call('GET', '/api/receipts'), 'receipts')
-  step('receipts', { count: Array.isArray(receipts.receipts) ? receipts.receipts.length : null, chain: receipts.chain ?? receipts.verify ?? null })
-  report.ok = v['no-wait'] ? true : String(last.state) === 'done'
 
-  // ---- the on-chain wallet (R14): create, accept, mandate, pay; each signed by the passkey and followed to its job
+  // ---- a holding (--buy): an order approved with the passkey, filled by the engine; --sell-after closes it the same way
+  const order = async (label: string, params: Record<string, unknown>): Promise<Record<string, any>> => {
+    let ov: Record<string, any> | null = null, why = ''
+    for (let i = 0; i < 60 && !ov; i++) { const r = await call('POST', '/api/actions/preview', { kind: 'order', instrumentId: v.buy, type: 'market', purpose: 'manual', ...params }); if (r.status === 200) ov = r.json; else { why = JSON.stringify(r.json).slice(0, 200); await sleep(2000) } }
+    if (!ov) throw new Error(`${label} ${v.buy}: no preview (${why})`)
+    const ob = must(await call('POST', `/api/approvals/${ov.approvalId}/passkey`, {}), `${label}: approval challenge`)
+    must(await call('POST', `/api/approvals/${ov.approvalId}/confirm`, { challengeId: ob.challengeId, response: auth.get(ob.options), docHash: ov.docHash }), `${label}: approval confirm`)
+    const oa = must(await call('POST', '/api/actions', { approvalId: ov.approvalId }), `${label}: submit`)
+    let o: Record<string, any> = oa
+    for (let i = 0; i < 480; i++) { o = (await call('GET', `/api/actions/${oa.id}`)).json; if (['done', 'failed'].includes(String(o.state))) break; await sleep(250) }
+    step(`${label} with the passkey`, { instrument: v.buy, actionId: oa.id, state: o.state ?? null })
+    if (o.state !== 'done') throw new Error(`${label} ${v.buy} did not finish (state ${String(o.state)})`)
+    return { instrument: v.buy, actionId: oa.id, state: o.state ?? null }
+  }
+  if (report.ok && v.buy) {
+    report.buy = await order('bought', { side: 'buy', amount: 500_000 })
+    if (v['sell-after']) report.sell = await order('sold', { side: 'sell', sellAll: true })
+  }
+
+  // ---- the blockchain wallet (R14): create, accept, mandate, pay; each signed by the passkey and followed to its job
   if (report.ok && !v['no-wait'] && !v['no-wallet']) {
     report.ok = false
     let w: Res | null = ready
@@ -140,11 +178,14 @@ try {
     report.wallet = true
     report.ok = true
   }
+  // the passkey, saved after its last signature (its counter must not go back): the gate's scratch folder only
+  if (v['auth-file']) writeFileSync(v['auth-file'], JSON.stringify(auth.snapshot()), { mode: 0o600 })
 } catch (e) {
   report.ok = false
   report.error = e instanceof Error ? e.message : String(e)
   console.error(`FAILED: ${report.error}`)
 }
+try { const rd = await call('GET', '/api/readiness'); report.readiness = { status: rd.status, homeContext: rd.json.homeContext ?? null } } catch (e) { report.readiness = { error: e instanceof Error ? e.message : String(e) } }
 report.finishedAt = new Date().toISOString()
 if (v.out) writeFileSync(v.out, `${JSON.stringify(report, null, 2)}\n`)
 process.exit(report.ok ? 0 : 1)

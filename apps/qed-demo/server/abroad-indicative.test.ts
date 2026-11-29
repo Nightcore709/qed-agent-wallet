@@ -9,6 +9,7 @@ import { addAbroadPayee, INDICATIVE_BAND_BPS, payAbroad, prepareAbroad, reconcil
 import { confirmApproval, getApproval, MULTI_SIGNER_TTL_MS } from './approvals.ts'
 import { balance, verifyLedger } from './ledger.ts'
 import { makeKit } from './testkit.ts'
+import { approveWithPasskey, testSigners } from './test-passkey.ts'
 
 const T1 = Date.parse('2026-11-25T05:00:00Z')
 const MIN = 60_000
@@ -18,7 +19,9 @@ function setup(signers: number) {
   if (signers > 1) k.db.run(`UPDATE users SET kind = 'business', policy_json = ? WHERE id = ?`, JSON.stringify({ signers }), k.userId)
   const p = addAbroadPayee(k.db, k.userId, { name: 'Anita Rao', country: 'US', currency: 'USD', routing: '021000021', account: '123456789' }, k.clock.now())
   const ask = () => prepareAbroad(k.ctx, k.userId, { payeeId: p.id, amount: '1000.00', purpose: 'family', from: 'INR' })
-  const sign = (pv: { approvalId: string; docHash: string }) => confirmApproval(k.db, k.userId, pv.approvalId, { method: 'passkey', docHash: pv.docHash }, k.clock.now())
+  // R15 AUTHFIX: as many members as the policy asks each sign with their own passkey (was one confirmation that skipped the count)
+  const members = testSigners(k.db, k.userId, signers, k.clock.now())
+  const sign = (pv: { approvalId: string; docHash: string }) => { for (const m of members) approveWithPasskey(k.db, k.userId, pv.approvalId, k.clock.now(), { personId: m, role: 'approver' }) }
   return { k, p, ask, sign }
 }
 

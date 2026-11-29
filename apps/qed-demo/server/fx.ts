@@ -26,7 +26,7 @@ import { consumeApproval, createApproval, getApproval } from './approvals.ts'
 import { AppError, audit, bad, type Db, j, newId, notFound, refused } from './core.ts'
 import { assertOffered, FX_DESK_OFFER } from './eligibility.ts'
 import { countedValue, FOREIGN_HAIRCUT_BPS } from './foreign-worst.ts'
-import { INR_ID, rateText, referenceRates } from './fx-rates.ts'
+import { directionText, INR_ID, noRateReason, noRateShort, rateProblem, type RateProblem, rateText, referenceRates } from './fx-rates.ts'
 import { getProfile, jurisdictionOf, TZ_VERSION, zoneOf } from './household.ts'
 import { account, available, balance, ensureAccount, post } from './ledger.ts'
 import type { Market } from './market.ts'
@@ -34,7 +34,7 @@ import { sha256hex } from './receipts.ts'
 import { dateText, staysLiquid } from './liquidity.ts'
 import { worstCase } from './valuation.ts'
 import type { Ctx } from './types.ts'
-import { codeOf, type Currency, CURRENCY_NAMES, currencyInstrument, FOREIGN_CURRENCIES, isPaperCurrency, minorUnit, money, moneyFromDecimal, moneyText, PAPER_CURRENCIES } from '../shared/currency.ts'
+import { codeOf, type Currency, CURRENCY_NAMES, currencyInstrument, currencyOfInstrumentId, FOREIGN_CURRENCIES, instrumentIdOf, isPaperCurrency, leadingSign, minorUnit, money, moneyFromDecimal, moneyText, PAPER_CURRENCIES, plainName, pluralName, resolveWrittenCurrency, signCanMean } from '../shared/currency.ts'
 import { type Amount, type AmountJSON, amountToJSON, convert, divRound, makeRate, MoneyError, parseRatio, pow10, type Rate, type Ratio, ratio, showRatio } from '../shared/instrument.ts'
 import { canonical } from '../shared/sha256.ts'
 import { offsetMs, whenIn, zonedInstant, zonedParts, zoneLabel } from '../shared/zone.ts'
@@ -46,7 +46,7 @@ export { TZ_VERSION }
 
 // ------------------------------------------------------------------------------------------------ reference rates (fx-rates.ts)
 
-export { CBB_PEG, FX_RECORDED, rateText, referenceRates, SYNTHETIC_CROSSES } from './fx-rates.ts'
+export { CBB_PEG, directionText, FX_RECORDED, noRateReason, noRateShort, rateText, RECORDED_BY_HAND, HKMA_USD, RECORDED_REFERENCES, type RecordedReference, noneRecorded, shippedReferences, referenceRates, SYNTHETIC_CROSSES, useRecordedReferences } from './fx-rates.ts'
 
 // ------------------------------------------------------------------------------------------------ the desk
 
@@ -54,7 +54,15 @@ export { CBB_PEG, FX_RECORDED, rateText, referenceRates, SYNTHETIC_CROSSES } fro
 export const DESK = {
   name: 'QED paper FX desk',
   feeMinor: 5_000n, // ₹50.00 a conversion, charged apart from the rate
-  spreadBps: { USD: 50, EUR: 50, GBP: 50, JPY: 50, AED: 75, SGD: 75, BHD: 75 } as Readonly<Record<Foreign, number>>,
+  /**
+   * The paper desk's own modelled spread, in basis points over the reference: not a bank's and not a market's. The rule the
+   * existing eight follow, read from their values (the repository states no other): 50 where the currency's rupee reference is
+   * one recorded directly (USD, EUR, GBP, JPY: FBIL), 75 where it is crossed through the US dollar (AED and SGD synthetic, BHD
+   * from the dinar's peg). CNY and CNH are synthetic figures per US dollar and HKD is the HKMA's figure crossed with the dollar's
+   * reference (fx-rates.ts), so all three take 75 by the same rule; one recorded directly as a rupee rate would take 50. NOT
+   * VERIFIED that this rule was the original intent: currencies-cn-hk.test.ts holds the figures to it.
+   */
+  spreadBps: { USD: 50, EUR: 50, GBP: 50, JPY: 50, AED: 75, SGD: 75, BHD: 75, CNY: 75, CNH: 75, HKD: 75 } as Readonly<Record<Foreign, number>>,
   words: 'The paper desk\'s own modelled spread and fee, not a bank\'s. Research found bank mark-ups of 1.5% to 3.5% over the mid-market rate in commentary (FX-04, Hypothesis-S).',
 } as const
 
@@ -118,13 +126,35 @@ export function financialYearStart(ms: number): number {
   return zonedInstant(`${t.m >= 4 ? t.y : t.y - 1}-04-01`, '00:00', 'Asia/Kolkata')
 }
 
-/** US cents an amount of a foreign currency counts as, at the reference rates of the time, rounded up (never undercounted). */
-export function usdCents(a: Amount, refs: Map<Foreign, Rate>): bigint {
+/**
+ * R15-FA-17: the desk prices and counts only from a reference the one rate rule accepts (fx-rates.ts rateProblem, with the
+ * desk's labelled synthetic crosses allowed): for this currency, already observed, not lapsed. Otherwise it refuses, in one
+ * sentence naming the currency and the reason, before anything is quoted, held or sent.
+ */
+const DESK_REASON: Record<RateProblem, (c: string) => string> = {
+  missing: (c) => `there is no reference rate for ${c}`,
+  'another-currency': (c) => `the reference filed for ${c} is for another currency`,
+  'observed-later': (c) => `the reference rate for ${c} has not been observed yet at this time`,
+  synthetic: (c) => `the reference rate for ${c} is synthetic`,
+  lapsed: (c) => `the reference rate for ${c} is out of date`,
+}
+export function assertDeskReference(r: Rate | undefined, c: Foreign, at: number, what = 'gives no quote'): Rate {
+  const problem = rateProblem(r, c, at, { synthetic: 'allow' })
+  if (problem) throw new AppError(409, 'no_reference', `The paper desk ${what} in ${c}: ${problem === 'missing' ? (noRateReason(c) ?? `${DESK_REASON.missing(c)}.`) : `${DESK_REASON[problem](c)}.`} Nothing was quoted, held or sent.`)
+  return r!
+}
+
+/**
+ * US cents an amount of a foreign currency counts as, at the reference rates of the time, rounded up (never undercounted).
+ * `at` is required: both references must pass the desk's rate rule at that instant, so no caller can skip the time rule.
+ */
+export function usdCents(a: Amount, refs: Map<Foreign, Rate>, at: number): bigint {
   const c = codeOf(a)
-  if (c === 'USD') return a.minor
+  if (c === 'USD') { assertDeskReference(refs.get('USD'), 'USD', at, 'cannot count the scheme\'s figure'); return a.minor }
   if (c === 'INR') throw new MoneyError('invalid-argument', 'rupees are not counted toward the scheme')
   const r = refs.get(c as Foreign), usd = refs.get('USD')
   if (!r || !usd) throw new AppError(409, 'no_reference', `There is no reference rate for ${c} or the US dollar, so the scheme's figure cannot be counted.`)
+  assertDeskReference(r, c as Foreign, at, 'cannot count the scheme\'s figure'); assertDeskReference(usd, 'USD', at, 'cannot count the scheme\'s figure')
   // a × (rupees per unit of c) / (rupees per dollar), in cents
   return divRound(a.minor * r.mid.n * usd.mid.d * pow10(minorUnit('USD')), r.mid.d * usd.mid.n * pow10(minorUnit(c)), 'ceil')
 }
@@ -173,11 +203,11 @@ export function rupeeOutflowWarnings(ctx: Ctx, userId: string, rupees: bigint, n
 
 /** The accounts a foreign currency is booked in: its balance, what was bought and sold, what is on its way abroad, what was paid abroad. */
 export function ensureCurrencyAccounts(db: Db, userId: string, c: Foreign): void {
-  const name = CURRENCY_NAMES[c]
+  const name = CURRENCY_NAMES[c], plural = pluralName(c)
   ensureAccount(db, userId, `bank:${c}`, 'asset', c, `${name} balance (paper)`, true)
-  ensureAccount(db, userId, `fx:${c}`, 'trading', c, `${name}s bought and sold`, false)
-  ensureAccount(db, userId, `xb:${c}`, 'clearing', c, `${name}s on their way abroad`, true)
-  ensureAccount(db, userId, `exp:abroad:${c}`, 'expense', c, `Paid abroad in ${name}s`, false)
+  ensureAccount(db, userId, `fx:${c}`, 'trading', c, `${plural} bought and sold`, false)
+  ensureAccount(db, userId, `xb:${c}`, 'clearing', c, `${plural} on their way abroad`, true)
+  ensureAccount(db, userId, `exp:abroad:${c}`, 'expense', c, `Paid abroad in ${plural}`, false)
   ensureAccount(db, userId, 'fx:INR', 'trading', 'INR', 'Rupees exchanged for other currencies', false)
 }
 
@@ -218,7 +248,7 @@ export function pricedTotal(balances: readonly CurrencyBalance[], rates: Map<For
     }
     const r = rates.get(b.currency as Foreign)
     let conv: ReturnType<typeof convert> | null = null
-    let why = `no reference rate for ${b.currency}`
+    let why = `no reference rate recorded for ${b.currency}`
     if (r) {
       try { conv = convert(b.balance, r, currencyInstrument(b.currency), inr, { at, use: 'valuation', bound: 'mid', rounding: 'halfExpand' }) } catch (e) { why = `the ${b.currency} reference cannot be used now (${e instanceof Error ? e.message : String(e)})` }
     }
@@ -258,11 +288,26 @@ export function clockText(ms: number, zone: string): string {
   return `${zonedParts(ms, zone).hm}:${String(seconds).padStart(2, '0')} ${zoneLabel(ms, zone)}`
 }
 
+/** What a currency's decimal places are counted from, in words: ISO 4217 List One, or (CNH, not an ISO code) the entry of CNY. */
+export const precisionSource = (c: Currency): string => (c === 'CNH' ? 'CNH is not an ISO 4217 code: its two places are those of CNY' : 'ISO 4217')
+
 const cleanCode = (v: unknown): string => (typeof v === 'string' ? v.trim().toUpperCase().slice(0, 8) : '')
 
 /** An amount the owner typed in a currency, refused in words when it is not one. */
 export function amountIn(c: Currency, v: unknown, field = 'amount'): Amount {
-  const text = typeof v === 'string' ? v.trim().replace(/,/g, '') : typeof v === 'number' && Number.isFinite(v) ? String(v) : ''
+  let text = typeof v === 'string' ? v.normalize('NFKC').trim().replace(/,/g, '') : typeof v === 'number' && Number.isFinite(v) ? String(v) : ''
+  // A currency sign typed with the digits. The field names its currency (c), so a sign that can mean it is taken as it
+  // ("$20" in a US-dollar field, "¥500" in a yen field); one that cannot is refused, never converted or guessed.
+  const sign = typeof v === 'string' ? leadingSign(v) : null
+  if (sign) {
+    const can = signCanMean(sign, c)
+    if (can === null) throw bad(`${sign} is not a currency sign QED knows. Enter an amount of ${c}.`, { [field]: `This field takes ${c}.` })
+    if (!can) {
+      const r = resolveWrittenCurrency(sign)
+      throw bad(r.status === 'one' ? `That is an amount of ${r.currency}, and this field takes ${c}.` : `"${sign}" cannot mean ${c}, and this field takes ${c}.`, { [field]: `This field takes ${c}.` })
+    }
+    text = text.slice(text.indexOf(sign) + sign.length).trim()
+  }
   const e = minorUnit(c)
   let a: Amount
   try { a = moneyFromDecimal(c, text) } catch { throw bad(`Enter an amount of ${c} with ${e === 0 ? 'no decimal places' : `at most ${e} decimal place${e === 1 ? '' : 's'}`}.`, { [field]: `${c} has ${e} decimal place${e === 1 ? '' : 's'} (ISO 4217).` }) }
@@ -281,8 +326,7 @@ export function checkPair(sellRaw: unknown, buyRaw: unknown): { sell: Currency; 
 
 /** The executable quote's terms, priced now from the reference, with the desk's (or a route's) fee. Refuses what cannot be filled. */
 export function makeQuote(ctx: Ctx, userId: string, req: { sell: Currency; buy: Currency; foreign: Foreign; fixed: 'sell' | 'buy'; amount: Amount; fee?: bigint }, now: number): { quote: QuoteDoc; reference: Rate } {
-  const reference = referenceRates(ctx.market, now).get(req.foreign)
-  if (!reference) throw new AppError(409, 'no_reference', `There is no reference rate for ${req.foreign}, so the paper desk gives no quote.`)
+  const reference = assertDeskReference(referenceRates(ctx.market, now).get(req.foreign), req.foreign, now)
   const spreadBps = DESK.spreadBps[req.foreign]
   const p = priceConversion({ sell: req.sell, buy: req.buy, amount: req.amount.minor, fixed: req.fixed, reference, spreadBps })
   if (p.sell <= 0n || p.buy <= 0n) throw refused('too_small', `That comes to less than one minor unit of ${p.sell <= 0n ? req.sell : req.buy} at this rate.`)
@@ -290,7 +334,7 @@ export function makeQuote(ctx: Ctx, userId: string, req: { sell: Currency; buy: 
   const id = newId('fxq', now)
   const quote: QuoteDoc = {
     id, desk: DESK.name, sell: amountToJSON(money(req.sell, p.sell)), buy: amountToJSON(money(req.buy, p.buy)), fixed: req.fixed,
-    rate: { kind: 'executable', base: `iso4217:${req.foreign}`, quote: INR_ID, value: p.rate, source: `${DESK.name}: the reference moved ${spreadBps} basis points against you (modelled)`, label: 'sandbox' },
+    rate: { kind: 'executable', base: instrumentIdOf(req.foreign), quote: INR_ID, value: p.rate, source: `${DESK.name}: the reference moved ${spreadBps} basis points against you (modelled)`, label: 'sandbox' },
     reference: { kind: 'reference', base: reference.base, quote: reference.quote, mid: showRatio(reference.mid), midText: rateText(reference.mid), source: reference.source, label: reference.label, observedAt: reference.observedAt },
     spreadBps, fee: amountToJSON(money('INR', fee)), quotedAt: now, expiresAt: now + FX_QUOTE_TTL_MS, rounding: ROUNDING_RULE,
   }
@@ -299,8 +343,8 @@ export function makeQuote(ctx: Ctx, userId: string, req: { sell: Currency; buy: 
 
 /** The lines the owner reads before approving: rate, reference, spread and fee kept apart, and when the quote expires. */
 export function quoteLines(q: QuoteDoc, zone: string): SheetLine[] {
-  const sell = money(q.sell.instrument.slice(8), q.sell.minor), buy = money(q.buy.instrument.slice(8), q.buy.minor)
-  const foreign = q.rate.base.slice(8)
+  const sell = money(currencyOfInstrumentId(q.sell.instrument)!, q.sell.minor), buy = money(currencyOfInstrumentId(q.buy.instrument)!, q.buy.minor)
+  const foreign = currencyOfInstrumentId(q.rate.base)!
   const fee = money('INR', q.fee.minor)
   return [
     { label: 'Rate', value: `₹${q.rate.value} per ${foreign}`, basis: 'exact', note: 'The paper desk\'s executable price until the quote expires: not a market\'s, and no real money' },
@@ -333,7 +377,7 @@ export function prepareConversion(ctx: Ctx, userId: string, raw: Raw): FxPreview
   if (sell === 'INR') {
     const need = s + DESK.feeMinor, free = freeIn(db, userId, 'INR')
     if (need > free) throw new AppError(409, 'insufficient_funds', `You have ${moneyText(money('INR', free))} free in your bank account; this needs ${moneyText(money('INR', need))} with the fee.`)
-    const cents = usdCents(money(buy, b), referenceRates(ctx.market, now))
+    const cents = usdCents(money(buy, b), referenceRates(ctx.market, now), now)
     const st = assertWithinLrs(db, userId, cents, now)
     lrs = { usedText: usdText(st.usedCents), afterText: usdText(st.usedCents + cents), ceilingText: usdText(st.ceilingCents), source: LRS.source }
   } else {
@@ -350,7 +394,7 @@ export function prepareConversion(ctx: Ctx, userId: string, raw: Raw): FxPreview
     v: 2, kind: 'fx-conversion', what: summary, quote,
     account: { from: balanceAccount(sell), to: balanceAccount(buy) }, rail: 'paper-fx-desk', recipient: 'Yourself: your own balances at the paper bank',
     timeZone: zone, tzVersion: TZ_VERSION, calendar: 'none: a conversion settles at once on paper',
-    sizePaise: Number(rupees), acknowledged: guard.acknowledged, estimate: lines, warnings,
+    sizePaise: Number(rupees), sizeInstrument: INR_ID, acknowledged: guard.acknowledged, estimate: lines, warnings,
     note: 'Approving lets QED make exactly this conversion, once, before the quote expires. Paper desk: no real money moves.',
   })
   const a = createApproval(db, userId, { purpose: 'fx-conversion', subject: `fx:${quote.id}`, document: doc, ttlMs: FX_QUOTE_TTL_MS, requiresStepUp: true }, now)
@@ -366,8 +410,11 @@ export interface FillRow { id: string; user_id: string; quote_id: string; approv
  */
 export function bookConversion(ctx: Ctx, userId: string, q: QuoteDoc, o: { approvalId: string; now: number; purpose: 'conversion' | 'payment'; ref?: string; kind?: string; memo?: string; toAccount?: string; extraLines?: { account: string; amount: bigint }[] }): { fill: FillRow; entryId: string } {
   const { db } = ctx
-  const sell = q.sell.instrument.slice(8) as Currency, buy = q.buy.instrument.slice(8) as Currency
+  const sell = currencyOfInstrumentId(q.sell.instrument)!, buy = currencyOfInstrumentId(q.buy.instrument)!
   const foreign = (sell === 'INR' ? buy : sell) as Foreign
+  // R15-FA-17: a quote made while its reference was usable is filled only while it still is (the quote's own life is short,
+  // but a reference can lapse inside it): checked here, at the one place every conversion and payment abroad is booked
+  assertDeskReference(referenceRates(ctx.market, o.now).get(foreign), foreign, o.now, 'fills nothing')
   const s = BigInt(q.sell.minor), b = BigInt(q.buy.minor), fee = BigInt(q.fee.minor)
   ensureCurrencyAccounts(db, userId, foreign)
   const lines = sell === 'INR'
@@ -378,7 +425,7 @@ export function bookConversion(ctx: Ctx, userId: string, q: QuoteDoc, o: { appro
   const mid = parseRatio(q.reference.mid)
   const rupees = sell === 'INR' ? s : b, foreignMinor = sell === 'INR' ? b : s
   let lrsCents: bigint | null = null
-  if (sell === 'INR') lrsCents = usdCents(money(buy, b), referenceRates(ctx.market, o.now))
+  if (sell === 'INR') lrsCents = usdCents(money(buy, b), referenceRates(ctx.market, o.now), o.now)
   const id = newId('fxf', o.now)
   db.run(`INSERT INTO fx_fills (id, user_id, quote_id, approval_id, entry_id, purpose, sell_ccy, sell_text, buy_ccy, buy_text, rate, reference_json, spread_bps, spread_text, fee_text, lrs_usd_text, filled_at)
           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
@@ -417,7 +464,7 @@ export function convertApproved(ctx: Ctx, userId: string, approvalId: string): F
   return db.tx(() => {
     consumeApproval(db, userId, approvalId, subject, hash, now)
     const q = doc.quote
-    if (q.sell.instrument === INR_ID) assertWithinLrs(db, userId, usdCents(money(q.buy.instrument.slice(8), q.buy.minor), referenceRates(ctx.market, now)), now)
+    if (q.sell.instrument === INR_ID) assertWithinLrs(db, userId, usdCents(money(currencyOfInstrumentId(q.buy.instrument)!, q.buy.minor), referenceRates(ctx.market, now), now), now)
     const { fill } = bookConversion(ctx, userId, q, { approvalId, now, purpose: 'conversion' })
     audit(db, now, userId, 'owner', 'fx.fill', fill.id, { approvalId, docHash: hash, quoteId: q.id, rate: q.rate.value, spreadBps: q.spreadBps, fee: q.fee.minor })
     return fillView(fill, false)
@@ -440,10 +487,15 @@ export function moneyView(ctx: Ctx, userId: string): Record<string, unknown> {
   const lrs = lrsStatus(db, userId, now)
   return {
     zone, zoneLabel: zoneLabel(now, zone), tzVersion: TZ_VERSION, jurisdiction: jurisdictionOf(profile), at: now, atText: whenIn(now, zone),
-    currencies: PAPER_CURRENCIES.map((c) => ({ code: c, name: CURRENCY_NAMES[c], minorUnit: minorUnit(c) })),
-    balances: balances.map((b) => ({ currency: b.currency, name: b.name, minorUnit: b.minorUnit, account: b.account, minor: b.balance.minor.toString(), text: moneyText(b.balance), availableText: moneyText(b.available) })),
+    currencies: PAPER_CURRENCIES.map((c) => ({ code: c, name: plainName(c), minorUnit: minorUnit(c), precisionSource: precisionSource(c), rateUnavailable: noRateReason(c), rateUnavailableShort: noRateShort(c) })),
+    balances: balances.map((b) => ({ currency: b.currency, name: plainName(b.currency), minorUnit: b.minorUnit, precisionSource: precisionSource(b.currency), account: b.account, minor: b.balance.minor.toString(), text: moneyText(b.balance), availableText: moneyText(b.available) })),
     total: { text: total.totalText, minor: total.total?.minor.toString() ?? null, why: total.why, rule: total.rule, lines: total.lines.map((l) => ({ currency: l.currency, balanceText: l.balanceText, rate: l.rate, source: l.source, label: l.label, observedAt: l.observedAt, observedText: l.observedAt === null ? null : whenIn(l.observedAt, zone), valueText: l.valueText })) },
-    references: FOREIGN_CURRENCIES.map((c) => { const r = refs.get(c as Foreign)!; return { currency: c, kind: r.kind, mid: rateText(r.mid), source: r.source, label: r.label, observedAt: r.observedAt, observedText: whenIn(r.observedAt, zone) } }),
+    references: FOREIGN_CURRENCIES.map((c) => {
+      const r = refs.get(c as Foreign)
+      // a currency with no recorded rate is listed as such, with the reason: never left out and never given a made-up rate
+      if (!r) return { currency: c, state: 'none-recorded', direction: `1 ${c} = ? INR`, why: noRateReason(c) ?? `No reference rate for ${c}.`, kind: null, mid: null, source: null, label: null, observedAt: null, observedText: null }
+      return { currency: c, state: 'recorded', direction: directionText(r), kind: r.kind, mid: rateText(r.mid), source: r.source, label: r.label, observedAt: r.observedAt, observedText: whenIn(r.observedAt, zone), why: null }
+    }),
     desk: { name: DESK.name, feeText: moneyText(money('INR', DESK.feeMinor)), spreadBps: DESK.spreadBps, words: DESK.words, ttlSeconds: FX_QUOTE_TTL_MS / 1000, rounding: ROUNDING_RULE },
     lrs: { usedText: usdText(lrs.usedCents), leftText: usdText(lrs.leftCents), ceilingText: usdText(lrs.ceilingCents), fyStartText: whenIn(lrs.fyStart, 'Asia/Kolkata'), source: lrs.source, url: lrs.url, read: lrs.read, quote: lrs.quote, label: lrs.label, heldNote: LRS_HELD_NOTE },
     fills: fills(db, userId, 20),

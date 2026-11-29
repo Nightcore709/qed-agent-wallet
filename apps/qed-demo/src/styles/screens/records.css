@@ -23,6 +23,9 @@
 .yd { display: grid; gap: var(--s5); min-width: 0; scroll-margin-top: calc(var(--bar-top, 0px) + var(--s4)); }
 .yd-head h2 { font-size: var(--t-h2); }
 .yd-head p, .yd-note { font-size: var(--t-small); color: var(--ink-2); line-height: 1.5; max-width: 88ch; }
+/* R15: a sign-in's device is named as a person names it; what was recorded (the browser's own string, the address) opens under it. The summary is a 24 px target (WCAG 2.5.8) */
+.yd-raw > summary { min-height: 24px; line-height: 24px; cursor: pointer; }
+.yd-raw > .code { display: block; margin-top: 2px; max-width: 44ch; font-size: var(--t-small); color: var(--ink-3); overflow-wrap: anywhere; white-space: normal; }
 .yd-block { display: grid; gap: var(--s3); justify-items: start; min-width: 0; }
 .yd-block h3 { font-size: var(--t-h3); }
 .yd-block .field { width: min(100%, 360px); }
@@ -46,3 +49,32 @@
 @media (max-width: 479px) {
   .yd-list > *, .yd-src { min-width: 0; overflow-wrap: anywhere; }
 }
+
+/* R15 round 3 (UX-B): what was seen on the screens at 768 and 320 */
+.yd-head { display: grid; gap: var(--s2); }
+.yd-page .yd-head h1 { font-size: var(--t-h1); font-weight: 650; letter-spacing: var(--track-h); line-height: 1.1; }
+.pb-order { margin-block: var(--s3) var(--s4); padding-inline: var(--s6); max-width: 92ch; }
+@media (max-width: 759px) { .pb-order { padding-inline: var(--s4); } }
+.yd-page { display: grid; gap: var(--s5); }
+
+/* R16: a part of a record or of Activity behind its heading, closed until asked for (Fold, Activity.tsx). */
+.ac-fold { padding: 0; }
+.ac-fold > summary { display: flex; align-items: center; gap: var(--s3); min-height: 56px; padding: var(--s3) var(--s5); list-style: none; cursor: pointer; border-radius: inherit; }
+.ac-fold > summary::-webkit-details-marker { display: none; }
+.ac-fold > summary h2 { font-size: var(--t-h3); font-weight: 640; letter-spacing: -.014em; }
+.ac-fold > summary .ac-fold-hint { margin-left: auto; font-size: var(--t-small); color: var(--ink-3); text-align: right; }
+.ac-fold > summary > svg { flex: none; width: 18px; height: 18px; color: var(--ink-3); transition: rotate .18s ease; }
+.ac-fold > summary h2 + svg { margin-left: auto; }
+.ac-fold[open] > summary > svg { rotate: 180deg; }
+.ac-fold > summary:focus-visible { outline: 2px solid var(--focus, var(--brand)); outline-offset: -2px; }
+.ac-fold > summary:hover h2 { color: var(--brand); }
+.ac-fold-body { display: grid; gap: var(--s4); padding: 0 var(--s5) var(--s5); min-width: 0; }
+.ac-fold.ac-refs > summary { margin-bottom: 0; }
+.ac-fold + .ac-fold { margin-top: calc(var(--s3) - var(--s6)); }
+@media (max-width: 759px) {
+  .ac-fold > summary { padding-inline: var(--s4); flex-wrap: wrap; row-gap: 0; }
+  .ac-fold > summary .ac-fold-hint { order: 3; flex-basis: 100%; margin-left: 0; text-align: left; padding-bottom: var(--s2); }
+  .ac-fold > summary h2 { flex: 1; }
+  .ac-fold-body { padding-inline: var(--s4); }
+}
+@media (prefers-reduced-motion: reduce) { .ac-fold > summary > svg { transition: none; } }

@@ -154,7 +154,7 @@ describe('the watchlist', () => {
     addWatch(k.db, k.market, k.userId, 'owner', 'coindcx:BTCINR', k.clock.now())
     k.clock.advance(60_000); k.quote('coindcx:BTCINR', 'bid', '6030000')
     const ctx = buildContext(k.ctx, k.userId, k.clock.now()) as { watching: Record<string, unknown>[] }
-    expect(ctx.watching).toEqual([expect.objectContaining({ instrumentId: 'coindcx:BTCINR', price: '6030000', source: 'test', observedOrSynthetic: 'observed', stale: false, priceWhenAdded: '6000000', changeSinceAdded: '30000', changeSinceAddedPercent: 0.5, priceTime: new Date(k.clock.now()).toISOString() })])
+    expect(ctx.watching).toEqual([expect.objectContaining({ instrumentId: 'coindcx:BTCINR', price: { amount: 6_030_000, currency: 'INR', text: '₹60,30,000' }, source: 'test', observedOrSynthetic: 'observed', stale: false, priceWhenAdded: '6000000', changeSinceAdded: '30000', changeSinceAddedPercent: 0.5, priceTime: new Date(k.clock.now()).toISOString() })])
     // another household's snapshot has none of it
     expect((buildContext(k.ctx, second(k), k.clock.now()) as { watching: unknown[] }).watching).toEqual([])
   })

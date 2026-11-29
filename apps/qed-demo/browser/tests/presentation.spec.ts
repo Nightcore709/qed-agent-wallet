@@ -18,7 +18,7 @@ test.afterAll(async () => { await s?.stop() })
 
 test('presentation mode: every screen says its values are synthetic, and nothing from a live provider is in the database or named as a source', async ({ page }) => {
   await addAuthenticator(page)
-  const banner = page.getByRole('note').filter({ hasText: 'Presentation mode: market prices, NAVs, rates and their history are synthetic' })
+  const banner = page.getByRole('note').filter({ hasText: 'Practice mode: prices are generated on this installation' })
   await page.goto(`${s.base}/`)
   await expect(banner).toBeVisible()
   await page.getByRole('button', { name: 'Create an account' }).click()
@@ -58,12 +58,12 @@ test('an order estimate says when and where it was priced, counts down, and cann
   await page.getByRole('button', { name: 'Open the household' }).click()
   await expect(page.getByRole('button', { name: 'Open the household' })).toHaveCount(0)
   await expect.poll(() => s.query<{ n: number }>(`SELECT COUNT(*) n FROM quotes WHERE instrument_id = 'coindcx:BTCINR'`)[0]!.n, { timeout: 15_000 }).toBeGreaterThan(0)
-  await page.goto(`${s.base}/holdings`)
+  await page.goto(`${s.base}/holdings?tab=trade`)
   await page.getByLabel('What', { exact: true }).selectOption('coindcx:BTCINR')
   await page.getByLabel('With how much').fill('2000')
   await page.getByRole('button', { name: 'See what this would do' }).click()
   const sheet = page.getByRole('dialog', { name: 'Approve this order' })
-  await expect(sheet.getByText(/Priced on synthetic values generated on this QED installation \(presentation mode\)'s order book at \d\d:\d\d:\d\d\. This estimate holds for \d+ more seconds/)).toBeVisible()
+  await expect(sheet.getByText(/Priced from prices generated on this QED installation, not market data at \d\d:\d\d:\d\d\. This estimate holds for \d+ more seconds/)).toBeVisible()
   await expect(sheet.getByRole('button', { name: 'Approve and send with your passkey' })).toBeEnabled()
   // the test stack's quotes hold for 6 seconds (60 normally)
   await expect(sheet.getByText(/This estimate has lapsed: close this and see what it would do again/)).toBeVisible({ timeout: 10_000 })
@@ -85,7 +85,7 @@ test('an order’s receipt states its reference price, spread, average, fee and 
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByRole('button', { name: 'Open the household' }).click()
   await expect(page.getByRole('button', { name: 'Open the household' })).toHaveCount(0)
-  await page.goto(`${s.base}/holdings`)
+  await page.goto(`${s.base}/holdings?tab=trade`)
   await page.getByLabel('What', { exact: true }).selectOption('coindcx:BTCINR')
   await page.getByLabel('With how much').fill('2000')
   await page.getByRole('button', { name: 'See what this would do' }).click()
@@ -103,14 +103,15 @@ test('an order’s receipt states its reference price, spread, average, fee and 
   expect(Math.round(Number(ledgerText.match(/₹([\d,]+\.\d\d)/)![1]!.replace(/,/g, '')) * 100)).toBe(-Number(costs.cashBooked))
 })
 
-test('an order larger than the book fills in part: the estimate says so first, the record says what filled and that the rest was cancelled, and the ledger moved only what filled (R7-101)', async ({ page }) => {
+/** A fresh passkey household on this stack, opened with the example figures (₹8 lakh in the bank, a floor of ₹5 lakh), and what a journey reads of it. */
+async function openHousehold(page: import('../support/test.ts').Page, name: string) {
   await addAuthenticator(page)
   await page.goto(`${s.base}/`)
   await page.getByRole('button', { name: 'Create an account' }).click()
   await page.getByRole('button', { name: 'Use a passkey instead' }).click()
-  const handle = `part${Date.now().toString(36)}`
+  const handle = `${name}${Date.now().toString(36)}`
   await page.getByLabel('Handle').fill(handle)
-  await page.getByLabel('Name to sign with').fill('Partial Owner')
+  await page.getByLabel('Name to sign with').fill(`${name} Owner`)
   await page.getByRole('button', { name: 'Create account with a passkey' }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
   await page.getByRole('button', { name: 'Open the household' }).click()
@@ -118,31 +119,56 @@ test('an order larger than the book fills in part: the estimate says so first, t
   await expect.poll(() => s.query<{ n: number }>(`SELECT COUNT(*) n FROM quotes WHERE instrument_id = 'coindcx:USDTINR'`)[0]!.n, { timeout: 15_000 }).toBeGreaterThan(0)
   const [u] = s.query<{ id: string }>('SELECT id FROM users WHERE handle = ?', handle)
   const bank = () => toNum(fromAmountText(s.query<{ t: string }>(`SELECT b.amount_text t FROM balances b JOIN accounts c ON c.id = b.account_id WHERE c.user_id = ? AND c.code = 'bank'`, u!.id)[0]?.t, 'the bank balance'))
-  const before = bank()
+  const orders = () => s.query<{ id: string; state: string; receipt_id: string | null }>(`SELECT id, state, receipt_id FROM actions WHERE user_id = ? AND kind = 'order'`, u!.id)
+  return { u: u!, bank, orders }
+}
 
+test('an order the book cannot fill is refused by the sheet itself, with the gate\'s sentence and figure: no approve control, no order action, the bank unchanged (R7-101, D-246 c)', async ({ page }) => {
+  const { bank, orders } = await openHousehold(page, 'refuse')
+  const before = bank()
   // the synthetic book shows ten levels of 500 USDT a side, about ₹4.4 lakh in all: ₹6,00,000 cannot all fill
-  await page.goto(`${s.base}/holdings`)
+  await page.goto(`${s.base}/holdings?tab=trade`)
   await page.getByLabel('What', { exact: true }).selectOption('coindcx:USDTINR')
   await page.getByLabel('With how much').fill('600000')
   await page.getByRole('button', { name: 'See what this would do' }).click()
+  const sheet = page.getByRole('dialog', { name: /^(Approve this order|This order cannot be sent)$/ })
+  await expect(sheet.getByText('The order book as it stands cannot fill a purchase of ₹6,00,000.00. Buy less, or wait for the book to deepen.')).toBeVisible()
+  // nothing on the sheet offers a signature
+  await expect(sheet.getByRole('button', { name: 'Approve and send with your passkey' })).toHaveCount(0)
+  await expect(sheet.getByRole('button', { name: /Hold to approve/ })).toHaveCount(0)
+  await sheet.getByRole('button', { name: /^(Not now|Change the order)$/ }).click()
+  // no order action was made, and the bank is where it was
+  expect(orders()).toEqual([])
+  expect(bank()).toBe(before)
+})
+
+test('a part fill happens when the book can fill the order but not inside the price tolerance: the sheet says so, the record says what filled and that the rest was cancelled, and the ledger moved only what filled (R7-101)', async ({ page }) => {
+  const { u, bank, orders } = await openHousehold(page, 'part')
+  const before = bank()
+  // ₹3,00,000 of USDT takes about seven levels of the generated book (0.15% worse than the best price); a tolerance of 0.1% reaches only the first two or three
+  await page.goto(`${s.base}/holdings?tab=trade`)
+  await page.getByLabel('What', { exact: true }).selectOption('coindcx:USDTINR')
+  await page.getByLabel('With how much').fill('300000')
+  // the ticket's tightest worst price to accept, 0.1%: the generated book's ten levels all lie inside 0.5%, so only this leaves a part fill
+  await page.getByLabel('Worst price to accept').selectOption({ label: '0.1%' })
+  await page.getByRole('button', { name: 'See what this would do' }).click()
   const sheet = page.getByRole('dialog', { name: 'Approve this order' })
-  await expect(sheet.getByText('The book does not show enough size for all of this right now; it would fill in part.')).toBeVisible()
+  await expect(sheet.getByText(/Only part of this would fill inside your 0\.10% price tolerance right now\./)).toBeVisible()
   await sheet.getByRole('button', { name: 'Approve and send with your passkey' }).click()
-  // the engine commits the final state, then issues the receipt in its next transaction (server/execute.ts stepAction,
-  // finishWithReceipt): wait for both, as the test above waits for its order's receipt (24 Nov: read between the two)
-  await expect.poll(() => s.query<{ state: string; receipted: number }>(`SELECT state, receipt_id IS NOT NULL AS receipted FROM actions WHERE user_id = ? AND kind = 'order'`, u!.id)[0], { timeout: 30_000 }).toEqual({ state: 'partial', receipted: 1 })
-  const [a] = s.query<{ id: string; receipt_id: string | null }>(`SELECT id, receipt_id FROM actions WHERE user_id = ? AND kind = 'order'`, u!.id)
+  // the engine commits the final state, then issues the receipt in its next transaction (server/execute.ts stepAction, finishWithReceipt): wait for both
+  await expect.poll(() => orders().map((o) => [o.state, o.receipt_id !== null]), { timeout: 30_000 }).toEqual([['partial', true]])
+  const [a] = orders()
 
   // the record says it was partly done and why, never "done"
   await page.goto(`${s.base}/record/${a!.id}`)
   await expect(page.getByText('Partly completed', { exact: true }).first()).toBeVisible()
-  await expect(page.getByText(/Filled what the book offered; the rest was cancelled\./).first()).toBeVisible()
+  await expect(page.getByText(/Filled what was available inside the slippage limit; the rest was cancelled\./).first()).toBeVisible()
 
-  // the bank moved only what filled, and the receipt agrees with the ledger
+  // the bank moved only what filled (more than nothing, less than the order), the rest was cancelled and nothing is held, and the receipt agrees with the ledger
   const moved = before - bank()
   expect(moved).toBeGreaterThan(0)
-  expect(moved).toBeLessThan(60_000_000)
-  expect(a!.receipt_id).not.toBeNull()
+  expect(moved).toBeLessThan(30_000_000)
+  expect(s.query<{ n: number }>(`SELECT COUNT(*) n FROM holds WHERE user_id = ? AND released_at IS NULL`, u.id)[0]!.n).toBe(0)
   const [r] = s.query<{ body_json: string }>('SELECT body_json FROM receipts WHERE id = ?', a!.receipt_id!)
   const costs = (JSON.parse(r!.body_json) as { costs: { cashBooked: string; ledgerAgrees: boolean } }).costs
   expect(costs.ledgerAgrees).toBe(true)

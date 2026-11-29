@@ -205,7 +205,7 @@ try {
   const again = await addAuthenticator(page)
   await again.load(credentials)
   await page.goto(base + '/')
-  await page.getByRole('button', { name: 'Sign in with your fingerprint, Face ID or device PIN' }).click()
+  await page.getByRole('button', { name: 'Sign in with your fingerprint, face or device PIN' }).click()
   await page.waitForSelector('.statement', { timeout: 15_000 })
   await page.getByRole('button', { name: /Show earlier entries/ }).click().catch(() => {})
   await sleep(1500)

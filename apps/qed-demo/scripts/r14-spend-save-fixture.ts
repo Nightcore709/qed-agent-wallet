@@ -7,7 +7,7 @@
  *              yen, a payee abroad, a mandate for the simulated services
  *   usd-empty  the same example opened in US dollars, nothing added
  *   usd-data   payees, bills, a payment, a goal
- *   inr-chain  the rupee example with its on-chain wallet set up on this stack's local chain (valueless test tokens), a
+ *   inr-chain  the rupee example with its blockchain wallet set up on this stack's local chain (valueless test tokens), a
  *              mandate and a standing policy, so Spend's on-chain mode and Save's "Set aside on the chain" show their forms
  *
  * Everything goes through the public API with passkey approvals over exact terms (a software authenticator answering as
@@ -67,7 +67,7 @@ function session() {
     if (first.status !== 409 || typeof said !== 'string') throw new Error(`POST /api/payees -> ${first.status} ${JSON.stringify(first.json).slice(0, 300)}`)
     return String((await ok('POST', '/api/payees', { name, handle, category, nameCheckAccepted: said })).id)
   }
-  /** One step on the on-chain wallet: propose it, sign its exact terms digest by digest, send it, wait until it is done. */
+  /** One step on the blockchain wallet: propose it, sign its exact terms digest by digest, send it, wait until it is done. */
   const chain = async (kind: string, params: J = {}): Promise<J> => {
     const p = await ok('POST', '/api/vault/proposals', { kind, params })
     if ((p.sign as unknown[]).length) await signVault(ok, auth, String(p.approvalId), String(p.docHash))
@@ -117,7 +117,7 @@ async function household(key: string, handle: string, name: string, currency: 'I
     }
   }
   if (withChain) {
-    await h.step(`${key}: on-chain wallet set up and accepted`, async () => {
+    await h.step(`${key}: blockchain wallet set up and accepted`, async () => {
       await stepUp(h.ok, h.auth)
       await h.ok('POST', '/api/vault/setup', { origin: s.base })
       const j = await h.chain('provision')
@@ -126,7 +126,7 @@ async function household(key: string, handle: string, name: string, currency: 'I
     await h.step(`${key}: wallet mandate`, () => h.chain('mandate', { maxPerPayment: '2500', maxPerPeriod: '6000', maxTotal: '20000', validDays: 30 }))
     await h.step(`${key}: wallet standing policy`, () => h.chain('policy', { targetFree: '5' }))
   }
-  out[key] = { cookie: h.cookie(), note: `${name} (${handle}), ${currency}, ${withData ? 'with data' : 'nothing added'}${withChain ? ', on-chain wallet set up' : ''}` }
+  out[key] = { cookie: h.cookie(), note: `${name} (${handle}), ${currency}, ${withData ? 'with data' : 'nothing added'}${withChain ? ', blockchain wallet set up' : ''}` }
 }
 
 await household('inr-empty', 'r14empty', 'Asha Rao', 'INR', false)

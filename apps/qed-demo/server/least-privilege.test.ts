@@ -5,12 +5,15 @@
  * reads the vault service's private key variables. The real child's environment is checked on a running process by
  * chain/test/cosigner-key-pipe.test.ts.
  */
-import { readFileSync, readdirSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { openDb } from './core.ts'
+import { openDb, restrictFile } from './core.ts'
+import { privateFolder } from './sealed.ts'
 import { checkKeyFile, cosignerCommand, cosignerEnv, cosignerRecordsDir, KEYS_FD } from '../chain/rail/cosigner-env.ts'
-import { withoutCaps } from '../chain/rail/caps.ts'
+import { asApiUser, withoutCaps } from '../chain/rail/caps.ts'
+import { apiAttempts, judgeAttempts, PROBE_SCRIPT, runProbe } from '../scripts/deploy/isolation-check.ts'
 
 const here = new URL('.', import.meta.url).pathname
 const read = (p: string): string => readFileSync(join(here, p), 'utf8')
@@ -66,8 +69,10 @@ describe('least privilege, per process', () => {
     expect(readFileSync(join(here, '../Dockerfile'), 'utf8')).toMatch(/useradd --system --user-group [^\n]* qedcosign/)
     const ep = readFileSync(join(here, '../scripts/deploy/entrypoint.sh'), 'utf8')
     expect(ep).toMatch(/chown -R qedcosign:qedcosign "\$cosigner_dir"/)
-    expect(ep).toMatch(/--ambient-caps=\+setuid,\+setgid/)
-    expect(ep).toMatch(/--bounding-set=-all,\+setuid,\+setgid --no-new-privs/)
+    // R15: and CAP_KILL for the supervisor alone (to stop the API's user), which the wallet service is started without
+    expect(ep).toMatch(/--ambient-caps=\+setuid,\+setgid,\+kill/)
+    expect(ep).toMatch(/--bounding-set=-all,\+setuid,\+setgid,\+kill --no-new-privs/)
+    expect(sup).toMatch(/args: \['--inh-caps=-kill', '--ambient-caps=-kill', '--', process\.execPath, \.\.\.this\.spec\.args\]/)
     expect(ep).toMatch(/exec env -u QED_KEK QED_KEY_FILE=/)
     // independent review of the fixes, M1 and M2: root follows no link the service's user left; no tsx file cache
     expect(ep).toMatch(/rm -rf "\$secrets"\n\s+mkdir -m 700 "\$secrets"/)
@@ -140,5 +145,108 @@ describe('least privilege, per process', () => {
       if (/openKeyring\(\s*'wallet-secret'/.test(src)) offenders.push(`${f}: opens the wallet-secret keyring`)
     }
     expect(offenders).toEqual([])
+  })
+  it('R15: in the container the API and the engine run as a user of their own, with no group, capability or new privilege; outside it, as before', () => {
+    const entry = ['/app/server/main.ts', 'api']
+    expect(asApiUser(process.execPath, entry, { PATH: '/usr/bin' })).toEqual({ file: process.execPath, args: entry })
+    // with only the co-signer's user set (an image before R15's entrypoint): capabilities dropped, as every other child
+    expect(asApiUser(process.execPath, entry, { QED_COSIGNER_UID: '999' })).toEqual(withoutCaps(process.execPath, entry, { QED_COSIGNER_UID: '999' }))
+    expect(asApiUser(process.execPath, entry, { QED_API_UID: '997', QED_API_GID: '996', QED_COSIGNER_UID: '999' })).toEqual({ file: '/usr/bin/setpriv', args: ['--reuid=997', '--regid=996', '--clear-groups', '--inh-caps=-all', '--ambient-caps=-all', '--no-new-privs', '--', process.execPath, ...entry] })
+    for (const bad of [{ QED_API_UID: '0', QED_API_GID: '996' }, { QED_API_UID: '997' }, { QED_API_UID: '997', QED_API_GID: 'x' }]) expect(() => asApiUser(process.execPath, entry, bad)).toThrow(/unprivileged user/)
+    const sup = read('../scripts/deploy/supervise.ts')
+    expect(sup).toMatch(/const engine = new Child\(\{ name: 'engine'[^\n]*asApi: true \}\)/)
+    expect(sup).toMatch(/const api = new Child\(\{ name: 'api'[^\n]*asApi: true \}\)/)
+    expect(sup).toMatch(/this\.spec\.asApi \? asApiUser\(process\.execPath, this\.spec\.args, env\)/)
+    // the migration with its sealed copy runs as the keys' user before the engine starts, and a key the API's user can open stops the start
+    const start = sup.slice(sup.indexOf('async function startServices'))
+    expect(start.indexOf("'migrate', [join(APP, 'server', 'main.ts'), 'migrate']")).toBeGreaterThan(0)
+    expect(start.indexOf("'migrate', [join(APP, 'server', 'main.ts'), 'migrate']")).toBeLessThan(start.indexOf('engine.start()'))
+    expect(start.indexOf("probeApiUser('before the engine and the API')")).toBeLessThan(start.indexOf('engine.start()'))
+    // a restored database (written in a private scratch folder) is given the API's group before the migration and the probe
+    expect(start.indexOf('shareDbFiles()')).toBeLessThan(start.indexOf("'migrate', [join(APP, 'server', 'main.ts'), 'migrate']"))
+    expect(start.lastIndexOf('shareDbFiles()')).toBeLessThan(start.indexOf("probeApiUser('before the engine and the API')"))
+    // the database's journal files are made by the keys' user (the folder's owner) and kept so while the API's user runs
+    expect(start.indexOf('keepDbFiles()')).toBeGreaterThan(start.indexOf("'migrate', [join(APP, 'server', 'main.ts'), 'migrate']"))
+    expect(start.indexOf('keepDbFiles()')).toBeLessThan(start.indexOf('engine.start()'))
+    expect(sup).toMatch(/try \{ dbKeeper\?\.close\(\) \} catch/)
+    expect(start).toMatch(/if \(probeApiUser\('before the engine and the API'\)\.length\) fatal\(/)
+    expect(sup).toMatch(/if \(env\.QED_ALLOW_SHARED_USER !== '1'\) fatal\(/)
+    // the image: a third user, in whose group the wallet service's user shares the database only
+    const df = read('../Dockerfile')
+    expect(df).toMatch(/useradd --system --user-group [^\n]* qedapp/)
+    expect(df).toMatch(/usermod -a -G qedapp node/)
+    expect(df).toMatch(/QED_DB_SHARED_GROUP=1/)
+    expect(df).toMatch(/QED_IN_IMAGE=1/)
+    const ep = read('../scripts/deploy/entrypoint.sh')
+    expect(ep).toMatch(/chown -h root:node "\$data"\n  chmod 1771 "\$data"/)
+    expect(ep).toMatch(/chown -h node:qedapp "\$app"\n  chmod 3770 "\$app"/)
+    expect(ep).toMatch(/refuse_link "\$app\/\$f"; chown -h node:qedapp "\$app\/\$f"; chmod 660/)
+    // the wallet's files: their mode changed only when they are node's; one another user planted is left for the supervisor to refuse (K-2)
+    expect(ep).toMatch(/\[ "\$\(stat -c %U "\$app\/\$f"\)" = node \]; then chmod 600 "\$app\/\$f"; fi/)
+    expect(ep).not.toMatch(/chown -h node:node "\$app\/\$f"/)
+    // every start of the wallet service, a restart included, refuses files it did not make first
+    expect(sup).toMatch(/wallet\.spec\.beforeStart = \(\): string \| null => \{ const f = foreignFiles\(\)/)
+    // a stale lock of the wallet folder (its pid reused by another process after a killed container) is moved aside, kept
+    expect(sup).toMatch(/if \(\/chain\\\/serve\\\.ts\|wallet-sealing\\\.ts\/\.test\(cmd\) && uid === process\.getuid\?\.\(\)\) return/)
+    expect(sup).toMatch(/renameSync\(p, aside\)/)
+    expect(sup).toMatch(/const refused = this\.spec\.beforeStart\?\.\(\) \?\? null/)
+    expect(ep).toMatch(/chown node:qedapp "\$api_dir"\n  chmod 2750 "\$api_dir"/)
+    expect(ep).toMatch(/export QED_API_UID QED_API_GID QED_API_TOKEN_DIR\n  umask 077/)
+  })
+
+  it('R15: the database is mode 600, or 660 in the image where its folder\'s group is shared with the keys\' user; nothing else', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'qed-lp-'))
+    try {
+      const f = join(dir, 'qed.db')
+      writeFileSync(f, ''); chmodSync(f, 0o644)
+      restrictFile(f, {})
+      expect(statSync(f).mode & 0o777).toBe(0o600)
+      restrictFile(f, { QED_DB_SHARED_GROUP: '1' })
+      expect(statSync(f).mode & 0o777).toBe(0o660)
+      restrictFile(f, { QED_DB_SHARED_GROUP: 'yes' })
+      expect(statSync(f).mode & 0o777).toBe(0o600)
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  })
+
+  it('R15: a restore\'s folder is its owner\'s only, or, for the database\'s own folder in the image, its owner\'s and its group\'s; never any other user\'s', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'qed-pf-'))
+    try {
+      const f = join(dir, 'app')
+      mkdirSync(f)
+      for (const [mode, own, shared] of [[0o700, true, true], [0o770, false, true], [0o3770, false, true], [0o750, false, true], [0o771, false, false], [0o755, false, false], [0o777, false, false]] as const) {
+        chmodSync(f, mode)
+        const ok = (o: { sharedGroup?: boolean }): boolean => { try { privateFolder(f, 'x', o); return true } catch { return false } }
+        expect([mode.toString(8), ok({})]).toEqual([mode.toString(8), own])
+        expect([mode.toString(8), ok({ sharedGroup: true })]).toEqual([mode.toString(8), shared])
+      }
+      expect(read('backup.ts')).toMatch(/privateFolder\(dirname\(target\), 'The folder the database is restored into', \{ sharedGroup: process\.env\.QED_DB_SHARED_GROUP === '1' \}\)/)
+    } finally { rmSync(dir, { recursive: true, force: true }) }
+  })
+
+  it('R15: the probe of the API\'s user tries every key path, and judges a key it opens as a failure (run here on files this user cannot open)', () => {
+    const a = apiAttempts({ keyFile: '/run/qed/qed.kek', keyDir: '/data/keys', railData: '/data/app', backupDir: '/data/backups', dbPath: '/data/app/qed.db', tokenCopy: '/run/qed-api/rail.token', pids: { wallet: 10, cosigner: 11 }, chainSocket: '/data/app/rail/anvil.sock', door: '/run/qed-chain-door/chain.sock' })
+    const paths = a.map((x) => `${x.expect} ${x.path}`)
+    for (const p of ['/run/qed/qed.kek', '/run/qed', '/data/keys', '/data/keys/wallet-secret.keyring.json', '/data/app/rail', '/data/app/rail/master.key.sealed', '/data/app/rail/cosigner.key.sealed', '/data/app/rail/keyring.json', '/data/app/rail.token', '/proc/10/environ', '/proc/11/environ', '/proc/11/fd', '/data/app/rail/anvil.sock', '/run/qed-chain-door/chain.sock']) expect(paths).toContain(`refused ${p}`)
+    expect(paths).toContain('open /data/app/qed.db')
+    expect(paths).toContain('open /run/qed-api/rail.token')
+    // judged: EACCES passes, an open key fails, a missing required path fails, a missing optional one passes
+    const k = [{ path: '/k', kind: 'file' as const, expect: 'refused' as const, why: 'k' }, { path: '/o', kind: 'file' as const, expect: 'refused' as const, why: 'o', optional: true }, { path: '/d', kind: 'file' as const, expect: 'open' as const, why: 'd' }]
+    expect(judgeAttempts('u', k, [['/k', 'EACCES'], ['/o', 'ENOENT'], ['/d', 'OPEN']]).map((r) => r.ok)).toEqual([true, true, true])
+    expect(judgeAttempts('u', k, [['/k', 'OPEN'], ['/o', 'OPEN'], ['/d', 'EACCES']]).map((r) => r.ok)).toEqual([false, false, false])
+    expect(judgeAttempts('u', k, [['/k', 'ENOENT'], ['/o', 'EACCES'], ['/d', 'OPEN']]).map((r) => r.ok)).toEqual([false, true, true])
+    expect(judgeAttempts('u', k, null)[0]!.ok).toBe(false)
+    // the probe itself, run as this user: a file of mode 000 and a folder of mode 000 are refused, a readable file opens
+    if (process.getuid?.() === 0) return // root reads everything: nothing to show here
+    const dir = mkdtempSync(join(tmpdir(), 'qed-probe-'))
+    try {
+      const locked = join(dir, 'locked'), closed = join(dir, 'closed'), open = join(dir, 'open')
+      writeFileSync(locked, 'k'); chmodSync(locked, 0o000)
+      writeFileSync(open, 'x')
+      mkdirSync(closed, { mode: 0o000 })
+      const tries = [{ path: locked, kind: 'file' as const, expect: 'refused' as const, why: 'l' }, { path: join(closed, 'x'), kind: 'file' as const, expect: 'refused' as const, why: 'c' }, { path: open, kind: 'file' as const, expect: 'open' as const, why: 'o' }, { path: join(dir, 'none.sock'), kind: 'socket' as const, expect: 'refused' as const, why: 's', optional: true }]
+      const got = runProbe(tries, { file: process.execPath, args: ['-e', PROBE_SCRIPT, JSON.stringify(tries.map(({ path, kind }) => ({ path, kind })))] }, { PATH: process.env.PATH })
+      expect(got?.map((x) => x[1])).toEqual(['EACCES', 'EACCES', 'OPEN', 'ENOENT'])
+      expect(judgeAttempts('me', tries, got).every((r) => r.ok)).toBe(true)
+    } finally { for (const p of ['closed', 'locked']) { try { chmodSync(join(dir, p), 0o700) } catch { /* not made */ } } rmSync(dir, { recursive: true, force: true }) }
   })
 })

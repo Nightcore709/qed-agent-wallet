@@ -143,9 +143,9 @@ export async function createChainJob(_cfg: RailCfg, db: Db, who: Asker, raw: unk
   const client = db.get<{ id: string; display_name: string; handle: string }>(`SELECT id, display_name, handle FROM users WHERE handle = ? AND kind = 'person'`, handle)
   if (client?.id === who.workspaceId) throw new AppError(422, 'self_dealing', 'A workspace cannot hire itself. Name another QED account as the client.')
   mustVault(db, who.workspaceId)
-  // A handle that does not exist and one without an on-chain wallet get the same answer, without a name: the form must
+  // A handle that does not exist and one without a blockchain wallet get the same answer, without a name: the form must
   // not tell anyone who has an account, what they are called or whether they have a wallet (RISK-071).
-  if (!client || !vaultOf(db, client.id)) throw refused('client_unavailable', 'No QED account with an on-chain wallet can take this work under that handle. Check the handle with your client, or record the work on paper.')
+  if (!client || !vaultOf(db, client.id)) throw refused('client_unavailable', 'No QED account with a blockchain wallet can take this work under that handle. Check the handle with your client, or record the work on paper.')
   const dispute = b.dispute === undefined || b.dispute === null ? null : disputeChoice(db, who.workspaceId, client.id, b.dispute)
   const out = db.tx(() => {
     const made = insertChainJob(db, { providerWs: who.workspaceId, personId: who.personId, client, title, problem, dispute, milestones: ms.map((m) => ({ title: clean(m.title, 80), amount: m.amount as number, deliverWithinHours: m.deliverWithinHours as number, validForHours: typeof m.validForHours === 'number' ? m.validForHours : undefined })), extra: { key } }, now)
@@ -183,7 +183,7 @@ export function disputeDefaults(): { reviewDays: number; evidenceDays: number; d
 }
 const DAY_S = 86_400
 /**
- * The provider's dispute step, checked: a decider who is a third household with an on-chain wallet and no member in
+ * The provider's dispute step, checked: a decider who is a third household with a blockchain wallet and no member in
  * common with either side; periods in whole days within the paper escrow's bounds (on an isolated test stack, seconds
  * from 60 to 3600), the decision ending after the evidence; each timeout's share to the provider in whole per cent; at
  * least one power.
@@ -196,7 +196,7 @@ export function disputeChoice(db: Db, providerWs: string, clientWs: string, raw:
   const handle = clean(d.deciderHandle, 40).toLowerCase().replace(/^@/, '')
   const decider = handle ? db.get<{ id: string }>(`SELECT id FROM users WHERE handle = ? AND kind = 'person'`, handle) : undefined
   // the same answer for "no such handle", "no wallet" and "not independent": the form never tells who is behind a handle
-  if (!decider || !vaultOf(db, decider.id) || decider.id === providerWs || decider.id === clientWs || linked(db, decider.id, providerWs) || linked(db, decider.id, clientWs)) fields.deciderHandle = 'Name a third household with an on-chain wallet, sharing no member with you or the client.'
+  if (!decider || !vaultOf(db, decider.id) || decider.id === providerWs || decider.id === clientWs || linked(db, decider.id, providerWs) || linked(db, decider.id, clientWs)) fields.deciderHandle = 'Name a third household with a blockchain wallet, sharing no member with you or the client.'
   const test = d.testSeconds !== undefined
   if (test && env.QED_TEST_STACK !== '1') fields.testSeconds = 'Periods in seconds are for an isolated test stack only. Set them in days.'
   const secs = d.testSeconds as Json | undefined
@@ -593,7 +593,7 @@ function milestoneView(db: Db, id: string, role: Role3, reachable: boolean, now:
     id, title: m.title, amount: m.amount, amountText: `${inrExact(m.amount)} (test tINR)`, state: m.state,
     // when QED recorded the present state (ms): for a payment, when it first read the settlement from the chain
     since: m.updated_at,
-    status: reachable ? STATUS[m.state](r, db, role) : `Status unknown: the on-chain wallet's service did not answer. Last known: ${STATUS[m.state](r, db, role)}`,
+    status: reachable ? STATUS[m.state](r, db, role) : `Status unknown: the blockchain wallet's service did not answer. Last known: ${STATUS[m.state](r, db, role)}`,
     deliverWithinHours: r.deliverWithinHours, deliverBy: iso(r.quote?.quote.deliverBy), offerValidUntil: iso(r.quote?.quote.validUntil),
     escrowJobId: r.escrowJobId ?? null, quoteHash: r.quote?.quoteHash ?? null,
     pending: r.pending ? { action: r.pending.action, approvalId: r.pending.approvalId ?? null, proposalId: r.pending.proposalId ?? null, jobId: r.pending.jobId ?? null, status: r.pending.jobId ? 'sending' : 'awaiting-signature', yours, expiresAt: lapses === null ? null : new Date(lapses).toISOString() } : null,

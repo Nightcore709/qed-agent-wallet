@@ -27,7 +27,7 @@ const T0 = Date.parse('2026-11-25T10:00:00+05:30')
 const WHO: Who = { userId: 'usr_test', personId: 'usr_test', sessionKey: 'session-a' }
 const DEMANDING: Route = { tier: 'demanding', why: 'it asks about investing, a plan, a strategy or advice' }
 const ROUTINE: Route = { tier: 'routine', why: 'it is a short question or a look-up' }
-const REPLY = { answer: 'Keep ₹50,000 in the bank for what is due; the rest can wait in a liquid fund.', proposals: [], questions: [], withdraw: [], cites: [], links: [] }
+const REPLY = { answer: 'Keep a cushion in the bank for what is due; the rest can wait in a liquid fund.', proposals: [], questions: [], withdraw: [], cites: [], links: [] }
 
 /** A message as the API returns it: the model that answered, why it stopped, a thinking block, the JSON text and the usage. */
 const answer = (model: string, o: { input?: number; output?: number; text?: string; stop?: string; category?: string; iterations?: unknown[] } = {}): ApiResponse => ({

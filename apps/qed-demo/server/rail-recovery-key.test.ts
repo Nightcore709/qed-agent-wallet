@@ -1,5 +1,5 @@
 /**
- * The on-chain wallet's recovery key as the browser makes it (src/lib/passkey.ts, with @noble/hashes and @noble/curves):
+ * The blockchain wallet's recovery key as the browser makes it (src/lib/passkey.ts, with @noble/hashes and @noble/curves):
  * the same key as chain/accounts/webauthn.ts RecoveryKey for the same code (a vector that class produced), codes in the
  * account's format from the device's random source, and signatures that P-256 verification accepts over exactly the
  * bytes signed, with s in the low form the account requires.

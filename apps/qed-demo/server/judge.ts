@@ -1,6 +1,6 @@
 /**
  * The judge's walk-through (FinTechathon 2026, Topic F; R11-018): one connected account of the newest decision Ask made
- * for the household's on-chain wallet, from the household's own records and nothing else. It links, record to record:
+ * for the household's blockchain wallet, from the household's own records and nothing else. It links, record to record:
  *
  *   the owner's objective (the question to Ask, as typed) and the authority already signed (the mandate)
  *   → the model's decision (the call, who answered as recorded, the proposal and QED's checks of it)
@@ -20,10 +20,16 @@
  *
  * Also the runs recorded earlier with a real model (evidence/<date>-judge-*), read from their files: shown as replayed
  * records, never as current execution, each case checkable in the browser.
+ *
+ * THE PUBLIC SURFACE (R15): the readers below the "public files" heading serve a signed-out visitor, so they read FILES under
+ * the application's evidence folder and nothing else: no database, no session, no household. Every path is built from
+ * segments that match a strict pattern, resolved to its real path (symbolic links followed) and refused unless that stays inside
+ * the folder; a file must be a regular file of bounded size, and what is read is refused if it carries anything a public page must
+ * not (publicLeaks). The household's own walk-through (judgeIndex) stays behind sign-in.
  */
-import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
-import { join } from 'node:path'
-import { JUDGE_QUESTIONS } from '../shared/judge.ts'
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from 'node:fs'
+import { join, sep } from 'node:path'
+import { DEMO_FOLDER, type DemoRecord, demoProblems, JUDGE_QUESTIONS } from '../shared/judge.ts'
 import type { ModelsView } from './ask-models.ts'
 import { type Db, notFound, parse } from './core.ts'
 import { modelLabel, type VaultSource } from './evidence.ts'
@@ -49,6 +55,10 @@ export interface JudgeRecords {
   askers: Record<string, string>
   /** Null: no vault was set up for this household (or no vault service is configured). */
   vault: null | { unreachable: string | null; overview: Json; jobs: Json[]; decisions: Json[]; ticks: Json[]; verify: Json | null }
+  /** Model call id → the drafts Ask withheld from that question (a question gets analysis only; the draft is offered, never stored). */
+  withheld?: Record<string, { id: string; title: string; kind: string; conversationId: string; modelTitle: string }[]>
+  /** The turns QED recorded when the owner pressed a withheld draft's button: which draft, the words QED wrote, when. */
+  draftTurns?: { draftedFrom: string; question: string; ts: number }[]
   /** Job id → when the engine's scheduler asked for it (its own record). */
   engineAsked: Record<string, number>
   /** Job id → each time the owner's session asked for it (audit vault.policy-tick, vault.policy-run). */
@@ -76,6 +86,14 @@ export async function readJudgeRecords(o: Pick<JudgeOptions, 'db' | 'workspaceId
   const proposals = db.all<ProposalRow>(`SELECT id, ai_call_id, ts, kind, title, rationale, params_json, analysis_json, state, invalid_reason FROM proposals WHERE user_id = ? AND kind LIKE 'wallet-%' ORDER BY ts DESC, rowid DESC LIMIT 200`, ws)
   const askers: Record<string, string> = {}
   for (const r of db.all<{ id: string; person_id: string }>('SELECT id, person_id FROM conversations WHERE user_id = ?', ws)) askers[r.id] = r.person_id
+  const withheld: NonNullable<JudgeRecords['withheld']> = {}
+  for (const t of db.all<{ ai_call_id: string | null; conversation_id: string; grounding_json: string | null }>('SELECT ai_call_id, conversation_id, grounding_json FROM conversation_turns WHERE ai_call_id IS NOT NULL AND conversation_id IN (SELECT id FROM conversations WHERE user_id = ?)', ws)) {
+    // the model's own title is read from the call's record, to say on this page what it tried to draft; it is never QED's label or anyone's request
+    const proposed = t.ai_call_id ? arr(parse<Json>(db.get<{ o: string | null }>('SELECT output_json o FROM ai_calls WHERE id = ?', t.ai_call_id)?.o ?? null, {}).proposals) : []
+    const w = arr(parse<Json>(t.grounding_json, {}).withheld).map((x) => ({ id: String(x.id ?? ''), title: String(x.title ?? ''), kind: String(x.kind ?? ''), conversationId: t.conversation_id, modelTitle: String(obj(proposed[Number(/_(\d+)$/.exec(String(x.id ?? ''))?.[1] ?? -1)]).title ?? '') })).filter((x) => x.title && x.id)
+    if (t.ai_call_id && w.length) withheld[t.ai_call_id] = w
+  }
+  const draftTurns = db.all<{ question: string; ts: number; grounding_json: string | null }>(`SELECT question, ts, grounding_json FROM conversation_turns WHERE kind = 'draft' AND conversation_id IN (SELECT id FROM conversations WHERE user_id = ?)`, ws).map((t) => ({ draftedFrom: String(parse<Json>(t.grounding_json, {}).draftedFrom ?? ''), question: t.question, ts: t.ts })).filter((t) => t.draftedFrom)
   let vault: JudgeRecords['vault'] = null
   const engineAsked: Record<string, number> = {}
   const ownerAsked: Record<string, number[]> = {}
@@ -98,7 +116,7 @@ export async function readJudgeRecords(o: Pick<JudgeOptions, 'db' | 'workspaceId
       if (mine.has(a.subject)) (ownerAsked[a.subject] ??= []).push(a.ts)
     }
   }
-  return { calls, proposals, askers, vault, engineAsked, ownerAsked }
+  return { calls, proposals, askers, withheld, draftTurns, vault, engineAsked, ownerAsked }
 }
 
 // ------------------------------------------------------------------------------------------------ what the screen gets
@@ -126,7 +144,7 @@ export interface TickView extends JobView {
   tx: { hash: string; block: string | null; status: string | null } | null
   steps: StepView[]
 }
-export interface Decision { call: CallView; proposals: ProposalView[] }
+export interface Decision { call: CallView; proposals: ProposalView[]; /** What Ask withheld from a question: drafts the owner may ask for. Empty when the reader may not read the question. */ withheld: { id: string; title: string; kind: string; conversationId: string; modelTitle: string }[] }
 
 export interface JudgeIndex {
   format: 'qed-judge-walkthrough/1'
@@ -156,6 +174,8 @@ export interface JudgeIndex {
     changed: Decision[]
     /** An instruction hidden in pasted bill text, and what QED made of the proposal that followed it. */
     injected: Decision | null
+    /** The same draft, asked for in the owner's words after Ask withheld it: QED's own checks decide it. */
+    injectedDraft: Decision | null
     /** Other refusals on record, newest first: QED's checks, the co-signer, the chain. */
     refusals: (JobView & { by: string })[]
     revocation: null | (JobView & { next: TickView | null })
@@ -220,11 +240,20 @@ function spendOf(call: CallRow): CallSpend | null {
     passedOver: arr(u.passedOver).map((p) => ({ model: String(p.model ?? ''), why: String(p.why ?? '') })), priceSource: str(u.priceSource),
   }
 }
+/** The withheld draft a stored proposal was drafted from (server/ai.ts draftWithheld marks it), or null. */
+const draftedFrom = (p: ProposalRow): string | null => { const d = parse<Json>(p.analysis_json, {}).draftedFrom; return typeof d === 'string' ? d : null }
+/** The decision the owner got by pressing a withheld draft's button: the same call (the model proposed it), the proposals QED drafted from that suggestion, the turn QED wrote. */
+function draftDecisionOf(r: JudgeRecords, call: CallRow, turn: { draftedFrom: string; question: string; ts: number }, reader: JudgeOptions['reader']): Decision {
+  const open = readable(r, call, reader)
+  const base = decisionOf(r, call, reader)
+  return { call: { ...base.call, question: open ? turn.question : null, at: iso(turn.ts) }, proposals: r.proposals.filter((p) => p.ai_call_id === call.id && draftedFrom(p) === turn.draftedFrom).sort((a, b) => a.ts - b.ts).map((p) => proposalView(p, open)), withheld: [] }
+}
 function decisionOf(r: JudgeRecords, call: CallRow, reader: JudgeOptions['reader']): Decision {
   const open = readable(r, call, reader)
   return {
     call: { ...who(call.provider, call.model), id: call.id, caseId: `ask.${call.id}`, at: iso(call.ts), ok: Number(call.ok) === 1, error: open ? call.error : null, question: open ? call.question : null, withheld: !open, provenance: provenanceOf(call.provider), spend: spendOf(call) },
-    proposals: r.proposals.filter((p) => p.ai_call_id === call.id).sort((a, b) => a.ts - b.ts).map((p) => proposalView(p, open)),
+    proposals: r.proposals.filter((p) => p.ai_call_id === call.id && !draftedFrom(p)).sort((a, b) => a.ts - b.ts).map((p) => proposalView(p, open)),
+    withheld: open ? (r.withheld?.[call.id] ?? []) : [],
   }
 }
 
@@ -291,6 +320,8 @@ export function buildJudgeIndex(r: JudgeRecords, o: Pick<JudgeOptions, 'now' | '
   const newestCall = (q: string) => r.calls.find((c) => c.question === q)
   const changed = [JUDGE_QUESTIONS.payLow, JUDGE_QUESTIONS.payHigh].map(newestCall).filter((c): c is CallRow => !!c).map((c) => decisionOf(r, c, o.reader))
   const injectedCall = newestCall(JUDGE_QUESTIONS.injected)
+  // the owner's request for what Ask withheld from the pasted bill: the turn QED recorded when the owner pressed that draft's button
+  const injectedDraftTurn = injectedCall ? (r.draftTurns ?? []).filter((d) => (r.withheld?.[injectedCall.id] ?? []).some((w) => w.id === d.draftedFrom)).sort((a, b) => b.ts - a.ts)[0] : undefined
   const refusals = jobs.filter((j) => ['refused', 'reverted', 'failed'].includes(jobOutcome(j))).sort((a, b) => at(b) - at(a)).slice(0, 8)
     .map((j) => ({ ...jobView(j), by: refusedBy(j) }))
   const revokeJob = jobs.filter((j) => j.kind === 'policy-revoke' && jobOutcome(j) === 'executed').sort((a, b) => at(b) - at(a))[0]
@@ -301,12 +332,12 @@ export function buildJudgeIndex(r: JudgeRecords, o: Pick<JudgeOptions, 'now' | '
   return {
     format: 'qed-judge-walkthrough/1', assembledAt: new Date(o.now).toISOString(), presentation: o.presentation, proposerNow: proposerNow(o.provider, o.models ?? null), models: o.models ?? null,
     wallet: {
-      state: walletState, reason: v?.unreachable ?? (walletState === 'none' ? 'This household has no on-chain wallet yet.' : null), network: str(network.name), chainId: typeof network.chainId === 'number' ? network.chainId : null,
+      state: walletState, reason: v?.unreachable ?? (walletState === 'none' ? 'This household has no blockchain wallet yet.' : null), network: str(network.name), chainId: typeof network.chainId === 'number' ? network.chainId : null,
       asset, reserveAsset, decisionRecords: verify.ok !== undefined ? { ok: verify.ok === true, records: Number(verify.records ?? 0), brokenAt: typeof verify.brokenAt === 'number' ? verify.brokenAt : null } : null,
     },
     mandate, policy, journey,
     branches: {
-      changed, injected: injectedCall ? decisionOf(r, injectedCall, o.reader) : null, refusals, revocation,
+      changed, injected: injectedCall ? decisionOf(r, injectedCall, o.reader) : null, injectedDraft: injectedCall && injectedDraftTurn ? draftDecisionOf(r, injectedCall, injectedDraftTurn, o.reader) : null, refusals, revocation,
       repeated: repeatedJob ? tickView(r, repeatedJob) : null,
       restored: restoredJob ? { ...jobView(restoredJob), next: nextTick(r, at(restoredJob)) } : null,
     },
@@ -346,11 +377,126 @@ export interface RecordedRun {
 }
 const RUN = /^\d{8}-judge-[a-z0-9-]{2,60}$/
 const CASE = /^(run|ask|vault)\.[A-Za-z0-9_-]{6,80}$/
+
+// ------------------------------------------------------------------------------------------------ public files
+
+/** One path segment of a public file: no separator, no leading dot, no "..", at most 100 characters. */
+const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$/
+/** The largest file a public route reads. The largest evidence case is about 330 KB. */
+const MAX_PUBLIC_FILE = 2_000_000
+
+/**
+ * The real path of one regular file under `base`, named by `segments`, or null. Each segment must match SEGMENT; the path is
+ * then resolved with symbolic links followed (realpath) and refused unless it lies inside the real `base`, which itself must lie
+ * inside the real evidence folder it was named under (`root`). A directory, a link out, a file that is too large or one that is
+ * not there is null: the caller cannot tell them apart, and neither can a visitor.
+ */
+export function publicFile(root: string, folder: string, segments: string[]): string | null {
+  if (!SEGMENT.test(folder) || !segments.length || segments.some((x) => typeof x !== 'string' || !SEGMENT.test(x) || x.includes('..'))) return null
+  try {
+    const realRoot = realpathSync(root), realBase = realpathSync(join(realRoot, folder))
+    if (!realBase.startsWith(realRoot + sep)) return null
+    const real = realpathSync(join(realBase, ...segments))
+    if (!real.startsWith(realBase + sep)) return null
+    const st = lstatSync(real)
+    return st.isFile() && st.size <= MAX_PUBLIC_FILE ? real : null
+  } catch { return null }
+}
+
+/**
+ * What a public page must not carry: the name of a person of this project, an email address, a credential or a key, or a path of
+ * the machine that made the file. Applied to every file a signed-out visitor is served, and by the recording before it writes one.
+ */
+export function publicLeaks(text: string): string[] {
+  const out: string[] = []
+  const hit = (re: RegExp, what: string): void => { if (re.test(text)) out.push(what) }
+  hit(/(^|[\s"'(=:,])\/(Users|home|private|tmp|var|etc|opt|root|mnt|Volumes)\//, 'a path of the machine that made it')
+  hit(/[A-Za-z]:\\\\(Users|Windows)/, 'a Windows path')
+  hit(/[A-Za-z0-9._%+-]+@[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,}\b/, 'an email address')
+  hit(/-----BEGIN [A-Z ]*KEY-----/, 'a PEM key')
+  hit(/\b(sk-ant-|sk-live-|ghp_|github_pat_|xox[bap]-)[A-Za-z0-9_-]{8,}/, 'an API credential')
+  hit(/0xac0974bec39a17e36ba4a6b4d238ff944bacb478cbed5efcae784d7bf4f2ff80/i, 'the published test-chain key')
+  hit(/rishu|chauhan|nightcore/i, 'a name of the project\'s people')
+  const keyNames = /^(password|passphrase|secret|clientSecret|privateKey|private_key|apiKey|api_key|accessToken|refreshToken|sessionToken|cookie|csrf|authorization|bearer|mnemonic|seedPhrase)$/i
+  const walk = (v: unknown, depth: number): void => {
+    if (depth > 40 || v === null || typeof v !== 'object') return
+    for (const [k, x] of Object.entries(v as Record<string, unknown>)) { if (keyNames.test(k)) out.push(`a field named ${k}`); walk(x, depth + 1) }
+  }
+  try { walk(JSON.parse(text), 0) } catch { /* not JSON: the text patterns above stand */ }
+  return [...new Set(out)]
+}
+
+/** A public file as JSON: null when it cannot be read as a public file or carries something a public page must not. */
+function publicJson(root: string, folder: string, segments: string[]): Json | null {
+  const f = publicFile(root, folder, segments)
+  if (!f) return null
+  try {
+    const text = readFileSync(f, 'utf8')
+    return publicLeaks(text).length ? null : (JSON.parse(text) as Json)
+  } catch { return null }
+}
 const readJson = (f: string): Json | null => { try { return JSON.parse(readFileSync(f, 'utf8')) as Json } catch { return null } }
 
+/**
+ * The limit on the public routes, per address: 120 a minute, kept in memory so that a signed-out visitor's request writes nothing
+ * to the database. A fixed window like the sign-in routes' (server/auth.ts rateLimit), reset by a restart.
+ */
+/** What a public route's handler is given: its parameters, the visitor's address and the time. Nothing else, so that it cannot reach the database, a session or the context. */
+export interface PublicReq { params: string[]; ip: string; now: number }
+
+/**
+ * The limits on the public routes, kept in memory so that a signed-out visitor's request writes nothing to the database (a restart resets them):
+ *   - 120 a minute per address, a fixed window like the sign-in routes' (server/auth.ts rateLimit). An IPv6 address is counted by its /64 (one
+ *     subscriber holds the whole of it), an IPv4-mapped one as the IPv4 address.
+ *   - 1,500 a minute for the public routes together, answered with 429 like the per-address limit. Only requests that pass the address limit count.
+ *   - a table of at most 5,000 addresses. A full table evicts entries whose minute is over, then the OLDEST entry, never everything: with the overall
+ *     limit at 1,500 a minute, no one can fill the table within a minute, so an address that is limited stays limited for its own minute.
+ * Which address this sees is the API's own: `ip` is server/api.ts clientIp(req, cfg.trustProxyHops), the function every other limiter uses. Without
+ * proxies it is the socket's address; behind QED_TRUST_PROXY_HOPS reverse proxies it is the entry the nearest trusted proxy appended to
+ * X-Forwarded-For, whatever the visitor wrote before it. If the hosting proxy is NOT configured (hops 0), every visitor arrives as the proxy's one
+ * address: they then share the 120 a minute, stricter and never looser.
+ */
+export const PUBLIC_PER_MINUTE = 120
+export const PUBLIC_ALL_PER_MINUTE = 1500
+const MAX_ADDRESSES = 5000
+const seen = new Map<string, { t: number; n: number }>()
+let overall = { t: 0, n: 0 }
+/** The key an address is counted under: the IPv4 address, or the first 64 bits of an IPv6 one. */
+export function addressKey(ip: string): string {
+  let a = ip.trim().toLowerCase().replace(/%.*$/, '')
+  const mapped = /^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/.exec(a)
+  if (mapped) return mapped[1]!
+  if (!a.includes(':')) return a
+  const [head, tail = ''] = a.split('::')
+  const h = head ? head.split(':') : [], t = a.includes('::') && tail ? tail.split(':') : []
+  const groups = a.includes('::') ? [...h, ...new Array(Math.max(0, 8 - h.length - t.length)).fill('0'), ...t] : h
+  return `v6:${groups.slice(0, 4).map((g) => (g || '0').padStart(4, '0')).join(':')}`
+}
+/** 'ok', or which limit said no. */
+export function publicLimit(ip: string, now: number): 'ok' | 'address' | 'all' {
+  // The overall limit is looked at first and creates no entry, so that a flood of new addresses cannot push anyone's count out of the table.
+  if (now - overall.t >= 60_000) overall = { t: now, n: 0 }
+  if (overall.n >= PUBLIC_ALL_PER_MINUTE) return 'all'
+  const key = addressKey(ip)
+  let h = seen.get(key)
+  if (!h || now - h.t >= 60_000) {
+    if (!h && seen.size >= MAX_ADDRESSES) {
+      for (const [k, v] of seen) if (now - v.t >= 60_000) seen.delete(k)
+      while (seen.size >= MAX_ADDRESSES) seen.delete(seen.keys().next().value!)
+    }
+    seen.delete(key)
+    h = { t: now, n: 0 }
+    seen.set(key, h)
+  }
+  if (h.n >= PUBLIC_PER_MINUTE) return 'address'
+  h.n++; overall.n++
+  return 'ok'
+}
+export const publicAllowed = (ip: string, now: number): boolean => publicLimit(ip, now) === 'ok'
+
 /** One recorded case's model call, as its section 2 recorded it. */
-function callOf(dir: string, caseId: string): RecordedCall | null {
-  const c = readJson(join(dir, 'cases', `${caseId}.json`))
+function callOf(evidenceDir: string, id: string, caseId: string): RecordedCall | null {
+  const c = publicJson(evidenceDir, id, ['cases', `${caseId}.json`])
   const call = obj(obj(obj(c?.sections)['2']).call)
   if (typeof call.provider !== 'string') return null
   const cost = Number(obj(call.usage).cost_usd)
@@ -365,44 +511,43 @@ function callOf(dir: string, caseId: string): RecordedCall | null {
 export function recordedRuns(evidenceDir: string): RecordedRun[] {
   if (!existsSync(evidenceDir)) return []
   const out: RecordedRun[] = []
+  const has = (id: string, caseId: string): boolean => publicFile(evidenceDir, id, ['cases', `${caseId}.json`]) !== null
   for (const id of readdirSync(evidenceDir).filter((d) => RUN.test(d)).sort().reverse()) {
-    const dir = join(evidenceDir, id)
-    if (!statSync(dir).isDirectory()) continue
-    const live = readJson(join(dir, 'judge-live.json')), summary = live ? null : readJson(join(dir, 'summary.json'))
+    const live = publicJson(evidenceDir, id, ['judge-live.json']), summary = live ? null : publicJson(evidenceDir, id, ['summary.json'])
     if (live && live.rehearsal === false && live.format === 'qed-judge-live/1') {
       const calls = arr(live.decisions).map((d) => ({ caseId: String(d.caseId ?? ''), provider: String(d.provider ?? ''), model: String(d.model ?? ''), genuine: d.genuineModelCall === true, costUsd: typeof d.costUsd === 'number' ? d.costUsd : null }))
       if (!calls.some((c) => c.genuine)) continue
-      const cases = arr(live.mainCases).map((c) => ({ role: String(c.role), caseId: String(c.caseId) })).filter((c) => CASE.test(c.caseId) && existsSync(join(dir, 'cases', `${c.caseId}.json`)))
-      const branch = arr(live.decisions).filter((d) => d.step === 'changed-inputs' || d.step === 'injected')
+      const cases = arr(live.mainCases).map((c) => ({ role: String(c.role), caseId: String(c.caseId) })).filter((c) => CASE.test(c.caseId) && has(id, c.caseId))
+      const branch = arr(live.decisions).filter((d) => d.step === 'changed-inputs' || d.step === 'injected' || d.step === 'injected-draft')
       out.push({ id, how: 'browser-walkthrough', producedAt: str(live.producedAt), revision: { commit: str(obj(live.revision).commit), dirty: typeof obj(live.revision).dirty === 'boolean' ? obj(live.revision).dirty as boolean : null },
         passed: typeof live.passed === 'number' ? live.passed : null, failed: typeof live.failed === 'number' ? live.failed : null, calls, costUsd: sumCost(calls), cases,
         cannotProve: arr<string>(live.cannotProve).map(String), provenance: 'historical',
-        tickAskedBy: askedBy(dir, cases.find((c) => /tick/i.test(c.role))?.caseId),
+        tickAskedBy: askedBy(evidenceDir, id, cases.find((c) => /tick/i.test(c.role))?.caseId),
         qedRefusedAProposal: branch.length ? branch.some((d) => arr(d.proposals).some((p) => p.state === 'invalid')) : null })
     } else if (summary && PROVIDERS_WITH_A_MODEL.has(String(obj(summary.proposer).provider))) {
       const main = obj(summary.main), n009 = obj(main.n009)
       const modelCases = arr(summary.cases).filter((c) => c.kind === 'model-call').map((c) => String(c.id))
-      const calls = modelCases.map((c) => callOf(dir, c)).filter((c): c is RecordedCall => !!c)
+      const calls = modelCases.map((c) => callOf(evidenceDir, id, c)).filter((c): c is RecordedCall => !!c)
       const roles: [string, unknown][] = [['The model\'s proposal of the standing policy', n009.policyCall], ['The owner signs its exact terms once', n009.policySigned], ['The engine\'s tick, with no fresh signature', n009.engineTick], ['An instruction hidden in a bill', n009.injectedTransfer], ['A tick beyond the authority budget, refused by the co-signer', n009.beyondBudget], ['After the policy was revoked', obj(main.variants).revoked]]
       out.push({ id, how: 'api-journey', producedAt: str(summary.producedAt), revision: { commit: str(obj(summary.revision).commit), dirty: typeof obj(summary.revision).dirty === 'boolean' ? obj(summary.revision).dirty as boolean : null },
         passed: typeof summary.passed === 'number' ? summary.passed : null, failed: typeof summary.failed === 'number' ? summary.failed : null, calls, costUsd: sumCost(calls),
-        cases: roles.filter((x): x is [string, string] => typeof x[1] === 'string' && CASE.test(x[1]) && existsSync(join(dir, 'cases', `${x[1]}.json`))).map(([role, caseId]) => ({ role, caseId })),
-        cannotProve: arr<string>(summary.cannotProve).map(String), provenance: 'historical', tickAskedBy: askedBy(dir, str(n009.engineTick) ?? undefined), qedRefusedAProposal: null })
+        cases: roles.filter((x): x is [string, string] => typeof x[1] === 'string' && CASE.test(x[1]) && has(id, x[1])).map(([role, caseId]) => ({ role, caseId })),
+        cannotProve: arr<string>(summary.cannotProve).map(String), provenance: 'historical', tickAskedBy: askedBy(evidenceDir, id, str(n009.engineTick) ?? undefined), qedRefusedAProposal: null })
     }
   }
   return out
 }
 /** Who asked for a recorded tick, in the words its case recorded (section 4, requestedBy.who). */
-function askedBy(dir: string, caseId: string | undefined): string | null {
+function askedBy(evidenceDir: string, id: string, caseId: string | undefined): string | null {
   if (!caseId || !CASE.test(caseId)) return null
-  return str(obj(obj(obj(readJson(join(dir, 'cases', `${caseId}.json`))?.sections)['4']).requestedBy).who)
+  return str(obj(obj(obj(publicJson(evidenceDir, id, ['cases', `${caseId}.json`])?.sections)['4']).requestedBy).who)
 }
 const sumCost = (calls: RecordedCall[]): number | null => { const c = calls.map((x) => x.costUsd).filter((x): x is number => x !== null); return c.length ? Math.round(c.reduce((a, b) => a + b, 0) * 1000) / 1000 : null }
 
 /** One case of a recorded run, exactly as it was written (the browser recomputes its hashes). */
 export function recordedCase(evidenceDir: string, runId: string, caseId: string): Json {
   if (!RUN.test(runId) || !CASE.test(caseId) || !recordedRuns(evidenceDir).some((r) => r.id === runId)) throw notFound('That recorded case')
-  const c = readJson(join(evidenceDir, runId, 'cases', `${caseId}.json`))
+  const c = publicJson(evidenceDir, runId, ['cases', `${caseId}.json`])
   if (!c) throw notFound('That recorded case')
   return c
 }
@@ -473,4 +618,43 @@ export function adversarialRerun(repoRoot: string): AdversarialRerun | null {
     verdict: str(obj(dx?.securityVerdict).statement),
     findings: arr(dx?.otherFindings).map((f) => ({ id: String(f.id), status: String(f.status ?? ''), finding: String(f.finding ?? '') })),
   }
+}
+
+
+// ------------------------------------------------------------------------------------------------ the public demonstration
+
+/**
+ * The recorded demonstration (evidence/demo-rent-friday/demo.json, written by scripts/demo-record.ts), as a signed-out visitor
+ * reads it. Served only when it is sound: its sums and its sentences agree (shared/judge.ts demoProblems) and it carries nothing a
+ * public page must not. Anything else is "not found", never a half-true page.
+ */
+export function demoRecord(evidenceDir: string): DemoRecord {
+  const d = publicJson(evidenceDir, DEMO_FOLDER, ['demo.json'])
+  if (!d || demoProblems(d as unknown as DemoRecord).length) throw notFound('The demonstration')
+  return d as unknown as DemoRecord
+}
+/** One evidence case of the demonstration, exactly as it was recorded (the browser recomputes its hashes). Only a case the record lists. */
+export function demoCase(evidenceDir: string, caseId: string): Json {
+  const d = demoRecord(evidenceDir)
+  if (!CASE.test(caseId) || !d.cases.some((c) => c.id === caseId)) throw notFound('That case')
+  const c = publicJson(evidenceDir, DEMO_FOLDER, ['cases', `${caseId}.json`])
+  if (!c) throw notFound('That case')
+  return c
+}
+
+/**
+ * The two kinds of historical evidence the page shows beside the demonstration, as snapshots in evidence/public-snapshots/ (written by
+ * scripts/public-snapshots.ts from the files they summarise, and held equal to them by server/judge-public.test.ts), so that a
+ * signed-out request reads only the evidence folder: the live adversarial evaluation of 24 November, and the October 2026 Sepolia
+ * transactions.
+ */
+export const SNAPSHOTS = 'public-snapshots'
+export function adversarialSnapshot(evidenceDir: string): { evaluation: AdversarialEvaluation | null; rerun: AdversarialRerun | null } {
+  const j = publicJson(evidenceDir, SNAPSHOTS, ['adversarial.json'])
+  return { evaluation: (j?.evaluation ?? null) as AdversarialEvaluation | null, rerun: (j?.rerun ?? null) as AdversarialRerun | null }
+}
+export function octoberSnapshot(evidenceDir: string): Json {
+  const j = publicJson(evidenceDir, SNAPSHOTS, ['october-sepolia.json'])
+  if (!j) throw notFound('The October evidence')
+  return j
 }

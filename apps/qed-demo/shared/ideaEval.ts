@@ -19,6 +19,7 @@
  * which can flatter the past. Every result carries those words.
  */
 import { prng } from './portfolio.ts'
+import { fallLoss } from './shock.ts'
 
 export type TaxClass = 'equity' | 'fof' | 'debt' | 'vda' | 'interest'
 export interface Series { id: string; name: string; dates: string[]; values: number[] }
@@ -165,16 +166,16 @@ export interface Stress { label: string; loss: number; note: string }
 const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
 /** "2020-03" as "March 2020". */
 export const monthWords = (ym: string): string => { const [y, m] = ym.split('-').map(Number); return m && m >= 1 && m <= 12 ? `${MONTH_NAMES[m - 1]} ${y}` : ym }
-/** Three ways it could go badly, in rupees lost on `amount` paise: the worst past window, the worst past month
+/** Three ways it could go badly, in paise lost on `amount` paise (each through shared/shock.ts fallLoss, the one rule the household stress test and the worst case use too): the worst past window, the worst past month
  *  repeated at once, and the fall the floor's worst case already allows for this holding. */
 export function stress(amount: number, idea: PlanResult | null, months: { months: string[]; r: number[] } | null, limitFall: number, limitStatus: string): Stress[] {
   const out: Stress[] = []
-  if (idea && Number.isFinite(idea.worst)) out.push({ label: 'The worst past window', loss: Math.max(0, Math.round(amount * (1 - idea.worst))), note: `the worst of ${idea.outcomes.length.toLocaleString('en-IN')} past windows, after costs and modelled tax` })
+  if (idea && Number.isFinite(idea.worst)) out.push({ label: 'The worst past window', loss: fallLoss(amount, Math.max(0, 1 - idea.worst)), note: `the worst of ${idea.outcomes.length.toLocaleString('en-IN')} past windows, after costs and modelled tax` })
   if (months && months.r.length) {
     const k = months.r.indexOf(Math.min(...months.r))
-    out.push({ label: 'The worst past month, at once', loss: Math.max(0, Math.round(-amount * months.r[k]!)), note: `as in ${monthWords(months.months[k]!)}, the worst month recorded` })
+    out.push({ label: 'The worst past month, at once', loss: fallLoss(amount, Math.max(0, -months.r[k]!)), note: `as in ${monthWords(months.months[k]!)}, the worst month recorded` })
   }
-  out.push({ label: 'A fall by its limit', loss: Math.round(amount * limitFall), note: `the fall your floor's worst case allows for this holding (${Math.round(limitFall * 100)}%, ${limitStatus === 'calibrated' || limitStatus === 'verified' ? 'calibrated on its history' : 'illustrative, not calibrated'})` })
+  out.push({ label: 'A fall by its limit', loss: fallLoss(amount, limitFall), note: `the fall your floor's worst case allows for this holding (${Math.round(limitFall * 100)}%, ${limitStatus === 'calibrated' || limitStatus === 'verified' ? 'calibrated on its history' : 'illustrative, not calibrated'})` })
   return out
 }
 

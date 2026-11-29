@@ -1,5 +1,5 @@
 /**
- * R14: who may own a new on-chain wallet, and what each refusal on the way says.
+ * R14: who may own a new blockchain wallet, and what each refusal on the way says.
  *
  * The rule (server/rail.ts ownerReadiness): a household's wallet is created with the person's passkeys that approve and
  * are past their first 24 hours (RISK-068, Q-062). An account's first passkey has no such wait (server/passkeys.ts
@@ -70,7 +70,7 @@ async function addPasskey(db: Db, token: string, name: string, now: number): Pro
   return device
 }
 
-describe('who may own a new on-chain wallet (R14)', () => {
+describe('who may own a new blockchain wallet (R14)', () => {
   it('a password account has nothing to own a wallet with, and is told to add a passkey on this device first', async () => {
     const db = openDb(':memory:')
     const { personId, token } = await passwordAccount(db, 'meera')

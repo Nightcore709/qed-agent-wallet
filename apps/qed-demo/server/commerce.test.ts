@@ -15,6 +15,7 @@ import { DEFAULT_OPENING } from './household.ts'
 import { sha256hex } from './receipts.ts'
 import { makeKit, type Kit } from './testkit.ts'
 import type { PaymentParams } from './types.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 let sim: SimServices
 /** Every household a test makes: the services ask whichever one holds the payment, as one QED would ask its own database. */
@@ -25,7 +26,7 @@ afterAll(async () => { setSimServices(null); await sim.close() })
 
 function sign(kit: Kit, terms: Record<string, unknown>): void {
   const p = prepareMandate(kit.ctx, kit.userId, terms)
-  confirmApproval(kit.db, kit.userId, p.approvalId, { method: 'passkey', docHash: sha256hex(p.document) }, kit.clock.now())
+  approveWithPasskey(kit.db, kit.userId, p.approvalId, kit.clock.now())
   activateMandate(kit.ctx, kit.userId, p.approvalId)
 }
 /** A purchase with the paper rail and the engine's step run beside it, as the engine process does in service. */
@@ -74,7 +75,7 @@ describe('the mandate', () => {
     // unconfirmed: nothing is in force
     expect(() => activateMandate(kit.ctx, kit.userId, p.approvalId)).toThrow(/not been confirmed/)
     expect(activeMandate(kit.db, kit.userId, kit.clock.now())).toBeNull()
-    confirmApproval(kit.db, kit.userId, p.approvalId, { method: 'passkey', docHash: sha256hex(p.document) }, kit.clock.now())
+    approveWithPasskey(kit.db, kit.userId, p.approvalId, kit.clock.now())
     const m = activateMandate(kit.ctx, kit.userId, p.approvalId)
     expect(m).toMatchObject({ version: 1, perPurchase: 5000, perMonth: 9000, services: [ALPHA, BETA] })
     // an approval is used once

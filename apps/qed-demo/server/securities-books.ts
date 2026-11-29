@@ -9,12 +9,13 @@ import { post } from './ledger.ts'
 import { couponsDue } from './securities.ts'
 import { inr } from '../shared/money.ts'
 import type { Ctx } from './types.ts'
-import { PaperDebtVenue, PaperExchangeVenue } from './venues.ts'
+import { PaperDebtVenue, PaperExchangeVenue, PaperUsExchangeVenue } from './venues.ts'
 
 /** The two desks' ticks, then the coupons now payable. Idempotent: a coupon is posted once, by its reference. */
 export async function securitiesTick(ctx: Ctx): Promise<void> {
   await (ctx.venues.exchange ??= new PaperExchangeVenue(ctx.db, ctx.market, ctx.clock)).tick()
   await (ctx.venues.debt ??= new PaperDebtVenue(ctx.db, ctx.market, ctx.clock)).tick()
+  await (ctx.venues.usExchange ??= new PaperUsExchangeVenue(ctx.db, ctx.market, ctx.clock)).tick()
   payCoupons(ctx)
 }
 

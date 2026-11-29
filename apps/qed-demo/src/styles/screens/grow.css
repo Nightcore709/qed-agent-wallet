@@ -20,19 +20,13 @@
 .gr-head h1 .dim { color: var(--ink-3); font-weight: 560; }
 .gr-head h1 { max-width: 18ch; }
 .gr-head > div { flex: 1 1 28rem; min-width: 0; }
-@media (min-width: 1100px) { .gr-head .gr-acts { display: grid; grid-template-columns: repeat(2, max-content); justify-content: end; } }
-.gr-acts { display: flex; gap: var(--s2); flex-wrap: wrap; }
 
-/* what QED may do alone, with approval, and never: the empty lead panel's rows, set as the filled one's key is */
-.gr-how { display: grid; margin-top: auto; padding-top: var(--s4); }
-.gr-how > div { display: grid; grid-template-columns: minmax(7.5rem, 9rem) minmax(0, 1fr); gap: var(--s3); padding: 10px 0; border-top: 1px solid var(--rule); }
-.gr-how dt { font-weight: 600; color: var(--ink); }
-.gr-how dd { color: var(--ink-2); }
+/* R15 GROW: the four parts (Portfolio, Trade, Research, Automate) are the page's own tabs (SectionNav); the head carries only the title and one sentence */
+.gr-page > .secnav, .gr-page > .secnav-wrap { margin-bottom: 0; }
 .gr-worth > .empty-state.compact { margin-top: var(--s4); }
-@media (max-width: 479px) { .gr-how > div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
 
 /* ------------------------------------------------------------------------------------------------ the two lead panels */
-.gr-top { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: var(--s5); align-items: stretch; }
+.gr-top { display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr); gap: var(--s5); align-items: start; }
 .gr-worth, .gr-floor { display: flex; flex-direction: column; padding: var(--s6) var(--s6) var(--s5); }
 /* the lead panel is lit from the section's light, as Home's position is: a brass light at its head, a warm one at its foot */
 .gr-worth { background: radial-gradient(90% 70% at 0% 0%, color-mix(in oklab, var(--glow-a) 40%, transparent), transparent 62%), radial-gradient(70% 60% at 100% 100%, color-mix(in oklab, var(--glow-b) 22%, transparent), transparent 70%), linear-gradient(152deg, var(--gloss), transparent 34% 78%), var(--pane); }
@@ -68,7 +62,7 @@
 /* the holdings at one scale: lit what the limits would leave, hatched what they could take, a mark at what was paid */
 .gr-vbar { position: relative; height: 14px; margin-top: var(--s5); border-radius: var(--r-pill); background: color-mix(in oklab, var(--well) 70%, transparent); box-shadow: inset 0 0 0 1px var(--rule); }
 .gr-vbar > span { position: absolute; top: 0; bottom: 0; }
-.gr-vbar .keep { left: 0; border-radius: var(--r-pill) 3px 3px var(--r-pill); background: linear-gradient(90deg, color-mix(in oklab, var(--c1) 92%, transparent), color-mix(in oklab, var(--c1) 72%, transparent)); box-shadow: 0 0 18px -2px color-mix(in oklab, var(--c1) 28%, transparent); transform-origin: left; animation: meter-in var(--d4) var(--ease-out) both; }
+.gr-vbar .keep { left: 0; border-radius: var(--r-pill) 3px 3px var(--r-pill); background: linear-gradient(90deg, color-mix(in oklab, var(--c1) 92%, transparent), color-mix(in oklab, var(--c1) 72%, transparent)); transform-origin: left; animation: meter-in var(--d4) var(--ease-out) both; }
 .gr-vbar .fall { margin-left: 3px; border-radius: 3px var(--r-pill) var(--r-pill) 3px; background: var(--hatch), color-mix(in oklab, var(--loss) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--loss) 32%, transparent); }
 .gr-vbar .paid { top: -6px; bottom: -6px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink); box-shadow: 0 0 0 2px color-mix(in oklab, var(--ground) 55%, transparent); }
 /* the bar's key, with each figure once, as the floor's subtraction beside it is written: each on its row, the label
@@ -101,10 +95,10 @@
 .gr-rule-foot .gr-rule-lab + .gr-rule-lab { font-weight: 600; color: var(--ink); }
 .gr-rule-bar { position: relative; height: 14px; margin: 14px 0 7px; border-radius: var(--r-pill); background: color-mix(in oklab, var(--well) 70%, transparent); box-shadow: inset 0 0 0 1px var(--rule); }
 .gr-rule-bar > span { position: absolute; top: 0; height: 100%; }
-.gr-rule-bar .keep { border-radius: var(--r-pill) 0 0 var(--r-pill); background: linear-gradient(90deg, color-mix(in oklab, var(--c1) 92%, transparent), color-mix(in oklab, var(--c1) 72%, transparent)); box-shadow: 0 0 18px -2px color-mix(in oklab, var(--c1) 28%, transparent); transform-origin: left; animation: meter-in var(--d4) var(--ease-out) both; }
+.gr-rule-bar .keep { border-radius: var(--r-pill) 0 0 var(--r-pill); background: linear-gradient(90deg, color-mix(in oklab, var(--c1) 92%, transparent), color-mix(in oklab, var(--c1) 72%, transparent)); transform-origin: left; animation: meter-in var(--d4) var(--ease-out) both; }
 .gr-rule-bar .fall { background: var(--hatch), color-mix(in oklab, var(--loss) 14%, transparent); box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--loss) 32%, transparent); }
 .gr-rule-bar .short { background: var(--loss-bg); box-shadow: inset 0 0 0 1.5px var(--loss); }
-.gr-rule-bar .room { top: -9px; height: calc(100% + 9px); border: 2px solid var(--qed); border-bottom: 0; border-radius: 8px 8px 0 0; pointer-events: none; }
+.gr-rule-bar .room { top: -9px; height: calc(100% + 9px); border: 1.5px solid color-mix(in oklab, var(--qed) 70%, transparent); border-bottom: 0; border-radius: 8px 8px 0 0; pointer-events: none; }
 .gr-rule-bar .floor { top: -7px; width: 2px; height: calc(100% + 14px); margin-left: -1px; border-radius: 1px; background: var(--ink); box-shadow: 0 0 0 2px color-mix(in oklab, var(--ground) 55%, transparent); }
 /* the subtraction the room comes from: each term on its row, the operator in front, the figure right-aligned */
 .gr-eq { display: grid; margin-top: var(--s4); font-variant-numeric: tabular-nums lining-nums; }
@@ -534,8 +528,6 @@
 @media (max-width: 759px) {
   .gr-page { gap: var(--s4); }
   /* R13: four ways in, two by two and even, the idea first */
-  .gr-acts { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .gr-acts .btn { min-height: 48px; padding: 0 var(--s3); justify-content: center; text-align: center; }
   :is(.gr-worth, .gr-floor, .gr-hold-panel, .gr-market, .gr-debts, .gr-ticket, .price-chart, .gr-chain > section) { padding: var(--s5) var(--s4) var(--s4); }
   .gr-fills { padding: var(--s4); }
   /* the lead figure at the phone's own hero size (as Home's), its light filling the top of a narrow, tall panel */
@@ -589,8 +581,6 @@
 }
 @media (max-width: 359px) {
   /* the head's four ways in keep their words on one line at the narrowest width: the words, not the icons */
-  .gr-acts .btn svg { display: none; }
-  .gr-acts .btn { padding: 0 var(--s2); }
 }
 @media (min-width: 560px) and (max-width: 1099px) {
   /* a tablet: each card's four facts in columns under the name and the value (two by two, or four in a row), the
@@ -633,3 +623,188 @@
   .gr-watch-acts { justify-content: flex-start; }
 }
 .gr-watch-name .gr-watch-sub { display: block; margin: 2px 0 0; }
+
+/* the largest order the engine would accept for the chosen instrument (server/capacity.ts), under the amount */
+.tk-cap { max-width: 58ch; margin: 4px 0 0; overflow-wrap: anywhere; }
+.tk-cap b { font-weight: 600; }
+
+/* R15 (UX-B): the head's second sentence is one press away, so the first action sits clear of the dock on a 320 x 568 phone */
+
+/* a resting order in "Your fills": what filled, what rests, what is set aside, and Cancel (R15) */
+.tk-resting { margin-top: var(--s2); padding: var(--s2) var(--s3); border: 1px solid var(--rule); border-radius: 12px; display: grid; gap: var(--s1); }
+.tk-resting-act { display: flex; flex-wrap: wrap; }
+
+
+/* ------------------------------------------------------------------------------------------------ R15 GROW: allocation, the key to the prices, Research's entries, Automate */
+.gr-alloc { margin-top: var(--s5); padding-top: var(--s4); border-top: 1px solid var(--rule); }
+.gr-alloc h3 { font-size: var(--t-small); font-weight: 650; color: var(--ink-2); margin-bottom: var(--s2); }
+.gr-alloc ul { display: grid; gap: var(--s2); }
+.gr-alloc li { display: grid; grid-template-columns: minmax(8rem, 12rem) minmax(0, 1fr) 4.5rem; align-items: center; gap: var(--s3); font-size: var(--t-small); }
+.gr-alloc-k { color: var(--ink); min-width: 0; overflow-wrap: anywhere; }
+.gr-alloc-bar { display: block; height: 8px; border-radius: var(--r-pill); background: color-mix(in oklab, var(--well) 70%, transparent); border: 1px solid var(--rim); overflow: hidden; }
+.gr-alloc-bar i { display: block; height: 100%; background: var(--ink-3); }
+.gr-alloc-v { text-align: right; color: var(--ink-2); }
+@media (max-width: 479px) { .gr-alloc li { grid-template-columns: minmax(0, 1fr) 4rem; } .gr-alloc-bar { grid-column: 1 / -1; grid-row: 2; } }
+
+.gr-key { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s2) var(--s4); margin: 0 0 var(--s4); padding: var(--s3) var(--s4); border: 1px solid var(--rule); border-radius: var(--r-md); font-size: var(--t-small); }
+.gr-key > div { min-width: 0; }
+.gr-key dt { font-weight: 650; color: var(--ink); }
+.gr-key dd { color: var(--ink-2); }
+@media (max-width: 899px) { .gr-key { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 359px) { .gr-key { grid-template-columns: minmax(0, 1fr); } }
+.gr-table-head .stamp { align-self: center; }
+
+.gr-entries ul, .gr-entries-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: var(--s4); }
+.gr-entry { display: grid; align-content: start; gap: var(--s2); padding: var(--s4) var(--s5); border: 1px solid var(--rule); border-radius: var(--r-lg); background: var(--pane); min-width: 0; }
+.gr-entry p { color: var(--ink-2); font-size: var(--t-small); }
+.gr-entry-link { display: flex; align-items: center; gap: var(--s2); min-height: 44px; font-weight: 650; color: var(--ink); text-decoration: none; }
+.gr-entry-link:hover .gr-entry-t { text-decoration: underline; text-underline-offset: 3px; }
+.gr-entry-link svg { flex: none; width: 18px; height: 18px; color: var(--brand); }
+.gr-entry-link svg:last-child { margin-left: auto; color: var(--ink-3); }
+.gr-entry-t { min-width: 0; overflow-wrap: anywhere; }
+
+.gr-auto-list { display: grid; }
+.gr-auto-list li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s4); padding: var(--s3) 0; border-top: 1px solid var(--rule); }
+.gr-auto-list li:first-child { border-top: 0; }
+.gr-auto-t { border-bottom: 0; display: grid; align-content: start; gap: 2px; min-width: 0; flex: 1 1 14rem; text-decoration: none; color: var(--ink); }
+.gr-auto-t:hover strong { text-decoration: underline; text-underline-offset: 3px; }
+
+/* the part tabs change at once when the theme changes: a half-eased colour is read by assistive checks as a failing contrast */
+.gr-page .secnav a { transition: none; }
+
+.gr-elsewhere { margin: 0; padding: 0 var(--s2); color: var(--ink-2); }
+.gr-elsewhere a { display: inline-block; min-height: 24px; }
+.gr-page .btn:not(.sm) { min-height: 44px; }
+.gr-ideas .panel-head > a { display: inline-flex; align-items: center; min-height: 44px; padding-inline: var(--s2); }
+.ticket-floor > summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; color: var(--brand); font-weight: 600; }
+.ticket-floor[open] > p { margin-top: var(--s1); }
+
+.gr-today { margin: var(--s1) 0 0; }
+.gr-page .gr-today .gain, .gr-page .gr-today-h .gain { color: var(--gain); }
+.gr-page .gr-today .loss, .gr-page .gr-today-h .loss { color: var(--loss); }
+.gr-today-h { display: block; margin-top: 2px; }
+
+/* R15: the price record sits in Trade's left column, under the orders: its figure, chart and facts stack in that width */
+.gr-trade-side .pc-main { grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
+.gr-trade-side .pc-side { padding-left: 0; border-left: 0; padding-top: var(--s4); border-top: 1px solid var(--rule); }
+.gr-trade-side .pc-top { flex-direction: column; align-items: stretch; }
+.gr-trade-side .pc-tools { width: 100%; justify-content: flex-start; }
+.gr-trade-side .pc-pick, .gr-trade-side .pc-pick select { max-width: 100%; }
+
+/* R16: the four parts, composed */
+.gr-groups { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s4); margin: 0 0 var(--s4); }
+.gr-groups-go { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; font-weight: 600; color: var(--brand); text-decoration: none; }
+.gr-groups-go svg { width: 16px; height: 16px; }
+.gr-auto-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s3) var(--s5); padding: var(--s5); border: 1px solid var(--rule); border-radius: var(--r-lg); background: var(--pane); }
+.gr-auto-head h2 { font-size: var(--t-h3); }
+.gr-auto-cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr)); gap: var(--s4); }
+.gr-auto-card { display: grid; align-content: start; gap: var(--s2); padding: var(--s4) var(--s5); border: 1px solid var(--rule); border-radius: var(--r-lg); background: var(--pane); min-width: 0; }
+.gr-auto-top { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--s2); }
+.gr-auto-top strong { min-width: 0; overflow-wrap: anywhere; }
+.gr-auto-sched { color: var(--ink-2); }
+.gr-auto-card .btn { justify-self: start; margin-top: var(--s2); }
+.gr-auto-none, .gr-auto-more { padding: 0 var(--s2); color: var(--ink-2); }
+.gr-trade { align-items: start; }
+
+.gr-hero-sub { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
+.gr-hero-sub .gr-chg-today { margin: 0; }
+.gr-chg-today.gain { color: var(--gain); }
+
+.gr-alloc-cols { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: var(--s4) var(--s6); }
+.gr-alloc-t { font-size: var(--t-small); color: var(--ink-3); margin-bottom: var(--s1); }
+
+.gr-top-side { display: grid; gap: var(--s5); min-width: 0; align-content: start; }
+.gr-allocp { padding: var(--s5); }
+.gr-allocp .gr-alloc { margin: 0; padding: 0; border: 0; }
+.gr-waiting > summary { cursor: pointer; display: flex; align-items: center; gap: var(--s2); min-height: 44px; list-style: none; }
+.gr-waiting > summary::-webkit-details-marker { display: none; }
+
+.gr-trade-main { display: grid; gap: var(--s5); min-width: 0; align-content: start; }
+
+@media (max-width: 479px) {
+  .gr-page > .secnav { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; border-radius: var(--r-lg); }
+  .gr-page > .secnav a { justify-content: center; }
+}
+
+.gr-head .gr-closed { flex: 1 1 100%; margin: 0; }
+
+/* R16: one compact row per holding; its detail opens under it */
+.gr-page .gr-hold tbody tr.gr-h-row :is(th, td) { padding-top: var(--s2); padding-bottom: var(--s2); border-bottom: 1px solid var(--rule); vertical-align: middle; }
+.gr-h-toggle { display: inline-flex; align-items: center; gap: 6px; min-height: 28px; padding: 0; border: 0; background: none; color: var(--ink); font: inherit; font-weight: 600; text-align: left; cursor: pointer; }
+.gr-h-toggle svg { width: 16px; height: 16px; flex: none; color: var(--ink-3); transition: transform var(--d2) var(--ease-out); }
+.gr-h-toggle[aria-expanded="true"] svg { transform: rotate(90deg); }
+.gr-page .gr-hold td.c-px .stamp { margin-left: 6px; vertical-align: middle; }
+.gr-page .gr-hold tr.gr-h-act td { padding-top: var(--s3); padding-bottom: var(--s4); background: color-mix(in oklab, var(--well) 45%, transparent); }
+.gr-h-facts { margin: 0 0 var(--s2); }
+@media (prefers-reduced-motion: reduce) { .gr-h-toggle svg { transition: none; } }
+
+.gr-top.three { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) minmax(0, 1fr); align-items: stretch; }
+.gr-top.three > .panel { display: flex; flex-direction: column; min-width: 0; }
+.gr-top.three .gr-parts { margin-top: auto; }
+@media (max-width: 1099px) { .gr-top.three { grid-template-columns: minmax(0, 1fr); } }
+.gr-alloc-h { font-size: var(--t-body); font-weight: 600; color: var(--ink-2); margin-bottom: var(--s3); }
+.gr-alloc-set + .gr-alloc-set { margin-top: var(--s4); }
+.gr-stack { display: flex; height: 14px; border-radius: var(--r-pill); overflow: hidden; background: color-mix(in oklab, var(--well) 70%, transparent); box-shadow: inset 0 0 0 1px var(--rule); gap: 2px; }
+.gr-stack i { display: block; height: 100%; }
+.t0 { background: color-mix(in oklab, var(--brand) 90%, transparent); }
+.t1 { background: color-mix(in oklab, var(--brand) 65%, var(--ink-3)); }
+.t2 { background: color-mix(in oklab, var(--ink-2) 80%, transparent); }
+.t3 { background: color-mix(in oklab, var(--ink-3) 85%, transparent); }
+.t4 { background: color-mix(in oklab, var(--ink-3) 55%, transparent); }
+.gr-alloc-leg { display: grid; gap: 6px; margin-top: var(--s3); font-size: var(--t-small); }
+.gr-alloc-leg li { display: grid; grid-template-columns: 12px minmax(0, 1fr) auto; align-items: center; gap: var(--s2); }
+.gr-alloc-leg .gr-sw { width: 12px; height: 12px; border-radius: 3px; display: block; box-shadow: none; }
+.gr-allocp { padding: var(--s5); }
+
+.gr-orders { width: 100%; table-layout: auto; }
+.gr-orders th, .gr-orders td { padding: var(--s2) var(--s2); text-align: left; vertical-align: top; font-size: var(--t-small); }
+.gr-orders th.num, .gr-orders td.num { text-align: right; }
+.gr-orders .sub { display: block; color: var(--ink-3); }
+.gr-o-what { min-width: 0; overflow-wrap: anywhere; }
+.gr-o-when { white-space: nowrap; }
+
+.gr-perf { display: grid; gap: var(--s3); min-width: 0; }
+.gr-perf-bar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s4); padding: 0 var(--s2); }
+.gr-perf-h { font-size: var(--t-h2); }
+.gr-page .gr-hold td.c-px { white-space: nowrap; }
+.gr-page .gr-hold td.c-px .stamp { font-size: var(--t-micro); padding-inline: 8px; }
+
+.gr-orders { table-layout: fixed; }
+.tk-promise-d > summary { display: inline-flex; align-items: center; min-height: 44px; cursor: pointer; color: var(--brand); font-weight: 600; font-size: var(--t-small); }
+@media (max-width: 599px) {
+  .gr-orders :is(th:first-child, td:first-child) { display: none; }
+  .gr-orders td, .gr-orders th { overflow-wrap: anywhere; }
+}
+.gr-o-state, .gr-o-state .stamp { white-space: nowrap; }
+@media (max-width: 599px) { .gr-orders { table-layout: auto; } .gr-o-fill { white-space: nowrap; } }
+.gr-page .gr-hold td.c-px .gr-n, .gr-page .gr-hold td.c-px .px { display: inline; }
+
+.gr-card-more > summary { display: flex; align-items: center; min-height: 44px; cursor: pointer; color: var(--brand); font-weight: 600; }
+.gr-card-more[open] > summary { margin-bottom: var(--s2); }
+
+/* R16 round 3 */
+@media (min-width: 1100px) { .gr-top.three { grid-template-columns: minmax(0, 1.3fr) minmax(0, .9fr) minmax(0, 1fr); } }
+.gr-page .gr-hold tbody tr.gr-h-row :is(th, td) { vertical-align: top; }
+.gr-page .gr-hold tr.gr-h-row.open :is(th, td) { border-bottom: 0; }
+.gr-page .gr-hold tr.gr-h-act td { border-top: 0; box-shadow: inset 3px 0 0 var(--brand); border-radius: 0 0 var(--r-sm) var(--r-sm); }
+.gr-page .gr-hold td.c-lim, .gr-page .gr-hold td.c-worst { padding-top: var(--s2); }
+.t1 { background: color-mix(in oklab, var(--ink-2) 80%, transparent); }
+.t2 { background: color-mix(in oklab, var(--brand) 45%, transparent); }
+.t3 { background: color-mix(in oklab, var(--ink-3) 90%, transparent); }
+.t4 { background: color-mix(in oklab, var(--ink-3) 55%, transparent); }
+@media (min-width: 1100px) { .gr-hold thead .c-px { width: 15rem; } .gr-hold thead .c-lim { width: 10.5rem; } }
+
+@media (min-width: 1100px) {
+  .gr-top.three :is(.gr-hero, .gr-lead) { font-size: min(var(--t-fig-hero), 3.1vw); }
+  .gr-top.three .gr-hero .paise { font-size: var(--t-fig-m); }
+}
+@media (max-width: 599px) {
+  .gr-orders thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .gr-orders tbody tr:not(.gr-o-rest) { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px var(--s3); padding: var(--s2) 0; border-top: 1px solid var(--rule); }
+  .gr-orders tbody td { display: block; padding: 0; border: 0; }
+  .gr-orders .gr-o-what { grid-column: 1 / -1; grid-row: 1; overflow-wrap: normal; }
+  .gr-orders .gr-o-fill { grid-column: 1; grid-row: 2; text-align: left; }
+  .gr-orders .gr-o-state { grid-column: 2; grid-row: 2; }
+  .gr-orders .gr-o-rest { display: block; }
+  .gr-orders .gr-o-rest td { display: block; }
+}

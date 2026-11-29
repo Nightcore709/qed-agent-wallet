@@ -48,7 +48,7 @@ describe('every other currency, at its own minor unit', () => {
     expect(homeMoneyCompact(-125_000_000, 'USD')).toBe('−USD 1.25m')
   })
   it('knows the minor units per whole unit from ISO 4217', () => {
-    expect(PAPER_CURRENCIES.map((c) => [c, minorPerUnit(c)])).toEqual([['INR', 100], ['USD', 100], ['EUR', 100], ['GBP', 100], ['AED', 100], ['SGD', 100], ['JPY', 1], ['BHD', 1000]])
+    expect(PAPER_CURRENCIES.map((c) => [c, minorPerUnit(c)])).toEqual([['INR', 100], ['USD', 100], ['EUR', 100], ['GBP', 100], ['AED', 100], ['SGD', 100], ['JPY', 1], ['BHD', 1000], ['CNY', 100], ['CNH', 100], ['HKD', 100]])
   })
 })
 

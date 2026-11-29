@@ -29,7 +29,7 @@ below, for doing them by hand.
 
 ## Start it by hand
 
-Needs Node 26 (26.12.0 or later, below 27: `package.json` engines and `.nvmrc`; the server uses Node's built-in
+Needs Node 26 (26.13.1 or later, below 27: `package.json` engines and `.nvmrc`; the server uses Node's built-in
 TypeScript support and SQLite) and, for the on-chain wallet, Foundry's `anvil` (v1.7.1) in `~/.foundry/bin`. Deploying it
 on GitHub and Railway, with the container image, the supervisor and the rehearsed restart, backup, restore and rollback:
 `docs/DEPLOY.md`.
@@ -175,6 +175,7 @@ Each takes a minute or two. The sections are the five pillars, with Home and Act
 | | State |
 |---|---|
 | Market prices | **Live**, public, no account: CoinDCX (rupee prices and order books), Binance and Coinbase (independent prices), AMFI (fund NAVs), ECB through Frankfurter and the New York Fed (reference rates). Each price carries its source, source time, time received and age; a stale price cannot be used to execute. Kraken is excluded |
+| Foreign-currency reference rates | **Recorded, dated, labelled** (server/fx-rates.ts). USD, EUR, GBP, JPY: FBIL reference rates of 18 Nov 2026 as displayed on the RBI home page (USD and EUR replaced by a fresh ECB reference through Frankfurter when there is one). BHD: the Central Bank of Bahrain's fixed peg crossed with the dollar. **HKD: the Hong Kong Monetary Authority's Open API** ("Exchange rates and the effective exchange rate indices - Daily figures", read 28 Nov 2026): 7.8455 Hong Kong dollars to the US dollar, end of day 31 Oct 2026, crossed with the dollar's reference, shown as published and attributed to the HKMA, with QED's cross labelled QED's own calculation. HKMA terms of use ("Additional terms on use of APIs", read 28 Nov 2026) allow display for commercial or non-commercial purposes if the data is reproduced accurately without modification, attributed to the HKMA with its ownership acknowledged, and use stops on request; the row's `inr` figure (0.0825, four places) is too coarse and is not used. **CNY and CNH: synthetic**, as AED and SGD are: illustrative figures chosen by QED on 28 Nov 2026 (6.65 and 6.66 to the dollar), labelled synthetic and NOT VERIFIED. The People's Bank of China's central parity (CFETS) and the offshore USD/CNY(HK) benchmark (Treasury Markets Association, via LSEG) need licences and were not read; the HKMA's "cny" row does not say which renminbi it is and is used for neither |
 | Orders | **Paper.** Filled against the live order book or the published NAV by a paper venue with its own books. No order reaches an exchange or a fund house |
 | Payments | **Paper.** A paper rail with UPI, IMPS and NEFT timings and limits as modelled rules |
 | Bank, card, loans, salary, instalments, interest | **Paper**, at rates and rules on the terms register, each marked checked, not yet checked, or modelled |
@@ -184,6 +185,30 @@ Each takes a minute or two. The sections are the five pillars, with Home and Act
 | Real money, real accounts, a public chain, a hosted service | **Not there, on purpose.** Each needs the owner's separate approval |
 | Identity checks, tax reports, a native mobile app, notifications outside the page | **Not built** (the interface works at phone width) |
 | Markets beyond a few digital assets and Indian mutual funds; business and institutional accounts | **Not built.** The engine's contract (an instrument, a venue, a signed authority, checks, a receipt) does not assume a household; nothing demonstrates it beyond one |
+
+## The judge path: a read-only demonstration, no account
+
+A judge opens the address and follows the one link on the first screen, "See how QED decides, no account needed" (the page is `/judge`). It
+is a recorded demonstration, read from committed files (`evidence/demo-rent-friday/`), that gives no one any authority and moves nothing.
+It opens with the consequence: a freelancer's client pays ₹60,000; the rent is due Friday; after the bills and the ₹30,000 protected minimum,
+the amount available to invest. The owner asks "After I pay Friday's rent, how much can I invest?". Then, in six steps, each with where it
+comes from: the owner's objective; the agent's decision (a scripted test double unless the recording says a real model: it is labelled
+either way); QED's own engine checking the proposal against the books; a permitted ₹10,000 purchase of the UTI Nifty 50 Index Fund (Direct, Growth) on the paper fund desk, accepted and paid in at once with its units
+allotted at the NAV published for the next value day (a test stack advances its clock to do that, which a real one cannot), with its
+receipt; the same investment at ₹60,000, refused by one named check; and the receipt and evidence cases, whose SHA-256 hashes the browser
+recomputes. Every figure after the inputs is read from the recording stack's own records (`demo.json` says where), and the slides and speaker
+notes take their numbers from that one file.
+
+Three layers are kept apart where they appear: paper activity (the household planner and the engine's fixed checks); the current local-chain
+execution (the vendored October contracts on this application's own test chain with valueless tokens: money ring-fenced for a creditor, a
+payment inside the free balance, a withdrawal above it refused), which is a separate illustration, not the paper bank; and the October
+Sepolia transactions, which are historical and were made by the October release, not by this build. Beneath it, apart and labelled, are
+the runs recorded with a real model and the adversarial evaluation. "Sign in to run it yourself" leads to the ordinary sign-in; signed in,
+`/judge` keeps the household's own walk-through and shows the same demonstration above it.
+
+A signed-out visitor is served files only (six read-only routes, listed as public in `docs/PERMISSIONS.md`); every other route answers
+401. Record it again, on the final revision, with `node scripts/demo-record.ts` (a real model only with `--real-model`, with the owner's
+approval); `browser/tests/judge-public.spec.ts` measures the path from the address to the first verified case (it fails above 60 s).
 
 ## Evidence
 
@@ -218,7 +243,7 @@ npm run build && npx playwright test -c browser/playwright.config.ts
 The first runs the unit, property and integration tests (about 10 seconds): the ledger, the engine, authority and
 approvals, passkeys and recovery, the paper venues, instructions of every kind, the model boundary, the reserve,
 the vault bridge, and the checks that keep `CAPABILITIES.md` and `REGISTER.md` true to the files they name. The
-second is the browser suite (`browser/`, about two minutes): 37 journeys at this writing, driven through the built
+second is the browser suite (`browser/`; the whole Chrome suite took 41.5 minutes with one worker in EV-150, and 46.8 minutes with two workers under heavy machine load in EV-178): 118 spec files at this writing (8 of them the seeded walks, run by the combined gate's walk phase; the Chrome phase of checkpoint 13 held 218 tests), driven through the built
 interface on isolated stacks with fresh passkey accounts (a virtual authenticator), each compared with the stack's
 own database, engine and chain: sign-up, recovery and ending sessions, payments and their unanswered or declined
 outcomes, a look-alike payee named before it is added or paid, the statement download, the account menu by keyboard, instructions and their contradictions (by hand and through Ask), pausing, the
@@ -262,8 +287,9 @@ production, none of them ready) and `SECURITY.md` section 8. The ones a reviewer
 
 - It runs on one computer. If the computer sleeps, the engine sleeps; that is recorded honestly but it is not the
   same as a service that is always on.
-- No real model has been run since 20 Nov: every proposal in the tests and the evidence was written by a scripted
-  test double, labelled as such on every screen (a live run needs the owner's approval, Q-051). The adversarial Ask
+- A real model was last run on 24 Nov, with the owner's approval (Q-051): the adversarial Ask corpus, live, on revisions
+  `95116cd` and `3eb5e72` (EV-085, EV-092). None has been run on an R15 revision: every proposal in the tests and the
+  R15 evidence was written by a scripted test double, labelled as such on every screen. The adversarial Ask
   corpus shows what QED's own checks refuse whatever a model proposes.
 - A fresh passkey sign-in counts as a re-authentication for five minutes, during which a passkey can be added or the
   recovery codes replaced without another prompt; an approval no longer does (claims review F1). Adding a passkey

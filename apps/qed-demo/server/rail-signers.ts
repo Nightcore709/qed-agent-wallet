@@ -87,7 +87,7 @@ async function chainSigners(cfg: RailCfg, db: Db, ws: string, now: number): Prom
   // every change of the signer set, whoever made it (through QED or not), is told to the workspace (NIST 800-63B-4 §4.1.2.1, §4.6: in-app only)
   if (before) {
     const was = (k: { x: string; y: string }) => before.some((b) => sameKey({ x: b.x.slice(2), y: b.y.slice(2) }, k))
-    for (const k of s.signers.filter((k) => !was(k))) notice(db, ws, { level: 'warning', kind: 'vault-signer-added', title: k.role === 'member' ? 'A passkey was added as a signer of the vault' : 'A recovery key was added to the vault', body: `${k.role === 'member' ? 'A new key now signs for this on-chain wallet' : 'A new recovery key is on this on-chain wallet'}. If nobody here added it, remove it under Security, "Who can sign for your on-chain wallet".`, dedupe: `vault-signer:${k.signerId}` }, now)
+    for (const k of s.signers.filter((k) => !was(k))) notice(db, ws, { level: 'warning', kind: 'vault-signer-added', title: k.role === 'member' ? 'A passkey was added as a signer of the vault' : 'A recovery key was added to the vault', body: `${k.role === 'member' ? 'A new key now signs for this blockchain wallet' : 'A new recovery key is on this blockchain wallet'}. If nobody here added it, remove it under Security, "Who can sign for your blockchain wallet".`, dedupe: `vault-signer:${k.signerId}` }, now)
   }
   return s
 }
@@ -211,7 +211,7 @@ export async function containVault(cfg: RailCfg, db: Db, ws: string, now: number
       out.frozen.push(c.name)
       if (outcome === 'executed') {
         db.tx(() => {
-          notice(db, ws, { level: 'warning', kind: 'vault-signer-frozen', title: 'A suspended passkey was frozen on the on-chain wallet', body: `"${c.name}" is ${stateOf(c)} in QED, so QED froze it on the chain: its signature moves no money and changes nothing on this wallet from now. It can still cancel a change and stop things until it is removed under Security, "Who can sign for your on-chain wallet".`, dedupe: `vault-frozen:${k.signerId}` }, now)
+          notice(db, ws, { level: 'warning', kind: 'vault-signer-frozen', title: 'A suspended passkey was frozen on the blockchain wallet', body: `"${c.name}" is ${stateOf(c)} in QED, so QED froze it on the chain: its signature moves no money and changes nothing on this wallet from now. It can still cancel a change and stop things until it is removed under Security, "Who can sign for your blockchain wallet".`, dedupe: `vault-frozen:${k.signerId}` }, now)
           securityEvent(db, c.person_id, 'vault-signer-frozen', { workspace: ws, passkey: c.name }, now)
           audit(db, now, ws, 'system', 'vault.signer-freeze', c.id, { signerId: k.signerId, jobId: a.jobId })
         })
@@ -434,7 +434,7 @@ export async function finishVaultRecovery(cfg: RailCfg, db: Db, rp: RelyingParty
       const contact = personOf(db, r.guardian.personId), me = personOf(db, who.personId)
       db.tx(() => {
         db.run('UPDATE meta SET value = ? WHERE key = ?', j(r), key)
-        notice(db, r.guardian!.personId, { level: 'warning', kind: 'vault-guardian-request', title: `${me.name} asks you to co-sign a recovery of their wallet`, body: `You are the guardian of ${me.name}'s on-chain wallet. A recovery with one of its recovery codes is waiting for your co-signature, until ${new Date(r.expiresAt).toISOString()}. Before you co-sign, check with ${me.name} in person or by a call that they asked for it. Open Security, "Recoveries waiting for you".`, dedupe: `vault-guardian-request:${b.requestId as string}` }, now)
+        notice(db, r.guardian!.personId, { level: 'warning', kind: 'vault-guardian-request', title: `${me.name} asks you to co-sign a recovery of their wallet`, body: `You are the guardian of ${me.name}'s blockchain wallet. A recovery with one of its recovery codes is waiting for your co-signature, until ${new Date(r.expiresAt).toISOString()}. Before you co-sign, check with ${me.name} in person or by a call that they asked for it. Open Security, "Recoveries waiting for you".`, dedupe: `vault-guardian-request:${b.requestId as string}` }, now)
         notice(db, who.workspaceId, { level: 'warning', kind: 'vault-recovery', title: 'A recovery of the vault is waiting for the guardian', body: `${me.name} started a recovery with a recovery code. It is sent only when ${contact.name}, this wallet's guardian, co-signs it. If nobody here started it, tell ${contact.name} not to co-sign; the code itself is not spent until the recovery is sent.`, subject: r.recoverySignerId, dedupe: `vault-recovery-waiting:${b.requestId as string}` }, now)
         securityEvent(db, who.personId, 'vault-recovery-awaiting-guardian', { workspace: who.workspaceId, guardian: contact.name }, now)
         audit(db, now, who.workspaceId, 'owner', 'vault.recovery.awaiting-guardian', null, { requestId: b.requestId, guardian: r.guardian!.personId })
@@ -448,7 +448,7 @@ export async function finishVaultRecovery(cfg: RailCfg, db: Db, rp: RelyingParty
   db.tx(() => {
     db.run('UPDATE meta SET value = ? WHERE key = ?', j(r), key)
     const name = db.get<{ name: string }>('SELECT name FROM webauthn_credentials WHERE id = ?', r.credentialId)?.name ?? 'a passkey'
-    notice(db, who.workspaceId, { level: 'warning', kind: 'vault-recovery', title: 'A recovery of the vault has started', body: `${personOf(db, who.personId).name} started a recovery with a recovery code: "${name}" becomes a signer of the vault when its delay ends. If nobody here started it, cancel it under Security, "Who can sign for your on-chain wallet", with any passkey that signs for the wallet: that also spends the code.`, subject: r.recoverySignerId, dedupe: `vault-recovery:${b.requestId as string}:by:${who.personId}` }, now) // its starter may not clear it (api.ts mayClearWhoCanAct, lead L-10)
+    notice(db, who.workspaceId, { level: 'warning', kind: 'vault-recovery', title: 'A recovery of the vault has started', body: `${personOf(db, who.personId).name} started a recovery with a recovery code: "${name}" becomes a signer of the vault when its delay ends. If nobody here started it, cancel it under Security, "Who can sign for your blockchain wallet", with any passkey that signs for the wallet: that also spends the code.`, subject: r.recoverySignerId, dedupe: `vault-recovery:${b.requestId as string}:by:${who.personId}` }, now) // its starter may not clear it (api.ts mayClearWhoCanAct, lead L-10)
     securityEvent(db, who.personId, 'vault-recovery-started', { workspace: who.workspaceId, passkey: name }, now)
     audit(db, now, who.workspaceId, 'owner', 'vault.recovery.start', String(accepted.jobId), { duplicate: accepted.duplicate === true })
   })
@@ -504,7 +504,7 @@ export async function proposeGuardian(cfg: RailCfg, db: Db, who: Asker, raw: unk
   if (s.signers.some((k) => sameKey(c, k))) throw refused('already_a_signer', `${contact.name}'s passkey is already on this wallet.`)
   const out = await proposeOnRail(cfg, db, who, 'set-guardian', pub(c), now, { guardian: { person: contact.name, handle: contact.handle, delaySeconds: s.delaySeconds } })
   db.tx(() => {
-    notice(db, b.contactId as string, { level: 'info', kind: 'vault-guardian-named', title: `${personOf(db, who.personId).name} is making you the guardian of their wallet`, body: `Once ${personOf(db, who.personId).name} approves it and the wallet's delay has passed, a recovery of their on-chain wallet starts only when you co-sign it with your passkey, in your own QED session. You approve, cancel or move nothing on their wallet. You will be asked only when they start a recovery.`, dedupe: `vault-guardian-named:${who.workspaceId}:${c.id}` }, now)
+    notice(db, b.contactId as string, { level: 'info', kind: 'vault-guardian-named', title: `${personOf(db, who.personId).name} is making you the guardian of their wallet`, body: `Once ${personOf(db, who.personId).name} approves it and the wallet's delay has passed, a recovery of their blockchain wallet starts only when you co-sign it with your passkey, in your own QED session. You approve, cancel or move nothing on their wallet. You will be asked only when they start a recovery.`, dedupe: `vault-guardian-named:${who.workspaceId}:${c.id}` }, now)
     audit(db, now, who.workspaceId, 'owner', 'vault.guardian.propose', c.id, { contact: b.contactId })
   })
   return out

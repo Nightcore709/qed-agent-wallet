@@ -11,7 +11,7 @@ import { request as httpRequest } from "node:http";
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
-import { CHAIN, freshDir, key } from "./helpers.ts";
+import { CHAIN, freshDir, key, testPort } from "./helpers.ts";
 import type { Accepted, Job, Proposal } from "../types.ts";
 import { routeChain } from "../rail/chain-socket.ts";
 
@@ -45,11 +45,13 @@ export interface Service {
 
 export async function startService(name: string, port: number, anvilPort: number, opts: { dir?: string; env?: Record<string, string>; waitReady?: boolean; workspace?: string | null; listenMs?: number } = {}): Promise<Service> {
   const dir = opts.dir ?? freshDir(name);
+  const economyPort = testPort(anvilPort + 500);
+  [port, anvilPort] = [testPort(port), testPort(anvilPort)];
   const ws = opts.workspace === undefined ? "baseline" : opts.workspace;
   const at = (path: string) => (ws === null || path === "/health" || path.startsWith("/workspaces") ? path : `/workspaces/${ws}${path}`);
   const child = spawn(process.execPath, [join(CHAIN, "serve.ts")], {
     cwd: CHAIN,
-    env: { PATH: `${join(homedir(), ".foundry", "bin")}:${process.env.PATH}`, HOME: homedir(), QED_RAIL_DATA: dir, QED_RAIL_PORT: String(port), QED_RAIL_ANVIL_PORT: String(anvilPort), QED_RAIL_ECONOMY_ANVIL_PORT: String(anvilPort + 500), QED_RAIL_MODE: "baseline-parity", ...(opts.env ?? {}) },
+    env: { PATH: `${join(homedir(), ".foundry", "bin")}:${process.env.PATH}`, HOME: homedir(), QED_RAIL_DATA: dir, QED_RAIL_PORT: String(port), QED_RAIL_ANVIL_PORT: String(anvilPort), QED_RAIL_ECONOMY_ANVIL_PORT: String(economyPort), QED_RAIL_MODE: "baseline-parity", ...(opts.env ?? {}) },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let log = "";

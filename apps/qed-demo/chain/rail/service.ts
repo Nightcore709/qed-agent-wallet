@@ -224,6 +224,7 @@ export class RailService {
     if (contract.startsWith("TestUSD")) return A.TestUSDAbi as Abi;
     if (contract.startsWith("TestToken")) return A.TestTokenAbi as Abi;
     if (contract.startsWith("ProofEscrow")) return A.ProofEscrowAbi as Abi;
+    if (contract.startsWith("QEDClearing")) return A.QEDClearingAbi as Abi;
     if (contract.startsWith("QEDDisputeEscrow") && this.host?.disputes) return this.host.disputes.abi;
     if (contract.startsWith("QEDOwnerAccount") && this.owner.kind === "passkey-account") return (this.owner as PasskeyAccountOwner).abi;
     throw new Error(`no ABI for ${contract}`);
@@ -955,7 +956,7 @@ export class RailService {
   txData = (tx: any) => ser({ hash: tx.hash, status: tx.status, block: tx.blockNumber, gasUsed: tx.gasUsed, from: tx.from, to: tx.to, error: tx.error?.name ?? null, errorArgs: tx.error?.args ?? null, events: tx.events.map((e: any) => ({ name: e.name, args: e.args })) });
   /** `network` names an ephemeral chain for a receipt that is not on the shared chain (null: the shared chain). */
   saveReceipt(jobId: string | null, tx: any, network: string | null = null) {
-    this.store.insertReceipt({ txHash: tx.hash, jobId, status: tx.status, blockNumber: tx.blockNumber.toString(), gasUsed: tx.gasUsed.toString(), sender: tx.from, target: tx.to, errorName: tx.error?.name ?? null, errorArgs: ser(tx.error?.args ?? null), events: ser(tx.events.map((e: any) => ({ name: e.name, address: e.address, args: e.args }))), at: this.iso(), network });
+    this.store.insertReceipt({ txHash: tx.hash, jobId, status: tx.status, blockNumber: tx.blockNumber.toString(), gasUsed: tx.gasUsed.toString(), sender: tx.from, target: tx.to, errorName: tx.error?.name ?? null, errorArgs: ser(tx.error?.args ?? null), events: ser(tx.events.map((e: any) => ({ name: e.name, address: e.address, args: e.args, ...(typeof e.contract === "string" ? { contract: e.contract } : {}) }))), at: this.iso(), network });
   }
   /**
    * Sends one transaction with a durable attempt record written BEFORE submission and a terminal state after
@@ -1130,7 +1131,7 @@ export class RailService {
     if (!found) throw new RailError("schedule_not_found", `Transaction ${tx.hash} did not schedule the change. Inspect its receipt.`, 409);
     this.store.insertScheduled({ changeId: found.changeId, kind: hook.kind, summary: hook.summary, calls: sch.calls, readyAt: found.readyAt, hook: { kind: hook.kind, data: hook.data ?? {} }, proposalId: ctx.proposal!.id, jobId: ctx.jobId, at: this.iso() });
     this.store.appendDecision({ at: this.iso(), kind: "owner-scheduled", jobId: ctx.jobId, verdict: "SCHEDULED", clock: ctx.clock, approval: ctx.approval, termsHash: ctx.proposal!.termsHash, record: { changeId: found.changeId, readyAt: found.readyAt, calls: sch.calls, kind: hook.kind } });
-    ctx.push({ key: "scheduled", label: "Scheduled behind the owner account's delay", status: "info", detail: `${hook.summary}: the owner account accepted it but runs it only from ${new Date(found.readyAt * 1000).toISOString()} (a delay of ${sch.delaySeconds} s). Until then any one member can cancel it with a passkey (proposal kind cancel-change); after it, anyone may apply it (POST /workspaces/${this.id}/scheduled/${found.changeId}/apply). Nothing changed yet.`, data: { changeId: found.changeId, readyAt: found.readyAt, calls: sch.calls } });
+    ctx.push({ key: "scheduled", label: "Scheduled behind the owner account's delay", status: "info", detail: `${hook.summary}: the owner account accepted it but runs it only from ${new Date(found.readyAt * 1000).toISOString()} (a delay of ${sch.delaySeconds} s). Until then any one member can cancel it with a passkey (proposal kind cancel-change); after it, anyone may apply it (POST /workspaces/${this.id}/scheduled/${found.changeId}/apply). Nothing changed yet.`, data: { ...this.txData(tx), changeId: found.changeId, readyAt: found.readyAt, calls: sch.calls } }); // the transaction too, as every step that sends one names it (an evidence case's section 6 must be produced by a step)
     return found;
   }
   scheduledOutcome(ctx: Ctx, tx: any, summary: string, sch: { changeId: Hex; readyAt: number }): OpResult {
@@ -1244,7 +1245,10 @@ export class RailService {
     const actions: OwnerAction[] = prev ? [{ to: this.a.vault, contract: "QEDVault (treasury)", function: "revokeMandate", args: [prev.hash] }] : [];
     const terms = { kind: "mandate", chainId: CHAIN_ID, genesisId: this.genesisId, version, mandate, mandateHash, payeeLabels: this.payeeLabels, purposeText: this.mandatePurpose, supersedes: prev ? { version: prev.version, hash: prev.hash } : null, actions };
     const was = prev ? ` (was ${this.fmt(prev.mandate.maxPerPayment)})` : "";
-    return { terms, summary: `Mandate v${version}: ≤ ${this.fmt(perPayment)} ${S} per conversion${was}, ≤ ${this.fmt(perPeriod)} a day, ≤ ${this.fmt(total)} in total, valid ${days} days, co-signature required${prev ? `; revokes mandate v${prev.version} on-chain` : ""}.`, allowed: true, checks: [], replaces: ["mandate"] as ProposalKind[] };
+    // R15-FA-05: the vault keeps a mandate's counters by its hash, so a new mandate's own limits start at zero; the vault's
+    // daily cap over every mandate still binds (QEDVault.sol _consumeLimits; vendor test test_Revert_GlobalDailyCapAcrossMandates)
+    const fresh = prev ? ` Its own limits start at zero: what mandate v${prev.version} spent does not count against v${version}'s day or lifetime limits. The vault's daily cap of ${this.fmt(cap)} ${S} across every mandate still applies, and ${this.fmt(BigInt(s.spentInWindow))} ${S} of it is used in the current window.` : "";
+    return { terms, summary: `Mandate v${version}: ≤ ${this.fmt(perPayment)} ${S} per conversion${was}, ≤ ${this.fmt(perPeriod)} a day, ≤ ${this.fmt(total)} in total, valid ${days} days, co-signature required${prev ? `; revokes mandate v${prev.version} on-chain` : ""}.${fresh}`, allowed: true, checks: [], replaces: ["mandate"] as ProposalKind[] };
   }
   private async runMandate(ctx: Ctx): Promise<OpResult> {
     const t = ctx.terms;

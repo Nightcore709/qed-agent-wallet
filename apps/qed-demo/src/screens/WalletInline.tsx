@@ -1,5 +1,5 @@
 /**
- * The on-chain wallet inside the everyday pages (R7-045), in design "Meridian": pay from it in Spend, convert into its
+ * The blockchain wallet inside the everyday pages (R7-045), in design "Meridian": pay from it in Spend, convert into its
  * dollar reserve and sign its standing conversion policy in Grow, set money aside on it in Save, and its mandate in
  * Protect. No trip to a separate wallet area. Each goes the way every wallet action goes: the wallet service prepares
  * the exact terms, the sheet shows them, the passkey signs, the terms are sent once and followed on the same page until
@@ -42,10 +42,10 @@ function useWallet() {
  */
 function Missing({ w, needsMandate }: { w: ReturnType<typeof useWallet>; needsMandate: boolean }) {
   if (!w.o.data) return null
-  if (!w.o.data.available) return <p className="vt-wmissing">The on-chain wallet&apos;s service is not answering just now, so nothing on the chain can be done from here. Nothing in your wallet has changed; try again in a minute.</p>
-  if (!w.o.data.setUp || !w.st) return <p className="vt-wmissing">Your on-chain wallet is not set up yet. <Link to="/vault">Set it up</Link>, then use it from here.</p>
-  if (w.o.data.workspace?.status === 'awaiting-acceptance') return <p className="vt-wmissing">Your on-chain wallet is created and waiting for you to accept it. <Link to="/vault">Accept it</Link>, then use it from here.</p>
-  if (needsMandate && !w.st.mandate) return <p className="vt-wmissing">QED cannot act on your on-chain wallet until you sign a mandate saying how much and to whom. <Link to="/vault">Write the mandate</Link>, then use it from here.</p>
+  if (!w.o.data.available) return <p className="vt-wmissing">The blockchain wallet&apos;s service is not answering just now, so nothing on the chain can be done from here. Nothing in your wallet has changed; try again in a minute.</p>
+  if (!w.o.data.setUp || !w.st) return <p className="vt-wmissing">Your blockchain wallet is not set up yet. <Link className="btn sm" to="/vault">Set up the wallet</Link></p>
+  if (w.o.data.workspace?.status === 'awaiting-acceptance') return <p className="vt-wmissing">Your blockchain wallet is waiting for you to accept it. <Link className="btn sm" to="/vault">Accept the wallet</Link></p>
+  if (needsMandate && !w.st.mandate) return <p className="vt-wmissing">QED cannot act on your blockchain wallet until you sign a mandate saying how much and to whom. <Link className="btn sm" to="/vault">Write the mandate</Link></p>
   return null
 }
 
@@ -81,11 +81,11 @@ export function WalletPay({ onPaid }: { onPaid?: () => void }) {
   const most = room.data ? atomsToPaise(room.data.maximum, w.main) : null
   const lower = !!room.data?.authority && most !== null && most < atomsToPaise(w.st.mandate.usage.perPayment.limit, w.main)
   return (<>
-    <form className="vt-inline vt-wpay" aria-label="Pay from your on-chain wallet" onSubmit={(e) => {
+    <form className="vt-inline vt-wpay" aria-label="Pay from your blockchain wallet" onSubmit={(e) => {
       e.preventDefault()
       if (!amountOk(amount) || Number.isNaN(later)) return
       setSent({ paise: Math.round(Number(amount.trim()) * 100), days: later })
-      void v.start('/api/vault/proposals', { kind: 'pay', params: { payee: PAYEE, amount: amount.trim(), ...(later ? { dueInDays: later } : {}) } }, { title: `Pay ${PAYEE} from your on-chain wallet` })
+      void v.start('/api/vault/proposals', { kind: 'pay', params: { payee: PAYEE, amount: amount.trim(), ...(later ? { dueInDays: later } : {}) } }, { title: `Pay ${PAYEE} from your blockchain wallet` })
     }}>
       <div className="vt-wto">
         <span className="vt-wto-av" aria-hidden="true">{initials(PAYEE)}</span>
@@ -107,7 +107,7 @@ export function WalletPay({ onPaid }: { onPaid?: () => void }) {
       {most !== null && most > 0 && amountOk(amount) && Math.round(Number(amount) * 100) > most ? <Note tone="void">That is more than can be paid now, so the wallet would refuse it. You can still send it to see the refusal; it is recorded with the rule that refused it.</Note> : null}
       <div className="vt-wgo"><Btn tone="fill" type="submit" busy={v.busy} disabled={!amountOk(amount) || Number.isNaN(later) || most === 0}>Review and sign</Btn></div>
       <Problem error={v.error} />
-      <Outcome v={v} said={(out) => !sent ? null : out === 'scheduled' ? `${fmt.inr(sent.paise, true)} in test rupees is set aside for ${PAYEE}, to be paid in ${String(sent.days)} days.` : `Paid ${fmt.inr(sent.paise, true)} in test rupees to ${PAYEE} from your on-chain wallet.`} />
+      <Outcome v={v} said={(out) => !sent ? null : out === 'scheduled' ? `${fmt.inr(sent.paise, true)} in test rupees is set aside for ${PAYEE}, to be paid in ${String(sent.days)} days.` : `Paid ${fmt.inr(sent.paise, true)} in test rupees to ${PAYEE} from your blockchain wallet.`} />
     </form>
     {v.sheet}
   </>)
@@ -134,7 +134,7 @@ export function WalletConvert({ onDone }: { onDone?: () => void }) {
         <div><dt>Free in the treasury</dt><dd>{rupees(t.free, w.main)}<small>test rupees</small></dd></div>
         <div><dt>In the reserve, free</dt><dd>{dollars(r.free, w.res)}<small>test dollars</small></dd></div>
       </dl>
-      <p className="vt-wsay">Test rupees from your on-chain wallet into its reserve of test dollars, at a price read now and checked again when it is sent.</p>
+      <p className="vt-wsay">Test rupees from your blockchain wallet into its reserve of test dollars, at a price read now and checked again when it is sent.</p>
       <Field label="Convert how much, in test rupees" error={amount.trim() !== '' && !amountOk(amount) ? 'Enter an amount in rupees, with at most two decimals.' : undefined}>{(p) => <div className="money"><input {...p} className="input" inputMode="decimal" value={amount} onChange={(e) => { setAmount(e.target.value); setChecked(null) }} /></div>}</Field>
       {fresh ? (
         <div className="vt-wcheck">
@@ -195,7 +195,7 @@ export function WalletSetAside() {
   const t = w.st.treasury
   const due = daysOf(days)
   return (<>
-    <form className="vt-inline vt-waside" aria-label="Set money aside on your on-chain wallet" onSubmit={(e) => { e.preventDefault(); if (amountOk(amount) && due && !Number.isNaN(due)) void v.start('/api/vault/proposals', { kind: 'ring-fence', params: { creditor: PAYEE, amount: amount.trim(), dueInDays: due } }, { title: `Set money aside for ${PAYEE}` }) }}>
+    <form className="vt-inline vt-waside" aria-label="Set money aside on your blockchain wallet" onSubmit={(e) => { e.preventDefault(); if (amountOk(amount) && due && !Number.isNaN(due)) void v.start('/api/vault/proposals', { kind: 'ring-fence', params: { creditor: PAYEE, amount: amount.trim(), dueInDays: due } }, { title: `Set money aside for ${PAYEE}` }) }}>
       <dl className="vt-wfree">
         <div><dt>On the wallet</dt><dd>{rupees(t.balance, w.main)}<small>test rupees, no value</small></dd></div>
         <div><dt>Set aside for creditors</dt><dd>{rupees(t.ringFenced, w.main)}</dd></div>
@@ -232,7 +232,7 @@ export function WalletGrowSection() {
 }
 
 /**
- * Protect: what QED may pay from the on-chain wallet (its mandate), in words with what is left, and a new mandate
+ * Protect: what QED may pay from the blockchain wallet (its mandate), in words with what is left, and a new mandate
  * signed in place. A new mandate revokes the one in force, on the chain, first.
  */
 export function WalletMandate() {
@@ -251,11 +251,11 @@ export function WalletMandate() {
     <div className="vt-inline vt-wmandate">
       {m && u ? <>
         {/* the contract's names for its parts ("QEDExecution (conversion module)") in the owner's words, as on the wallet's own page */}
-        <p className="vt-wmandate-lead">QED may pay {payeesInWords(m.payeeLabels) || PAYEE} from your on-chain wallet: at most <strong>{rupees(u.perPayment.limit, w.main)}</strong> a payment, {rupees(u.period.limit, w.main)} a day ({rupees(u.period.remaining, w.main)} left today) and {rupees(u.lifetime.limit, w.main)} in all ({rupees(u.lifetime.remaining, w.main)} left), until {until}. In test rupees; the wallet's contract enforces every limit.</p>
-      </> : <p className="vt-wmandate-lead">QED may not pay from your on-chain wallet: no mandate is in force. Without one, the agent can do nothing with it.</p>}
+        <p className="vt-wmandate-lead">QED may pay {payeesInWords(m.payeeLabels) || PAYEE} from your blockchain wallet: at most <strong>{rupees(u.perPayment.limit, w.main)}</strong> a payment, {rupees(u.period.limit, w.main)} a day ({rupees(u.period.remaining, w.main)} left today) and {rupees(u.lifetime.limit, w.main)} in all ({rupees(u.lifetime.remaining, w.main)} left), until {until}. In test rupees; the wallet's contract enforces every limit.</p>
+      </> : <p className="vt-wmandate-lead">QED may not pay from your blockchain wallet: no mandate is in force. Without one, the agent can do nothing with it.</p>}
       {w.st.policy && w.st.policy.status === 'active' ? <p className="vt-wsay">A standing conversion policy is in force: QED's engine converts test rupees on its own, every five minutes while QED runs, to keep {dollars(w.st.policy.targetFree, w.res)} in test dollars free in the reserve. Pausing QED stops it. <Link to="/holdings">Change it in Grow</Link>.</p> : null}
-      {!open ? <div className="vt-wgo"><Btn onClick={() => setOpen(true)}>{m ? 'Change these limits' : 'Write a mandate'}</Btn><Link className="vt-wlink" to="/vault">All of the on-chain wallet</Link></div> : (
-        <form className="vt-wform" aria-label="A new mandate for your on-chain wallet" onSubmit={(e) => { e.preventDefault(); if (ready) void v.start('/api/vault/proposals', { kind: 'mandate', params: { maxPerPayment: per.trim(), ...(day.trim() ? { maxPerPeriod: day.trim() } : {}), ...(all.trim() ? { maxTotal: all.trim() } : {}), validDays: Number(days) } }, { title: 'A new mandate for your on-chain wallet' }) }}>
+      {!open ? <div className="vt-wgo"><Btn onClick={() => setOpen(true)}>{m ? 'Change these limits' : 'Write a mandate'}</Btn><Link className="vt-wlink" to="/vault">All of the blockchain wallet</Link></div> : (
+        <form className="vt-wform" aria-label="A new mandate for your blockchain wallet" onSubmit={(e) => { e.preventDefault(); if (ready) void v.start('/api/vault/proposals', { kind: 'mandate', params: { maxPerPayment: per.trim(), ...(day.trim() ? { maxPerPeriod: day.trim() } : {}), ...(all.trim() ? { maxTotal: all.trim() } : {}), validDays: Number(days) } }, { title: 'A new mandate for your blockchain wallet' }) }}>
           <div className="vt-wfields four">
             <Field label="Most in one payment, in test rupees">{(f) => <div className="money"><input {...f} className="input" inputMode="decimal" value={per} onChange={(e) => setPer(e.target.value)} /></div>}</Field>
             <Field label="Most in a day, in test rupees" hint="Optional.">{(f) => <div className="money"><input {...f} className="input" inputMode="decimal" value={day} onChange={(e) => setDay(e.target.value)} /></div>}</Field>

@@ -1,10 +1,10 @@
 /**
  * Small words and figures shared by several screens, kept outside any one screen so a screen that needs them does not
- * download another screen with them (R11 perf: Spend took these from Protect, and Protect brought the on-chain wallet).
+ * download another screen with them (R11 perf: Spend took these from Protect, and Protect brought the blockchain wallet).
  * screens/Protect.tsx keeps its own exports of the same names for its other callers.
  *
  * R12 perf (the phone profile, RISK-086): Safeguards took `statusLine` from Instructions and `sessionDevice` from
- * Security, and those two brought Protect, the on-chain wallet and Security with them, so Save, Grow and the Statement
+ * Security, and those two brought Protect, the blockchain wallet and Security with them, so Save, Grow and the Statement
  * (which take their reserve parts from Safeguards) downloaded about 87 KB of compressed script they never ran before
  * their first figure. Both now live here, and Instructions, Protect and Security re-export them for their callers.
  */
@@ -77,7 +77,7 @@ export function monthLeft(p: ProgramSummary): { left: number; of: number } | nul
 }
 /**
  * Token atoms as paise, for the one formatter of sums (test rupees have at least two decimals). Here rather than with the
- * on-chain wallet's inline parts (WalletInline.tsx, which re-exports it) so that Protect, which reads its figures, need not
+ * blockchain wallet's inline parts (WalletInline.tsx, which re-exports it) so that Protect, which reads its figures, need not
  * download the wallet's page before its first draw (R12 perf, the phone profile).
  */
 export const atomsToPaise = (raw: string, decimals: number): number => (decimals >= 2 ? Number(BigInt(raw) / 10n ** BigInt(decimals - 2)) : Number(raw) * 10 ** (2 - decimals))
@@ -153,3 +153,9 @@ export function profileChangeLines(c: { after: Record<string, number>; before: R
   return Object.keys(PROFILE_LABEL).filter((k) => c.after[k] !== undefined && (!keys || keys.includes(k)))
     .map((k) => `${PROFILE_LABEL[k]}: ${c.before[k] !== undefined ? `${profileValue(k, c.before[k]!)} becomes ` : ''}${profileValue(k, c.after[k]!)}`)
 }
+
+/**
+ * A rail as a person reads it: the rupee rails by their own names (UPI, IMPS, NEFT, RTGS); the one simulated bank transfer of a
+ * household outside the rupee, stored as `transfer`, as "bank transfer" (R15: Activity and the record read "by TRANSFER").
+ */
+export const railName = (rail: string): string => (rail === 'transfer' ? 'bank transfer' : rail.toUpperCase())

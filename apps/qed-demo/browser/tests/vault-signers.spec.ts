@@ -1,5 +1,5 @@
 /**
- * Who can sign for the on-chain wallet, in the browser (RISK-053): a household adds a second passkey as a signer of
+ * Who can sign for the blockchain wallet, in the browser (RISK-053): a household adds a second passkey as a signer of
  * its wallet (signed by the first, applied at once), schedules that passkey's removal (behind the wallet's delay),
  * cancels the removal with the first passkey (the passkey being removed is never offered), sets up a recovery key
  * the browser derives from a code it shows once, then starts a recovery with that code for a third passkey, which a
@@ -81,7 +81,7 @@ test('a second passkey becomes a wallet signer, its removal is scheduled and can
   const [laptopKey, phoneKey] = creds as [typeof creds[0], typeof creds[0]]
 
   // the wallet's signers: only the first passkey, as on the chain
-  const signers = page.getByRole('region', { name: 'Who can sign for your on-chain wallet' })
+  const signers = page.getByRole('region', { name: 'Who can sign for your blockchain wallet' })
   await expect(signers.getByText('Signs', { exact: true })).toHaveCount(1)
   let chain = await railGet(`/workspaces/${railId}/signers`)
   expect(chain.signers.map((s: { x: string }) => s.x)).toEqual([`0x${laptopKey.x}`])
@@ -162,7 +162,7 @@ test('a second passkey becomes a wallet signer, its removal is scheduled and can
   expect(started.pendingRecovery).toMatch(/^0x[0-9a-f]{64}$/)
   expect((await railGet(`/workspaces/${railId}/scheduled`)).scheduled.find((c: { changeId: string }) => c.changeId === started.pendingRecovery)).toMatchObject({ kind: 'recovery', status: 'pending' })
   // the account's history (Security has no side column since Bounds: its parts are one column, and history is its own region)
-  await expect(page.getByRole('region', { name: 'What happened' }).getByText(`On-chain wallet recovery started with its code, for the passkey: ${third.name}`)).toBeVisible()
+  await expect(page.getByRole('region', { name: 'What happened' }).getByText(`Blockchain wallet recovery started with its code, for the passkey: ${third.name}`)).toBeVisible()
   await shot(page, 'signers-recovery-started')
   await signers.getByRole('listitem').filter({ hasText: 'A recovery that adds a new passkey as a signer' }).getByRole('button', { name: 'Cancel it' }).click()
   await approveHere(page, /Cancelling the scheduled change/)
@@ -181,6 +181,8 @@ test('a second passkey becomes a wallet signer, its removal is scheduled and can
   // every suspension of another passkey spends a saved code (H2)
   await page.getByRole('textbox', { name: 'A saved recovery code, to suspend' }).fill(signupCodes.get(handle)![9]!)
   await page.getByRole('region', { name: 'Passkeys' }).getByRole('listitem').nth(1).getByRole('button', { name: /^Suspend now/ }).click()
+  // R15 final: the page says what rests on the passkey first; the suspension is made by the button it then offers (as in passkeys, recovery and keyboard-security)
+  await page.getByRole('alert').filter({ hasText: /now\?/ }).getByRole('button', { name: 'Suspend it' }).click()
   await expect(signers.getByText('Frozen on the chain', { exact: true })).toBeVisible({ timeout: 60_000 })
   expect(query<{ suspended_at: number | null }>('SELECT suspended_at FROM webauthn_credentials WHERE id = ?', phoneKey.id)[0]!.suspended_at).not.toBeNull()
   chain = await railGet(`/workspaces/${railId}/signers`)

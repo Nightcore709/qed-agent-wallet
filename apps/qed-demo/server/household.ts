@@ -15,7 +15,7 @@ import { toNum } from '../shared/fixed.ts'
 import { DEFAULT_ZONE, isZone, zonedInstant, zonedParts } from '../shared/zone.ts'
 import { LEGAL_JURISDICTIONS } from './legal.ts'
 import { type HomeBasis, fromRupeeFigure, homeBasis, homeCurrencyOfJson, homeRefusal } from './home-currency.ts'
-import { UNITS_WORD } from '../shared/home-money.ts'
+import { homeMinor, UNITS_WORD } from '../shared/home-money.ts'
 import { type Currency, isPaperCurrency, PAPER_CURRENCIES } from '../shared/currency.ts'
 const PAPER_CURRENCY_LIST = PAPER_CURRENCIES.join(', ')
 
@@ -77,14 +77,14 @@ export const householdZone = (db: Db, userId: string): string => zoneOf(getProfi
  * The example household in a currency: the rupee example as it is, another currency's converted once at the recorded rate
  * (home-currency.ts) with the rate and source returned beside it. Thresholds round down.
  */
-export function defaultsFor(currency: Currency): { opening: OpeningBalances; profile: Profile; basis: HomeBasis | null } {
+export function defaultsFor(currency: Currency, at?: number): { opening: OpeningBalances; profile: Profile; basis: HomeBasis | null } {
   if (currency === 'INR') return { opening: DEFAULT_OPENING, profile: DEFAULT_PROFILE, basis: null }
   const n = (v: number): number => fromRupeeFigure(v, currency, 'nearest')
   const o = DEFAULT_OPENING, p = DEFAULT_PROFILE
   return {
     opening: { bank: n(o.bank), fd: n(o.fd), card: n(o.card), personalLoan: n(o.personalLoan), homeLoan: n(o.homeLoan) },
     profile: { ...p, income: n(p.income), spending: n(p.spending), line: n(p.line), personalLoanEmi: n(p.personalLoanEmi), homeLoanEmi: n(p.homeLoanEmi), newPayeeHoldAbove: fromRupeeFigure(p.newPayeeHoldAbove, currency, 'down'), homeCurrency: currency },
-    basis: homeBasis(currency),
+    basis: homeBasis(currency, at),
   }
 }
 
@@ -102,7 +102,7 @@ const STANDARD: [string, 'asset' | 'liability' | 'income' | 'expense' | 'equity'
   ['loan:home', 'liability', 'Home loan', true],
   ['clear:pay', 'clearing', 'Payments in progress', true],
   ['clear:mf', 'clearing', 'Fund purchases awaiting units', true],
-  ['trade:INR', 'trading', 'Rupees exchanged for holdings', false],
+  ['trade:INR', 'trading', 'Rupees exchanged for holdings', false], // rupee-ok: the account of the INR asset, a ledger name
   ['eq:opening', 'equity', 'Opening position', false],
   ['inc:salary', 'income', 'Salary', false],
   ['inc:interest', 'income', 'Interest received', false],
@@ -160,7 +160,7 @@ export function saveProfile(db: Db, userId: string, patch: Partial<Profile>): Pr
 
 /** Create the paper household once: accounts, opening balances and the recorded profile. All money here is paper. */
 export function openHousehold(db: Db, userId: string, opening: OpeningBalances, profile: Partial<Profile>, now: number): Profile {
-  for (const [k, v] of Object.entries(opening)) if (!isPaise(v)) throw bad(`Opening balance "${k}" must be a whole number of paise.`)
+  for (const [k, v] of Object.entries(opening)) if (!isPaise(v)) throw bad(`Opening balance "${k}" must be a whole number of ${homeMinor()}.`)
   // The home currency is chosen here and only here. The rupee is written as nothing: a household of rupees is the one that has none.
   const chosen = profile.homeCurrency
   const refused = chosen === undefined ? {} : validateProfile({ homeCurrency: chosen })
@@ -192,7 +192,7 @@ export function openHousehold(db: Db, userId: string, opening: OpeningBalances, 
     if (home === 'INR') return saveProfile(db, userId, { ...figures, setup: true })
     // Another home currency: every figure the request left out starts at the example's, converted at the recorded rate, and the
     // rate and its source are kept with the profile. Validated in the chosen currency's words.
-    const d = defaultsFor(home)
+    const d = defaultsFor(home, now)
     const { setup: _s, ...example } = d.profile
     const errors = validateProfile(figures, home)
     if (Object.keys(errors).length) throw bad('Some profile values are not valid.', errors)

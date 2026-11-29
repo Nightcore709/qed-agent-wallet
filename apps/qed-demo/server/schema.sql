@@ -350,7 +350,8 @@ CREATE TABLE IF NOT EXISTS quote_history (
   price_type TEXT NOT NULL,
   price TEXT NOT NULL,
   source_ts INTEGER,
-  recv_ts INTEGER NOT NULL
+  recv_ts INTEGER NOT NULL,
+  provider TEXT                 -- who published the sample (R15, v11 part (b)); NULL on a sample made before: its origin is unknown, and a public installation does not show it
 ) STRICT;
 CREATE INDEX IF NOT EXISTS quote_history_i ON quote_history(instrument_id, price_type, recv_ts);
 
@@ -1639,3 +1640,33 @@ CREATE TABLE IF NOT EXISTS watchlist_items (
   added_recv_ts INTEGER,
   PRIMARY KEY (user_id, instrument_id)
 ) STRICT;
+
+-- v11 (c), R15 Spending: dated history from OUTSIDE QED's own execution. Read only by the spending comparison, its list and
+-- the forecast, through the same classification as ledger entries; never posted to the ledger, so no balance, limit, planner
+-- or receipt reads it. Amounts are minor units of `currency`, as positive magnitudes: the kind says the direction. A loan
+-- instalment carries its principal and interest when known (both or neither); a foreign-currency purchase carries its original
+-- currency and amount and the dated rate with the date the rate is for. source: 'example' (practice history generated when a
+-- paper household is opened with the example figures) or 'import' (earlier transactions an owner supplied).
+CREATE TABLE IF NOT EXISTS spending_history (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id),
+  at INTEGER NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('card-purchase', 'card-repayment', 'payment', 'refund', 'own-transfer', 'loan-instalment', 'fee', 'foreign-purchase', 'income')),
+  amount_text TEXT NOT NULL,
+  currency TEXT NOT NULL,
+  label TEXT NOT NULL,
+  payee TEXT,
+  account TEXT NOT NULL,
+  to_account TEXT,
+  principal_text TEXT,
+  interest_text TEXT,
+  original_currency TEXT,
+  original_text TEXT,
+  rate_text TEXT,
+  rate_date TEXT,
+  source TEXT NOT NULL CHECK (source IN ('example', 'import')),
+  reference TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  UNIQUE (user_id, source, reference)
+) STRICT;
+CREATE INDEX IF NOT EXISTS spending_history_user ON spending_history(user_id, at);

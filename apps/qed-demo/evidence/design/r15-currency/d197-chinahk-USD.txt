@@ -1,0 +1,49 @@
+Skip to the page
+QED
+Practice money
+Ask QED
+⌘K
+QED active
+Pause
+Notifications
+ML
+Mei Lin Wong
+@d197usdmx10lr5v
+, account menu
+Practice mode: prices are generated on this installation; wallet transactions run on a local test chain.
+Grow. China and Hong Kong.
+
+Practice shares and funds in China and Hong Kong. Every order is yours, approved with your passkey.
+
+India and the US
+Showing:
+China and Hong Kong
+
+Practice desk: every order is simulated, at prices generated on this QED installation. Nothing is sent to an exchange or a broker, and no real money moves.
+
+What this practice desk does not do
+Shares and funds
+
+Generated prices, not market data
+
+Closed to your household
+
+This market settles in CNH, and your home currency is USD. QED never converts one foreign currency into another, so it is closed to you rather than converted behind your back.
+
+How this market works
+
+Each rule with its source and status
+
+The rules this desk applies, and which are not verified
+Where these figures come from
+Market price
+Fund value
+Paper bank
+Modelled
+Home
+Spend
+Save
+Grow
+Earn
+Protect
+Activity

@@ -12,9 +12,11 @@ import { ask, draftProposals, viaScript } from './ai.ts'
 import { confirmApproval } from './approvals.ts'
 import { loadConfig } from './core.ts'
 import { assembleCase } from './evidence.ts'
-import { approvalChallengeHex, decisionHashOf, type EvidenceCase, partHash, receiptGenesis, receiptHashOf, sealCase, termsHashOf, verifyAssertion, verifyCase, verifyOnChain } from './evidence-verify.ts'
+import { approvalChallengeHex, chainCounts, chainDisagreements, decisionHashOf, type EvidenceCase, partHash, receiptGenesis, receiptHashOf, sealCase, termsHashOf, verifyAssertion, verifyCase, verifyOnChain } from './evidence-verify.ts'
 import { changeAmount, dropRefusal, reorderSteps, reseal, swapHash } from './evidence-tamper.ts'
 import { RECORDED } from './evidence-fixture.ts'
+import { keccak_256 } from '@noble/hashes/sha3'
+import { bytesToHex, hexToBytes, utf8ToBytes } from '@noble/hashes/utils'
 import { stepAllActions } from './execute.ts'
 import { approvalChallenge } from './passkeys.ts'
 import { activateProgram, requestProgramApproval, saveDraft } from './programs.ts'
@@ -23,6 +25,7 @@ import { runTick, schedulerTick, triggerTick } from './runner.ts'
 import { SoftAuthenticator } from './softauthn.ts'
 import { makeKit, type Kit } from './testkit.ts'
 import { canonical } from '../shared/sha256.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 const REPLIES = join(import.meta.dirname, '..', 'evidence', '20261122-judge-journey', 'scripted-double-replies.json')
 type J = Record<string, any>
@@ -88,7 +91,7 @@ describe('tampering with a paper run\'s case', () => {
     const v = k.db.get<{ params_json: string; authority_json: string }>('SELECT params_json, authority_json FROM program_versions WHERE program_id = ? ORDER BY version DESC LIMIT 1', programId)!
     saveDraft(k.ctx, k.userId, { programId, params: JSON.parse(v.params_json), authority: { ...JSON.parse(v.authority_json), runMode: 'auto' } })
     const req = requestProgramApproval(k.ctx, k.userId, programId, ['schedule-over-limit'])
-    confirmApproval(k.db, k.userId, req.approvalId, { method: 'password', docHash: sha256hex(req.draft.document) }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, req.approvalId, k.clock.now())
     activateProgram(k.ctx, k.userId, programId, req.approvalId)
     for (let t = 0; t < 150_000; t += 5000) { k.clock.advance(5000); await cycle(k) }
     const second = k.db.all<{ id: string }>(`SELECT id FROM runs WHERE program_id = ? AND state = 'done' ORDER BY due_at`, programId)[1]!
@@ -141,7 +144,7 @@ describe('tampering with a vault case recorded on the judge journey\'s chain', (
     expect(verifyCase(c)).toMatchObject({ ok: true, failures: [] })
     const on = await verifyOnChain(c, rpc(chain.receipts))
     expect(on.ok).toBe(true)
-    expect(on.checks.find((x) => x.check.startsWith('transaction'))?.detail).toMatch(/success in block \d+; from, to and gas agree; \d+ event figures found in its logs/)
+    expect(on.checks.find((x) => x.check.startsWith('transaction'))?.detail).toMatch(/success in block \d+; from, to and gas agree; \d+ events? match their logs one for one, \d+ fields? compared by name/)
   })
   it('an amount changed: caught by its hash; resealed, by the transaction\'s BestExecution event', () => {
     const t = changeAmount(c)!
@@ -173,13 +176,211 @@ describe('tampering with a vault case recorded on the judge journey\'s chain', (
     const forged = reseal(t)
     expect(verifyCase(forged).ok).toBe(true)
     const on = await verifyOnChain(forged, rpc(chain.receipts))
-    expect(on.failures[0]).toMatch(/^transaction 0x[0-9a-f]{8}… on chain: no log of 0x[0-9a-fA-F]{8}… carries the BestExecution figures/)
+    expect(on.failures[0]).toMatch(/^transaction 0x[0-9a-f]{8}… on chain: event \d+ \(QEDExecution\.BestExecution\)\.amountOut: \d+ on the chain, \d+ in the case/)
   })
   it('a receipt the chain does not have, or a different block, is named', async () => {
     expect((await verifyOnChain(c, rpc({}))).failures[0]).toMatch(/^the chain has no receipt for transaction 0x/)
     const h = Object.keys(chain.receipts)[0]!
     const moved = { ...chain.receipts, [h]: { ...chain.receipts[h], blockNumber: '0x1' } }
     expect((await verifyOnChain(c, rpc(moved))).failures[0]).toMatch(/block 1, recorded \d+/)
+  })
+  // R15 review F-11: the case's "ephemeral" label is its claim, not a licence to skip the chain
+  it('F-11: a forged case that relabels a real transaction "ephemeral" with a false status and is re-sealed fails against the chain', async () => {
+    const t = JSON.parse(JSON.stringify(c)) as EvidenceCase
+    const tx = (t.sections['6'] as J).transactions[0]
+    tx.chain = 'ephemeral'; tx.status = tx.status === 'success' ? 'reverted' : 'success'
+    const forged = reseal(t)
+    const on = await verifyOnChain(forged, rpc(chain.receipts))
+    expect(on.ok).toBe(false)
+    expect(on.failures.join(' | ')).toMatch(/on chain: status success, recorded reverted|on chain: status reverted, recorded success/)
+    expect(on.chain).toMatchObject({ reRead: 1, notFound: 0, verified: false })
+  })
+  it('F-11: an honest case on a live chain is verified with every transaction re-read', async () => {
+    const on = await verifyOnChain(c, rpc(chain.receipts))
+    const n = ((c.sections['6'] as J).transactions as unknown[]).length
+    expect(on.chain).toMatchObject({ transactions: n, reRead: n, notFound: 0, verified: true })
+    expect(on.chain!.words).toMatch(new RegExp(`^${n} of ${n} transactions? re-read on this chain(; \\d+ owner-account signatures? in the case for a digest the chain shows no execution for \\(an ERC-1271 signature is checked by the contract that reads it\\))?: verified against the chain \\(every event decoded and compared field by field\\)$`))
+  })
+  it('F-11: an honest case whose chain is gone reports each transaction not found, and is not called verified against the chain', async () => {
+    const t = JSON.parse(JSON.stringify(c)) as EvidenceCase
+    for (const tx of (t.sections['6'] as J).transactions) tx.chain = 'ephemeral'
+    const on = await verifyOnChain(reseal(t), rpc({}))
+    const n = ((c.sections['6'] as J).transactions as unknown[]).length
+    expect(on.ok).toBe(false)
+    expect(on.chain).toMatchObject({ transactions: n, reRead: 0, notFound: n, verified: false })
+    expect(on.chain!.words).toMatch(/NOT verified against the chain/)
+    expect(on.failures[0]).toMatch(/not found on this chain \(the case says it ran on an ephemeral chain; that cannot be checked here\)/)
+  })
+  // R15 re-review F-13: events are decoded with each contract's own ABI and matched one for one, field by field
+  const forgeOne = (mutate: (t: EvidenceCase) => void) => { const t = JSON.parse(JSON.stringify(c)) as EvidenceCase; mutate(t); return reseal(t) }
+  const tx0 = (t: EvidenceCase) => (t.sections['6'] as J).transactions[0]
+  it('F-13 property: any single-field change to any event of the honest case, re-sealed, fails against the chain', async () => {
+    const events = tx0(c).events as J[]
+    let tried = 0
+    for (let i = 0; i < events.length; i++) for (const k of Object.keys(events[i]!.args ?? {})) {
+      const forged = forgeOne((t) => { const a = tx0(t).events[i].args; const v = a[k]; a[k] = typeof v === 'boolean' ? !v : /^-?\d+$/.test(String(v)) ? String(BigInt(v) + 1n) : /^0x[0-9a-fA-F]{40}$/.test(String(v)) ? `0x${'ab'.repeat(20)}` : /^0x[0-9a-fA-F]+$/.test(String(v)) ? `${String(v).slice(0, -1)}${String(v).endsWith('0') ? '1' : '0'}` : `${String(v)}x` })
+      const on = await verifyOnChain(forged, rpc(chain.receipts))
+      expect(on.ok, `${events[i]!.name}.${k}`).toBe(false)
+      expect(on.chain?.verified).toBe(false)
+      tried++
+    }
+    expect(tried).toBeGreaterThan(20)
+  })
+  it('F-13: Transfer.from and Transfer.to swapped, events dropped, one added, two reordered: each fails against the chain', async () => {
+    const fails = async (what: string, m: (t: EvidenceCase) => void) => { const on = await verifyOnChain(forgeOne(m), rpc(chain.receipts)); expect(on.ok, what).toBe(false); return on }
+    await fails('from and to swapped', (t) => { const e = tx0(t).events.find((x: J) => x.name === 'Transfer'); [e.args.from, e.args.to] = [e.args.to, e.args.from] })
+    expect((await fails('every event dropped', (t) => { tx0(t).events = [] })).failures[0]).toMatch(/its logs carry \d+ events of the release's contracts .*; the case lists 0 \(none\)/)
+    await fails('one event dropped', (t) => { tx0(t).events.pop() })
+    await fails('one event added', (t) => { tx0(t).events.push(JSON.parse(JSON.stringify(tx0(t).events[0]))) })
+    await fails('two events reordered', (t) => { const e = tx0(t).events; [e[0], e[1]] = [e[1], e[0]] })
+  })
+  it('F-13: a log no ABI on file decodes leaves the transaction not checked: neither verified nor a disagreement', async () => {
+    const h = tx0(c).hash as string
+    const odd = { ...chain.receipts, [h]: { ...chain.receipts[h], logs: [...(chain.receipts[h]!.logs as unknown[]), { address: `0x${'cd'.repeat(20)}`, topics: [`0x${'ee'.repeat(32)}`], data: '0x' }] } }
+    const on = await verifyOnChain(c, rpc(odd))
+    expect(on.chain).toMatchObject({ notChecked: 1, verified: false })
+    expect(on.failures[0]).toMatch(/not checked: 1 of its logs .* come from a contract whose ABI is not on file/)
+    expect(chainDisagreements(on)).toEqual([])
+  })
+  it('F-13: a case with no transaction has no chain verdict: "no chain record to check", never verified', async () => {
+    const t = JSON.parse(JSON.stringify(c)) as EvidenceCase
+    ;(t.sections['6'] as J).transactions = []
+    const on = await verifyOnChain(t, rpc(chain.receipts))
+    expect(on.chain).toMatchObject({ transactions: 0, verified: false, words: 'no chain record to check' })
+  })
+  // R15 re-review F-14 (D-244): a transaction with events of QED's own contracts is partly compared, never verified
+  const topic0 = (sig: string) => `0x${bytesToHex(keccak_256(utf8ToBytes(sig)))}`
+  const withLog = (log: J) => { const h = tx0(c).hash as string; return { ...chain.receipts, [h]: { ...chain.receipts[h], logs: [...(chain.receipts[h]!.logs as unknown[]), log] } } }
+  it('F-14: an owner account event (ChangeCancelled) in the receipt leaves the transaction partly compared: not verified, not a disagreement, counted and said', async () => {
+    const on = await verifyOnChain(c, rpc(withLog({ address: `0x${'aa'.repeat(20)}`, topics: [topic0('ChangeCancelled(bytes32,bytes32)'), `0x${'11'.repeat(32)}`, `0x${'22'.repeat(32)}`], data: '0x' })))
+    expect(on.ok).toBe(true)
+    expect(on.chain).toMatchObject({ partly: 1, notCompared: 1, verified: false, verdict: 'partly' })
+    expect(on.chain!.words).toMatch(/partly compared \(1 event of QED's own contracts was not compared: recorded before QED kept its own contracts' events\), so NOT verified against the chain/)
+    expect(on.checks.find((x) => x.check.startsWith('transaction'))!.detail).toMatch(/QEDOwnerAccount\.ChangeCancelled\) was not compared: partly compared/)
+    expect(chainCounts([on])).toMatchObject({ verified: 0, partly: 1, unverified: 0 })
+  })
+  // D-245: a receipt that records QED's own contracts' events is compared on all of them, and can be verified in full
+  const ownLog = { address: `0x${'aa'.repeat(20)}`, topics: [topic0('ChangeCancelled(bytes32,bytes32)'), `0x${'11'.repeat(32)}`, `0x${'22'.repeat(32)}`], data: '0x' }
+  const recordedFull = (mutate?: (events: J[]) => void) => {
+    const t = JSON.parse(JSON.stringify(c)) as EvidenceCase
+    t.format = 'qed-evidence-case/v2'
+    const tx = tx0(t)
+    tx.eventsRecorded = 'release-and-qed'
+    tx.events = [...tx.events.map((e: J) => ({ ...e, contract: e.name === 'Transfer' || e.name === 'Approval' ? 'TestUSD' : e.name === 'PaymentExecuted' ? 'QEDVault' : e.name === 'BestExecution' ? 'QEDExecution' : 'CPMMPool' })), { name: 'ChangeCancelled', address: ownLog.address, contract: 'QEDOwnerAccount', args: { changeId: `0x${'11'.repeat(32)}`, bySignerId: `0x${'22'.repeat(32)}` } }]
+    mutate?.(tx.events)
+    return reseal(t)
+  }
+  it('D-245: a new receipt recording the owner account\'s event is verified against the chain in full; v2 offline verifies', async () => {
+    const honest = recordedFull()
+    expect(verifyCase(honest).ok).toBe(true)
+    const on = await verifyOnChain(honest, rpc(withLog(ownLog)))
+    expect(on.chain, on.failures.join('; ')).toMatchObject({ verified: true, verdict: 'verified', partly: 0, notCompared: 0 })
+  })
+  it('D-245: on the owner account\'s event too, a field changed, an event dropped, added, reordered or moved to another contract, re-sealed, fails', async () => {
+    const R = rpc(withLog(ownLog))
+    for (const [what, m] of [
+      ['a field changed', (e: J[]) => { e[e.length - 1]!.args.bySignerId = `0x${'33'.repeat(32)}` }],
+      ['two fields swapped', (e: J[]) => { const a = e[e.length - 1]!.args; [a.changeId, a.bySignerId] = [a.bySignerId, a.changeId] }],
+      ['the event dropped', (e: J[]) => { e.pop() }],
+      ['an event added', (e: J[]) => { e.push(JSON.parse(JSON.stringify(e[e.length - 1]!))) }],
+      ['two events reordered', (e: J[]) => { const n = e.length; [e[n - 1], e[n - 2]] = [e[n - 2]!, e[n - 1]!] }],
+      ['moved to another contract', (e: J[]) => { e[e.length - 1]!.contract = 'QEDDisputeEscrow' }],
+    ] as [string, (e: J[]) => void][]) {
+      const on = await verifyOnChain(recordedFull(m), R)
+      expect(on.chain?.verdict, what).toBe('disagrees')
+    }
+  })
+  it('D-245 (3): the passkey that signed an owner-account digest is the approver the owner account recorded; another passkey is a disagreement', async () => {
+    const w = (x: string) => x.padStart(64, '0')
+    const X = 'a1'.repeat(32), Y = 'b2'.repeat(32), D = 'd4'.repeat(32)
+    const signer = bytesToHex(keccak_256(hexToBytes(`${X}${Y}`)))
+    const exLog = { address: `0x${'aa'.repeat(20)}`, topics: [topic0('Executed(uint256,bytes32,bytes32[],uint256)'), `0x${w('07')}`, `0x${D}`], data: `0x${w('40')}${w('03')}${w('01')}${signer}` }
+    const build = (key: { x: string; y: string }) => {
+      const t = JSON.parse(JSON.stringify(c)) as EvidenceCase
+      t.format = 'qed-evidence-case/v2'
+      const tx = tx0(t)
+      tx.eventsRecorded = 'release-and-qed'
+      tx.events = [...tx.events.map((e: J) => ({ ...e, contract: e.name === 'Transfer' || e.name === 'Approval' ? 'TestUSD' : e.name === 'PaymentExecuted' ? 'QEDVault' : e.name === 'BestExecution' ? 'QEDExecution' : 'CPMMPool' })), { name: 'Executed', address: exLog.address, contract: 'QEDOwnerAccount', args: { nonce: '7', digest: `0x${D}`, approvers: [`0x${signer}`], callCount: '3' } }]
+      ;(t.sections['1'] as J).ownerSignatureForTest = { type: 'webauthn-es256', challengeIs: 'owner-account execute digest', challenge: D, publicKey: key }
+      ;(t.sections['6'] as J).ownerAccount = { ...((t.sections['6'] as J).ownerAccount ?? {}), address: exLog.address }
+      return reseal(t)
+    }
+    const R = rpc(withLog(exLog))
+    const good = await verifyOnChain(build({ x: X, y: Y }), R)
+    expect(good.chain, good.failures.join('; ')).toMatchObject({ verified: true, approvalsChecked: 1 })
+    expect(good.chain!.words).toMatch(/1 passkey signature checked against the approvers the owner account recorded/)
+    const other = await verifyOnChain(build({ x: 'c3'.repeat(32), y: Y }), R)
+    expect(other.chain?.verdict).toBe('disagrees')
+    expect(other.failures.join(' | ')).toMatch(/the owner account recorded approvers 0x[0-9a-f]{8}… for digest .*; the case's passkeys are 0x[0-9a-f]{8}…/)
+  })
+  // D-259: F-15 (approvers never silently unchecked), F-16 (the Executed event is the case's own account's), unexecuted signatures
+  const exCase = (o: { signer?: { x: string; y: string } | null; digestSigned?: string; ownerAt?: string }) => {
+    const w = (x: string) => x.padStart(64, '0')
+    const X = 'a1'.repeat(32), Y = 'b2'.repeat(32), D = 'd4'.repeat(32), acct = `0x${'aa'.repeat(20)}`
+    const signer = bytesToHex(keccak_256(hexToBytes(`${X}${Y}`)))
+    const exLog = { address: acct, topics: [topic0('Executed(uint256,bytes32,bytes32[],uint256)'), `0x${w('07')}`, `0x${D}`], data: `0x${w('40')}${w('03')}${w('01')}${signer}` }
+    const t = JSON.parse(JSON.stringify(c)) as EvidenceCase
+    t.format = 'qed-evidence-case/v2'
+    const tx = tx0(t)
+    tx.eventsRecorded = 'release-and-qed'
+    tx.events = [...tx.events.map((e: J) => ({ ...e, contract: e.name === 'Transfer' || e.name === 'Approval' ? 'TestUSD' : e.name === 'PaymentExecuted' ? 'QEDVault' : e.name === 'BestExecution' ? 'QEDExecution' : 'CPMMPool' })), { name: 'Executed', address: acct, contract: 'QEDOwnerAccount', args: { nonce: '7', digest: `0x${D}`, approvers: [`0x${signer}`], callCount: '3' } }]
+    if (o.signer !== null) (t.sections['1'] as J).ownerSignatureForTest = { type: 'webauthn-es256', challengeIs: 'owner-account execute digest', challenge: o.digestSigned ?? D, publicKey: o.signer ?? { x: X, y: Y } }
+    ;(t.sections['6'] as J).ownerAccount = { ...((t.sections['6'] as J).ownerAccount ?? {}), address: o.ownerAt ?? acct }
+    return { kase: reseal(t), R: rpc(withLog(exLog)) }
+  }
+  it('F-15: an execution with approvers whose signature the case does not hold (stripped and re-sealed) is "approvers not checked", counted apart, never verified', async () => {
+    const { kase, R } = exCase({ signer: null })
+    const on = await verifyOnChain(kase, R)
+    expect(on.ok).toBe(true)
+    expect(on.chain).toMatchObject({ verdict: 'approvers-unchecked', verified: false, approversUnchecked: 1, approvalsChecked: 0 })
+    expect(on.chain!.words).toMatch(/its events agree with the chain; who approved was not checked: the case holds no signature for 1 execution the owner account recorded with approvers, so NOT verified against the chain/)
+    expect(chainCounts([on])).toMatchObject({ verified: 0, approversUnchecked: 1 })
+  })
+  it('F-15: the honest cases with no signature still read verified where nothing was left unchecked: a step the operator sent (no Executed), an applied scheduled change (ChangeApplied)', async () => {
+    expect((await verifyOnChain(c, rpc(chain.receipts))).chain?.verdict).toBe('verified')
+    const applied = { address: `0x${'aa'.repeat(20)}`, topics: [topic0('ChangeApplied(bytes32,uint8)'), `0x${'11'.repeat(32)}`], data: `0x${'0'.repeat(63)}2` }
+    const t = JSON.parse(JSON.stringify(c)) as EvidenceCase
+    t.format = 'qed-evidence-case/v2'
+    const tx = tx0(t)
+    tx.eventsRecorded = 'release-and-qed'
+    tx.events = [...tx.events.map((e: J) => ({ ...e, contract: e.name === 'Transfer' || e.name === 'Approval' ? 'TestUSD' : e.name === 'PaymentExecuted' ? 'QEDVault' : e.name === 'BestExecution' ? 'QEDExecution' : 'CPMMPool' })), { name: 'ChangeApplied', address: applied.address, contract: 'QEDOwnerAccount', args: { changeId: `0x${'11'.repeat(32)}`, kind: '2' } }]
+    const on = await verifyOnChain(reseal(t), rpc(withLog(applied)))
+    expect(on.chain, on.failures.join('; ')).toMatchObject({ verdict: 'verified', approversUnchecked: 0 })
+  })
+  it('F-16: an Executed event from another account than the case\'s own (a transplant) is a disagreement in the chain check itself', async () => {
+    const { kase, R } = exCase({ ownerAt: `0x${'bb'.repeat(20)}` })
+    const on = await verifyOnChain(kase, R)
+    expect(on.chain?.verdict).toBe('disagrees')
+    expect(on.failures.join(' | ')).toMatch(/its Executed event comes from 0x[0-9a-f]{8}…, not from this case's owner account 0x[0-9a-f]{8}…/)
+  })
+  it('F-17: a case that names no owner account is not checked, and its words say that reason (not the ABI one)', async () => {
+    const { kase, R } = exCase({ ownerAt: '' })
+    const on = await verifyOnChain(kase, R)
+    expect(on.chain).toMatchObject({ verdict: 'unverified', notChecked: 1, verified: false })
+    expect(on.chain!.words).toMatch(/1 not checked \(the case does not name its owner account\)/)
+    expect(on.chain!.words).not.toMatch(/no ABI on file/)
+  })
+  it('a signature for a digest no Executed event carries is reported in the result, never passed over', async () => {
+    const base = (await verifyOnChain(exCase({}).kase, exCase({}).R)).chain!.signaturesWithoutExecution!
+    const { kase, R } = exCase({ digestSigned: 'e5'.repeat(32) })
+    const on = await verifyOnChain(kase, R)
+    expect(on.chain).toMatchObject({ signaturesWithoutExecution: base + 1, approversUnchecked: 1 })
+    expect(on.chain!.words).toMatch(new RegExp(`${base + 1} owner-account signatures? in the case for a digest the chain shows no execution for`))
+  })
+  it('D-245: a v1 case still verifies offline exactly as before', () => {
+    expect(c.format).toBe('qed-evidence-case/v1')
+    expect(verifyCase(c)).toMatchObject({ ok: true, failures: [] })
+  })
+  it('the decoder refuses a malformed log (an address with high bytes, a uint beyond its width, trailing data): the transaction is not checked', async () => {
+    const T = topic0('Transfer(address,address,uint256)'), S = topic0('Sync(uint112,uint112)'), w = (x: string) => x.padStart(64, '0')
+    for (const [what, log] of [
+      ['an address with high bytes', { address: `0x${'ab'.repeat(20)}`, topics: [T, `0x${'ff'.repeat(12)}${'01'.repeat(20)}`, `0x${w('02')}`], data: `0x${w('05')}` }],
+      ['a uint112 beyond its width', { address: `0x${'ab'.repeat(20)}`, topics: [S], data: `0x${w((1n << 112n).toString(16))}${w('01')}` }],
+      ['trailing data', { address: `0x${'ab'.repeat(20)}`, topics: [T, `0x${w('01')}`, `0x${w('02')}`], data: `0x${w('05')}${w('00')}` }],
+    ] as [string, J][]) {
+      const on = await verifyOnChain(c, rpc(withLog(log)))
+      expect(on.chain, what).toMatchObject({ notChecked: 1, verified: false, verdict: 'unverified' })
+    }
   })
   it('sealing is deterministic: the same content gives the same root', () => {
     expect(sealCase(c).hashes.root).toBe(c.hashes.root)

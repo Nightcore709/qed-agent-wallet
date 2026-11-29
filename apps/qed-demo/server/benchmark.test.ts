@@ -27,7 +27,7 @@ async function buy(k: Kit, ref: string, id: string, rupees: number, date: string
   k.clock.set(istInstant(date, '10:30'))
   const nav = k.db.get<{ value: string }>('SELECT value FROM daily_values WHERE instrument_id = ? AND value_date <= ? ORDER BY value_date DESC LIMIT 1', id, date)!.value
   k.nav(id, date, nav)
-  createAction(k.ctx, { userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-mf', economicId: ref, params: { instrumentId: id, side: 'buy', type: 'nav', amount: String(rupees * 100), purpose: 'manual' }, approvalId: k.approveOwner(`action:${ref}`) })
+  k.ownerAction({ userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-mf', economicId: ref, params: { instrumentId: id, side: 'buy', type: 'nav', amount: String(rupees * 100), purpose: 'manual' } })
   await settle(k, 8, 1000)
 }
 async function world(): Promise<Kit> {

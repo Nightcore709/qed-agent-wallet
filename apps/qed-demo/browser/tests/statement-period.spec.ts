@@ -5,7 +5,7 @@
  * lines add up from the start to the end; the next period starts where last month ended; dates the wrong way round are
  * refused in words. Activity: a search with a misspelt name finds the payee and says which spelling it read; filters by
  * amount and by direction narrow the rows, the number found is announced, and when nothing is found the filters in force
- * are named, each removable; the day book file says which days and which rows it holds.
+ * are named, each removable; the ledger file says which days and which rows it holds.
  */
 import { readFileSync } from 'node:fs'
 import { expect, type Page, test } from '../support/test.ts'
@@ -181,11 +181,12 @@ async function activityJourney(page: Page, width: number): Promise<void> {
   await pay(page, 'City Power', 'citypower@okbank', '1200', true)
   await expect.poll(settled, { timeout: 30_000 }).toBe(2)
 
-  // R14: Activity opens on its folders; the list is a press away (or the address's view=list)
+  // R15: Activity opens on its ledger; the folders are a press away (or the address's view=folders), and the ledger a press back
   await page.goto('/activity')
+  await page.getByRole('button', { name: 'Records', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Your records, filed' }).or(page.getByRole('heading', { name: 'Your records, filed' })).first()).toBeVisible()
-  await page.getByRole('button', { name: 'Day book', exact: true }).click()
-  const status = page.getByRole('search', { name: 'Find in the day book' }).getByRole('status')
+  await page.getByRole('button', { name: 'Ledger', exact: true }).click()
+  const status = page.getByRole('search', { name: 'Find in the ledger' }).getByRole('status')
   await expect(status).toHaveText('2 entries')
   // a misspelt name finds the payee, and the page says which spelling it read
   await page.getByLabel('Search', { exact: true }).fill('Meera Nari')
@@ -197,7 +198,7 @@ async function activityJourney(page: Page, width: number): Promise<void> {
 
   // the filters fold under one button, on every width; the amount and the dates under "More filters"
   await page.getByRole('button', { name: /^Filters/ }).click()
-  const filters = page.getByRole('group', { name: 'Filter the day book' })
+  const filters = page.getByRole('group', { name: 'Filter the ledger' })
   await filters.getByLabel('Direction').selectOption({ label: 'Money out' })
   await expect(status).toHaveText('Showing 2 of 2 entries.')
   // the amount and the dates are a group of their own beside the filters, folded with them on a phone
@@ -217,12 +218,14 @@ async function activityJourney(page: Page, width: number): Promise<void> {
   await expect(page.locator('[data-arrive]')).toHaveCount(0)
   await page.screenshot({ path: test.info().outputPath(`activity-filtered-${width}.png`), fullPage: false })
 
-  // the day book file for the rows found: named by its day, its period and the filters first
-  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download the rows found (CSV)' }).click()])
+  // the ledger file for the rows found: named by its day, its period and the filters first
+  // R15: the downloads of Activity sit in one Export menu
+  await page.getByRole('button', { name: 'Export', exact: true }).click()
+  const [download] = await Promise.all([page.waitForEvent('download', { timeout: 30_000 }), page.getByRole('button', { name: 'Download the rows found (CSV)' }).click()])
   const today = istDate(Date.now())
   expect(download.suggestedFilename()).toBe(`qed-day-book-${today}-selection.csv`)
   const rows = readFileSync((await download.path())!, 'utf8').trimEnd().split('\r\n').map(cells)
-  expect(rows[0]).toEqual(['Day book', `${longDate(today)} to now (India Standard Time)`])
+  expect(rows[0]).toEqual(['Ledger', `${longDate(today)} to now (India Standard Time)`])
   expect(rows[1]).toEqual(['Rows', 'Direction: Money out; Amount: at least ₹1,000'])
   expect([rows[2]![0], rows[3]![0], rows[4], rows[5]![0]]).toEqual(['Read at', 'Order', [], 'Asked for, due or raised (IST)'])
   expect(rows.slice(6).map((r) => [r[3], r[6]])).toEqual([['Paid City Power', '1200.00']])

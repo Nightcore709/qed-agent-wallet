@@ -4,20 +4,26 @@
  * No model output and nothing the interface claims is an input here.
  */
 import { approvalLapsed, LAPSED_TEXT } from './approvals.ts'
+import { actionMatchesDocument, type ApprovalForProof, approvalProof, approvalProofById, programAuthorityProof } from './approval-proof.ts'
 import { mandateVerdict } from './commerce-mandate.ts'
 import { simServices } from './commerce-sim.ts'
 import { type Db, parse, whenIst } from './core.ts'
 import { repeatOf, repeatWords } from './duplicates.ts'
 import { getProfile } from './household.ts'
 import { available, balance } from './ledger.ts'
-import { dayStart, monthStart, programUsage, runUsage, staysLiquid } from './liquidity.ts'
+import { dayStart, monthStart, programUsage, runsCounted, runUsage, staysLiquid } from './liquidity.ts'
 import { freshness } from './market.ts'
 import { holdFor, isThirdParty, payeeByHandle } from './new-payee.ts'
-import { type Instrument, instrument } from './registry.ts'
+import { type Instrument, instrument, US_CURATED_IDS } from './registry.ts'
+import { householdHome } from './home-currency.ts'
+import { countedUsd, translateUsd, US_HAIRCUT_WORDS, US_HOME_REASON, usCashAccount, usHomeOk } from './us-money.ts'
+import { isUsVenue, US_ORDER_CAP_CENTS } from './us-equities.ts'
+import { usPriceState } from './us-prices.ts'
+import { type Currency, currencyInstrument, money as moneyOfCur, moneyText as curText } from '../shared/currency.ts'
 import type { ActionRow, Authority, Check, Ctx, Decision, OrderParams, PaymentParams } from './types.ts'
-import { limitFor, worstCase } from './valuation.ts'
+import { buyAtRisk, limitFor, worstCase } from './valuation.ts'
 import { mulDiv, notional, parsePrice, priceToNumber } from '../shared/fixed.ts'
-import { homeMoneyMinor } from '../shared/home-money.ts'
+import { homeMoneyMinor, homeUnits } from '../shared/home-money.ts'
 import { dayText, istDay } from '../shared/day-text.ts'
 import { closedText, DATA_LABEL, isSecurity, sessionOf } from './securities.ts'
 import { payoutAt } from './withdrawal.ts'
@@ -26,11 +32,24 @@ const big = (s: string | undefined): bigint => BigInt(s ?? '0')
 /** A sum in the text of a check, always to the paisa, through the one formatter (shared/money.ts). */
 
 /** Rupee size of an order for caps and funds checks: the stated amount, or quantity at the current ask (buy) or bid (sell). */
-export function orderSize(ctx: Ctx, inst: Instrument, p: OrderParams): bigint | null {
+export function orderSize(ctx: Ctx, inst: Instrument, p: OrderParams, home: Currency = 'INR'): bigint | null {
+  // a US order's size in the household's home currency at the reference rate, rounded up (an upper bound); null when no usable rate
+  if (isUsVenue(inst)) {
+    const cents = usCents(ctx, inst, p)
+    return cents === null ? null : translateUsd(ctx.market, ctx.clock.now(), cents, home, 'ceil').home
+  }
   if (p.amount) return big(p.amount)
   if (p.swpPaise) return big(p.swpPaise)
   const type = inst.kind === 'mutual_fund' ? 'nav' : p.side === 'buy' ? 'ask' : 'bid'
   const t = ctx.market.get(inst.id, type)
+  if (!t || !p.qty) return null
+  return notional(big(p.qty), inst.baseScale, parsePrice(t.price), inst.quoteScale, 'up')
+}
+
+/** A US order's size in US cents: the amount stated, or the quantity at the ask (buy) or the bid (sell). */
+export function usCents(ctx: Ctx, inst: Instrument, p: OrderParams): bigint | null {
+  if (p.amount) return big(p.amount)
+  const t = ctx.market.get(inst.id, p.side === 'buy' ? 'ask' : 'bid')
   if (!t || !p.qty) return null
   return notional(big(p.qty), inst.baseScale, parsePrice(t.price), inst.quoteScale, 'up')
 }
@@ -59,7 +78,12 @@ export function crossCheck(ctx: Ctx, inst: Instrument, now: number): { ok: boole
 export { programUsage }
 
 export interface ApprovalRow { id: string; user_id: string; purpose: string; subject: string; doc_hash: string; expires_at: number; confirmed_at: number | null; consumed_at: number | null; cancelled_at: number | null; method: string | null }
-export function approvalState(db: Db, userId: string, approvalId: string | null, subject: string, now: number): { ok: boolean; detail: string; row?: ApprovalRow } {
+/**
+ * Whether an approval is in force for this subject. R15 (review F-1): also that it is proven by passkey signatures over its
+ * exact terms (server/approval-proof.ts), whatever the row says; and, for an owner's order or payment (`acting`), that what
+ * is about to be sent is what the approved document says.
+ */
+export function approvalState(db: Db, userId: string, approvalId: string | null, subject: string, now: number, acting?: { kind: string; venue: string; params: unknown; economic_id: string }): { ok: boolean; detail: string; row?: ApprovalRow } {
   if (!approvalId) return { ok: false, detail: 'No approval is attached.' }
   const a = db.get<ApprovalRow>('SELECT id, user_id, purpose, subject, doc_hash, expires_at, confirmed_at, consumed_at, cancelled_at, method FROM approvals WHERE id = ?', approvalId)
   if (!a || a.user_id !== userId) return { ok: false, detail: 'The approval does not exist for this owner.' }
@@ -68,11 +92,76 @@ export function approvalState(db: Db, userId: string, approvalId: string | null,
   if (!a.confirmed_at) return { ok: false, detail: 'The approval has not been confirmed.', row: a }
   if (a.confirmed_at > a.expires_at) return { ok: false, detail: 'The approval was confirmed after it expired.', row: a }
   if (approvalLapsed(a, now)) return { ok: false, detail: LAPSED_TEXT, row: a }
+  const full = db.get<ApprovalForProof>('SELECT * FROM approvals WHERE id = ?', approvalId)!
+  const proof = approvalProof(db, full)
+  if (!proof.ok) return { ok: false, detail: proof.detail, row: a }
+  if (acting && !actionMatchesDocument(full.document, acting)) return { ok: false, detail: 'What is about to be sent is not what the approved document says. Nothing is sent on it.', row: a }
   return { ok: true, detail: `Confirmed by ${a.method ?? 'the owner'}; document ${a.doc_hash.slice(0, 12)}…`, row: a }
 }
 
 const ago = (ms: number): string => (ms < 60_000 ? `${(ms / 1000).toFixed(1)} s` : ms < 3_600_000 ? `${Math.floor(ms / 60_000)} min ${Math.round((ms % 60_000) / 1000)} s` : `${(ms / 3_600_000).toFixed(1)} hours`)
 const qtyText = (atoms: bigint, inst: Instrument): string => `${(Number(atoms) / 10 ** inst.baseScale).toLocaleString('en-IN', { maximumFractionDigits: inst.baseScale })} ${inst.kind === 'mutual_fund' ? 'units' : inst.base_asset}`
+
+/**
+ * R15-FA-35 (the mandate: "If the state changes, the refusal must identify what changed."). What a later refusal on the floor names: the
+ * price a buyer pays and the household's worst case, floor and bank balance as they stood, in minor units as decimal text. Kept in the
+ * action's own stored decision (actions.policy_json, key `floor`): when an owner's approved action is recorded (execute.ts createAction)
+ * and when it is decided (decide, below; `after` is the worst case with the action counted in). Only words read these: no check, no
+ * verdict, no receipt. A record without them reads the sentence it read before.
+ */
+export interface FloorSeen { at: number; price?: string; worst: string; line: string; bank: string; after?: string }
+export type Decided = Decision & { floor?: FloorSeen }
+/** The figures kept in a stored decision, or undefined when it has none it can rely on (a record made before they were kept). */
+export function floorSeenOf(policy: unknown): FloorSeen | undefined {
+  const f = (policy as { floor?: Record<string, unknown> } | null | undefined)?.floor
+  if (!f || typeof f !== 'object') return undefined
+  const minor = (v: unknown): v is string => typeof v === 'string' && /^-?\d+$/.test(v)
+  if (!minor(f.worst) || !minor(f.line) || !minor(f.bank)) return undefined
+  return { at: Number(f.at) || 0, ...(typeof f.price === 'string' && /^\d+(\.\d+)?$/.test(f.price) ? { price: f.price } : {}), worst: f.worst, line: f.line, bank: f.bank, ...(minor(f.after) ? { after: f.after } : {}) }
+}
+/** Words and the figures kept for them never decide anything: if working them out fails, the sentence reads as it did before. */
+const unlessItThrows = <T>(f: () => T, otherwise: T): T => { try { return f() } catch { return otherwise } }
+const seenNow = (w: { gHat: number; line: number; cash: number }, now: number, price: string | undefined, after?: bigint): FloorSeen => ({ at: now, ...(price ? { price } : {}), worst: String(BigInt(w.gHat)), line: String(BigInt(w.line)), bank: String(BigInt(w.cash)), ...(after === undefined ? {} : { after: String(after) }) })
+/** The price a buyer pays now: what sellers ask, or a fund's latest NAV. */
+const buyPrice = (market: Ctx['market'], inst: Instrument): string | undefined => market.get(inst.id, inst.kind === 'mutual_fund' ? 'nav' : 'ask')?.price
+/** The figures as they stand for an action that is being recorded: read by createAction, in the household's own context. */
+export function floorSeen(db: Db, market: Ctx['market'], userId: string, kind: string, params: unknown, now: number): FloorSeen {
+  const p = kind === 'order' ? (params as OrderParams) : null
+  const inst = p && p.side === 'buy' ? instrument(db, p.instrumentId) : undefined
+  return seenNow(worstCase(db, market, userId, now, undefined, getProfile(db, userId)), now, inst ? buyPrice(market, inst) : undefined)
+}
+/**
+ * A listing's price in the currency the listing is quoted in: US dollars on the US desk for every household (it is the listing's price,
+ * not the household's money, which is what D-265 guards), the household's own otherwise. Through the money formatters, as this file
+ * writes every US-dollar figure ("USD 500.05"; the reviewer's gate.r15-review.test.ts reads it so). Exactly: a price finer than the
+ * currency's smallest unit is written out in full, never rounded to read like another.
+ */
+function priceWords(inst: Instrument, price: string, home: Currency): string {
+  const us = isUsVenue(inst), cur: Currency = us ? 'USD' : home
+  const m = /^(\d+)(?:\.(\d+))?$/.exec(price), places = currencyInstrument(cur).exponent
+  const frac = (m?.[2] ?? '').replace(/0+$/, '')
+  if (!m || frac.length > places) return `${price} ${homeUnits(cur)}`
+  const minor = BigInt(m[1]!) * 10n ** BigInt(places) + BigInt(frac.padEnd(places, '0') || '0')
+  return us ? curText(moneyOfCur('USD', minor)) : homeMoneyMinor(minor, cur)
+}
+/**
+ * What changed since: facts, never a guessed cause. The price then and now when both are on record (fell, rose, or unchanged, by the
+ * exact prices); the worst case then and now, like for like; the floor and the bank balance when they are not what they were. When the
+ * price is exactly unchanged and the worst case is lower, something other than this price changed, and it says so (the worst case is a
+ * function of the recorded state, so that is certain) without naming what it cannot see.
+ */
+function sinceWords(o: { when: string; worstName: string; then: FloorSeen; thenWorst: bigint; nowWorst: bigint; nowLine: bigint; nowBank: bigint; price?: { name: string; now: string | undefined; text: (p: string) => string } }): string {
+  let move: 'fell' | 'rose' | 'same' | 'unknown' = 'unknown'
+  if (o.price?.now && o.then.price) {
+    try { const was = parsePrice(o.then.price), is = parsePrice(o.price.now); move = is < was ? 'fell' : is > was ? 'rose' : 'same' } catch { move = 'unknown' }
+  }
+  const priceClause = move === 'unknown' ? '' : move === 'same' ? `the price of ${o.price!.name} is unchanged at ${o.price!.text(o.then.price!)}, and ` : `the price of ${o.price!.name} ${move} from ${o.price!.text(o.then.price!)} to ${o.price!.text(o.price!.now!)}, and `
+  const worstClause = o.nowWorst === o.thenWorst ? `${o.worstName} is unchanged at ${homeMoneyMinor(o.thenWorst)}` : `${o.worstName} ${o.nowWorst < o.thenWorst ? 'fell' : 'rose'} from ${homeMoneyMinor(o.thenWorst)} to ${homeMoneyMinor(o.nowWorst)}`
+  const lineThen = BigInt(o.then.line), bankThen = BigInt(o.then.bank)
+  return ` Since ${o.when}, ${priceClause}${worstClause}.`
+    + (lineThen !== o.nowLine ? ` Your floor went from ${homeMoneyMinor(lineThen)} to ${homeMoneyMinor(o.nowLine)}.` : '')
+    + (bankThen !== o.nowBank ? ` Your bank balance went from ${homeMoneyMinor(bankThen)} to ${homeMoneyMinor(o.nowBank)}.` : move === 'same' && o.nowWorst < o.thenWorst ? ' Something other than this price changed since.' : '')
+}
 
 /** An order or payment not started within this time of being asked for is refused, not sent late. */
 export const START_BY_MS = 150_000
@@ -81,7 +170,12 @@ export const START_BY_MS = 150_000
  * `probeOf`: the id of a real action this one is a changed copy of (an evidence probe). The real action's own use of the
  * limits and of the funds is left out of the sums, so a leg already sent is not counted twice (R14, review C-R6 follow-up).
  */
-export function decide(ctx: Ctx, a: ActionRow, now: number, opts: { probeOf?: string } = {}): Decision {
+/** What a purchase of `size` puts at risk under its limit (rounded up, the cautious side): the one formula, used by the engine's floor check and by the order sheet, so they never differ by a unit. */
+// one figure for what a buy puts at risk, defined beside the worst case that counts resting buys by it (D-236)
+export { atRiskUnderLimit } from './valuation.ts'
+import { atRiskUnderLimit } from './valuation.ts'
+
+export function decide(ctx: Ctx, a: ActionRow, now: number, opts: { probeOf?: string } = {}): Decided {
   const { db } = ctx
   const selfId = opts.probeOf ?? a.id
   const checks: Check[] = []
@@ -91,8 +185,16 @@ export function decide(ctx: Ctx, a: ActionRow, now: number, opts: { probeOf?: st
   const pay = a.kind === 'payment' ? (a.params as PaymentParams) : null
   const inst = order ? instrument(db, order.instrumentId) : undefined
   const protective = !!order?.protective && order.side === 'sell'
+  const us = !!inst && isUsVenue(inst)
+  const home = householdHome(db, a.user_id)
+  const usd = (cents: bigint): string => curText(moneyOfCur('USD', cents))
   const isBuy = order?.side === 'buy'
   let needsApproval = false
+  // R15-FA-35: the figures kept when this approved action was recorded (a record made at a decision carries `after`; that one does not),
+  // and the same figures as this decision finds them. Words only: nothing below decides on them.
+  const kept = floorSeenOf(a.policy)
+  const approvedAt = kept && kept.after === undefined ? kept : undefined
+  let seenAtDecision: FloorSeen | undefined
   // What the owner was shown, and accepted, when they approved an action of their own: that it goes below the floor,
   // that it takes what must stay in the bank. Read from the approved document; an approval that says nothing of
   // either accepted neither.
@@ -112,11 +214,13 @@ export function decide(ctx: Ctx, a: ActionRow, now: number, opts: { probeOf?: st
     add('program-active', !!prog && prog.state === 'active', prog ? `The instruction is ${prog.state}.` : 'The instruction no longer exists.')
     add('version-live', !!ver && ver.state === 'live' && prog?.live_version === run?.version, ver ? `Run belongs to version ${run?.version}; live version is ${prog?.live_version ?? 'none'}.` : 'The signed version is missing.')
     authority = ver ? parse<Authority | null>(ver.authority_json, null) : null
+    // R15 (review F-1): an instruction runs only while the approval that put this version in force is proven by a passkey
+    if (prog && run && ver) { const signed = programAuthorityProof(db, a.user_id, a.program_id!, run.version); add('authority-signed', signed.ok, signed.ok ? 'The version in force was signed with a passkey over its exact terms.' : signed.detail) }
     if (authority) {
       add('authority-in-date', authority.expiresAt > now, `Its authority ends ${whenIst(authority.expiresAt)}.`)
       if (!protective) {
         const size = order && inst ? orderSize(ctx, inst, order) : pay ? big(pay.amount) + big(pay.charge) : null
-        if (size === null) add('size-known', false, 'The rupee size cannot be worked out without a current price.', true)
+        if (size === null) add('size-known', false, `The size in ${homeUnits(home)} cannot be worked out without a current price.`, true)
         else if (!(order && order.side === 'sell' && prog?.kind !== 'swp')) {
           // the limit is per run, not per action: a run of several actions (a split's shares) is held to it as a whole
           // (adversarial review of R12, H1); this run's other actions count as programUsage counts them
@@ -132,7 +236,8 @@ export function decide(ctx: Ctx, a: ActionRow, now: number, opts: { probeOf?: st
         if (authority.maxRuns !== null && run) {
           // Runs that are done, and runs still in progress, both count: a purchase that waits a day for its price
           // has used one of the runs that were signed for.
-          const others = db.get<{ n: number }>(`SELECT COUNT(*) n FROM runs WHERE program_id = ? AND version = ? AND id <> ? AND state IN ('done', 'partial', 'executing')`, a.program_id!, run.version, a.run_id!)!.n
+          // a version signed from R15 on counts its earlier versions' runs too, as its sheet said (R15-FA-05)
+          const others = runsCounted(db, a.program_id!, run.version, authority, ['done', 'partial', 'executing'], a.run_id!)
           add('within-run-count', others < authority.maxRuns, `${others} other run${others === 1 ? '' : 's'} of this instruction ${others === 1 ? 'is' : 'are'} done or in progress, against ${authority.maxRuns} in all.`)
         }
         const scope = parse<{ instrumentId?: string; alsoFrom?: string[]; legs?: { instrumentId: string }[]; payeeHandles?: string[]; plan?: unknown; rules?: { instrumentId?: string }[] }>(ver!.params_json, {})
@@ -186,14 +291,14 @@ export function decide(ctx: Ctx, a: ActionRow, now: number, opts: { probeOf?: st
     const stopped = !!user?.stop_at
     add('not-stopped', !stopped, stopped ? 'You stopped all autonomous activity, so nothing is bought.' : 'No emergency stop is in force.')
   } else {
-    const ap = approvalState(db, a.user_id, a.approval_id, `action:${a.economic_id}`, now)
+    const ap = approvalState(db, a.user_id, a.approval_id, `action:${a.economic_id}`, now, a)
     add('owner-approved', ap.ok, ap.detail)
     if (!ap.ok && !a.approval_id) needsApproval = true
   }
 
   // ---- the instrument and its data
   if (order) {
-    add('instrument-tradable', !!inst && inst.tradable === 1 && inst.venue === a.venue, inst ? `${inst.name} is traded on ${inst.venue === 'paper-mf' ? 'the paper fund registrar' : inst.venue === 'paper-gsec' ? 'the paper government-securities desk' : 'the paper exchange'}.` : 'Unknown instrument.')
+    add('instrument-tradable', !!inst && inst.tradable === 1 && inst.venue === a.venue, inst ? `${inst.name} is traded on ${inst.venue === 'paper-mf' ? 'the paper fund registrar' : inst.venue === 'paper-gsec' ? 'the paper government-securities desk' : us ? 'the paper US exchange' : 'the paper exchange'}.` : 'Unknown instrument.')
     if (inst && inst.kind === 'crypto_spot') {
       const t = ctx.market.get(inst.id, isBuy ? 'ask' : 'bid')
       const f = freshness(t, inst, now)
@@ -202,12 +307,45 @@ export function decide(ctx: Ctx, a: ActionRow, now: number, opts: { probeOf?: st
       // An autonomous action must have an independent price that agrees. The owner acting by hand has seen the quote.
       if (inst.meta.crossCheck) add('price-agrees-with-independent-source', a.origin === 'owner' ? (cc.available ? cc.ok : true) : cc.ok, a.origin === 'owner' && !cc.available ? `${cc.detail} Shown as a warning because you placed this order yourself.` : cc.detail, !cc.available)
     }
+    if (inst && us) {
+      // A US share: the kernel decides these again whatever the sheet said (R14). Its own scope, its owner, its currency and size.
+      add('us-instrument-in-scope', US_CURATED_IDS.has(inst.id) && a.venue === inst.venue && (inst.kind === 'etf' || inst.kind === 'equity'), US_CURATED_IDS.has(inst.id) ? `${inst.name} is one of the US shares and ETFs QED's paper US exchange offers.` : `${inst.name} is not one of the US shares and ETFs QED's paper US exchange offers.`)
+      // A failure of the price feed never reaches a decision: only a Live price (or Synthetic, when the desk is synthetic) is relied on.
+      { const ps = usPriceState(ctx.market, inst.id, now); add('us-price-live', ps.usable, ps.text) }
+      add('us-owner-only', a.origin === 'owner', a.origin === 'owner' ? 'You placed this order yourself.' : 'QED\'s instructions and purchases do not trade US shares: only an order you place and approve yourself does.')
+      add('us-home-currency', usHomeOk(home), usHomeOk(home) ? `Your home currency is ${home}; US shares are paid for ${home === 'USD' ? 'from your bank account in US dollars' : 'from your US-dollar balance'}.` : US_HOME_REASON(home))
+      add('us-order-in-dollars', order!.currency === 'USD', order!.currency === 'USD' ? 'The order is stated in US dollars, as it was signed.' : 'The order does not state that its amount is in US dollars, so it was not sent.')
+      add('us-order-type', order!.type === 'market' || order!.type === 'limit', order!.type === 'market' || order!.type === 'limit' ? `A ${order!.type} order.` : 'The US exchange takes market and limit orders only.')
+      if (isBuy) add('us-buy-by-amount', !!order!.amount && !order!.qty, 'A US purchase states an amount in US dollars; whole shares are bought with it.')
+      if (order!.type === 'limit') {
+        let limit = 0n
+        try { limit = order!.limitPrice ? parsePrice(order!.limitPrice) : 0n } catch { limit = 0n }
+        add('us-limit-price', limit > 0n, limit > 0n ? `Your limit is ${order!.limitPrice}.` : 'A limit order needs a price above zero.')
+      }
+      const cents = usCents(ctx, inst, order!)
+      add('us-order-within-cap', cents !== null && cents > 0n && cents <= US_ORDER_CAP_CENTS, cents === null ? 'The size of the order cannot be worked out without a current price.' : `${usd(cents)} against QED's cap of ${usd(US_ORDER_CAP_CENTS)} for one paper order.`, cents === null)
+      const tr = translateUsd(ctx.market, now, 1n, home, 'ceil')
+      add('reference-rate-usable', tr.home !== null || !isBuy, tr.home !== null ? (home === 'USD' ? 'No translation is needed: you hold US dollars.' : `Translated at the US dollar's reference rate of ${tr.rate} rupees (${tr.source}).`) : isBuy ? `Its worth in your home currency cannot be worked out: ${tr.why}.` : `A sale does not need the dollar's reference rate, and it cannot be used now (${tr.why}); the sale is not blocked by it.`) // rupee-ok: the dollar's rate in rupees, given only to a rupee household (translateUsd)
+    }
     if (inst && isSecurity(inst)) {
       const t = ctx.market.get(inst.id, isBuy ? 'ask' : 'bid')
       const f = freshness(t, inst, now)
       add('price-fresh', f.usableForExecution, t ? `The price ${isBuy ? 'sellers ask' : 'buyers offer'} was received ${ago(f.ageMs)} ago; it may be at most ${((inst.meta.execMaxAgeMs ?? 0) / 1000).toFixed(0)} s old. ${DATA_LABEL}.` : 'No price has been received.', true)
       const open = sessionOf(inst, now)
-      add('market-open', open.open, open.open ? `The ${inst.venue === 'paper-gsec' ? 'government-securities desk' : 'exchange'} is open until ${open.closes} India time.` : closedText(inst, now))
+      // a US limit order may be placed while the exchange is shut: it rests until it opens, or expires (venues.ts)
+      const rests = order!.type === 'limit'
+      // The Indian desks take market and limit orders; a stop is not offered, and an instruction never places a resting order (R15, D-215).
+      if (!us) {
+        add('in-order-type', order!.type === 'market' || order!.type === 'limit', order!.type === 'market' || order!.type === 'limit' ? `A ${order!.type} order.` : 'This desk takes market and limit orders only; stop orders are not offered.')
+        if (order!.type === 'limit') {
+          let limit = 0n
+          try { limit = order!.limitPrice && /^\d+(\.\d{1,2})?$/.test(order!.limitPrice) ? parsePrice(order!.limitPrice) : 0n } catch { limit = 0n }
+          add('in-limit-price', limit > 0n, limit > 0n ? `Your limit is ${order!.limitPrice}.` : 'A limit order needs a price above zero, to the paisa.')
+          add('resting-owner-only', a.origin === 'owner', a.origin === 'owner' ? 'You placed this resting order yourself.' : 'QED\'s instructions do not place resting orders in this release: only an order you place and approve yourself can wait for its price.')
+          if (isBuy) add('in-buy-by-amount', !!order!.amount && !order!.qty, 'A purchase states an amount in rupees; whole lots are bought with it, charges included.') // rupee-ok: a buy on an Indian exchange desk, which quotes in rupees
+        }
+      }
+      add('market-open', open.open || rests, open.open ? `The ${inst.venue === 'paper-gsec' ? 'government-securities desk' : 'exchange'} is open until ${open.closes} ${us ? 'New York' : 'India'} time.` : rests ? `${closedText(inst, now)} Your limit order rests until it opens.` : closedText(inst, now))
     }
     if (inst && inst.kind === 'mutual_fund') {
       const t = ctx.market.get(inst.id, 'nav')
@@ -217,7 +355,12 @@ export function decide(ctx: Ctx, a: ActionRow, now: number, opts: { probeOf?: st
   }
 
   // ---- money and holdings
-  if (order && inst && isBuy) {
+  if (order && inst && isBuy && us) {
+    // US dollars from the US-dollar balance (the bank account of a US-dollar household): rupees never pay for a share here
+    const need = BigInt(order.amount ?? '0'), cash = usCashAccount(home)
+    const free = available(db, a.user_id, cash)
+    add('funds-available', need > 0n && free >= need, `${usd(need)} needed; ${usd(free)} available in your ${home === 'USD' ? 'bank account' : 'US-dollar balance'}.${home === 'USD' ? '' : ' Dollars come only from a quoted conversion of rupees, which the Money screen prepares and counts toward the remittance limit.'}`)
+  } else if (order && inst && isBuy) {
     const size = orderSize(ctx, inst, order)
     const free = available(db, a.user_id, 'bank')
     add('funds-available', size !== null && free >= size, size === null ? 'No price to size the order.' : `${homeMoneyMinor(size)} needed; ${homeMoneyMinor(free)} available in the bank account.`, size === null)
@@ -247,14 +390,31 @@ export function decide(ctx: Ctx, a: ActionRow, now: number, opts: { probeOf?: st
   // ---- the protection floor: an action that adds risk or removes protected money must leave the worst case above it
   if (!protective && !(order && !isBuy)) {
     const profile = getProfile(db, a.user_id)
-    const w = worstCase(db, ctx.market, a.user_id, now, undefined, profile)
+    // this action's own reservation, if it has one already (a probe of one resting), is what delta below adds: it is not counted twice
+    const w = worstCase(db, ctx.market, a.user_id, now, undefined, profile, { exceptHoldRef: `act:${selfId}` })
     let delta = 0n
     let how = ''
-    if (order && inst) {
-      const size = orderSize(ctx, inst, order) ?? 0n
-      const fall = BigInt(Math.round(limitFor(db, inst).fall * 1_000_000))
-      delta = -mulDiv(size, fall, 1_000_000n, 'up')
-      how = `buying ${homeMoneyMinor(size)} of ${inst.name} puts ${homeMoneyMinor(-delta)} at risk under its limit`
+    if (order && inst && us) {
+      // US shares count as zero toward the floor (the floor cannot sell them: US orders are owner-only), so a purchase lowers the worst
+      // case by all the dollars it spends, counted as those dollars were (the reference rate less the foreign haircut)
+      const cents = usCents(ctx, inst, order) ?? 0n
+      const c = countedUsd(ctx.market, now, cents, home).counted
+      delta = -c
+      how = `buying ${usd(cents)} of ${inst.name} lowers it by ${homeMoneyMinor(-delta)}, because US shares count as zero toward your floor (it cannot sell them; ${home === 'USD' ? 'dollars counted in full' : US_HAIRCUT_WORDS})`
+    } else if (order && inst) {
+      const size = orderSize(ctx, inst, order, home) ?? 0n
+      // D-243 (b): charges and the spread in full, the rest after the limit (valuation.ts buyAtRisk); the spread as it stands now
+      const r = buyAtRisk(db, ctx.market, inst, size)
+      // R15-FA-44: a crypto buy is judged on the order book (D-246 c). A process that holds none for the pair yet (the engine before its feed's
+      // first tick after a restart) does not pass it on the missing book: the check holds it, to be asked again at the next step, where the
+      // engine first obtains the desk's book through the desk's own fetcher (execute.ts bookToDecideOn). A probe of an action already decided
+      // (evidence) is judged as it was, and so is an owner's order with no approval attached: it waits for its approval as before.
+      const holdForBook = inst.kind === 'crypto_spot' && !opts.probeOf && !needsApproval
+      const book = holdForBook ? ctx.market.book(inst.id) : undefined
+      if (holdForBook && !(book && book.asks.length && book.bids.length)) add('book-can-fill', false, `No order book for ${inst.name} has reached QED yet, so it is not known whether the book can fill a purchase of ${homeMoneyMinor(size)}. It is asked again in a moment; nothing is sent meanwhile.`, true)
+      else if (r.short) add('book-can-fill', false, `The order book as it stands cannot fill a purchase of ${homeMoneyMinor(size)}. Buy less, or wait for the book to deepen.`)
+      delta = -r.atRisk
+      how = `buying ${homeMoneyMinor(size)} of ${inst.name} puts ${homeMoneyMinor(-delta)} at risk (${homeMoneyMinor(r.charges)} of charges and ${homeMoneyMinor(r.spread)} of spread in full, the rest after its limit)`
     } else if (pay) {
       const amt = big(pay.amount), charge = big(pay.charge)
       const registered = pay.purpose === 'bill' && !!pay.billId
@@ -265,6 +425,9 @@ export function decide(ctx: Ctx, a: ActionRow, now: number, opts: { probeOf?: st
     }
     const after = BigInt(w.gHat) + delta
     const ok = delta === 0n || after >= BigInt(w.line)
+    const priceNow = order && inst ? buyPrice(ctx.market, inst) : undefined
+    // R15-FA-35: a buy keeps the figures it is decided on (a buy can rest at a desk and be refused at a fill later); nothing reads them but words
+    if (order && isBuy) seenAtDecision = unlessItThrows(() => seenNow(w, now, priceNow, after), undefined)
     if (a.origin !== 'owner') {
       if (!w.valid && delta < 0n) add('floor-can-be-evaluated', false, `The worst case cannot be relied on: ${w.invalidReasons.join('; ')}.`, true)
       add('worst-case-stays-above-floor', ok, `Worst case ${homeMoneyMinor(w.gHat)}, floor ${homeMoneyMinor(w.line)}; ${how}; after: ${homeMoneyMinor(after)}.${w.illustrative ? ' Limits are illustrative, not calibrated.' : ''}`)
@@ -272,14 +435,17 @@ export function decide(ctx: Ctx, a: ActionRow, now: number, opts: { probeOf?: st
       // The owner may go below their own floor by hand; the approval document says so and the check is recorded.
       add('worst-case-stays-above-floor', true, `Worst case ${homeMoneyMinor(w.gHat)}, floor ${homeMoneyMinor(w.line)}; ${how}; after: ${homeMoneyMinor(after)}.${ok ? '' : ' Below your floor. Allowed: you were shown this and approved it yourself.'}`)
     } else {
-      add('worst-case-stays-above-floor', false, `Worst case ${homeMoneyMinor(w.gHat)}, floor ${homeMoneyMinor(w.line)}; ${how}; after: ${homeMoneyMinor(after)}. When you approved this it stayed above your floor. It no longer does, so it was not sent. Review it again.`)
+      // R15-FA-35: what changed since it was approved, from the figures kept then; a record without them reads as it did before
+      const since = a.approval_id && approvedAt ? unlessItThrows(() => sinceWords({ when: 'you approved it', worstName: 'your worst case', then: approvedAt, thenWorst: BigInt(approvedAt.worst), nowWorst: BigInt(w.gHat), nowLine: BigInt(w.line), nowBank: BigInt(w.cash), ...(order && inst ? { price: { name: inst.name, now: priceNow, text: (p: string) => priceWords(inst, p, home) } } : {}) }), '') : ''
+      add('worst-case-stays-above-floor', false, `Worst case ${homeMoneyMinor(w.gHat)}, floor ${homeMoneyMinor(w.line)}; ${how}; after: ${homeMoneyMinor(after)}.${a.approval_id ? ` When you approved this it stayed above your floor. It no longer does, so it was not sent.${since} Review it again.` : ' This would take your worst case below your floor. You can do it yourself by signing it knowingly, with your password.'}`)
     }
   }
 
   // ---- liquidity: money that something already due will need before income is certain to arrive is not free. The
   // floor above asks whether the household is worth enough; this asks whether the money will be in the bank on the day.
-  if (!protective && (pay || (order && isBuy))) {
-    const out = order && inst ? orderSize(ctx, inst, order) : pay ? big(pay.amount) + big(pay.charge) : null
+  // (a US purchase from the US-dollar balance takes no rupees from the bank, so there is nothing for the bank's reserve to protect)
+  if (!protective && (pay || (order && isBuy)) && !(us && home === 'INR')) {
+    const out = order && inst ? orderSize(ctx, inst, order, home) : pay ? big(pay.amount) + big(pay.charge) : null
     if (out !== null) {
       const prepays = pay && (pay.purpose === 'loan:personal' || pay.purpose === 'loan:home') ? { code: pay.purpose, amount: Number(big(pay.amount)) } : undefined
       const l = staysLiquid(db, a.user_id, now, Number(out), { ...(pay?.purpose === 'bill' && pay.billId ? { paysBillId: pay.billId } : {}), ...(prepays ? { prepays } : {}) })
@@ -289,7 +455,7 @@ export function decide(ctx: Ctx, a: ActionRow, now: number, opts: { probeOf?: st
       if (a.origin !== 'owner') add('stays-liquid', l.ok, l.detail)
       else if (l.ok) add('stays-liquid', true, l.detail)
       else if (acknowledged.intoReserve) add('stays-liquid', true, `${l.detail} Allowed: you were shown this and approved it yourself.`)
-      else add('stays-liquid', false, `${l.detail} When you approved this it left what must stay untouched. It no longer does, so it was not sent. Review it again.`)
+      else add('stays-liquid', false, `${l.detail}${a.approval_id ? ' When you approved this it left what must stay untouched. It no longer does, so it was not sent. Review it again.' : ' This would take money the bank must keep for what is due. You can do it yourself by signing it knowingly, with your password.'}`)
     }
   }
 
@@ -339,5 +505,113 @@ export function decide(ctx: Ctx, a: ActionRow, now: number, opts: { probeOf?: st
   }
 
   const allowed = checks.every((c) => c.ok)
-  return { allowed, needsApproval: needsApproval && checks.filter((c) => !c.ok).every((c) => c.name === 'owner-approved'), checks, decidedAt: now }
+  // an allowed decision keeps the figures it was decided on (what a later refusal at a fill compares with); one not allowed keeps the
+  // figures of the approval, so a later decision (a payment released from its wait) still says what changed since it was approved
+  const floor = !allowed && approvedAt ? approvedAt : seenAtDecision
+  return { allowed, needsApproval: needsApproval && checks.filter((c) => !c.ok).every((c) => c.name === 'owner-approved'), checks, decidedAt: now, ...(floor ? { floor } : {}) }
+}
+
+/**
+ * D-236 (b), R15-L1: a buy resting at a desk is decided again by the engine at every fill, by the engine's own checks for that order
+ * at that moment, with the acknowledgements the owner signed. The desk calls this (venues.ts setFillGate, registered by execute.ts);
+ * it does not restate the rule. Null: it may fill. Otherwise the plain reason it keeps resting. A sale needs none of this.
+ *
+ * The floor: the worst case already counts this order as filled at its worst, at what is still set aside for it (valuation.ts
+ * waitingOrders), so "after this fill" is the worst case as it stands now; it must be at or above the floor unless the owner approved
+ * this order knowing it went below. What must stay in the bank: judged with this order's own reservation counted back and then spent,
+ * as at placement. An instruction's order also needs its authority in force and no stop.
+ */
+export function fillBlocker(db: Db, market: Ctx['market'], clientRef: string, userId: string, now: number, fill?: { gross: bigint; charges: bigint; valueAtBid: bigint; restAfter?: bigint }): string | { withdraw: string } | null {
+  const a = db.get<{ id: string; origin: string; kind: string; params_json: string; approval_id: string | null; program_id: string | null; run_id: string | null; policy_json: string | null }>(
+    'SELECT id, origin, kind, params_json, approval_id, program_id, run_id, policy_json FROM actions WHERE user_id = ? AND economic_id = ?', userId, clientRef)
+  if (!a || a.kind !== 'order') return null
+  // D-225, R3A-1: a fill is a use of the signature, buy or sell: where it no longer counts, nothing fills and the order is withdrawn
+  const unsigned = unsignedReason(db, { ...a, user_id: userId })
+  if (unsigned) return { withdraw: unsigned }
+  const p = parse<OrderParams>(a.params_json, {} as OrderParams)
+  if (p.side !== 'buy') return null
+  const inst = instrument(db, p.instrumentId)
+  if (!inst) return null
+  const acknowledged = { belowFloor: false, intoReserve: false }
+  if (a.origin === 'owner' && a.approval_id) {
+    const doc = parse<{ acknowledged?: { belowFloor?: unknown; intoReserve?: unknown } }>(db.get<{ document: string }>('SELECT document FROM approvals WHERE id = ? AND user_id = ?', a.approval_id, userId)?.document, {})
+    acknowledged.belowFloor = doc.acknowledged?.belowFloor === true
+    acknowledged.intoReserve = doc.acknowledged?.intoReserve === true
+  }
+  if (a.origin === 'program') {
+    const user = db.get<{ stop_at: number | null }>('SELECT stop_at FROM users WHERE id = ?', userId)
+    if (user?.stop_at) return 'Not filled now: you stopped all autonomous activity. It keeps resting and fills when you resume, or ends as its terms say.'
+    const ver = db.get<{ authority_json: string }>('SELECT v.authority_json FROM runs r JOIN program_versions v ON v.program_id = r.program_id AND v.version = r.version WHERE r.id = ?', a.run_id)
+    const auth = parse<Authority | null>(ver?.authority_json, null)
+    if (!auth || auth.expiresAt <= now) return 'Not filled now: the instruction\'s authority has ended, so nothing more is bought under it.'
+  }
+  const ref = `act:${a.id}`
+  const held = Number(db.get<{ t: string }>('SELECT amount_text t FROM holds WHERE user_id = ? AND ref = ? AND released_at IS NULL', userId, ref)?.t ?? '0')
+  // the floor with this fill's own figures (D-243 (b)): the worst case without this order's reservation, less what this fill puts at risk,
+  // less the estimate for what will still be set aside after it. A US share counts as nothing, so all its dollars go: the worst case
+  // with its reservation counted whole is that figure already.
+  let lowers = 0n, except: string | undefined
+  if (fill && !isUsVenue(inst)) {
+    except = ref
+    // R15-FA-27: what is still set aside after this fill is estimated as the rest of THIS order (its terms' charges less what it has been
+    // charged so far), by the same function as at placement, so the gate never counts more than placement did at the same prices
+    const vo = db.get<{ id: string }>('SELECT id FROM pv_orders WHERE user_id = ? AND client_ref = ?', userId, clientRef)
+    const charged = (vo ? db.all<{ fee: string; tax: string }>('SELECT CAST(fee AS TEXT) fee, CAST(tax AS TEXT) tax FROM pv_fills WHERE order_id = ?', vo.id) : []).reduce((t, r) => t + BigInt(r.fee) + BigInt(r.tax), 0n) + fill.charges
+    const orderSize = BigInt(p.amount ?? '0')
+    const parts = (vo ? db.get<{ n: number }>('SELECT COUNT(*) n FROM pv_fills WHERE order_id = ?', vo.id)!.n : 0) + 1
+    const left = fill.restAfter ?? BigInt(held) - fill.gross - fill.charges
+    lowers = buyAtRisk(db, market, inst, 0n, fill).atRisk + (left > 0n ? buyAtRisk(db, market, inst, left, undefined, orderSize > 0n ? { size: orderSize, charged, parts } : undefined).atRisk : 0n)
+  }
+  // R15-FA-35: the figures this order was decided on, so a refusal says what changed since it was placed
+  const placed = floorSeenOf(parse<unknown>(a.policy_json, {}))
+  const f = floorVerdict(db, market, userId, now, { exceptHoldRef: except, lowers, mustBeValid: a.origin !== 'owner', acknowledgedBelowFloor: acknowledged.belowFloor,
+    ...(placed ? { since: { then: placed, name: inst.name, priceNow: buyPrice(market, inst), priceText: (p: string) => priceWords(inst, p, householdHome(db, userId)) } } : {}) })
+  // What this order has been charged never exceeds its terms: the desk charges each part on the order's cumulative value
+  // (securities.ts securityCostsFor), every part of securityCosts rises with the value, and the budget keeps the cumulative value
+  // within the amount (one-figure.r15-finfix.test.ts holds it as a property). So the floor's sentence needs no cause beside it.
+  if (f) return f
+  const home = householdHome(db, userId)
+  if (held > 0 && !(isUsVenue(inst) && home === 'INR')) {
+    const l = staysLiquid(db, userId, now, held, { addBack: held })
+    if (!l.ok && !(a.origin === 'owner' && acknowledged.intoReserve)) return `Not filled now: ${l.detail} It keeps resting and fills when that is no longer so, or ends as its terms say.`
+  }
+  return null
+}
+
+/**
+ * The floor at a fill (D-236 (b), (d)): one function for the engine's resting orders and the China and Hong Kong desk's. The worst
+ * case counts the order's own remaining reservation as filled at its worst already (waitingOrders), so it is the figure after this
+ * fill; it must be at or above the floor unless the owner approved the order knowing it went below. Null: the floor allows the fill.
+ * Money is written through the home-money formatter.
+ */
+export function floorAtFill(db: Db, market: Ctx['market'], userId: string, now: number, o: { holdRef: string; mustBeValid: boolean; acknowledgedBelowFloor: boolean; since?: { then: FloorSeen; name: string; priceNow: string | undefined; priceText: (p: string) => string } }): string | null {
+  return floorVerdict(db, market, userId, now, { lowers: 0n, mustBeValid: o.mustBeValid, acknowledgedBelowFloor: o.acknowledgedBelowFloor, ...(o.since ? { since: o.since } : {}) })
+}
+/** The floor at a fill, one computation: the worst case (less one order's reservation when `exceptHoldRef`), less `lowers`, at or above the floor. */
+export function floorVerdict(db: Db, market: Ctx['market'], userId: string, now: number, o: { exceptHoldRef?: string; lowers: bigint; mustBeValid: boolean; acknowledgedBelowFloor: boolean; since?: { then: FloorSeen; name: string; priceNow: string | undefined; priceText: (p: string) => string } }): string | null {
+  const w = worstCase(db, market, userId, now, undefined, getProfile(db, userId), o.exceptHoldRef ? { exceptHoldRef: o.exceptHoldRef } : {})
+  if (o.mustBeValid && !w.valid) return `Not filled now: the worst case cannot be relied on (${w.invalidReasons.join('; ')}). It keeps resting.`
+  const after = BigInt(w.gHat) - o.lowers
+  if (after < BigInt(w.line) && !o.acknowledgedBelowFloor) {
+    // R15-FA-35: what changed since the order was placed, like for like (the worst case with this order counted as filled, then and now)
+    const placed = o.since?.then.after !== undefined ? o.since : undefined
+    const since = placed ? unlessItThrows(() => sinceWords({ when: 'this order was placed', worstName: 'that worst case', then: placed.then, thenWorst: BigInt(placed.then.after!), nowWorst: after, nowLine: BigInt(w.line), nowBank: BigInt(w.cash), price: { name: placed.name, now: placed.priceNow, text: placed.priceText } }), '') : ''
+    return `Not filled now: with this order counted as filled, your worst case is ${homeMoneyMinor(after)}, below your floor of ${homeMoneyMinor(w.line)}.${since} It keeps resting and fills when the worst case is back at or above the floor, or ends as its terms say.`
+  }
+  return null
+}
+
+/**
+ * D-225, R3A-1: the reason an order is withdrawn when the signature it stands on no longer counts (its passkey suspended or removed, its
+ * instruction's signer no longer able to approve), or null while it counts. One copy, used at every use of the signature: the engine's own
+ * step (execute.ts withdrawIfUnsigned) and every fill (fillBlocker, through the desks' gate). The proof is the authority lane's.
+ */
+export function unsignedReason(db: Db, a: { user_id: string; origin: string; approval_id: string | null; program_id: string | null; run_id: string | null }): string | null {
+  let proof: { ok: boolean; detail: string } = { ok: true, detail: '' }
+  if (a.origin === 'owner' && a.approval_id) proof = approvalProofById(db, a.user_id, a.approval_id)
+  else if (a.origin === 'program' && a.program_id && a.run_id) {
+    const v = db.get<{ version: number }>('SELECT version FROM runs WHERE id = ?', a.run_id)
+    if (v) proof = programAuthorityProof(db, a.user_id, a.program_id, v.version)
+  }
+  return proof.ok ? null : `Withdrawn from the market: ${proof.detail.replace(/^The approval is not proven by a passkey: /, 'its approval no longer counts: ')}`
 }

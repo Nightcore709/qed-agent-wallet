@@ -56,7 +56,7 @@ type Listener = () => void
 const topicVersion = new Map<string, number>()
 const topicListeners = new Set<Listener>()
 /** The latest streamed price per instrument and kind; `shownAt` is when this browser received it (its own clock, for the journey's last leg). */
-const quotes = new Map<string, { price: string; sourceTs: number | null; recvTs: number; shownAt: number }>()
+const quotes = new Map<string, { price: string; sourceTs: number | null; recvTs: number; shownAt: number; provider?: string }>()
 const quoteListeners = new Set<Listener>()
 let quoteVersion = 0
 let stream: EventSource | null = null
@@ -77,8 +77,8 @@ export function startLive(): void {
   stream.addEventListener('beat', () => bump('beat'))
   stream.addEventListener('quotes', (ev) => {
     try {
-      const d = JSON.parse((ev as MessageEvent<string>).data) as { q: [string, string, string, number | null, number][] }
-      for (const [id, type, price, sourceTs, recvTs] of d.q) quotes.set(`${id}|${type}`, { price, sourceTs, recvTs, shownAt: Date.now() })
+      const d = JSON.parse((ev as MessageEvent<string>).data) as { q: [string, string, string, number | null, number, string?][] }
+      for (const [id, type, price, sourceTs, recvTs, provider] of d.q) quotes.set(`${id}|${type}`, { price, sourceTs, recvTs, shownAt: Date.now(), provider })
       quoteVersion++
       quoteListeners.forEach((l) => l())
     } catch { /* a malformed frame is ignored */ }
@@ -91,7 +91,7 @@ export function useStreamState(): 'off' | 'live' | 'retrying' {
   return useSyncExternalStore((l) => { stateListeners.add(l); return () => stateListeners.delete(l) }, () => streamState)
 }
 /** The latest streamed price for an instrument, or undefined until one arrives on this connection. */
-export function useQuote(id: string, type: string): { price: string; sourceTs: number | null; recvTs: number; shownAt: number } | undefined {
+export function useQuote(id: string, type: string): { price: string; sourceTs: number | null; recvTs: number; shownAt: number; provider?: string } | undefined {
   useSyncExternalStore((l) => { quoteListeners.add(l); return () => quoteListeners.delete(l) }, () => quoteVersion)
   return quotes.get(`${id}|${type}`)
 }
@@ -204,19 +204,62 @@ export function navigate(to: string, replace = false): void {
   if (replace) history.replaceState(null, '', to); else history.pushState(null, '', to)
   swapPage()
   window.scrollTo(0, 0)
-  // Move focus to the new page's heading so keyboard and screen-reader users land where the content starts; a link to
-  // a section ("/security#wallet-signers") lands on that section instead, once the page has drawn it (a page may draw
-  // it only after its data arrives, so it is looked for for up to two seconds).
-  // with a section named, focus goes there only: the heading's turn, a frame later, would take it back (review of R12, L12)
-  if (hash) { landOn(hash, Date.now() + 2000); return }
-  requestAnimationFrame(() => { const h = document.querySelector<HTMLElement>('main h1'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }) } })
+  focusArrival(hash, true)
 }
-function landOn(id: string, until: number): void {
-  const el = document.getElementById(id)
-  if (el) { el.scrollIntoView({ block: 'start' }); if (!el.hasAttribute('tabindex')) el.tabIndex = -1; el.focus({ preventScroll: true }); return }
-  if (Date.now() < until) setTimeout(() => landOn(id, until), 100)
+/**
+ * After any route change (a link, Back, Forward, a section shortcut) focus goes to the new page's main heading, or to the
+ * element the address names (a "#section"), once it exists: a page may draw its heading only after its code or data
+ * arrives, so it is looked for for up to three seconds. R15 (WCAG 2.4.3): this also runs on Back and Forward, where it
+ * had not, and it never scrolls a restored page away from where the browser put it (preventScroll; only a forward
+ * link to a section scrolls to it), never takes focus from a field the person has started typing in, and never lands
+ * on the heading of the page just left (it waits for the new one, and accepts a same-heading page after 0.6 s).
+ * A newer route change cancels an older wait.
+ */
+let arrival = 0
+let stopArrival: (() => void) | null = null
+function focusArrival(hash: string, scroll: boolean): void {
+  stopArrival?.()
+  const id = ++arrival
+  const started = Date.now()
+  const before = document.activeElement
+  const left = document.querySelector('main h1')
+  const typing = (): boolean => {
+    const e = document.activeElement as HTMLElement | null
+    return !!e && e !== before && e !== document.body && (e.isContentEditable || /^(input|textarea|select)$/i.test(e.tagName))
+  }
+  let landed = false
+  let done = false
+  // Watched until the person takes over (a key or a press) or a newer route change starts, up to 30 s, not for a fixed few
+  // seconds: a page draws its heading once from nothing and again, as a new element, when its data comes (Protect answers
+  // after five seconds on a slow link), and the second draw drops focus to the page. Focus then goes to the new heading, and
+  // only then: nothing that holds focus is taken from it. (R15: after Back the watch ended at the first landing and a keyboard
+  // user was left on nothing.)
+  const mo = new MutationObserver(() => settle())
+  const finish = (): void => { if (done) return; done = true; mo.disconnect(); clearInterval(poll); document.removeEventListener('keydown', finish, true); document.removeEventListener('pointerdown', finish, true); if (stopArrival === finish) stopArrival = null }
+  const settle = (): void => {
+    if (done) return
+    if (id !== arrival || typing() || Date.now() - started > 30_000) { finish(); return }
+    const e = document.activeElement
+    const holding = !!e && e !== document.body && e.isConnected && !(landed && e === document.documentElement)
+    if (landed && holding) return
+    const target = hash ? document.getElementById(decodeURIComponent(hash)) : document.querySelector<HTMLElement>('main h1')
+    const stale = !hash && !landed && target === left && left?.isConnected && Date.now() - started < 600
+    if (!target || stale) return
+    if (landed || !holding || e === before) {
+      if (hash && scroll && !landed) target.scrollIntoView({ block: 'start' })
+      if (!target.hasAttribute('tabindex')) target.tabIndex = -1
+      target.focus({ preventScroll: true })
+      landed = true
+    }
+  }
+  stopArrival = finish
+  document.addEventListener('keydown', finish, true)
+  document.addEventListener('pointerdown', finish, true)
+  mo.observe(document.body, { childList: true, subtree: true })
+  const poll = setInterval(settle, 120)
+  requestAnimationFrame(settle)
 }
-if (typeof window !== 'undefined') window.addEventListener('popstate', () => routeListeners.forEach((l) => l()))
+if (typeof window !== 'undefined') window.addEventListener('popstate', () => { routeListeners.forEach((l) => l()); focusArrival(location.hash.slice(1), false) })
 export function useLocation(): { path: string; query: URLSearchParams } {
   const href = useSyncExternalStore((l) => { routeListeners.add(l); return () => routeListeners.delete(l) }, () => location.pathname + location.search)
   const [path = '/', search = ''] = href.split('?')

@@ -127,8 +127,8 @@ describe('every failure says what happened and what the person can do next', () 
     expect(f.next).toBe('Nothing was recorded or sent, and this claim earns nothing: only the commitment made first is paid. Choose a bounty that is open.')
   })
   it('no wallet yet, a vault the service no longer knows, a role that may not claim', () => {
-    expect(e(409, 'vault_not_set_up').to).toEqual({ href: '/vault', label: 'Set up your on-chain wallet' })
-    expect(e(404, 'unknown_workspace').to).toEqual({ href: '/vault', label: 'Set up your on-chain wallet again' })
+    expect(e(409, 'vault_not_set_up').to).toEqual({ href: '/vault', label: 'Set up your blockchain wallet' })
+    expect(e(404, 'unknown_workspace').to).toEqual({ href: '/vault', label: 'Set up your blockchain wallet again' })
     expect(e(403, 'not_permitted').next).toBe('Ask the workspace\'s owner or an operator to claim it.')
   })
   it('the wallet service not answering: nothing was sent; the answer lost: the same request again, never twice', () => {
@@ -149,7 +149,7 @@ describe('every failure says what happened and what the person can do next', () 
 
 describe('the wallet service\'s part of the page, when it cannot answer for this household', () => {
   it('no vault yet: set it up; not running or starting: the statements and the record do not depend on it', () => {
-    expect(unavailableWords({ code: 'vault_not_set_up', reason: 'This household has no on-chain vault yet.' })).toMatchObject({ title: 'Set up your on-chain wallet to claim', to: { href: '/vault', label: 'Set up your on-chain wallet' }, retry: false })
+    expect(unavailableWords({ code: 'vault_not_set_up', reason: 'This household has no on-chain vault yet.' })).toMatchObject({ title: 'Set up your blockchain wallet to claim', to: { href: '/vault', label: 'Set up your blockchain wallet' }, retry: false })
     // the next step is an action and what still stands, never the reason again
     expect(unavailableWords({ code: 'vault_not_set_up', reason: 'This household has no on-chain vault yet.' }).next).toBe('Set it up, then come back here to make a claim. The bounties\' statements and the Sepolia record on this page do not depend on it.')
     const off = unavailableWords({ code: 'rail_off', reason: 'The on-chain vault service is not running on this QED installation.' })

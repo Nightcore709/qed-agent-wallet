@@ -33,20 +33,22 @@ export interface Vendored {
   minvar: typeof import("../vendor/agent/src/engine/minvar.ts");
   /** The release's spec and solution codecs (they must match MinVarianceVerifier) and its illustrative risk model. */
   riskModel: typeof import("../vendor/agent/src/engine/riskModel.ts");
+  /** The release's certifying solver for maximal multilateral netting and its bit-exact check of QEDClearing.net (R15 clearing). */
+  netting: typeof import("../vendor/agent/src/engine/netting.ts");
   /** workbench.ts is typed by hand: its dynamic import of the optional prover cannot be type-checked in the default tier. */
   workbench: { runWorkbench: (c: unknown, name: string, raw: unknown, emit: (s: unknown) => void, market?: { exec: string; usd: string; eur: string }) => Promise<any> };
 }
 
 export async function loadVendored(root: string): Promise<Vendored> {
   const load = (rel: string) => import(pathToFileURL(join(root, rel)).href);
-  const [abi, chain, trader, cosigner, treasury, eip712, records, execution, scenario, economics, guard, offline, clock, amounts, capabilities, workbench, minvar, riskModel] = await Promise.all([
+  const [abi, chain, trader, cosigner, treasury, eip712, records, execution, scenario, economics, guard, offline, clock, amounts, capabilities, workbench, minvar, riskModel, netting] = await Promise.all([
     load("agent/src/abi/contracts.ts"), load("agent/src/chain.ts"), load("agent/src/roles/trader.ts"), load("agent/src/roles/cosigner.ts"), load("agent/src/roles/treasury.ts"),
     load("agent/src/protocol/eip712.ts"), load("agent/src/protocol/records.ts"), load("agent/src/engine/execution.ts"), load("agent/src/engine/executionScenario.ts"),
     load("agent/src/engine/economics.ts"), load("agent/src/brain/guard.ts"), load("agent/src/brain/offline.ts"), load("agent/src/sandboxClock.ts"),
     load("agent/scripts/amount-lexing.mjs"), load("agent/scripts/capabilities.mjs"), load("agent/src/workbench.ts"),
-    load("agent/src/engine/minvar.ts"), load("agent/src/engine/riskModel.ts"),
+    load("agent/src/engine/minvar.ts"), load("agent/src/engine/riskModel.ts"), load("agent/src/engine/netting.ts"),
   ]);
-  return { root, abi, chain, trader, cosigner, treasury, eip712, records, execution, scenario, economics, guard, offline, clock, amounts, capabilities, workbench, minvar, riskModel };
+  return { root, abi, chain, trader, cosigner, treasury, eip712, records, execution, scenario, economics, guard, offline, clock, amounts, capabilities, workbench, minvar, riskModel, netting };
 }
 
 /**

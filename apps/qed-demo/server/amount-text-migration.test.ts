@@ -64,10 +64,10 @@ function snapshot(path: string): { version: unknown; columns: Record<string, str
 async function v5Database(): Promise<{ path: string; users: string[] }> {
   const k = makeKit()
   k.btc(6_600_000)
-  createAction(k.ctx, { userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-crypto', economicId: 'buy-1', params: { instrumentId: 'coindcx:BTCINR', side: 'buy', type: 'market', amount: '1000000', maxSlippageBps: 100, purpose: 'manual' }, approvalId: k.approveOwner('action:buy-1') })
+  k.ownerAction({ userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-crypto', economicId: 'buy-1', params: { instrumentId: 'coindcx:BTCINR', side: 'buy', type: 'market', amount: '1000000', maxSlippageBps: 100, purpose: 'manual' } })
   await settle(k)
   k.nav('amfi:120716', '2026-11-17', '178.8713')
-  createAction(k.ctx, { userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-mf', economicId: 'mf-1', params: { instrumentId: 'amfi:120716', side: 'buy', type: 'nav', amount: '500000', purpose: 'manual' }, approvalId: k.approveOwner('action:mf-1') })
+  k.ownerAction({ userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-mf', economicId: 'mf-1', params: { instrumentId: 'amfi:120716', side: 'buy', type: 'nav', amount: '500000', purpose: 'manual' } })
   await settle(k)
   k.clock.advance(12 * 3600_000)
   k.nav('amfi:120716', '2026-11-18', '180.0000')

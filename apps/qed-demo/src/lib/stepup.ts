@@ -1,7 +1,7 @@
 /**
  * For a change the server makes only after a fresh passkey confirmation: try it, and if the server asks for the passkey,
  * confirm and try once more. Kept here (not only in screens/Protect.tsx, which re-exports the same behaviour) so that
- * Home does not pull the Protect and on-chain wallet screens into the first script a phone downloads.
+ * Home does not pull the Protect and blockchain wallet screens into the first script a phone downloads.
  */
 import { ApiError } from './core.ts'
 import { confirmWithPasskey } from './passkey.ts'

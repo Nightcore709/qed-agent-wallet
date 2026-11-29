@@ -40,6 +40,9 @@ export function instrumentOffer(i: { id: string; kind: InstrumentKind; venue: st
   if (i.tradable && i.kind === 'mutual_fund') {
     return { id: i.id, name: i.name, capability: 'C7', offeredIn: ['IN'], basedIn: 'IN', integration: { status: 'paper', dependency: 'A paper fund registrar (paper-mf) that executes at the NAVs AMFI publishes. Real orders would need a licensed partner for fund orders in India (capability C7); no agreement is recorded.' } }
   }
+  if (i.tradable && i.venue === 'paper-us-exchange') {
+    return { id: i.id, name: i.name, capability: 'C6', offeredIn: ['IN'], basedIn: 'IN', integration: { status: 'paper', dependency: 'A paper US exchange, with prices that are synthetic unless an observed-price key is set. Real trading would need a licensed broker abroad, an overseas-investment route (for a resident of India, the Liberalised Remittance Scheme) and US market data under a licence; no agreement is recorded.' } }
+  }
   if (i.tradable) {
     return { id: i.id, name: i.name, capability: 'C6', offeredIn: ['IN'], basedIn: 'IN', integration: { status: 'paper', dependency: `A paper exchange (${i.venue}) priced from a public order book. Real trading would need QED's own registration or a partner for digital assets (capability C6); no agreement is recorded.` } }
   }

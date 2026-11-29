@@ -39,9 +39,9 @@ test('a plain pause holds protective selling too; keeping it is a choice the she
   const sheet = page.getByRole('dialog', { name: 'Pause QED' })
   await expect(sheet.getByText(/No instruction starts a new run, protective selling included/)).toBeVisible()
   // what else the sheet promises: the wallet's standing conversions stop; what was sent cannot be recalled; what the owner signs still works
-  await expect(sheet.getByText(/Your on-chain wallet's standing conversions stop too/)).toBeVisible()
+  await expect(sheet.getByText(/Your blockchain wallet's standing conversions stop too/)).toBeVisible()
   await expect(sheet.getByText(/A payment or order already sent to a bank rail, a venue or the chain/)).toBeVisible()
-  await expect(sheet.getByText(/Anything you sign yourself: a payment, an order, a conversion on the on-chain wallet/)).toBeVisible()
+  await expect(sheet.getByText(/Anything you sign yourself: a payment, an order, a conversion on the blockchain wallet/)).toBeVisible()
   await expect(sheet.getByRole('radio', { name: /Everything QED does on its own/ })).toBeChecked()
   await sheet.getByRole('button', { name: 'Pause everything now' }).click()
   await expect(sheet).toBeHidden()
@@ -77,8 +77,8 @@ test('in an emergency one sheet does it: it names what will not happen and what 
   const synced = await addAuthenticator(phone)
   await synced.load(await key.credentials())
   await phone.goto('/')
-  await phone.getByRole('button', { name: 'Sign in with your fingerprint, Face ID or device PIN' }).click()
-  await expect(phone.getByRole('button', { name: 'Sign in with your fingerprint, Face ID or device PIN' })).toHaveCount(0, { timeout: 20_000 })
+  await phone.getByRole('button', { name: 'Sign in with your fingerprint, face or device PIN' }).click()
+  await expect(phone.getByRole('button', { name: 'Sign in with your fingerprint, face or device PIN' })).toHaveCount(0, { timeout: 20_000 })
   const person = query<{ id: string }>('SELECT id FROM users WHERE handle = ?', handle)[0]!.id
   const open = () => query<{ n: number }>('SELECT COUNT(*) n FROM sessions WHERE user_id = ? AND revoked_at IS NULL', person)[0]!.n
   expect(open()).toBe(2)
@@ -103,7 +103,7 @@ test('in an emergency one sheet does it: it names what will not happen and what 
   expect(open()).toBe(1)
   expect(query('SELECT 1 FROM security_events WHERE person_id = ? AND kind = ?', person, 'sessions-ended-others')).toHaveLength(1)
   await phone.reload()
-  await expect(phone.getByRole('button', { name: 'Sign in with your fingerprint, Face ID or device PIN' })).toBeVisible({ timeout: 20_000 })
+  await expect(phone.getByRole('button', { name: 'Sign in with your fingerprint, face or device PIN' })).toBeVisible({ timeout: 20_000 })
   // the paused sheet says what was done (until this page is reloaded)
   await laptop.getByRole('button', { name: 'QED paused' }).click()
   const paused = laptop.getByRole('dialog', { name: 'Resume QED' })

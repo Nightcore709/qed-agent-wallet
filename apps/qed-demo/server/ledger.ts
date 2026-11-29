@@ -177,6 +177,10 @@ export function openLot(db: Db, userId: string, instrumentId: string, qty: bigin
     newId('lot', ts), userId, instrumentId, ts, qty, qty, cost, entryId)
 }
 
+/** The part of a lot's cost allocated to the first `sold` units of its `qty`: rounded down; all of it once every unit is sold. */
+const costSold = (cost: bigint, sold: bigint, qty: bigint): bigint => cost * sold / qty
+/** What is left of a lot's cost when `remaining` of its `qty` units are still held (R15-FA-08): its cost less what its sold units took. Every reader uses this one figure. */
+export const openLotCost = (cost: bigint, qty: bigint, remaining: bigint): bigint => (qty === 0n ? 0n : cost - costSold(cost, qty - remaining, qty))
 /** Consume open lots first in, first out. Returns the cost of what was sold. Proceeds are split pro rata by quantity. */
 export function consumeLots(db: Db, userId: string, instrumentId: string, qty: bigint, proceeds: bigint, ts: number, entryId: string): bigint {
   let left = qty
@@ -188,9 +192,11 @@ export function consumeLots(db: Db, userId: string, instrumentId: string, qty: b
     if (left <= 0n) break
     const rem = lotInt(lot.remaining, `lot ${lot.id}`), lotQty = lotInt(lot.qty, `lot ${lot.id}`), lotCost = lotInt(lot.cost, `lot ${lot.id}`)
     const take = rem < left ? rem : left
-    // Cost of the part sold: proportional to the lot's original quantity; the last slice of a lot takes the remainder.
-    const lotCostLeft = lotCost * rem / lotQty
-    const cost = take === rem ? lotCostLeft : lotCost * take / lotQty
+    // Cost of the part sold (R15-FA-08): the lot's cost allocated by cumulative quantity sold, floor(cost x sold / qty), so
+    // each slice is the difference of two such figures (within one minor unit of its exact share) and the slices of a lot
+    // always add up to its whole cost; the last slice takes exactly what is left. Until R15 each slice was floored on its
+    // own, so a lot sold in slices allocated up to one minor unit per slice less than it cost.
+    const cost = costSold(lotCost, lotQty - rem + take, lotQty) - costSold(lotCost, lotQty - rem, lotQty)
     const share = take === left ? proceedsLeft : proceeds * take / qty
     proceedsLeft -= share
     db.run('UPDATE lots SET remaining = remaining - ? WHERE id = ?', take, lot.id) // 64-bit integer arithmetic, exact: 0 <= take <= remaining
@@ -209,7 +215,8 @@ export function openCost(db: Db, userId: string, instrumentId: string): { qty: b
   for (const r of rows) {
     const rem = lotInt(r.remaining, `lot ${r.id}`)
     qty += rem
-    cost += lotInt(r.cost, `lot ${r.id}`) * rem / lotInt(r.qty, `lot ${r.id}`)
+    // what is left of the lot's cost once its sold units have taken theirs (consumeLots), so open cost plus realised cost is the lot's cost
+    cost += openLotCost(lotInt(r.cost, `lot ${r.id}`), lotInt(r.qty, `lot ${r.id}`), rem)
   }
   return { qty, cost }
 }

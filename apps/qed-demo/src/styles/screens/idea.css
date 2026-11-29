@@ -171,3 +171,120 @@
   .ix-recent-row .stamp { justify-self: start; }
   .ix-picks-k { width: 100%; }
 }
+
+/* R15: the six questions (an allocation, and a single idea), in the mandate's order */
+.ix-six { display: grid; gap: var(--s3); }
+.ix-six .ix-h2 { display: flex; align-items: center; gap: var(--s2); margin-bottom: 0; }
+.ix-n { display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: var(--r-pill); background: var(--qed-bg); border: 1px solid var(--qed-line); color: var(--ink); font-size: var(--t-small); font-weight: 650; flex: none; }
+.ix-quote-line { font-size: var(--t-lead); color: var(--ink); font-weight: 560; max-width: 74ch; overflow-wrap: anywhere; }
+.ix-asked { display: grid; grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr)); gap: var(--s3); }
+.ix-asked > div { display: grid; gap: 2px; padding: var(--s3); border-radius: var(--r-sm); background: color-mix(in oklab, var(--pane-2) 80%, transparent); border: 1px solid var(--rule); min-width: 0; }
+.ix-asked dt { font-size: var(--t-small); color: var(--ink-2); font-weight: 600; }
+.ix-asked dd { color: var(--ink); font-weight: 650; overflow-wrap: anywhere; }
+.ix-from { display: block; font-size: var(--t-small); color: var(--ink-2); font-weight: 500; }
+.ix-answer { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s2); max-width: 74ch; line-height: 1.5; }
+.ix-might { display: grid; gap: var(--s3); padding-left: 1.1em; max-width: 74ch; line-height: 1.5; }
+.ix-cands { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: var(--s3); list-style: none; padding: 0; margin: 0; }
+.ix-cand { display: grid; gap: var(--s2); align-content: start; padding: var(--s4); border-radius: var(--r-sm); border: 1px solid var(--rule-2); background: color-mix(in oklab, var(--pane-2) 80%, transparent); min-width: 0; }
+.ix-cand.off { opacity: 0.8; }
+.ix-cand h3 { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); font-size: var(--t-body); font-weight: 650; color: var(--ink); }
+.ix-legs { width: 100%; border-collapse: collapse; font-size: var(--t-small); }
+.ix-legs th, .ix-legs td { padding: 6px 0; border-bottom: 1px solid var(--rule); text-align: right; font-variant-numeric: tabular-nums; }
+.ix-legs th[scope="row"], .ix-legs thead th:first-child { text-align: left; font-weight: 600; color: var(--ink); padding-right: var(--s2); }
+.ix-legs thead th { color: var(--ink-2); font-weight: 600; }
+.ix-legs td, .ix-legs thead th + th { padding-left: var(--s3); white-space: nowrap; }
+.ix-method > summary { list-style: none; justify-content: space-between; min-height: 44px; }
+.ix-method > summary::-webkit-details-marker { display: none; }
+.ix-method > summary::after { content: 'Show'; margin-left: auto; padding: 4px 12px; border-radius: var(--r-pill); border: 1px solid var(--rule-2); font-size: var(--t-small); font-weight: 600; color: var(--ink); }
+.ix-method[open] > summary::after { content: 'Hide'; }
+
+/* R16: a part of Grow's Research. The answer is composed: what QED understood (values, not prose), the split beside the limit
+   that binds, one small comparison, compact alternatives, and the next steps in Grow. Tokens only. */
+.ix-page > .secnav { margin: 0; }
+.ix-six .panel-head, .ix-under .panel-head, .ix-split .panel-head { margin-bottom: 0; flex-wrap: wrap; gap: var(--s2) var(--s3); }
+.ix-six .panel-head .ix-h2, .ix-under .ix-h2, .ix-split .ix-h2, .ix-limit .ix-h2, .ix-nextp .ix-h2 { margin-bottom: 0; }
+.ix-under, .ix-split, .ix-limit, .ix-nextp { display: grid; gap: var(--s4); align-content: start; }
+/* what QED understood: on the entry page each value is a control that selects its words in the sentence */
+.ix-under-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.ix-fix { display: inline-grid; grid-auto-flow: column; align-items: baseline; gap: var(--s2); min-height: 44px; padding: 6px 14px; border-radius: var(--r-pill); background: var(--qed-bg); border: 1px solid var(--qed-line); color: var(--ink); font: inherit; font-size: var(--t-small); cursor: pointer; }
+.ix-fix span { color: var(--ink-2); font-weight: 560; }
+.ix-fix b { font-weight: 650; }
+.ix-fix:hover { border-color: var(--brand-line); }
+.ix-fix:focus-visible, .ix-cand-b:focus-visible { outline: 2px solid var(--focus, var(--brand)); outline-offset: 2px; }
+.ix-chips { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: var(--s3); }
+.ix-chips > div { display: grid; gap: 2px; padding: var(--s3) var(--s4); border-radius: var(--r-md); border: 1px solid var(--rim); background: color-mix(in oklab, var(--pane-2) 60%, transparent); min-width: 0; }
+.ix-chips dt { font-size: var(--t-small); font-weight: 600; color: var(--ink-2); }
+.ix-chips dd { font-size: var(--t-lead); font-weight: 650; color: var(--ink); overflow-wrap: anywhere; font-variant-numeric: tabular-nums lining-nums; }
+.ix-chips dd::first-letter { text-transform: uppercase; }
+.ix-can { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s2) var(--s3); color: var(--ink-2); line-height: 1.5; max-width: 96ch; }
+/* the split beside the limit that binds */
+.ix-duo { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: var(--s5); align-items: stretch; }
+.ix-duo.one { grid-template-columns: minmax(0, 1fr); }
+.ix-bar { display: flex; gap: 2px; height: 14px; border-radius: var(--r-pill); overflow: hidden; background: color-mix(in oklab, var(--well) 70%, transparent); }
+.ix-bar i { display: block; height: 100%; min-width: 2px; }
+.ix-split .ix-bar { height: 22px; }
+.ix-split-l { display: grid; }
+.ix-split-l li { display: grid; grid-template-columns: auto minmax(0, 1fr) 4rem 7rem; gap: var(--s3); align-items: center; padding: var(--s3) 0; border-bottom: 1px solid var(--rule); }
+.ix-split-l li:last-child { border-bottom: 0; padding-bottom: 0; }
+.ix-split-l i { display: block; width: 10px; height: 10px; border-radius: 3px; }
+.ix-split-l span { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.ix-split-l b { font-weight: 650; color: var(--ink-2); text-align: right; font-variant-numeric: tabular-nums lining-nums; }
+.ix-split-l em { font-style: normal; font-weight: 650; color: var(--ink); text-align: right; font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
+.ix-big { font-size: var(--t-fig-m); font-weight: 650; letter-spacing: var(--track-fig); line-height: 1.05; color: var(--ink); font-variant-numeric: tabular-nums lining-nums; }
+.ix-big.ix-bad { color: var(--loss); }
+.ix-meter { height: 10px; border-radius: var(--r-pill); background: color-mix(in oklab, var(--well) 70%, transparent); box-shadow: inset 0 0 0 1px var(--rule); overflow: hidden; }
+.ix-meter i { display: block; height: 100%; min-width: 4px; border-radius: var(--r-pill); background: var(--act); }
+.ix-meter i.over { background: var(--loss); }
+.ix-limit-s { font-size: var(--t-small); color: var(--ink-2); line-height: 1.5; }
+/* one small comparison */
+.ix-cmp { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums lining-nums; }
+.ix-cmp caption { text-align: left; font-size: var(--t-small); color: var(--ink-2); padding-bottom: var(--s2); }
+.ix-cmp th, .ix-cmp td { padding: var(--s3) 0 var(--s3) var(--s4); border-bottom: 1px solid var(--rule); text-align: right; vertical-align: baseline; }
+.ix-cmp thead th { font-size: var(--t-small); font-weight: 600; color: var(--ink-2); line-height: 1.3; }
+.ix-cmp th:first-child { text-align: left; padding-left: 0; }
+.ix-cmp tbody th { font-weight: 600; color: var(--ink); }
+.ix-cmp td { font-weight: 650; color: var(--ink); }
+.ix-cmp tbody tr:last-child th, .ix-cmp tbody tr:last-child td { border-bottom: 0; }
+/* the alternatives: compact cards that choose the split shown above */
+.ix-cands { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); }
+.ix-cand { grid-template-rows: auto auto 1fr auto; }
+.ix-cand.on { border-color: var(--ink); background: color-mix(in oklab, var(--brand-bg) 60%, var(--pane-2)); }
+.ix-cand h3 { justify-content: space-between; }
+.ix-cand-b { justify-self: start; min-height: 44px; }
+.ix-change { min-height: 44px; }
+.ix-nextp .ix-next { margin-top: 0; }
+.ix-nextp .ix-next .btn { min-height: 48px; }
+.ix-mores { display: flex; flex-wrap: wrap; gap: 0 var(--s5); }
+.ix-mores > details[open] { flex: 1 1 100%; }
+.ix-more > summary:focus-visible { outline: 2px solid var(--focus, var(--brand)); outline-offset: 2px; }
+.ix-method > .ix-says { margin-top: var(--s3); }
+@media (max-width: 900px) { .ix-duo { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 720px) {
+  .ix-chips { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ix-split-l li { grid-template-columns: auto minmax(0, 1fr) auto; }
+  .ix-split-l em { grid-column: 2 / -1; text-align: left; color: var(--ink-2); font-weight: 600; }
+  .ix-fix { flex: 1 1 40%; justify-content: space-between; }
+  .ix-under-row .ix-heard-k, .ix-fix-hint { flex: 1 1 100%; }
+  .ix-nextp .ix-next .btn { flex: 1 1 100%; justify-content: center; }
+  .ix-cmp th, .ix-cmp td { padding-left: var(--s2); font-size: var(--t-small); }
+}
+/* the two lead panels share a height: each one's last fact sits at its foot */
+.ix-split, .ix-limit { display: flex; flex-direction: column; }
+.ix-split .ix-foot, .ix-limit .ix-foot { margin-top: auto; padding-top: var(--s3); border-top: 1px solid var(--rule); }
+.ix-limit .ix-foot > div { padding-bottom: 0; }
+.ix-might2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: var(--s4) var(--s7); align-items: start; }
+.ix-might-say { display: grid; gap: var(--s3); align-content: start; }
+.ix-cand h3 { display: grid; justify-items: start; gap: 6px; }
+.ix-ask .ix-more .ix-picks { padding-top: var(--s2); }
+@media (max-width: 900px) { .ix-might2 { grid-template-columns: minmax(0, 1fr); } }
+/* a single idea: what it changes as three figures in a row; with no past figures, the alternatives are compact cards */
+.ix-effects { display: grid; gap: var(--s3); }
+.ix-effects > .ix-rows { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); }
+.ix-effects > .ix-rows > div { grid-template-columns: minmax(0, 1fr); gap: 6px; align-content: start; padding: var(--s4); border: 1px solid var(--rim); border-radius: var(--r-md); background: color-mix(in oklab, var(--pane-2) 60%, transparent); }
+.ix-effects > .ix-rows > div:last-child { border-bottom: 1px solid var(--rim); }
+.ix-effects > .ix-rows dd { text-align: left; font-size: var(--t-lead); white-space: normal; }
+.ix-alt-list.plain { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); border-top: 0; margin-top: var(--s2); }
+.ix-alt-list.plain .ix-alt { grid-template-columns: minmax(0, 1fr); align-content: start; padding: var(--s4); border: 1px solid var(--rim); border-radius: var(--r-md); background: color-mix(in oklab, var(--pane-2) 60%, transparent); }
+.ix-page .crumb a { min-height: 44px; }
+.ix-page .btn { min-height: 44px; }
+@media (max-width: 900px) { .ix-effects > .ix-rows, .ix-alt-list.plain { grid-template-columns: minmax(0, 1fr); } }

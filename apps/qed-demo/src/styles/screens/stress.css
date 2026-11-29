@@ -1,0 +1,95 @@
+/* The household stress test (/holdings/lab/stress, src/screens/Stress.tsx, R15). Classes are its own (st-); tokens only. Scenarios are native details elements. */
+.st-list { display: grid; gap: var(--s2); }
+.st-item { border: 1px solid var(--rule-2); border-radius: var(--r-md, 12px); background: var(--pane); }
+.st-sum { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.8fr) minmax(0, 1.6fr); gap: var(--s2) var(--s4); align-items: baseline; padding: var(--s3) var(--s4); cursor: pointer; font-size: var(--t-small); }
+.st-sum:focus-visible { outline: 2px solid var(--focus, var(--brand)); outline-offset: 2px; }
+.st-name { font-weight: 650; color: var(--ink); }
+.st-eff { font-variant-numeric: tabular-nums lining-nums; color: var(--ink); }
+.st-verdict { color: var(--ink-2); font-variant-numeric: tabular-nums lining-nums; }
+.st-verdict.below { color: var(--due); font-weight: 650; }
+.st-body { padding: 0 var(--s4) var(--s4); display: grid; gap: var(--s3); min-width: 0; }
+.st-shocks { display: grid; gap: var(--s3); font-size: var(--t-small); }
+.st-shocks .sub { display: block; margin-top: 4px; font-size: var(--t-micro); color: var(--ink-2); line-height: 1.45; }
+.st-dl { display: grid; gap: var(--s2); font-size: var(--t-small); }
+.st-dl > div { display: grid; grid-template-columns: minmax(10rem, 1fr) minmax(0, 2fr); gap: var(--s3); }
+.st-dl dt { font-weight: 600; color: var(--ink-2); }
+.st-dl dd { font-variant-numeric: tabular-nums lining-nums; }
+.st-label { display: inline; }
+@media (max-width: 1024px) { .st-sum { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .st-verdict { grid-column: 1 / -1; } }
+@media (max-width: 768px) { .st-sum { grid-template-columns: minmax(0, 1fr); } .st-dl > div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+
+.st-where { margin-top: 4px; }
+.st-where summary { cursor: pointer; font-size: var(--t-micro); font-weight: 600; color: var(--brand); }
+.st-where summary:focus-visible { outline: 2px solid var(--focus, var(--brand)); outline-offset: 2px; }
+.st-where p { margin-top: 4px; overflow-wrap: anywhere; }
+
+/* on a phone the two breakdown tables stack: each row's heading, then one labelled figure per line, so no number is cut off or hidden behind a sideways scroll */
+@media (max-width: 560px) {
+  .st-page .st-t { min-width: 0; }
+  .st-t thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .st-t, .st-t tbody, .st-t tfoot, .st-t tr { display: block; }
+  .st-t tr { padding: var(--s2) 0; border-bottom: 1px solid var(--rule); }
+  .st-page .st-t tbody th, .st-page .st-t tfoot th { display: block; border-bottom: 0; padding: var(--s2) var(--s3); }
+  .st-t td { display: block; border-bottom: 0; }
+  .st-t td.num { display: flex; justify-content: space-between; gap: var(--s3); padding: 2px var(--s3); text-align: right; }
+  .st-t td.num::before { content: attr(data-label); color: var(--ink-2); text-align: left; }
+}
+
+/* R16: one picker, one result. The scenarios are a row of choices; the answer is three figures, what moves, and the floor. */
+.st-page > .secnav { margin: 0; }
+.st-head p { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.st-now { font-size: var(--t-small); font-weight: 620; color: var(--ink); font-variant-numeric: tabular-nums lining-nums; }
+.st-pick { display: flex; flex-wrap: wrap; align-items: end; gap: var(--s3) var(--s4); }
+.st-select { display: grid; gap: 6px; flex: 1 1 18rem; max-width: 30rem; font-size: var(--t-small); font-weight: 600; color: var(--ink-2); }
+.st-select select { min-height: 48px; font-size: var(--t-lead); font-weight: 600; color: var(--ink); }
+.st-page .st-pick .st-own { min-height: 48px; }
+.st-pick .st-now { margin-left: auto; align-self: center; }
+.st-own-form { padding-top: var(--s4); margin-top: var(--s4); border-top: 1px solid var(--rule); }
+.st-own-hint { flex: 1 1 100%; font-size: var(--t-small); color: var(--ink-2); }
+.st-res { display: grid; gap: var(--s4); }
+.st-res .panel-head { margin-bottom: 0; }
+.st-res .panel-head .st-verdict { display: inline-flex; align-items: center; min-height: 28px; padding: 0 12px; border-radius: var(--r-pill); border: 1px solid color-mix(in oklab, var(--gain) 45%, transparent); color: var(--ink); font-size: var(--t-small); font-weight: 650; }
+.st-res .panel-head .st-verdict.below { border-color: color-mix(in oklab, var(--due) 60%, transparent); color: var(--due); }
+.st-figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); }
+.st-figs > div { display: grid; align-content: start; gap: 4px; padding: var(--s4); border-radius: var(--r-md); border: 1px solid var(--rim); background: color-mix(in oklab, var(--pane-2) 60%, transparent); min-width: 0; }
+.st-figs dt { font-size: var(--t-small); font-weight: 600; color: var(--ink-2); }
+.st-figs dd { font-size: var(--t-fig-s); font-weight: 650; letter-spacing: var(--track-fig); line-height: 1.15; font-variant-numeric: tabular-nums lining-nums; color: var(--ink); overflow-wrap: anywhere; }
+.st-figs dd.st-s { font-size: var(--t-small); font-weight: 500; letter-spacing: normal; line-height: 1.4; color: var(--ink-2); }
+.st-figs dd.st-s.below { color: var(--due); font-weight: 650; }
+.st-down { color: var(--loss); }
+.st-two { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: var(--s6); align-items: start; }
+.st-two .st-h3 { margin-top: 0; margin-bottom: var(--s3); }
+.st-bars { display: grid; gap: var(--s3); }
+.st-bars li { display: grid; grid-template-columns: minmax(0, 12rem) minmax(0, 1fr) auto; gap: var(--s3); align-items: center; font-size: var(--t-small); }
+.st-bar-n { font-weight: 600; color: var(--ink); overflow-wrap: anywhere; }
+.st-bar { display: block; height: 10px; border-radius: var(--r-pill); background: color-mix(in oklab, var(--well) 70%, transparent); box-shadow: inset 0 0 0 1px var(--rule); overflow: hidden; }
+.st-bar i { display: block; height: 100%; border-radius: var(--r-pill); background: color-mix(in oklab, var(--loss) 80%, transparent); }
+.st-bar i.up { background: color-mix(in oklab, var(--gain) 80%, transparent); }
+.st-bar-v { font-weight: 650; font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; color: var(--ink); }
+.st-bar-v.st-down { color: var(--loss); }
+.st-track { position: relative; height: 14px; margin: var(--s4) 8px var(--s5); border-radius: var(--r-pill); background: color-mix(in oklab, var(--well) 70%, transparent); box-shadow: inset 0 0 0 1px var(--rule); }
+.st-track i { position: absolute; }
+.st-t-fill { top: 3px; bottom: 3px; border-radius: var(--r-pill); background: color-mix(in oklab, var(--gain) 55%, transparent); }
+.st-t-fill[data-verdict="below"] { background: color-mix(in oklab, var(--due) 65%, transparent); }
+.st-t-floor { top: -6px; bottom: -6px; width: 2px; margin-left: -1px; border-radius: 1px; background: var(--ink); }
+.st-t-before { top: 50%; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; border: 2px solid var(--ink-2); background: var(--pane); }
+.st-t-after { top: 50%; width: 14px; height: 14px; margin: -7px 0 0 -7px; border-radius: 50%; background: var(--act); box-shadow: 0 0 0 2px var(--pane); }
+.st-key { display: grid; gap: 6px; font-size: var(--t-small); }
+.st-key > div { display: flex; justify-content: space-between; gap: var(--s3); align-items: center; }
+.st-key dt { display: inline-flex; align-items: center; gap: var(--s2); color: var(--ink-2); font-weight: 600; }
+.st-key dd { font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
+.st-key i { display: inline-block; flex: none; }
+.st-k-floor { width: 2px; height: 14px; background: var(--ink); margin: 0 5px; }
+.st-k-before { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--ink-2); margin: 0 1px; }
+.st-k-after { width: 12px; height: 12px; border-radius: 50%; background: var(--act); }
+.st-more > summary { min-height: 44px; font-weight: 600; }
+.st-more > summary:focus-visible { outline: 2px solid var(--focus, var(--brand)); outline-offset: 2px; }
+.st-more .st-body { padding: var(--s3) 0 0; }
+@media (max-width: 860px) { .st-two { grid-template-columns: minmax(0, 1fr); gap: var(--s5); } }
+@media (max-width: 640px) {
+  .st-figs { grid-template-columns: minmax(0, 1fr); }
+  .st-bars li { grid-template-columns: minmax(0, 1fr) auto; }
+  .st-bar { grid-column: 1 / -1; grid-row: 2; }
+  .st-pick .st-now { margin-left: 0; flex: 1 1 100%; }
+  .st-select { max-width: none; flex-basis: 100%; }
+}

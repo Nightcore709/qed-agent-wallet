@@ -26,6 +26,7 @@ import { balance, verifyLedger } from './ledger.ts'
 import { activateProgram, requestProgramApproval, saveDraft } from './programs.ts'
 import { sha256hex } from './receipts.ts'
 import { T0 } from './testkit.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 const FIXTURE = join(import.meta.dirname, 'engine-fixture.ts')
 const dirs: string[] = [], children: ChildProcess[] = [], engines: Engine[] = []
@@ -138,7 +139,7 @@ describe('one engine per database', () => {
     e.ctx.market.update({ instrumentId: 'amfi:120716', type: 'nav', price: '178.8713', sourceTs: T0 - 86_400_000, precision: 'day', recvTs: T0, provider: 'test' })
     const d = saveDraft(e.ctx, userId, { kind: 'invest', params: { instrumentId: 'amfi:120716', amount: 100_000, schedule: { type: 'every', minutes: 10 } }, authority: { expiresAt: T0 + 30 * 86_400_000 } })
     const req = requestProgramApproval(e.ctx, userId, d.programId, ['schedule-over-limit'])
-    confirmApproval(e.db, userId, req.approvalId, { method: 'password', docHash: sha256hex(req.draft.document) }, clock.now())
+    approveWithPasskey(e.db, userId, req.approvalId, clock.now())
     activateProgram(e.ctx, userId, d.programId, req.approvalId)
     e.start()
     await sleep(250) // the start's own first pass has finished (passes take milliseconds without live data)

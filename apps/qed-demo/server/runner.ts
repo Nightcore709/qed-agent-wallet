@@ -17,16 +17,19 @@ import { createAction, notice, resolveNotices } from './execute.ts'
 import { passwordWork } from './prepared.ts'
 import { getProfile, TZ_VERSION, zoneOf } from './household.ts'
 import { householdHome, withHome } from './home-currency.ts'
+import { pluralName } from '../shared/currency.ts'
+import { homeCurrency } from '../shared/home-money.ts'
 import { describeSchedule, amountText, kindSpec, loadProgram, nextDue, programEvent, type ProgramRow, rowToProgram, whenIst } from './programs.ts'
 import { type Authority, type Ctx, type OrderParams, type PaymentParams, type PlannedAction, type RunState, TERMINAL_ACTION, TERMINAL_RUN } from './types.ts'
 import { instrument } from './registry.ts'
 import { balance } from './ledger.ts'
-import { dayStart, monthStart, programUsage } from './liquidity.ts'
+import { dayStart, monthStart, programUsage, runsCounted } from './liquidity.ts'
 import { navEntitlement } from './venues.ts'
 import { goalEndWords, goalReached, type GoalParams } from './goals.ts'
 import { canonical } from '../shared/sha256.ts'
 import { dayText, istDay } from '../shared/day-text.ts'
 import { sha256hex } from './receipts.ts'
+import { stoppedOf } from './authority-rests.ts'
 
 /** A scheduled time more than this far in the past was missed, not late. */
 export const MISSED_AFTER_MS = 120_000
@@ -88,6 +91,20 @@ export function stoppedFor(db: Db, userId: string, kind: string | null): boolean
   return !(kind !== null && PROTECTIVE_KINDS.has(kind) && u.stop_protective === 1)
 }
 
+/**
+ * Whether this instruction's version in force no longer rests on a signature that counts (D-225); the first time, one line in its
+ * record says so and why. Home's "needs you" and the instruction's page carry the way back (sign it again).
+ */
+function unsignedNoted(db: Db, p: { id: string; user_id: string; live_version: number | null }, now: number): boolean {
+  if (p.live_version === null) return false
+  const s = stoppedOf(db, p.user_id, p.id, p.live_version)
+  if (!s) return false
+  if (!db.get(`SELECT 1 FROM program_events WHERE program_id = ? AND kind = 'stopped-unsigned' AND json_extract(detail_json, '$.version') = ?`, p.id, p.live_version)) {
+    programEvent(db, p.id, p.user_id, 'stopped-unsigned', 'engine', { version: p.live_version, reason: s.reason, at: s.at }, now)
+  }
+  return true
+}
+
 export function schedulerTick(ctx: Ctx): { claimed: number; missed: number; expired: number } {
   const { db } = ctx
   const now = ctx.clock.now()
@@ -114,6 +131,13 @@ export function schedulerTick(ctx: Ctx): { claimed: number; missed: number; expi
     const v = liveVersion(db, p)
     if (!v) continue
     const schedule = kindSpec(p.kind).schedule(v.params)
+    // R3A-6: an instruction whose signature no longer counts (D-225) makes no run at all until it is signed again: one line in
+    // its record, its schedule moved on, no blocked action per slot
+    if (unsignedNoted(db, p, now)) {
+      const next = schedule ? nextDue(schedule, now) : p.next_due_at
+      db.run('UPDATE programs SET next_due_at = ?, updated_at = ? WHERE id = ?', next ?? null, now, p.id)
+      continue
+    }
     const stopped = stoppedFor(db, p.user_id, p.kind)
     let due = p.next_due_at!
     let missedHere = 0
@@ -157,6 +181,7 @@ export function triggerTick(ctx: Ctx): number {
     const v = liveVersion(db, p)
     if (!spec.due || !v) continue
     if (stoppedFor(db, p.user_id, p.kind)) continue
+    if (unsignedNoted(db, p, now)) continue // R3A-6: no run until it is signed again
     let hits
     try { hits = withHome(db, p.user_id, () => spec.due!(ctx, p, v.params, p.live_version!, now)) } catch (e) { notice(db, p.user_id, { level: 'warning', kind: 'trigger-error', title: `${p.title} could not be checked`, body: e instanceof Error ? e.message : String(e), subject: p.id, dedupe: `trigger-error:${p.id}` }, now); continue }
     for (const h of hits) {
@@ -217,7 +242,7 @@ function finish(ctx: Ctx, run: RunRow, p: ProgramRow, state: RunState, reason: s
       const schedule = spec.schedule(v.params)
       if (schedule?.type === 'once') complete('It was scheduled to run once.')
       else if (v.authority.maxRuns !== null && succeeded) {
-        const n = db.get<{ n: number }>(`SELECT COUNT(*) n FROM runs WHERE program_id = ? AND version = ? AND state IN ('done', 'partial')`, p.id, run.version)!.n
+        const n = runsCounted(db, p.id, run.version, v.authority, ['done', 'partial'])
         if (n >= v.authority.maxRuns) complete(`It reached its limit of ${v.authority.maxRuns} runs.`)
       }
     }
@@ -253,7 +278,7 @@ function processRun(ctx: Ctx, run: RunRow): void {
     if (v.authority.maxRuns !== null) {
       // "At most N runs in all" counts runs that are done and runs still in progress or waiting for the owner. Counting
       // only finished runs let a purchase that takes a day to complete be started again and again meanwhile.
-      const used = db.get<{ n: number }>(`SELECT COUNT(*) n FROM runs WHERE program_id = ? AND version = ? AND id <> ? AND state IN ('done', 'partial', 'executing', 'awaiting_approval', 'objection_window')`, p.id, run.version, run.id)!.n
+      const used = runsCounted(db, p.id, run.version, v.authority, ['done', 'partial', 'executing', 'awaiting_approval', 'objection_window'], run.id)
       if (used >= v.authority.maxRuns) return finish(ctx, run, p, 'skipped', `This instruction may run ${v.authority.maxRuns} time${v.authority.maxRuns === 1 ? '' : 's'} in all, and ${used} ${used === 1 ? 'run is' : 'runs are'} done or still in progress. Nothing was started.`)
     }
     const plan = spec.plan(ctx, p, v.params, v.authority, run.trigger, now)
@@ -371,8 +396,8 @@ export function runActionLines(db: Db, actions: { kind: string; venue: string; p
   return actions.map((a) => {
     if (a.kind === 'payment') {
       const p = a.params as PaymentParams
-      if (p.purpose === 'goal') return { to: `The set-aside for ${p.payeeName}, inside your own bank (${p.payeeHandle})`, amount: amountText(Number(p.amount)), asset: 'Indian rupees, from your bank account', route: 'Between your own accounts in the paper bank; it leaves the bank for no one', once: 'It is set aside at once, on paper. No instruction can spend it; only you can release it, with your passkey.' }
-      return { to: `${p.payeeName} (${p.payeeHandle})`, amount: amountText(Number(p.amount)), asset: 'Indian rupees, from your bank account', route: `${p.rail ? RAIL_WORDS[p.rail] ?? p.rail : 'The rail QED chooses'}, on the paper bank`, once: 'It leaves your bank on paper when the run is sent; a payment that has gone is not recalled.' }
+      if (p.purpose === 'goal') return { to: `The set-aside for ${p.payeeName}, inside your own bank (${p.payeeHandle})`, amount: amountText(Number(p.amount)), asset: `${pluralName(homeCurrency())}, from your bank account`, route: 'Between your own accounts in the paper bank; it leaves the bank for no one', once: 'It is set aside at once, on paper. No instruction can spend it; only you can release it, with your passkey.' }
+      return { to: `${p.payeeName} (${p.payeeHandle})`, amount: amountText(Number(p.amount)), asset: `${pluralName(homeCurrency())}, from your bank account`, route: `${p.rail ? RAIL_WORDS[p.rail] ?? p.rail : 'The rail QED chooses'}, on the paper bank`, once: 'It leaves your bank on paper when the run is sent; a payment that has gone is not recalled.' }
     }
     if (a.kind === 'order') {
       const p = a.params as OrderParams

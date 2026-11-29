@@ -10,6 +10,7 @@ import { confirmApproval, createApproval, DEFAULT_TTL_MS, getApproval, RENEW_FOR
 import { actor } from './workspaces.ts'
 import { previewAction, submitApprovedAction } from './owner.ts'
 import { makeKit } from './testkit.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 const MIN = 60_000
 /** When the first request of a test's payment was prepared: the kit's start. */
@@ -42,7 +43,7 @@ describe('keeping a request open', () => {
     expect(() => confirmApproval(k.db, k.userId, pv.approvalId, { method: 'passkey', docHash: pv.docHash }, k.clock.now())).toThrow(/replaced or withdrawn/)
     // past the first one's lapse, the fresh one is confirmed and the payment is made from the same document
     k.clock.advance(3 * MIN)
-    confirmApproval(k.db, k.userId, fresh.id, { method: 'passkey', docHash: fresh.doc_hash }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, fresh.id, k.clock.now())
     const act = submitApprovedAction(k.ctx, k.userId, fresh.id)
     expect(act.kind).toBe('payment')
     expect(k.db.get<{ n: number }>("SELECT COUNT(*) n FROM audit WHERE action = 'approval.renew' AND subject = ?", fresh.id)!.n).toBe(1)
@@ -110,7 +111,7 @@ describe('keeping a request open', () => {
     k.clock.advance(DEFAULT_TTL_MS + 1)
     expect(() => renewApproval(k.db, k.userId, a.approvalId, k.clock.now())).toThrow(/expired/)
     const b = await previewAction(k.ctx, k.userId, { kind: 'payment', amount: 60_000, purpose: 'spend', payeeId: 'pay_m' })
-    confirmApproval(k.db, k.userId, b.approvalId, { method: 'passkey', docHash: b.docHash }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, b.approvalId, k.clock.now())
     expect(() => renewApproval(k.db, k.userId, b.approvalId, k.clock.now())).toThrow(/already confirmed/)
     const c = await previewAction(k.ctx, k.userId, { kind: 'payment', amount: 70_000, purpose: 'spend', payeeId: 'pay_m' })
     k.db.run('UPDATE approvals SET cancelled_at = ? WHERE id = ?', k.clock.now(), c.approvalId)

@@ -1,0 +1,29 @@
+/* R16: the composer (src/screens/Compose.tsx). Its base rules are with Protect's (protect.css, .pr-cw-* and .pr-cq-*);
+   what the navigation lane added is here under its own class names (cw-*), so two lanes do not edit one file and no
+   class is styled from two stylesheets (src/styles/collisions.test.ts). Loaded after protect.css. */
+
+/* "What signing would allow" stays in view while the steps scroll: pinned under the top bar where the page has two
+   columns (kit.tsx useStickySide sets where). Where it is taller than the room between the bars it scrolls inside
+   itself: it is a named region with a tab stop, so the keyboard can scroll it. On one column it stays where it is. */
+@media (min-width: 960px) {
+  .cw-live { position: sticky; max-height: calc(100dvh - var(--bar-top, 8px) - var(--bar-bottom, 0px) - 44px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+}
+
+/* step 3: the three ways of acting side by side where the steps' column is wide enough for three short captions */
+@media (min-width: 1200px) { .cw-modes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; } }
+.cw-modes > label { align-content: start; }
+
+/* step 4: the figures as tiles (label, figure, the kind of figure it is in a word or two) */
+.cw-tiles { grid-template-columns: repeat(auto-fill, minmax(min(100%, 180px), 1fr)); gap: var(--s3); }
+.cw-tiles > div { padding: var(--s3) var(--s4); border: 1px solid var(--rim); border-radius: var(--r-sm); background: color-mix(in oklab, var(--pane-2) 60%, transparent); }
+
+/* step 4's disclosures (how the figures are worked out, the document, what happens next): closed, each says it opens */
+.cw-more > summary { grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: var(--s3); list-style: none; cursor: pointer; }
+.cw-more > summary::-webkit-details-marker { display: none; }
+.cw-more > summary > small { grid-column: 1; }
+.cw-more > summary::after { content: 'Show'; grid-column: 2; grid-row: 1 / span 2; font-size: var(--t-micro); color: var(--ink-3); text-decoration: underline; text-underline-offset: .2em; }
+.cw-more[open] > summary::after { content: 'Hide'; }
+.cw-more > .cw-kv { margin: 0 var(--s4) var(--s2); grid-template-columns: minmax(110px, 190px) minmax(0, 1fr); row-gap: var(--s2); }
+.cw-more > .cw-next { border: 0; background: none; padding: 0 var(--s4) var(--s1); }
+.cw-follows > .cw-more { margin-top: var(--s3); }
+@media (max-width: 560px) { .cw-more > .cw-kv { grid-template-columns: minmax(0, 1fr); } .cw-kv dt { margin-top: var(--s2); } }

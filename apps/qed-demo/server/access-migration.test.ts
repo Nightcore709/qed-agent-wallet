@@ -56,7 +56,7 @@ async function v9Database(): Promise<{ path: string; meera: string; codes: strin
 
 describe('schema v10 (a): account access, on a v9 database', () => {
   it('a v9 database has none of what the step adds, keeps its watchlist, and says it is at 9', async () => {
-    expect(SCHEMA_VERSION).toBe('10')
+    expect(SCHEMA_VERSION).toBe('11')
     const { path } = await v9Database()
     const raw = new DatabaseSync(path, { readOnly: true })
     try {

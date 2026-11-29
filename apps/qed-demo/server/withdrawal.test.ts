@@ -17,6 +17,7 @@ import type { Authority } from './types.ts'
 import { planWithdrawal } from './withdrawal.ts'
 import { readFileSync } from 'node:fs'
 import { requestRunApproval } from './runner.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 const INDEX = 'amfi:120716' // equity index fund: no exit load; payout 2 business days
 const LIQ = 'amfi:118701' // liquid fund: graded exit load in the first six days; payout 1 business day
@@ -25,7 +26,7 @@ const DAY = 86_400_000
 
 function sign(k: Kit, programId: string): void {
   const req = requestProgramApproval(k.ctx, k.userId, programId, ['schedule-over-limit'])
-  confirmApproval(k.db, k.userId, req.approvalId, { method: 'password', docHash: sha256hex(req.draft.document) }, k.clock.now())
+  approveWithPasskey(k.db, k.userId, req.approvalId, k.clock.now())
   activateProgram(k.ctx, k.userId, programId, req.approvalId)
 }
 async function cycle(k: Kit): Promise<void> {
@@ -38,7 +39,7 @@ async function run(k: Kit, ms: number, stepMs = 5000): Promise<void> { for (let 
 async function hold(k: Kit, id: string, rupees: number, nav = '100.0000', date = '2026-11-18', tag = ''): Promise<void> {
   k.nav(id, date, nav)
   const eid = `seed-${id}${tag}`
-  createAction(k.ctx, { userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-mf', economicId: eid, params: { instrumentId: id, side: 'buy', type: 'nav', amount: String(rupees * 100), purpose: 'manual' }, approvalId: k.approveOwner(`action:${eid}`) })
+  k.ownerAction({ userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-mf', economicId: eid, params: { instrumentId: id, side: 'buy', type: 'nav', amount: String(rupees * 100), purpose: 'manual' } })
   await settle(k, 8, 1000)
 }
 const monthly = (day: number) => ({ type: 'monthly' as const, day, at: '10:00' })
@@ -245,7 +246,7 @@ describe('a signed plan runs across holdings', () => {
   it('refuses with a plain reason when no source can be used', async () => {
     const { k } = await setup([[OVER, 50_000], [INDEX, 50_000]], { instrumentId: INDEX, alsoFrom: [OVER] })
     k.clock.set(istInstant('2026-11-20', '09:59')) // no NAV has been received for either fund today, but earlier ones exist; make the price unavailable instead
-    for (const f of [OVER, INDEX]) createAction(k.ctx, { userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-mf', economicId: `sell-${f}`, params: { instrumentId: f, side: 'sell', type: 'nav', qty: available(k.db, k.userId, `pos:${f}`).toString(), purpose: 'manual' }, approvalId: k.approveOwner(`action:sell-${f}`) })
+    for (const f of [OVER, INDEX]) k.ownerAction({ userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-mf', economicId: `sell-${f}`, params: { instrumentId: f, side: 'sell', type: 'nav', qty: available(k.db, k.userId, `pos:${f}`).toString(), purpose: 'manual' } })
     await settle(k, 8, 1000)
     k.clock.set(istInstant('2026-11-20', '09:59'))
     await run(k, 60_000)
@@ -278,8 +279,8 @@ const setupWith = async (funds: [string, number][], p: Record<string, unknown>, 
   sign(k, d.programId)
   return { k, id: d.programId }
 }
-const approveRun = (k: Kit, runId: string) => { const req = requestRunApproval(k.ctx, k.userId, runId); confirmApproval(k.db, k.userId, req.approvalId, { method: 'session', docHash: sha256hex(req.document) }, k.clock.now()) }
-const manualSell = async (k: Kit, id: string, eid: string, milli: bigint) => { createAction(k.ctx, { userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-mf', economicId: eid, params: { instrumentId: id, side: 'sell', type: 'nav', qty: milli.toString(), purpose: 'manual' }, approvalId: k.approveOwner(`action:${eid}`) }); await settle(k, 8, 1000) }
+const approveRun = (k: Kit, runId: string) => { const req = requestRunApproval(k.ctx, k.userId, runId); approveWithPasskey(k.db, k.userId, req.approvalId, k.clock.now()) }
+const manualSell = async (k: Kit, id: string, eid: string, milli: bigint) => { k.ownerAction({ userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-mf', economicId: eid, params: { instrumentId: id, side: 'sell', type: 'nav', qty: milli.toString(), purpose: 'manual' } }); await settle(k, 8, 1000) }
 
 describe('F1: the reserve and the needed-by day are tested again when each sale is sent', () => {
   it('refuses a leg when a sale by hand during the wait for approval took the funds below the signed reserve', async () => {
@@ -444,7 +445,7 @@ describe('F9 to F11: the wording and the unchanged single-fund plan', () => {
   })
   it('keeps a single-fund plan\'s whole document and analysis exactly as before the change', async () => {
     const k = makeKit(); k.nav(INDEX, '2026-11-18', '180.0000')
-    createAction(k.ctx, { userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-mf', economicId: 's', params: { instrumentId: INDEX, side: 'buy', type: 'nav', amount: '10000000', purpose: 'manual' }, approvalId: k.approveOwner('action:s') })
+    k.ownerAction({ userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-mf', economicId: 's', params: { instrumentId: INDEX, side: 'buy', type: 'nav', amount: '10000000', purpose: 'manual' } })
     await settle(k, 8, 1000)
     const d = saveDraft(k.ctx, k.userId, { kind: 'swp', params: { instrumentId: INDEX, amount: 1_000_000, schedule: monthly(20) }, authority: { expiresAt: k.clock.now() + 60 * DAY, runMode: 'approve' } })
     const r = requestProgramApproval(k.ctx, k.userId, d.programId, ['schedule-over-limit'])

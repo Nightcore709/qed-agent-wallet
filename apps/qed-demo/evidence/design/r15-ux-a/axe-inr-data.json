@@ -1,0 +1,104 @@
+{
+ "dark 1440 /": {
+  "axe": [],
+  "keyboard": [
+   "under the top bar: a Skip to the page"
+  ]
+ },
+ "dark 1440 /pay": {
+  "axe": [],
+  "keyboard": [
+   "under the top bar: a Skip to the page"
+  ]
+ },
+ "dark 1440 /save": {
+  "axe": [],
+  "keyboard": []
+ },
+ "dark 1440 /instructions/new?kind=sweep&from=/save": {
+  "axe": [],
+  "keyboard": []
+ },
+ "dark 390 /": {
+  "axe": [],
+  "keyboard": []
+ },
+ "dark 390 /pay": {
+  "axe": [],
+  "keyboard": []
+ },
+ "dark 390 /save": {
+  "axe": [],
+  "keyboard": [
+   "under the top bar: a Skip to the page"
+  ]
+ },
+ "dark 390 /instructions/new?kind=sweep&from=/save": {
+  "axe": [],
+  "keyboard": []
+ },
+ "dark 320 /": {
+  "axe": [],
+  "keyboard": []
+ },
+ "dark 320 /pay": {
+  "axe": [],
+  "keyboard": []
+ },
+ "dark 320 /save": {
+  "axe": [],
+  "keyboard": []
+ },
+ "dark 320 /instructions/new?kind=sweep&from=/save": {
+  "axe": [],
+  "keyboard": []
+ },
+ "light 1440 /": {
+  "axe": [],
+  "keyboard": []
+ },
+ "light 1440 /pay": {
+  "axe": [],
+  "keyboard": []
+ },
+ "light 1440 /save": {
+  "axe": [],
+  "keyboard": []
+ },
+ "light 1440 /instructions/new?kind=sweep&from=/save": {
+  "axe": [],
+  "keyboard": []
+ },
+ "light 390 /": {
+  "axe": [],
+  "keyboard": []
+ },
+ "light 390 /pay": {
+  "axe": [],
+  "keyboard": []
+ },
+ "light 390 /save": {
+  "axe": [],
+  "keyboard": []
+ },
+ "light 390 /instructions/new?kind=sweep&from=/save": {
+  "axe": [],
+  "keyboard": []
+ },
+ "light 320 /": {
+  "axe": [],
+  "keyboard": []
+ },
+ "light 320 /pay": {
+  "axe": [],
+  "keyboard": []
+ },
+ "light 320 /save": {
+  "axe": [],
+  "keyboard": []
+ },
+ "light 320 /instructions/new?kind=sweep&from=/save": {
+  "axe": [],
+  "keyboard": []
+ }
+}

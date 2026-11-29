@@ -132,7 +132,13 @@ export type ProposalKind =
   | "transfer-ownership" // offers both vaults to a new owner (QEDVault.transferOwnership, guarded: scheduled)
   | "accept-ownership" //  this owner account accepts a vault offered to it (QEDVault.acceptOwnership)
   | "release-claim" //     as creditor, forgives a liability another vault ring-fenced for this account (scheduled)
-  | "assign-claim"; //     as creditor, assigns such a liability to a new creditor (scheduled)
+  | "assign-claim" //      as creditor, assigns such a liability to a new creditor (scheduled)
+  // clearing between households through the release's QEDClearing (R15, rail/clearing.ts)
+  | "clearing-join" //     the owner account joins the clearing house, accepting its exact terms
+  | "clearing-claim" //    as creditor, the passkey signs a claim on another household (no transaction, no debt yet)
+  | "clearing-issue" //    as debtor, accepts a claim: QEDClearing.issue records the debt with this account as debtor
+  | "clearing-pay" //      as debtor, pays what remains of one obligation from the vault's free funds
+  | "clearing-leave"; //   stops taking part (only with nothing open): QED refuses new claims to or from it
 
 export interface ProposalRequest {
   kind: ProposalKind;
@@ -209,7 +215,7 @@ export type JobStatus =
   | "interrupted" // the service stopped while it ran; resolved by lookup on the restored chain, never re-sent
   | "reorged"; //    a chain reorganisation replaced the block holding its transaction, before or after its confirmations; not done, never re-sent
 
-export type JobKind = ProposalKind | "policy-tick" | "policy-run" | "economy" | "settle" | "apply-change" | "start-recovery" | "guardian-withdraw" | "sentinel-stop" | "freeze-signer" | "escrow-refund" | "escrow-finish" | "bounty-commit" | "bounty-reveal" | "bounty-settle";
+export type JobKind = ProposalKind | "policy-tick" | "policy-run" | "economy" | "settle" | "apply-change" | "start-recovery" | "guardian-withdraw" | "sentinel-stop" | "freeze-signer" | "escrow-refund" | "escrow-finish" | "bounty-commit" | "bounty-reveal" | "bounty-settle" | "clearing-net";
 
 export interface Job {
   id: string;
@@ -324,6 +330,8 @@ export interface TrancheCandidates {
 
 export interface PolicyView {
   id: number;
+  /** R15 (D-225): the wallet's approval that put this policy in force, so the wallet can ask QED whether it still counts. */
+  approvalId?: string | null;
   status: "active" | "superseded" | "revoked" | "expired";
   enforcement: "cosigner" | "contract";
   targetFree: Raw;

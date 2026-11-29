@@ -18,7 +18,7 @@ describe('a wallet operation a reorganisation undid', () => {
     expect(reorgNotices(k.db, k.userId, jobs, k.clock.now() + 30_000)).toBe(0)
     const n = open(k, 'vault-job-reorged')
     expect(n.map((x) => [x.subject, x.level])).toEqual([['job-a', 'action']])
-    expect(n[0]!.title).toBe('A conversion on your on-chain wallet is not done')
+    expect(n[0]!.title).toBe('A conversion on your blockchain wallet is not done')
     expect(n[0]!.body).toMatch(/Nothing was sent again/)
     expect(n[0]!.body).toMatch(/valueless test tokens/)
     // mined again and done after its confirmations: resolved

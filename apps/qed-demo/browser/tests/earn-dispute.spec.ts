@@ -52,8 +52,9 @@ test('an on-chain dispute through the screens: terms bound by the offer, verifie
 
   // 1 · the provider prepares the job with a review and dispute step, naming the decider; periods in seconds (test stack)
   await P.page.goto('/earn')
-  const work = P.page.getByRole('region', { name: 'Work paid through escrow on the chain' })
-  await work.getByRole('button', { name: 'Prepare a job for another account' }).click()
+  const work = P.page.getByRole('region', { name: 'Jobs with another QED user' })
+  await P.page.getByRole('radio', { name: /With another QED user/ }).check()
+  await P.page.getByRole('button', { name: 'Start a job' }).click()
   const form = work.getByRole('form', { name: 'Prepare a job paid through the escrow' })
   await form.getByLabel('The work', { exact: true }).fill(TITLE)
   await form.getByLabel('The client\'s handle').fill(client.handle)
@@ -84,7 +85,7 @@ test('an on-chain dispute through the screens: terms bound by the offer, verifie
 
   // 3 · the client sees the terms, then funds it through the dispute escrow
   await C.page.goto('/earn')
-  const cwork = C.page.getByRole('region', { name: 'Work paid through escrow on the chain' })
+  const cwork = C.page.getByRole('region', { name: 'Jobs with another QED user' })
   const cms = cwork.getByRole('article', { name: TITLE }).getByRole('listitem').filter({ hasText: 'Certified weights' }).first()
   await expect(cms.getByText('Review and dispute step.', { exact: false })).toBeVisible({ timeout: 30_000 })
   await cms.getByRole('button', { name: 'Fund it from your wallet' }).click()
@@ -126,7 +127,7 @@ test('an on-chain dispute through the screens: terms bound by the offer, verifie
 
   // 7 · the decider sees both sides, and may rule only once the evidence period has passed
   await D.page.goto('/earn')
-  const dwork = D.page.getByRole('region', { name: 'Work paid through escrow on the chain' })
+  const dwork = D.page.getByRole('region', { name: 'Jobs with another QED user' })
   await expect(dwork.getByRole('heading', { name: 'Disputes you were named to decide' })).toBeVisible({ timeout: 30_000 })
   const dms = dwork.getByRole('article', { name: TITLE }).getByRole('listitem').filter({ hasText: 'Certified weights' }).first()
   await expect(dms.getByText(reason)).toBeVisible()

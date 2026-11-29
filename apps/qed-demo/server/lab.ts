@@ -17,17 +17,23 @@
  * not tax advice; each is labelled "modelled" where it appears. Nothing here is investment advice: QED holds no
  * investment adviser or portfolio manager registration, and the screen says so.
  */
+import { boundaryContextFrom, providerAllowedHere } from './deployment.ts'
+import { PROVIDER_RIGHTS } from '../shared/price-rights.ts'
+import { instrumentsPricedByDenied, notShownLines } from './fill-provenance.ts'
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { draftProposals, storeProposal } from './ai.ts'
 import { AppError, bad, type Config, type Db, ist, parse } from './core.ts'
 import { monthlyRuns } from './household.ts'
+import { openLotCost } from './ledger.ts'
 import { instrument, term } from './registry.ts'
 import type { Ctx } from './types.ts'
 import { commitments, holdings, overview } from './valuation.ts'
 import { checkCoverage as check, isoOf, dayNum, type CoverageOutcome as Outcome, type CoverageRequest as Request } from '../shared/kernel/index.ts'
 import { ledoitWolf, minVariance, riskParity, type Series, sharpeDifference, type Strategy, walkForward } from '../shared/portfolio.ts'
 import type { LabAllocation, LabBooks, LabCertificate, LabCertificates, LabEvaluation, LabHedge, LabHolding, LabLot, LabMonitor, LabTerm, LabTrade, LabView } from '../shared/labTypes.ts'
+import { allowedSql } from './deployment.ts'
+import { NO_FORECAST, RECORDED, RECORDED_LEFT_OUT } from './lab-catalogue.ts'
 
 const DAY = 86_400_000
 const RESEARCH_FILE = join(import.meta.dirname, 'lab-research.json')
@@ -70,7 +76,9 @@ function realisedEquityLtThisYear(db: Db, userId: string, now: number): number {
   const fyStart = Date.parse(`${t.m >= 4 ? t.y : t.y - 1}-04-01T00:00:00+05:30`)
   const rows = db.all<{ instrument_id: string; ts: number; opened_at: number; proceeds: number; cost: number }>('SELECT instrument_id, ts, opened_at, proceeds, cost FROM realised WHERE user_id = ? AND ts >= ?', userId, fyStart)
   let g = 0
+  const hidden = instrumentsPricedByDenied(db, userId)
   for (const r of rows) {
+    if (hidden.has(r.instrument_id)) continue // its cost is not shown or computed from (fill-provenance.ts)
     const inst = instrument(db, r.instrument_id)
     if (!inst || taxClass(inst.kind, String(inst.meta.category ?? '')) !== 'equity') continue
     if (r.ts - r.opened_at > 365 * DAY) g += r.proceeds - r.cost
@@ -84,7 +92,9 @@ export const labBooks = (ctx: Ctx, userId: string, now: number): { books: LabBoo
 function books(ctx: Ctx, userId: string, now: number): { books: LabBooks; holdings: LabHolding[] } {
   const { db, market } = ctx
   const o = overview(db, market, userId, now)
-  const hs = holdings(db, market, userId, now)
+  // a holding whose cost needs a fill priced by a source this installation may not display is not in the lab: no cost, gain, lot or tax what-if is worked out from it (fill-provenance.ts)
+  const hidden = instrumentsPricedByDenied(db, userId)
+  const hs = holdings(db, market, userId, now).filter((h) => !hidden.has(h.instrumentId))
   const out: LabHolding[] = hs.map((h) => {
     const inst = instrument(db, h.instrumentId)!
     const category = inst.kind === 'crypto_spot' ? 'crypto' : String(inst.meta.category ?? 'fund')
@@ -92,7 +102,7 @@ function books(ctx: Ctx, userId: string, now: number): { books: LabBooks; holdin
     const totalRemaining = lots.reduce((s, l) => s + l.remaining, 0n)
     const cls = taxClass(inst.kind, category)
     const lv: LabLot[] = lots.map((l) => {
-      const cost = Number((l.cost * l.remaining) / (l.qty || 1n))
+      const cost = Number(openLotCost(l.cost, l.qty, l.remaining)) // as openCost counts it (R15-FA-08)
       const value = h.value === null || totalRemaining === 0n ? null : Math.round((h.value * Number(l.remaining)) / Number(totalRemaining))
       const days = Math.floor((now - l.openedAt) / DAY)
       return { openedAt: l.openedAt, days, cost, value, gain: value === null ? null : value - cost, taxClass: `${TAX[cls].label}, ${days > TAX[cls].ltDays ? 'long-term' : 'short-term'}` }
@@ -115,6 +125,7 @@ function books(ctx: Ctx, userId: string, now: number): { books: LabBooks; holdin
       due30: dues.filter((d) => d.certain).reduce((s, d) => s + d.amount, 0),
       dues: dues.map((d) => ({ label: d.label, amount: d.amount, dueAt: d.dueAt, certain: d.certain, kind: d.kind })),
       holdings: out,
+      ...(hidden.size ? { notShown: notShownLines(db, hidden) } : {}),
       worst: { gHat: o.worst.gHat, line: o.worst.line, cushion: o.worst.cushion, illustrative: o.worst.illustrative, valid: o.worst.valid },
     },
   }
@@ -223,8 +234,24 @@ function mixEvaluation(db: Db, ids: string[], policy: 'riskparity' | 'minvar', n
   return { months: res.months.length, sharpeEW: ew.metrics.sharpe, sharpeP: pp.metrics.sharpe, detectable: d.detectable, tooShort: d.tooShort, text }
 }
 
+/**
+ * The recorded R11 study rests on data from BIS, the Federal Reserve (H.10 and H.15) and the Kenneth French data library. Each has a rights row (shared/price-rights.ts,
+ * terms not read: NOT VERIFIED, so not allowed on a public installation). The study is served and quoted only where every one of them may be used here.
+ */
+const PUBLISHER_ID: [RegExp, string][] = [[/BIS Data Portal/, 'bis'], [/H\.15/, 'fed-h15'], [/H\.10/, 'fed-h10'], [/Kenneth R\. French/, 'french-data-library']]
+export function researchProviders(): string[] {
+  const data = (labResearch() as { data?: { publisher: string }[] }).data ?? []
+  return [...new Set(data.map((d) => PUBLISHER_ID.find(([re]) => re.test(d.publisher))?.[1] ?? `unknown:${d.publisher}`))]
+}
+export function researchShown(env: Record<string, string | undefined> = process.env): { shown: boolean; why: string | null } {
+  const bc = boundaryContextFrom(env)
+  const denied = researchProviders().filter((id) => !providerAllowedHere(bc, id))
+  return denied.length ? { shown: false, why: `The recorded study is not shown on this installation: its data come from ${denied.map((id) => PROVIDER_RIGHTS[id]?.name ?? id).join(', ')}, which this installation may not display.` } : { shown: true, why: null }
+}
+
 /** What the R11 study found for this method, read from the recorded study (server/lab-research.json), never typed in. */
 function studyLine(policy: 'riskparity' | 'minvar'): NonNullable<LabAllocation['evidence']>['study'] {
+  const rs = researchShown(); if (!rs.shown) return { text: rs.why! }
   const core = (labResearch() as { core: { months: number; from: string; to: string; strategies: { id: string; sharpe: number; maxDD: number; vsEW: { pFwer: number } | null }[] } }).core
   const p = core.strategies.find((x) => x.id === (policy === 'minvar' ? 'MINV_LW' : 'RP_LW')), ew = core.strategies.find((x) => x.id === 'EW')
   if (!p || !ew) return { text: 'The recorded study has no result for this method.' }
@@ -349,7 +376,7 @@ export function proposeRebalance(ctx: Ctx, cfg: Pick<Config, 'adviserReview'>, u
 function series(db: Db, id: string): { s: Series; sources: Set<string> } | null {
   const inst = instrument(db, id)
   if (!inst) return null
-  const rows = db.all<{ value_date: string; value: string; source: string }>('SELECT value_date, value, source FROM daily_values WHERE instrument_id = ? ORDER BY value_date', id)
+  const rows = db.all<{ value_date: string; value: string; source: string }>('SELECT value_date, value, source FROM daily_values WHERE instrument_id = ? AND ' + allowedSql('source') + ' ORDER BY value_date', id)
   if (rows.length < 30) return null
   return { s: { id, name: inst.name.replace(/ \(.*\)$/, ''), dates: rows.map((r) => r.value_date), values: rows.map((r) => Number(r.value)) }, sources: new Set(rows.map((r) => r.source)) }
 }
@@ -380,7 +407,9 @@ function evaluate(loaded: { s: Series; sources: Set<string> }[], now: number): L
   const nifty = ids.includes('amfi:120716') && liquid ? 'amfi:120716' : null
   const strategies: Strategy[] = [
     { id: 'EW', label: 'Equal weight (1/N)', assets: ids, weights: (S) => ({ w: S.map(() => 1 / S.length) }) },
+    ...(ids.includes('amfi:120716') ? [{ id: 'NIFTY', label: 'Nifty 50 index fund, held', assets: ['amfi:120716'], weights: () => ({ w: [1] }) } satisfies Strategy] : []),
     ...(nifty ? [{ id: 'B6040', label: '60/40 Nifty 50 index and liquid fund', assets: [nifty, LIQUID], weights: () => ({ w: [0.6, 0.4] }) } satisfies Strategy] : []),
+    { id: 'INV_VOL', label: 'Inverse volatility', assets: ids, weights: (S) => ({ w: inverseVol(S) }) },
     { id: 'RP', label: 'Risk parity (equal risk contribution)', assets: ids, weights: (S) => { const r = riskParity(S); return { w: r.w, cert: { maxRiskContributionDeviation: r.maxDev } } } },
     { id: 'MINV', label: 'Minimum variance (long only)', assets: ids, weights: (S) => { const m = minVariance(S); return { w: m.w, cert: { kktResidual: m.kkt, dualityGap: m.gap } } } },
   ]
@@ -388,7 +417,7 @@ function evaluate(loaded: { s: Series; sources: Set<string> }[], now: number): L
   if ('error' in res) return { error: res.error, source: src.text }
   const ew = res.strategies.find((s) => s.id === 'EW')!
   const strategiesOut = res.strategies.map((s) => ({
-    id: s.id, label: s.label, assets: s.assets, metrics: s.metrics, turnover: s.turnover, costDrag: s.costDrag, path: s.path, cert: s.cert, weightsLast: s.weightsLast,
+    id: s.id, label: s.label, assets: s.assets, metrics: s.metrics, turnover: s.turnover, costDrag: s.costDrag, path: s.path, cert: s.cert, weightsLast: s.weightsLast, about: RECORDED[s.id],
     vsEW: s.id === 'EW' ? null : sharpeDifference(s.net, ew.net, res.rf, { reps: 1000, block: 3, seed: 20261124, familyAlpha: 0.05 / (res.strategies.length - 1), minMonths: 36 }),
   }))
   const det = strategiesOut.filter((s) => s.vsEW?.detectable)
@@ -403,8 +432,17 @@ function evaluate(loaded: { s: Series; sources: Set<string> }[], now: number): L
     basis: 'simulation', source: src.text, synthetic: src.synthetic, months: res.months, lookbackDays: res.lookbackDays, observations: res.observations,
     assets: res.universe.map((id) => ({ id, name: [...risky, ...(liquid ? [liquid] : [])].find((s) => s.id === id)!.name })), rf: `${res.rfLabel} (its own monthly return)`,
     costs: { buy: 0.00005, trade: 0, note: 'Stamp duty of 0.005% on every purchase (a verified term); no exit loads modelled; funds trade at NAV, so no spread.' },
-    strategies: strategiesOut, verdict,
+    strategies: strategiesOut, verdict, leftOut: RECORDED_LEFT_OUT,
+    historical: `${src.synthetic ? 'Generated prices, not market data' : 'Historical'}: a simulation on past recorded prices, after the costs stated. ${NO_FORECAST}`,
   }
+}
+
+/** Shares proportional to one over each asset's volatility (the covariance's diagonal); equal shares if any volatility is zero. */
+export function inverseVol(S: number[][]): number[] {
+  const inv = S.map((row, i) => { const v = row[i]!; return v > 0 ? 1 / Math.sqrt(v) : Number.NaN })
+  if (inv.some((x) => !Number.isFinite(x))) return S.map(() => 1 / S.length)
+  const t = inv.reduce((a, b) => a + b, 0)
+  return inv.map((x) => x / t)
 }
 
 // ------------------------------------------------------------------------------------------------ the view
@@ -548,7 +586,7 @@ export function hedgeWhatIf(ctx: Ctx, body: unknown, now: number): LabHedge {
     } else notes.push(`This app has recorded ${fx.s.dates.length} days of the dollar's reference rate, enough for ${shortfalls.length} windows of ${days} days; at least 30 are needed to describe the unhedged risk here. The R11 study's 25-year table is shown instead.`)
   } else notes.push('This app has not recorded the dollar\'s reference rate, so the unhedged risk cannot be measured here. The R11 study\'s 25-year table is shown instead.')
   // hedged by construction: US Treasury bills maturing so their cash arrives before the funding deadline
-  const sofr = db.get<{ value: string; value_date: string; source: string }>(`SELECT value, value_date, source FROM daily_values WHERE instrument_id = 'nyfed:SOFR' ORDER BY value_date DESC LIMIT 1`)
+  const sofr = db.get<{ value: string; value_date: string; source: string }>(`SELECT value, value_date, source FROM daily_values WHERE instrument_id = 'nyfed:SOFR' AND ${allowedSql('source')} ORDER BY value_date DESC LIMIT 1`)
   const rate = sofr ? { source: sofr.source === 'synthetic' ? 'synthetic SOFR (presentation mode)' : 'SOFR, New York Fed, as recorded by this app', value: Number(sofr.value) / 100, date: sofr.value_date } : null
   const y = rate?.value ?? 0.0432
   if (!rate) notes.push('No US rate recorded here: the bill is priced at the 3-month Treasury yield of 4.32% (H.15, 20 Nov 2026) from the R11 study.')
@@ -564,7 +602,7 @@ export function hedgeWhatIf(ctx: Ctx, body: unknown, now: number): LabHedge {
     settlement_bank: 'a dollar payment account (not held in this app)', bank_insured_minor: 0,
   }
   const costUsd = lots * limit
-  notes.push('QED cannot buy US Treasury bills or hold dollars at a US custodian in this app. The on-chain wallet\'s test dollars have no value and hedge nothing.')
+  notes.push('QED cannot buy US Treasury bills or hold dollars at a US custodian in this app. The blockchain wallet\'s test dollars have no value and hedge nothing.')
   return {
     usd: o.usd, due: o.due, days, fx: fxView, unhedged,
     hedged: { maturity: isoOf(mat), lots, limitPerLot: limit, costUsd, costInr: fxView ? Math.round(costUsd * fxView.latest * 1.0025) : null, rate },

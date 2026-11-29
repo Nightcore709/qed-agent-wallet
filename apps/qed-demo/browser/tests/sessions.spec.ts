@@ -28,8 +28,8 @@ test('one session ends another from the security screen: the other is signed out
   const synced = await addAuthenticator(phone)
   await synced.load(await key.credentials())
   await phone.goto('/')
-  await phone.getByRole('button', { name: 'Sign in with your fingerprint, Face ID or device PIN' }).click()
-  await expect(phone.getByRole('button', { name: 'Sign in with your fingerprint, Face ID or device PIN' })).toHaveCount(0, { timeout: 20_000 })
+  await phone.getByRole('button', { name: 'Sign in with your fingerprint, face or device PIN' }).click()
+  await expect(phone.getByRole('button', { name: 'Sign in with your fingerprint, face or device PIN' })).toHaveCount(0, { timeout: 20_000 })
   const [person] = query<{ id: string }>('SELECT id FROM users WHERE handle = ?', handle)
   const open = () => query<{ n: number }>('SELECT COUNT(*) n FROM sessions WHERE user_id = ? AND revoked_at IS NULL', person!.id)[0]!.n
   expect(open()).toBe(2)
@@ -44,7 +44,7 @@ test('one session ends another from the security screen: the other is signed out
 
   // the phone is signed out at once; the laptop is not
   await phone.reload()
-  await expect(phone.getByRole('button', { name: 'Sign in with your fingerprint, Face ID or device PIN' })).toBeVisible({ timeout: 20_000 })
+  await expect(phone.getByRole('button', { name: 'Sign in with your fingerprint, face or device PIN' })).toBeVisible({ timeout: 20_000 })
   await laptop.reload()
   await expect(laptop.getByRole('heading', { level: 1 })).toHaveText('Security and recovery')
 })

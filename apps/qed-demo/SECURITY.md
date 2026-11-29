@@ -294,6 +294,12 @@ Each line says what is now true, what it supersedes above, and what ran.
   signers are the passkeys it had at that moment, and its own vault set; the vault service holds no key that can
   satisfy that account and only relays what the passkeys signed. Every owner action lists the digests the chain will
   check; the passkey signs each one, QED verifies the assertion, and the chain checks it again before anything runs.
+  (28 Nov 2026, K-1, D-230: "the chain checks it again" holds against anyone who asks the vault service, not against a
+  process that controls the chain itself. On this installation the chain is a simulator run inside the same container,
+  and its control port answers any local process with no credential, the API's user included in the image. Such a
+  process can rewrite it: balances, storage, code and time, so it could move the vault's test tokens and pass every
+  delay without a passkey. Its tokens are test tokens of no value. On a real chain the same contracts would hold these
+  rules against everyone, the operator included. `docs/LEAST-PRIVILEGE.md`, section "R15".)
   The service's own keys (agent, guardian, relayer) are derived from a 32-byte secret created on this computer with
   mode 600, not from public strings; none is a signer of any owner account. The release's development keys remain
   only in the rail's baseline-parity mode, for its parity tests, which the wallet does not use. Supersedes section 1
@@ -639,6 +645,8 @@ Same kind of work as 8f (agent-assisted, not an external audit), on disposable l
   127.0.0.1 or localhost on that port, and anything but a JSON POST. Checked from Chrome 158 (`scripts/security.ts` R14: before, a WebSocket from another
   local origin moved the clock by two years and a rebinding request read the chain id; after, all refused) and in
   `chain/test/anvil-cors.test.ts`. G-C4 and section 8's "the chain checks it again" hold again for web pages.
+  (28 Nov 2026: for web pages only. A process inside the container, the API's user included, still reaches the port and
+  can rewrite the simulator: K-1, `docs/LEAST-PRIVILEGE.md` section "R15".)
   **What remains:** a local program that is not a browser (curl, cast) and any other account on this computer can still
   reach the listener, and Anvil asks no credential; a browser started with its port blocking overridden
   (`--explicitly-allowed-ports`) can too. Only a chain with no TCP listener, or one in its own network namespace or
@@ -772,7 +780,10 @@ passkey sign-ins in 15 minutes; 20 sign-ups an hour; 10 recovery starts an hour;
 minutes; 30 violation reports a minute. Per person: 20 s of the thread a minute; 10 sessions; 8 wrong retyped passwords in
 15 minutes; 10 password changes or removals in 15 minutes; 6 new addresses an hour; 10 wrong codes an hour; 3 reset or
 recovery links an hour; 480 vault requests an hour and 4 vault set-ups a day; 20 certificate checks a minute; 30 model
-questions an hour. Per workspace: the vault requests, the model's daily and monthly budget, 500 payees, 60 chain
+questions an hour (Ask: a fixed window opened by the person's first question in a workspace, never by connection or address; it
+counts each question, each answer to one of Ask's own questions, each question whose model call fails, and each press of a
+withheld draft's button, and not "cancel", a question the guard refuses, or a request a limit refused; the 31st is refused with
+the time the person can ask again, server/ai.ts takeAskBudget, pinned by server/ask-limit.test.ts). Per workspace: the vault requests, the model's daily and monthly budget, 500 payees, 60 chain
 comparisons an hour. For everyone: 600 model questions an hour and 4 at once; 60 certificate checks a minute; 300 violation
 reports a minute. Each is in the code named beside it in `docs/PERMISSIONS.md` ("rate limit") or `server/guard.ts`.
 
@@ -927,7 +938,8 @@ wallet. H1 and H2 were then fixed and re-verified (below):
   stolen passkey (suspension and at-once removal need a code, new codes need one while more than one passkey is usable,
   and a scheduled removal can be cancelled by the passkey it removes): saved codes now decide every dispute between two
   passkey holders. Sign-up already requires confirming the codes were stored elsewhere; the Security screen warns when
-  two or fewer are left and says what to do when none are. Low: a thief's scheduled removals still apply after the
+  two or fewer are left and says what to do when none are. *Still open after R15 (28 Nov 2026, 8m below): R15 narrows
+  nothing here; the limit is now also said where passkeys are managed.* Low: a thief's scheduled removals still apply after the
   protection delay unless cancelled (by design; the owner is notified); a thief that is already the only usable passkey
   can spend the codes by cancelling recoveries and then make new ones.
 - **8j (c), mitigated (R14 Priority 4B, 26 Nov 2026).** Removing a way back in is a scheduled change now, on the mechanism
@@ -1167,3 +1179,240 @@ tables; nothing is filled. Existing accounts keep their handle, password, passke
 no sign-in address, identity or permission (`server/access-migration.test.ts`, on a schema-9 fixture with a watchlist row,
 and one test that steps a v8 database through both).
 
+
+### 8l. Settle up between households: the release's QEDClearing on the wallet's chain (R15, 28 Nov 2026)
+
+The release's QEDClearing, unmodified and already deployed on the shared chain by `deployMarket` with tINR as its one
+asset, is now reached from the wallet: the Settle up screen (`/settle`, linked from Spend and Earn) → `/api/clearing/*`
+(`server/clearing.ts`) → the vault service (`chain/rail/clearing.ts`, rail routes `GET /clearing`, `POST /clearing/net`,
+and the generic proposal route for `clearing-join`, `clearing-claim`, `clearing-issue`, `clearing-pay`, `clearing-leave`).
+
+- **Who can create a debt.** Only the debtor. The creditor's passkey signs a claim (an EIP-191 message through ERC-1271:
+  creditor, debtor, amount, token, due date, memo, a unique id, how long it stands); the debtor's passkey accepts it with
+  one owner-account `execute` of `QEDClearing.issue`, whose memo is the claim's hash. The contract records the caller as
+  the debtor, so nobody can register a debt for anyone else; the rail checks the creditor's signature on chain first.
+- **Netting.** QED computes the maximal netting with the release's certifying solver and checks it with the release's
+  bit-exact copy of `net()`; the contract checks it again and refuses `IncompleteSnapshot`, `NotOpen`, `StaleAmount`,
+  `ExceedsObligation`, `NetPositionChanged`, `NotProvablyMaximal`. Submitting needs no signature (the contract's
+  design); the rail's relayer sends it. Nothing moves.
+- **Paying what remains.** The debtor's own payment, with its passkey: one `execute` of the vault's `withdraw` (free
+  funds only, as the vault enforces), `approve` of exactly the amount, `QEDClearing.pay`. It is the owner's payment, like
+  funding an escrow job, not the agent's: the mandate and the co-signer do not cover it. The rail refuses to send it if a
+  netting changed the debt since it was approved.
+- **Authority (D7).** Cancelling a debt is not income: a netting moves no token, and the authority ledger credits only the
+  proof escrow's settlements. Claims between workspaces sharing a member, a key or a declared link are refused
+  (`same_principal`), as is a workspace owing itself (and the contract's `SelfObligation`).
+- **One token.** The contract holds one asset; a claim in another token is refused (`wrong_token`), never converted.
+- **Leaving.** The contract has no exit. A household with debts open cannot leave; one with nothing open stops taking part
+  (QED refuses new claims to or from it).
+- **Not paper netting.** `server/netting.ts` is QED's record-keeping between workspaces in the paper bank; it moves no
+  token and no contract checks it. The two are not merged, and the screen says which is which.
+
+Evidence: `chain/test/clearing.test.ts` (5 tests on the shared chain, three households) and
+`browser/tests/settle-up.spec.ts` (three households through the screens). Limits: local test chain, valueless test rupees;
+at most 128 open obligations and 64 members in the one clearing house (the contract's bounds); a netting covers every
+open debt of every member, so its cost grows with the house.
+
+**The independent review's findings, fixed (R15, 28 Nov 2026; `docs/research/qed-solidity-security/20261128-clearing-review.md`).**
+The contract is October's and unchanged; what changed is what the wallet service lets a household do with it.
+
+- **F-1, F-2 (fixed limits).** The contract holds at most 128 open debts and 64 members for the whole installation, with
+  no exit. The wallet service rations them: a household is party to at most 8 open debts, a debt is at least 1.00 of the
+  token, and a step that would need a place in a full house is refused with the figures when its terms are prepared and
+  again just before anything is sent (`noRoom`, `chain/rail/clearing.ts`). The screen says how many of 64 households have
+  joined and how many of the 128 debts are open. **Residual:** with open sign-up, enough colluding households can still
+  fill a fixed-size clearing house; the rations only make it take more of them.
+- **Switch.** `QED_SETTLE_UP=off` turns Settle up off for the whole installation (read once at start into the server's
+  configuration; default on): every `/api/clearing` request answers that it is not offered here, and no screen or link
+  offers it. Whether a public installation offers it is the owner's release decision.
+- **F-2 (joining).** A household joins only with its first claim or acceptance, in that step's own passkey approval, which
+  carries the terms; opening the page joins nothing, and the wallet has no separate join route.
+- **F-7 (leaving).** Leaving is permanent on this clearing house (the contract has no exit and the place is not given
+  back); the screen says so before leaving, and Spend and Earn say so afterwards instead of offering Settle up.
+- **F-4.** The acceptance's handler re-checks the claim's time against the chain's; a lapsed claim is refused however
+  recently its acceptance was prepared.
+- **F-5 (who stays owed by whom).** The contract accepts any maximal netting from anyone, and every maximal netting leaves
+  the same net positions; they differ in who stays owed by whom. The wallet service's route takes no netting: QED
+  computes it by one deterministic rule (the release's solver: minimum-mean cycle cancelling over every open obligation
+  in id order, members in joining order). An account outside this wallet could still send the contract another maximal
+  netting directly.
+- **F-6.** A due date is a reminder only: the contract enforces nothing on it, and the screen says so.
+- **Paying is all-or-nothing as far as the contracts allow.** The batch is withdraw, approve exactly, pay, approve zero.
+  If the debt vanished before the batch is mined, the whole batch reverts and nothing moves. If a netting from outside this
+  wallet service shrank it in between (the service's own nettings wait for the same writer), the clearing house takes only
+  what is owed, no allowance is left, and the difference stays in the owner's account: the result names it with the
+  deposit step that puts it back, which the screen offers (tested: `chain/test/clearing-fixes.test.ts`).
+- **F-3 (earned authority).** A clearing payment reaches the creditor's owner account, which is also the address its escrow
+  jobs are paid from, so K1 already sets it against that client's later settlements (a second job of the same size earns
+  nothing; a larger one only on the excess). Treating every address of a household as one payer was tried and withdrawn:
+  it keeps K1's caps but can credit an unrelated payer more when both caps bind (counterexample in
+  `docs/research/qed-solidity-security/20261128-clearing-fixes/`). A household paid back through another of its addresses
+  is therefore not netted; no wallet route does that today. The acceptance and payment sheets say, when the household
+  being paid has paid this one for work, that paying it back keeps authority already earned and that its later payments
+  count only beyond what was returned.
+
+### 8m. R15: the engine checks the passkey; the limit on putting out a stolen passkey, stated (28 Nov 2026)
+
+The independent review of 28 Nov (`docs/research/qed-qa-reliability/20261128-r15-authority-recovery-review.md`) found that
+the engine carried out an owner's action when an approval row said it was confirmed (F-1, High), and confirmed 8j (d) still
+open (F-3). F-1 is closed here as far as a server rule can close it; F-3 is not closed in R15 (decision D-214), and its
+limit is stated below.
+
+- **F-1, an approval counts only when its passkey signatures verify** (`server/approval-proof.ts`). Before an order or a
+  payment is sent, before an instruction is put in force and on every run of one, before a conversion, a release from a goal,
+  a payment abroad, a netting payment or a closing of the books is acted on, when a commerce mandate is put in force and
+  before each purchase under it, and before the wallet
+  service is asked to carry out a vault's terms, the approval must: (a) be confirmed with a passkey; (b) carry, for every
+  signer, an assertion by a credential of the account (the workspace's person, or a member whose role may sign) that existed,
+  was neither removed nor suspended and had approval authority when it signed, and was not in its cool-off for a request above
+  the new-passkey limit then (the times are the signature's own); (c) be an assertion over exactly `approvalChallenge(id,
+  doc_hash)` (for a vault, over each digest its terms list, at the vault's origin), for the relying party and an origin the
+  server expects, with the user present and verified, whose ES256 signature checks against the stored public key; (d) have a
+  document that hashes to its fingerprint, and, for an owner's order or payment and for an instruction's limits, describe what
+  the engine is about to act on. At least as many different people as the request needed must have signed. The API runs the
+  same function on the very evidence it stores (`signApproval`), so what it accepts and what the engine carries out cannot
+  drift apart; it also still verifies each assertion with @simplewebauthn/server (which advances the counter). The engine's
+  check reads no flag the API wrote, and takes the relying party and origins from its own configuration, which must be the
+  API's (the supervisor gives both one environment; a mismatch refuses approvals, it never accepts more, and `/api/ready` is then not ready: `approval-origins`, D-223). Paths: `server/policy.ts` `approvalState` (owner actions, runs that ask first),
+  `server/execute.ts` `plan` (again under the write lock), `server/policy.ts` `decide` (an instruction's version in force,
+  `programAuthorityProof`), `server/approvals.ts` `consumeApproval` (every path that spends an approval), `server/commerce-mandate.ts`
+  `mandateVerdict` (the mandate in force, `mandateAuthorityProof`), `server/rail.ts` `railExecute`. Tests: `server/approval-proof.test.ts`; the review's O10. *Upgrade:* no schema change. Since 20 Nov
+  (`1234d605`) the only way the API confirms an approval is a passkey with these parts stored, so a release-12 database holds
+  no approval the API made that fails, unless its relying party or public origin has changed since it was signed; a row that
+  does not verify (a password confirmation from before 20 Nov, a hand-made row, an origin since changed) never executes, and
+  an instruction resting on one stops at its next run with the check "authority-signed" saying why: the owner signs it
+  again under Instructions (a new approval of the same terms). *Residual:* a writer of the database can also add a credential
+  row, so this binds every approval to a credential on record but is not a record of enrolled keys that the API cannot write;
+  on the vault path the owner account on chain is that record. The paper escrow's steps (`server/escrow.ts`) use members'
+  roles, not owner approvals, and are not covered by this check.
+- **F-3, 8j (d): the limit, stated; nothing narrowed.** With no unused saved code, a passkey that is being removed can cancel
+  its own removal (`cancelScheduledChange` accepts any of the person's passkeys), and a recovery can be cancelled by any of
+  the person's passkeys, so a stolen passkey cannot be put out. What protects a person today: an unused saved code suspends a
+  passkey at once (`suspendPasskeyWithCode`, H2); and with two or more usable passkeys and no unused code nobody, the thief
+  included, can make new codes: `regenerateRecoveryCodes` refuses with "You have no unused saved codes and more than one
+  usable passkey, so new codes cannot be made at once: anyone holding one of your devices could otherwise make them."
+  (`server/passkeys.ts`). Saved codes are made with an account's first usable device and not when a second passkey is added
+  (`finishAddPasskey`, `makeCodes = before === 0 && !held`; pinned by `server/codes-second-passkey.test.ts`). A recovery
+  contact does not change this in R15. A design for contact-backed removal was built on the AUTHFIX branch, reviewed as a game for both sides,
+  found unsound as first written and removed before merge (`docs/research/qed-qa-reliability/20261128-r15-d212-design-review.md`); the reviewer's
+  sound version waits for the owner's decision (D-214), and nothing of it is in this build. Security says the limit where
+  passkeys are managed (`src/screens/Security.tsx` `EVICTION_LIMIT_WORDS`), with a warning when no unused code is left.
+- **The paper escrow is outside the approval check, and what that means** (`server/escrow.ts`, routes `/api/earn/*`). Its
+  steps rest on who is signed in and the role they play, not on an owner's approval: in a personal workspace the person
+  plays the earner, the paper client and the simulated mediator; in a business workspace each role is a named member
+  (`mayPlay`: an operator or above for the earner, an approver or above for the client and the mediator), and the routes
+  need a session, no passkey step-up (`docs/PERMISSIONS.md`). Deadlines apply the defaults of the accepted terms through the
+  engine (`escrowTick`, `applyDue`), each terms document bound to its SHA-256 and to the milestone by a trigger. What moves
+  money: one ledger entry per milestone, `income-earn`, crediting the earning household's bank with the earner's part
+  (`settle`); the paper escrow takes nothing out of any bank, because its client is simulated. A database writer could
+  therefore mark a milestone settled or post that income, inflating the household's paper income, which a writer of the
+  books could do without the escrow; it could not use the escrow to send money anywhere. The on-chain escrow steps are
+  vault proposals and do go through the approval check (`railExecute`).
+- **A forged approval row through `POST /api/actions` is refused at submission (R-2)**, by the same `approvalProof` the engine
+  runs (`server/owner.ts` `submitApprovedAction`), so no blocked action is made from it. The review's O10, which submits forged
+  rows without expecting a refusal, now throws at its submission line; the reviewer restates it.
+- **A signature counts only while its passkey can still approve (D-225, re-review R-1).** At every use, the approval's signing
+  passkey must be usable now as well as when it signed: not removed, not suspended, not suspended at any time since it signed
+  (a passkey allowed again does not bring back what it signed), with full authority (`approval-proof.ts` `sinceSigned`). Where
+  several signers were required, at least that many must still be able to approve. The uses: an instruction's every run
+  (`authority-signed`), a mandate's every purchase (`mandate-proven`), an approved action or conversion not yet carried out, a
+  held payment when its wait ends, and a resting order, which the engine withdraws from the market at its next step
+  (`execute.ts` `withdrawIfUnsigned`; what filled before stays booked). Each stops with one plain reason ("it was signed by a
+  passkey that has since been suspended" / "removed") and starts again only on a new signature of the same terms by a
+  passkey that can approve. So that nobody is surprised: when a suspension is confirmed, when a removal is asked and again when
+  it takes effect, the answer, the history (`signatures-stopped`), an urgent notice and every confirmed address list what
+  rests on that passkey, protective instructions first (they stop too), each with the one action, sign it again
+  (`server/authority-rests.ts` `restingOn`); Home's "needs you" carries the same list until it is empty (`unprovenAuthority`).
+  **The blockchain wallet:** its standing policy is ticked by QED's engine every five minutes and on request; both are now
+  refused while the wallet approval that put the policy in force no longer counts (the wallet service reports that approval's
+  id; `server/rail.ts` `railPolicySchedule`, `railRun`). What only the chain's own signer change ends: the policy's signature
+  stays valid on chain until the passkey is removed from the owner account there (or the policy is revoked), so a caller
+  holding the wallet service's bearer token could still ask for a tick; suspending a passkey here freezes it on the chain
+  (it then signs nothing new), which does not void what it already signed. Tests: `server/signature-standing.test.ts`,
+  `server/rail.test.ts` "D-225", the review's AP7.
+- **Round 3 of the review (R3A-2 to R3A-9).**
+  - *Told before, and the way back in one step (R3A-5).* The confirmation of a suspension or a removal lists what rests on that
+    passkey before it is confirmed (`GET /api/security/passkeys/:id/resting`), protective instructions first, and says they stop
+    until signed again. A stopped instruction says so on its own page and in the list ("Stopped on <date>: the passkey that
+    signed it was suspended"), never "In force"; its "Sign it again" signs the same parameters and limits as a new version in
+    one step (`requestProgramApproval` makes that version when the one in force no longer counts), shown in full before the
+    passkey. A commerce mandate says it is stopped and signs the same limits again in one step (Pay, "Let QED shop for you").
+    A blockchain wallet's standing policy says it is stopped in the wallet's overview, and is signed again under Automatic
+    conversions (two steps there: NOT one step).
+  - *China and Hong Kong orders (R3A-2)* resting on such a passkey are listed wherever the others are. The desk checks the proof
+    at every fill, so such an order cannot fill; by the desk's own rule it stays resting with the reason recorded and its money
+    set aside until the day's close or a cancel, and the list says that and offers the cancel.
+  - *A member removed from the workspace (R3A-3)* no longer counts as a signer, as a member lowered to a role that may not sign
+    does not: the signer must be able to approve for the workspace now.
+  - *No run while stopped (R3A-6):* an instruction whose signature no longer counts makes no run until it is signed again; one
+    line in its record (`stopped-unsigned`), its schedule moved on.
+  - *The wallet's standing policy (R3A-7)* fails closed when the wallet service reports it with no approval (a policy stored
+    before 20 Nov): it is not ticked until signed again. A wallet service of an earlier build, which does not report the field
+    at all, is still ticked (they ship together; the population is none in this release).
+  - *Words (R3A-9):* a passkey that lost its authority after it signed and was later given it back reads "lost its approval
+    authority after it signed"; one that could only sign in when it signed reads so.
+- **Assertions whose backup flags contradict each other are refused (R-3):** "backed up" without "backup eligible"
+  (WebAuthn Level 3, 6.1.3). A synced passkey sets both and is accepted; its signature counter may stay at zero (counters are
+  read only by the API, through @simplewebauthn).
+- **What a release 12 database holds that no longer verifies is named before it runs (R-4).** At start the engine logs, once,
+  every instruction, mandate and waiting action resting on an approval the proof refuses (ids and titles only), and Home's
+  "needs you" tells each owner which will stop at their next use and why, with the action to sign again
+  (`server/engine.ts` `unprovenAtStart`). Test on a version 10 file upgraded to 11: `server/signature-standing.test.ts` "R-4".
+- **Codes at the second passkey (D-224).** When a second usable passkey is added to an account with no unused saved code, a
+  fresh set is made and shown once in that session, as at the first device: only when the confirming passkey could itself
+  have made codes at that instant (the account's one usable passkey, full authority, past its cool-off), never for a
+  sign-in-only passkey, in the same transaction, told on every channel (`recovery-codes-made`, reason `second-device`); never
+  when an unused code exists, so nobody's codes are replaced. `server/passkeys.ts` `finishAddPasskey`;
+  `server/codes-second-passkey.test.ts`.
+- **A stated property, not a defect (R-5):** members of a workspace acting in their roles can complete a paper escrow, whose
+  income can trigger an income-triggered instruction (`programs.ts` "Split income when it arrives"). That instruction then
+  acts only within its own signed limits, and only while its signature counts; nothing beyond those limits can follow from it.
+- **F-4, documented** (`chain/accounts/README.md`): a `setDelays` that lengthens one delay and shortens the other is one
+  scheduled change; to lengthen at once, make the lengthening a change of its own first. The contract is unchanged (its build
+  hash is pinned); the wallet service sends no `setDelays`, so there was no request to split. The review's Forge test is now a pin
+  of that behaviour (`test_r15_pin_F4_a_mixed_delay_change_is_one_scheduled_change` in `chain/accounts/test/R15Review.t.sol`) and
+  passes: re-run on 28 Nov in this round, 8 of 8 in that file (R3A-8).
+- **F-5, fixed** (`scripts/review-build.sh`): with a key-encryption key, a failure to archive the stopped wallet service's
+  data or to prepare sealing stops the start, with the reason and the command to run, and nothing is started; with no key it
+  starts unsealed and says so on its first line; a wallet service already on its port also stops the start. The engine is
+  now started with the API's interface port too, since it checks each approval's origin against the API's (F-1). Test:
+  `server/review-build-seal.test.ts` (stubs; no port used).
+- **F-6, fixed** (`chain/rail/http.ts`): the wallet service checks the bearer token before it answers 404 or 405; only
+  `GET /health` answers without it. Test: `chain/test/token-first.test.ts`.
+
+**Re-review round (R15, 28 Nov 2026).**
+- **F-2b, stated, not closed.** A creditor takes one of the 64 permanent places when it signs its FIRST claim, whether or not
+  anyone accepts it. The pinned contract names only a member as creditor (`issue` checks it) and only the account itself
+  can join (`join` takes msg.sender), so the place must be taken by the creditor's own transaction before any debt exists.
+  A join pre-signed with the claim and held for the acceptance was rejected: nothing on the chain stops the holder sending
+  it without an acceptance, and it is bound to the account's nonce, so any other owner action makes it stale. The screen
+  and the signing terms say so; three unaccepted first claims take three places. With the 8-per-household ration and the
+  switch, this is the residual of F-1/F-2.
+- **F-9.** With `QED_SETTLE_UP=off`, nothing new can be made (no claim, acceptance or netting request: `requireOffered` in
+  those functions), but a debt already accepted can still be paid, a member can read its open debts and leave, and the
+  screen and links say Settle up is closed with only those actions (test: `chain/test/clearing-evidence.test.ts`, F-9).
+- **F-11 (the evidence system).** `verifyOnChain` asks the chain about every transaction of a case, whatever the case labels
+  it; a transaction the chain knows is compared field by field, one it does not know is reported "not found on this chain",
+  and the result counts both: a case with any not-found transaction is NOT verified against the chain. The judge journeys,
+  the live judge check, the demo record and the command-line verifier fail only on a disagreement and say how many cases
+  were verified against the chain and how many were not (transactions not found, from ephemeral runs).
+- **F-3b, a stated residual.** Money returned to one household is set against that household's later payments only (K1
+  nets per address). A person with two households can be paid for work by one and paid back to the other, and earn again:
+  a round trip through a second household of the client's person is not netted. K1's caps bound it: a person with k
+  households can manufacture at most min(k × 250.00, 1,000.00) tINR of authority in any 30 days with no net money (X_c =
+  250.00 per paying address, X_w = 1,000.00 per window, the defaults). Addresses are not grouped (D-222).
+- **The slowdown as the house fills** is the host's per-job checkpoint of the chain's state, which grows with every
+  contract the installation deploys (measured: 37 ms at 1 household, about 330 ms at 40; the claim's own proposal stays at
+  15 to 50 ms and the clearing reads at about 1 ms). It slows every on-chain job, not clearing alone.
+
+### 8n. Ask: what an answer to Ask's own question supplies (D-209, D-234; R15, 28 Nov 2026)
+
+No text a model wrote re-enters a conversation as the owner's words. A choice offered in one of Ask's own questions is the model's
+text: picking it records QED's suggestion chosen by the owner, with the text attributed to the model, and supplies nothing the rules
+require the owner to supply (an address, an amount, a currency, a date). Those fields are satisfied only by text the owner's own
+session sends, or by one of the owner's own records chosen by its id, which QED re-reads when it is chosen and refuses if it no longer
+holds what the owner was shown. **What this does not establish:** the server cannot know who typed, or whether a person pressed keys:
+a request may say "typed" of any text, and what it sends from the owner's own session is the owner's. What the rule guarantees is
+that owner text comes only from the owner's own session, never from the model's reply alone, and that the owner's passkey signs the
+exact figures and addresses on the sheet. Pinned by `server/ask-clarify.test.ts`, `server/ask-r3.r15-review.test.ts` and the
+adversarial cases X28, X29 and X31, one for each kind of value a picked choice could supply (an address, an amount, a date; `scripts/adversarial-ask.ts`; `--seed-d234` undoes the rule on a test stack and the run must then exit non-zero).

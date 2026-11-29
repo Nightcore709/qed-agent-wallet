@@ -27,6 +27,13 @@ export interface Authority {
   maxSlippageBps: number
   /** Stop after this many completed runs, or null for no count limit. */
   maxRuns: number | null
+  /**
+   * R15-FA-05: set on every version signed from R15 on (programs.ts requestProgramApproval), and stated on its sheet with
+   * the figures: its run count includes the runs of the instruction's earlier versions. A version signed before R15 has
+   * no such field and keeps its signed meaning: its run count is its own. (The day and month windows were always the
+   * instruction's, whatever the version: liquidity.ts programUsage.)
+   */
+  carriesForward?: true
 }
 
 /**
@@ -49,6 +56,8 @@ export interface OrderParams {
   /** How long a resting order stands; absent on orders placed before it existed, which stand until cancelled. Signed with the rest. */
   validity?: OrderValidity
   purpose: string
+  /** The currency an amount is in, when it is not the household's home currency (a US order: 'USD'). Signed with the rest; the kernel reads it again. */
+  currency?: string
   /** A withdrawal plan's sale: the rupees it was asked to bring in, which its limits are counted in (policy.ts). */
   swpPaise?: string
   /** A sale that reduces risk (floor controller, protective exit). Never blocked by spending caps or the emergency stop. */

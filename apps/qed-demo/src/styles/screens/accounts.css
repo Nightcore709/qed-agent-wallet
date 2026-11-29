@@ -1,0 +1,49 @@
+/* My accounts (R16; src/screens/Accounts.tsx). Tokens only. Level one: three figures in a row. Level two: what you have and what you owe in the wide column, the household's figures beside them; the balances by currency and the exchange desk run across both. */
+.acc-sum { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s4) var(--s6); margin: 0 0 var(--s5); padding: var(--s5) var(--s6); container-type: inline-size; }
+.acc-sum > div { display: grid; gap: 2px; align-content: start; min-width: 0; }
+.acc-sum > div + div { padding-left: var(--s6); border-left: 1px solid var(--rule); }
+.acc-sum dt { font-size: var(--t-small); font-weight: 600; color: var(--ink-2); }
+.acc-sum dd { margin: 0; font-size: var(--t-fig-s); font-weight: 650; letter-spacing: var(--track-fig); line-height: 1.15; font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
+.acc-sum dd.s { font-size: var(--t-micro); font-weight: 450; letter-spacing: 0; line-height: 1.4; color: var(--ink-3); white-space: normal; }
+.acc-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s5); }
+/* what you have beside what you owe: two lists in one card, a rule between them */
+.acc-books { display: grid; grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); column-gap: var(--s7); }
+.acc-side { min-width: 0; }
+.acc-side + .acc-side { padding-left: var(--s7); border-left: 1px solid var(--rule); }
+/* the household's figures: what they are for, then the editor, its fields two to a row */
+.acc-household { display: grid; grid-template-columns: minmax(0, 4fr) minmax(0, 8fr); column-gap: var(--s7); align-items: start; }
+.acc-hh-head { display: grid; gap: var(--s2); justify-items: start; }
+.acc-hh-head h2 { font-size: var(--t-h3); font-weight: 650; letter-spacing: -.016em; }
+.acc-hh-head p { font-size: var(--t-small); color: var(--ink-2); line-height: 1.5; max-width: 34ch; }
+.acc-hh-head a { display: inline-flex; align-items: center; gap: 2px; padding-block: 5px; margin-block: -5px; }
+.acc-hh-head a svg { width: 14px; height: 14px; }
+/* two fields in a row share their label line and their input line, with or without a hint between (the form is Safeguards'; this is local to this page) */
+.acc-household .form-grid { align-items: stretch; }
+.acc-household .form-grid > .field { align-content: space-between; }
+.acc-desk { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); margin-top: calc(-1 * var(--s2)); }
+.acc-grid > .acc-ccy { grid-column: 1 / -1; display: grid; gap: var(--s5); }
+.acc .panel-head a.small { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+.acc .panel-head a.small svg { width: 14px; height: 14px; }
+.acc-list { display: grid; }
+.acc-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--s4); align-items: baseline; padding: 10px 0; border-top: 1px solid var(--rule); }
+.acc-row:first-child { border-top: 0; padding-top: 0; }
+.acc-row:last-child { padding-bottom: 0; }
+.acc-what { display: grid; gap: 2px; min-width: 0; }
+.acc-what .n { font-weight: 620; }
+.acc-what .w { font-size: var(--t-micro); color: var(--ink-3); }
+.acc-val { font-weight: 650; font-variant-numeric: tabular-nums lining-nums; text-align: right; white-space: nowrap; }
+.acc-val.quiet { color: var(--ink-3); font-weight: 500; }
+.acc a:not([class]), .acc .panel-head a.small { padding-block: 5px; margin-block: -5px; }
+@media (max-width: 859px) {
+  .acc-books, .acc-household { grid-template-columns: minmax(0, 1fr); row-gap: var(--s5); }
+  .acc-side + .acc-side { padding-left: 0; border-left: 0; padding-top: var(--s5); border-top: 1px solid var(--rule); }
+}
+@media (max-width: 640px) {
+  .acc-sum { grid-template-columns: minmax(0, 1fr); gap: 0; padding: var(--s4); }
+  .acc-sum > div { grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px var(--s3); padding: var(--s3) 0; }
+  .acc-sum > div + div { padding-left: 0; border-left: 0; border-top: 1px solid var(--rule); }
+  .acc-sum > div:first-child { padding-top: 0; } .acc-sum > div:last-child { padding-bottom: 0; }
+  .acc-sum dd { font-size: var(--t-lead); text-align: right; }
+  .acc-sum dd.s { grid-column: 1 / -1; text-align: left; }
+}
+@media (pointer: coarse) { .acc .panel-head a.small, .acc-hh-head a, .acc-row a { padding-block: 12px; margin-block: -12px; } }

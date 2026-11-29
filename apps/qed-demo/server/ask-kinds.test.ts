@@ -14,6 +14,7 @@ import { available } from './ledger.ts'
 import { addBill, addPayee, submitApprovedAction } from './owner.ts'
 import { sha256hex } from './receipts.ts'
 import { makeKit, type Kit } from './testkit.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 const cfg = loadConfig({})
 type Proposal = ProposalOutput['proposals'][number]
@@ -62,7 +63,7 @@ describe('a one-off payment', () => {
     // nothing has moved: the passkey's approval and the engine decide
     expect(available(k.db, k.userId, 'bank')).toBe(before)
     expect(() => submitApprovedAction(k.ctx, k.userId, o.preview.approvalId)).toThrow(/Confirm the approval/)
-    confirmApproval(k.db, k.userId, o.preview.approvalId, { method: 'passkey', docHash: sha256hex(o.preview.document) }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, o.preview.approvalId, k.clock.now())
     const act = submitApprovedAction(k.ctx, k.userId, o.preview.approvalId)
     expect(act).toMatchObject({ origin: 'owner', kind: 'payment' })
     const view = withOpened(k.db, k.userId, 'pay', (JSON.parse(JSON.stringify(conversationView(k.db, k.userId, k.userId, r.conversationId).turns[0]!.proposals[0]!.analysis))))
@@ -163,7 +164,7 @@ describe('an idea for Grow', () => {
 })
 
 describe('structured clarification', () => {
-  it('offers choices and a typed answer, keeps the question and the answer in the conversation, and takes the answer as the owner\'s own words', async () => {
+  it('offers choices and a typed answer, keeps the question and the answer in the conversation, and takes a typed answer as the owner\'s own words and a picked choice as the model\'s', async () => {
     const k = setup()
     const m = double(
       () => reply({ answer: 'Which payee, and how much?', clarify: [{ field: 'amount', question: 'How much should I pay?', choices: ['₹12,000', '₹13,500'], allowTyped: true }, { field: 'payee', question: 'Who is it for?', choices: ['The rent payee'], allowTyped: false }] }),
@@ -174,10 +175,11 @@ describe('structured clarification', () => {
     // a typed answer where only choices are allowed is refused
     await expect(ask(k.ctx, cfg, k.userId, k.userId, { question: '', conversationId: first.conversationId, clarification: { turnId: first.turnId, id: 'c1', value: 'someone else' } }, m.fn)).rejects.toThrow(/Choose one of the answers offered/)
     const second = await ask(k.ctx, cfg, k.userId, k.userId, { question: '', conversationId: first.conversationId, clarification: { turnId: first.turnId, id: 'c0', value: '₹13,500' } }, m.fn)
-    // the answer is the owner's words: an amount they wrote, so the payment may use it
-    expect(second.proposals[0]!.state).toBe('new')
+    // a picked choice is the model's own text chosen by the owner (D-234): not an amount they wrote, so the payment may not use it
+    expect(second.proposals[0]!.state).toBe('invalid')
+    expect(second.proposals[0]!.invalidReason).toMatch(/Type the amount yourself: QED does not take an amount it suggested as yours/)
     const view = conversationView(k.db, k.userId, k.userId, first.conversationId)
-    expect(view.turns[0]!.clarify[0]!.answer).toMatchObject({ value: '₹13,500', typed: false })
+    expect(view.turns[0]!.clarify[0]!.answer).toMatchObject({ value: '₹13,500', typed: false, ownerText: '' })
     expect(view.turns[0]!.clarify[1]!.answer).toBeNull()
     expect(view.turns[1]!.question).toBe('How much should I pay? ₹13,500')
     // an answer is given once

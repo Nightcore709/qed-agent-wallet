@@ -12,12 +12,13 @@ import { DEFAULT_OPENING } from './household.ts'
 import { convertApproved, prepareConversion } from './fx.ts'
 import { balance, verifyLedger } from './ledger.ts'
 import { makeKit } from './testkit.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 /** Wednesday 25 Nov 2026, 10:30 IST: an India business day, before the cut-off. */
 const T1 = Date.parse('2026-11-25T05:00:00Z')
 type Kit = ReturnType<typeof makeKit>
 const kitAt = (opts: Parameters<typeof makeKit>[0] = {}) => makeKit({ start: T1, ...opts })
-const approve = (k: Kit, p: { approvalId: string; docHash: string }) => confirmApproval(k.db, k.userId, p.approvalId, { method: 'passkey', docHash: p.docHash }, k.clock.now())
+const approve = (k: Kit, p: { approvalId: string; docHash: string }) => approveWithPasskey(k.db, k.userId, p.approvalId, k.clock.now())
 const sums = (k: Kit) => k.db.all<{ asset_id: string; s: string }>('SELECT asset_id, amount_sum(amount_text) s FROM postings GROUP BY asset_id')
 
 const usPayee = (k: Kit) => addAbroadPayee(k.db, k.userId, { name: 'Anita Rao', country: 'US', currency: 'USD', routing: '021000021', account: '123456789' }, k.clock.now())

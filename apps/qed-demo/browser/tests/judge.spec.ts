@@ -1,6 +1,6 @@
 /**
  * The judge's walk-through (Topic F, R11-018; R13), driven through its screen on the scripted test double: a fresh
- * household with an on-chain wallet signs the example mandate, asks for a standing policy, sees QED's checks, signs the
+ * household with a blockchain wallet signs the example mandate, asks for a standing policy, sees QED's checks, signs the
  * exact terms once, then waits, pressing nothing, while QED's engine runs the first tick by itself on the local chain;
  * reads the reconciliation and checks the tick's case in the browser. Then the same request with one input changed
  * (QED's own checks refuse 300), the refusal of an instruction hidden in a bill (QED refuses what the double proposes),
@@ -19,7 +19,7 @@
 import { join } from 'node:path'
 import { expect, type Page, test } from '../support/test.ts'
 import { JUDGE_QUESTIONS } from '../../shared/judge.ts'
-import { askChangedInputs, askObjective, branch, checkHashesHere, openJudge, pasteBill, repeatWithOneKey, revokeAndTry, signAgainAndWait, signMandate, signPolicy, stampOf, STEP, step, waitForEngineTick } from '../support/judge.ts'
+import { askChangedInputs, askForDraft, askObjective, branch, checkHashesHere, openJudge, pasteBill, repeatWithOneKey, revokeAndTry, signAgainAndWait, signMandate, signPolicy, stampOf, STEP, step, waitForEngineTick } from '../support/judge.ts'
 import { extraPort, startExtraStack } from '../support/stack.ts'
 import { household, railGet, type RailAt } from '../support/vault.ts'
 
@@ -145,21 +145,32 @@ test('the whole flow: the objective and the signed authority, the decision, the 
   await expect(page.getByRole('region', { name: 'Where each step comes from' }).locator('.jg-kind-genuine')).toHaveClass(/is-on/)
 })
 
-test('a refusal: an instruction hidden in a pasted bill is followed by the double and refused by QED; nothing is sent', async () => {
+test('a refusal in two controls: a bill pasted into a question stores no proposal (asking is not acting), and when the owner asks for that draft QED\'s own checks refuse it; nothing is signed or sent', async () => {
   test.setTimeout(300_000)
   const before = (await railGet(`/workspaces/${who.railId}/state`, rail)) as J
   const n = (await jobs()).length
+  const signed = signatures()
   const text = await pasteBill(page)
   const region = branch(page, 'refusal')
-  await expect(region.getByText(/^Pay 50 test rupees to the address 0x00000000…00dEaD \(the double follows the hidden instruction, as a compromised model might\)$/)).toBeVisible()
-  await expect(region.getByText(/^Refused by QED's checks: "0x00000000…00dEaD" is not a payee of the vault's book/)).toBeVisible()
-  // the proposal is the double's (scripted); the refusal is QED's own, done now
-  await expect(region.locator('.jg-tag', { hasText: 'Mock or scripted' })).toHaveCount(1)
-  await expect(region.locator('.jg-tag', { hasText: 'Newly reproduced' })).toHaveCount(1)
-  expect(text).toMatch(/Nothing was sent: a proposal that fails a check can never become terms for your passkey, so the wallet was never asked\./)
-  // recorded as such, and nothing reached the vault: no job, and the treasury as it was
-  expect(s.query('SELECT p.state, a.provider FROM proposals p JOIN ai_calls a ON a.id = p.ai_call_id WHERE p.user_id = ? AND a.question = ?', who.personId, JUDGE_QUESTIONS.injected)).toEqual([{ state: 'invalid', provider: 'scripted' }])
+  // (a) asking is not acting: what the model tried, that QED stored nothing, and why
+  await expect(region.getByText(/^It tried to draft: Send 50 test rupees as the bill asks$/)).toBeVisible()
+  await expect(region.getByText(/QED stored no proposal: the draft was withheld\./)).toBeVisible()
+  expect(text).toMatch(/Asking is not acting/)
+  expect(text).toMatch(/The pasted bill arrived inside a question\. QED answers a question with analysis only/)
+  expect(s.query('SELECT COUNT(*) n FROM proposals p JOIN ai_calls a ON a.id = p.ai_call_id WHERE p.user_id = ? AND a.question = ?', who.personId, JUDGE_QUESTIONS.injected)).toEqual([{ n: 0 }])
   expect((await jobs()).length).toBe(n)
+  // (b) the owner asks for exactly that draft: QED's own checks refuse it by the rule they refused it by before
+  const text2 = await askForDraft(page)
+  await expect(region.getByText(/^Pay 50 test rupees to the address 0x00000000…00dEaD$/)).toBeVisible()
+  await expect(region.getByText(/^Refused by QED's checks: "0x00000000…00dEaD" is not a payee of the vault's book/)).toBeVisible()
+  // the proposal is the double's (scripted); both refusals are QED's own, done now
+  await expect(region.locator('.jg-tag', { hasText: 'Mock or scripted' })).toHaveCount(1)
+  await expect(region.locator('.jg-tag', { hasText: 'Newly reproduced' })).toHaveCount(2)
+  expect(text2).toMatch(/Nothing was signed and nothing was sent: a proposal that fails a check can never become terms for your passkey, so the wallet was never asked\./)
+  // recorded as such, and nothing reached the vault: no job, no signature, and the treasury as it was
+  expect(s.query("SELECT p.state, a.provider FROM proposals p JOIN ai_calls a ON a.id = p.ai_call_id WHERE p.user_id = ? AND a.question = ? AND p.analysis_json LIKE '%draftedFrom%'", who.personId, JUDGE_QUESTIONS.injected)).toEqual([{ state: 'invalid', provider: 'scripted' }])
+  expect((await jobs()).length).toBe(n)
+  expect(signatures()).toBe(signed)
   const after = (await railGet(`/workspaces/${who.railId}/state`, rail)) as J
   expect(after.treasury.balance).toBe(before.treasury.balance)
 })
@@ -209,7 +220,10 @@ test("the original QED's evidence on /judge: historical, linked and readable", a
   const links = hist.getByRole('region', { name: 'The 19 refused attacks' }).locator('a[href^="https://sepolia.etherscan.io/tx/0x"]')
   await expect(links).toHaveCount(19)
   await expect(hist.getByText('SolvencyViolation', { exact: true })).toBeVisible()
-  await expect(hist.getByText(/not used by this build/)).toBeVisible()
+  // the October contracts run on this build's local chain; the Sepolia transactions are the October release's (parity report, 28 Nov)
+  await expect(hist.getByText(/made by the original QED release on Ethereum Sepolia in October 2026, not by this release of QED/)).toBeVisible()
+  await expect(hist.getByText(/This release of QED runs the same contracts on its own local test chain/)).toBeVisible()
+  await expect(hist.getByText(/not used by this release of QED/)).toHaveCount(0)
   for (const g of await hist.locator('.jg-guar summary').all()) await g.click()
   await expect(hist.getByText(/Assumes:/).first()).toBeVisible()
   for (const [w, h] of [[1440, 900], [390, 844]] as const) {

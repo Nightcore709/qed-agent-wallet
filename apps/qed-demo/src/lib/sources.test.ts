@@ -94,3 +94,13 @@ describe('every money figure names its source (R7-031)', () => {
     expect(sourcesOfPath('/more')).toEqual([])
   })
 })
+
+import { sourceRunningWord } from './sources.ts'
+describe('the word beside a price source that is answering (R15, D-241 b)', () => {
+  it('never calls a source that generates its prices here Live', () => {
+    for (const id of ['synthetic', 'synthetic-markets', 'synthetic-cnhk', 'synthetic-crosses']) expect(sourceRunningWord(id), id).toBe('Generating')
+  })
+  it('calls a real feed that is answering Live, and a source it does not know Live only by the feed rule, never Generating', () => {
+    for (const id of ['coindcx', 'binance', 'amfi', 'finnhub']) expect(sourceRunningWord(id), id).toBe('Live')
+  })
+})

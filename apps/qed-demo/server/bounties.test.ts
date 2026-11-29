@@ -164,7 +164,7 @@ describe('the bounty routes, against a stand-in vault service', () => {
     fake.up = false
     const v = await bountiesView(CFG, db, asha) as Record<string, any>
     // R14: said for the person in front of it (what is wrong, that nothing changed, what to do), not for whoever runs the service
-    expect([v.originals.length, v.local.available, v.local.code, v.local.reason]).toEqual([2, false, 'rail_off', expect.stringMatching(/^The on-chain wallet's service is not answering.*Nothing was sent.*Try again in a minute\.$/)])
+    expect([v.originals.length, v.local.available, v.local.code, v.local.reason]).toEqual([2, false, 'rail_off', expect.stringMatching(/^The blockchain wallet's service is not answering.*Nothing was sent.*Try again in a minute\.$/)])
   })
 
   it('the originals do not depend on the vault service: a board that is off, or a vault the service no longer knows, is said with its code', async () => {

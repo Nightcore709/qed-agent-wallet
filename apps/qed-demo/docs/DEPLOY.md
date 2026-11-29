@@ -41,6 +41,14 @@ conversion (TLS, origins, sessions, keys, monitoring, residency) is `docs/PRODUC
 9. Rotate secrets on the schedule you choose (section 19); put the next date in your calendar.
 10. After the first run on GitHub, read the workflow's result and the SBOM artifacts (section 10); merge Dependabot's first
     pull requests on your own terms.
+11. **Before 31 Dec 2026** (R15, D-258): have the Indian exchange's 2027 trading holidays added to
+    `server/securities.ts` (`IN_TRADING_HOLIDAYS_2026` holds 2026 only; the exchange had published no 2027 list on 28 Nov
+    2026). Until they are added the paper exchange treats every weekday of 2027 as open, and every screen that states a
+    day says its list ends on 31 Dec 2026. The US desk's list runs to 31 Dec 2027 and the desk stays closed past it.
+12. **On the first public start of R15 over an existing volume** (R15, section 26): take a sealed backup and run the
+    purge with its manifest before the start can succeed. Price samples stored before schema 11 name no provider, so the
+    start is refused until they are removed; and it stays refused while a household holds something bought at the price
+    of a provider whose permission is not recorded (Q-116).
 
 ## 2. First deployment, in order
 
@@ -110,6 +118,40 @@ Ask on the Anthropic API (the owner's decision of 25 Nov 2026) has its own varia
 limits in section 24, with the one-off model check to run after the deploy.
 With a custom domain, `QED_PUBLIC_ORIGIN=https://qed.example.com` and its DNS record as `railway domain` prints it.
 
+#### Observed US prices (optional, off by default)
+
+US shares and ETFs are priced by QED's own synthetic feed unless the owner turns on Finnhub prices. That needs both of the first two below,
+and on a public address (`QED_PUBLIC_ORIGIN` set, as on this preview) the third as well:
+
+- `QED_FINNHUB_KEY`: the owner's Finnhub API key (sent in the `X-Finnhub-Token` header, never in a URL or log).
+- `QED_FINNHUB_DISPLAY=approved`: set only after the owner has Finnhub's written approval, or a plan that permits public display.
+  Finnhub's terms (finnhub.io/terms-of-service) make every plan personal use unless stated otherwise and forbid showing its data to
+  a third party without written approval, and this preview shows prices to third parties.
+- `QED_PROVIDER_PERMISSION_FINNHUB=approved`: the owner's recorded written permission from Finnhub for this installation (since
+  `0f098b59`, PF-1). Without it, on a public address the adapter is never Finnhub (`server/us-prices.ts` `observedUsPrices`,
+  `usPriceAdapter`): nothing is requested from Finnhub, nothing derived from it is stored, and US shares show the generator's price,
+  labelled Synthetic (`server/public-denied-us-prices.test.ts`).
+
+- `QED_US_PRICE_PROVIDER=finnhub|synthetic` (optional, read at boot, no rebuild). Unset: finnhub when the key and the flag are both set
+  (and, on a public address, the permission), synthetic otherwise. `synthetic` forces synthetic prices. `finnhub` without its key, flag or (on a public address) permission, or any other value, shows US prices as
+  Unavailable with the reason in plain words; they are never replaced by synthetic prices.
+
+Data handling (Finnhub's terms). Only the latest quote of each name is kept: nothing of Finnhub's is written to the price history, and
+a name no longer listed is pruned. At every boot, and whenever Finnhub is not the enabled provider, every stored Finnhub price, the US
+price history (it cannot be told apart by source) and the guard's baselines are deleted. Every price endpoint needs a signed-in session.
+Every screen that shows an observed price, or a value derived from one, says "Market data: Finnhub" with a link to finnhub.io.
+
+Corporate-action guard. The last price seen and its New York date for each name are kept (one `meta` row, `us.guard:<id>`), so a restart
+does not reset them. A price more than 35% from the last one on a later New York day holds the name: "Prices for NVDA are held for
+checking: the latest is N% from the last price seen, which may be a split or a data error. Orders in NVDA are paused until this is
+resolved." To clear a hold that is a confirmed data error (checked against the exchange), a team member runs
+`QED_DB=/data/qed.db node scripts/us-clear-hold.ts xus:NVDA --data-error --reason "what was checked"`; the reason is written to the audit
+log (`us.guard.cleared`). Limitation: applying a real split to holdings is NOT BUILT. A name that really split stays paused, and its
+orders stay refused, until that is built; do not clear a hold for a real split.
+
+With only the key set, prices stay synthetic and say so. With both set and the feed failing, US prices show Unavailable and no order
+is taken on them (they are never replaced by synthetic prices). The live endpoint has not been called from QED: NOT VERIFIED.
+
 ### 2.5 Deploy
 
 ```bash
@@ -159,6 +201,20 @@ and the supervisor `scripts/deploy/supervise.ts`, which starts three separate pr
 | its local chain | `anvil` (started by the wallet service) | `127.0.0.1:8546` | this container only |
 | co-signer | started by the wallet service | none (a child process) | nothing |
 
+**Users (R15, 28 Nov 2026).** The API and the engine run as `qedapp`, which holds no key; the supervisor, the wallet service
+and every keyed one-off command (keys, the migration with its sealed copy, backups, restore) run as `node`; the co-signer runs
+as `qedcosign`. `docs/LEAST-PRIVILEGE.md`, section "R15", has the owners and modes and what each user can read.
+What this separation does not do (K-1, D-230): the chain here is a simulator (Anvil) inside the same container, and its
+control port on 127.0.0.1 answers any local process with no credential, the API's user included. A process that took
+over the API could rewrite it (balances, storage, code, time), moving the vault's test tokens and passing every on-chain
+delay, with no co-signer key and no passkey. The tokens are test tokens of no value. On a real chain the same contracts
+would hold these rules against everyone, the operator included. Release 12 had no boundary at all: the API and the wallet
+service were one user. The image gate prints this as a LIMIT line on every run.
+**Upgrading a public release-12 volume (since R15's RISK-046 work):** the first public start refuses while the database
+holds prices of providers it may not use, and names the purge. The operator's step, as the image gate runs it (section
+26): stop, take a sealed backup (`node scripts/backup.ts create --json`), run `node scripts/purge-denied-provider-data.ts
+--apply <that backup's manifest>` as `node` with `QED_DB` and `QED_PUBLIC_ORIGIN` set, then start again.
+
 Why one service: the API and the engine share one SQLite file, which needs one machine's file locks, and a Railway
 volume attaches to one service; the wallet service answers on loopback only (`server/rail.ts` refuses another address)
 and holds the chain's keys; its chain must never be public. A split into services on Railway's private network would
@@ -181,7 +237,9 @@ filesystem, mode 600, not the volume) and removed from every process's environme
   wallet service makes and seals its master secret, deploys the test market on a fresh chain, and the engine creates the
   database at the current schema (8).
 - **Later starts**: a database at an older schema is migrated once by the engine, after a sealed, read-back-checked
-  copy in `app/migration-copies/` (`docs/ENCRYPTION.md` section 4); without the key it refuses and changes nothing. A
+  copy in `app/migration-copies/` (`docs/ENCRYPTION.md` section 4); without the key it refuses and changes nothing.
+  (R15: in the image it is migrated once by the supervisor's one-off `node server/main.ts migrate`, run as the keys' user
+  before the engine starts, with the same sealed copy; the engine, which holds no key, then finds the current schema.) A
   second start finds the current schema and takes no copy (rehearsed: R5).
 - **One engine, always**: the engine holds an operating-system lock on `qed.db.engine-lock` and fences itself if another
   engine ever writes its heartbeat (ADR-0013, `docs/PRODUCTION.md` section 8). On Railway a service with a volume cannot
@@ -194,7 +252,8 @@ filesystem, mode 600, not the volume) and removed from every process's environme
 ## 5. Health, readiness, logs and graceful shutdown
 
 - `GET /api/live`: the process answers. `GET /api/ready`: 200 only with the database answering, at this build's schema,
-  the engine's heartbeat under 20 s old and the API not draining; the wallet service is reported, and gates readiness only
+  the engine's heartbeat under 20 s old, the engine and the API agreeing on the origins approvals come from
+  (`approval-origins`, R15, section 7) and the API not draining; the wallet service is reported, and gates readiness only
   with `QED_READY_REQUIRES_WALLET=1`. Under a public origin both answer check names and booleans only, and
   `/api/health` no longer shows process ids or counts. `healthcheck.railway.app` reaches these three paths and nothing
   else (421). Tests: `server/probes.test.ts`.
@@ -243,6 +302,20 @@ short downtime on every redeploy). The new engine migrates the database once aft
 migrates the schema: `ops.sh backup`, and note the time. After it: `curl $D/api/ready`, `ops.sh verify`, `ops.sh copies`
 (one new copy).
 
+**Approval origins (R15, SECURITY.md 8m).** The engine verifies every approval's passkey assertion again before it acts,
+against the relying party and origins in its OWN configuration (`QED_PUBLIC_ORIGIN` and `QED_RP_ID`; locally the API port and
+`QED_WEB_PORT`). The supervisor gives the API and the engine one environment, so they agree; anything that starts them
+separately must give both the same values. An approval signed under another relying party or origin never verifies: not
+after an upgrade, not after a change of public origin or domain. What an operator sees: `GET /api/ready` (with detail, off a
+public origin; as a boolean under one) answers 503, not ready, with `approval-origins: false` naming both sides' origins
+(D-223: it gates readiness, so `healthcheckPath: /api/ready` fails such a deployment rather than letting it serve; before
+any engine has reported its origins, as during a rolling start, the check says so and does not fail, so a slow engine start
+is not a restart loop; the report names both sides' origins and relying party), and any approval that does
+reach the engine is refused with "The approval is not proven by a passkey: it was made at …, which is not an origin QED
+accepts". What to do: give the engine the API's values and restart it; approvals
+already given under the old origin do not become valid, so each person approves again (an instruction in force that rests
+on one stops at its next run, its check "authority-signed" says why, and is signed again under Instructions).
+
 ## 8. Backup, restore and rollback
 
 - **Backups**: sealed (AES-256-GCM under the backup keyring) every `QED_BACKUP_EVERY_MIN` and on demand; the wallet
@@ -267,6 +340,15 @@ migrates the schema: `ops.sh backup`, and note the time. After it: `curl $D/api/
   a backup, in a quiet hour. Contracts on the test chain are never rolled back.
 - **Lost volume**: new volume, the same `QED_KEK`, upload a sealed backup set (with its `keyring.json`) to `/data/backups`,
   restore as above. Without the escrowed key nothing can be restored.
+  **Correction (28 Nov 2026, found by `tooling/release-checks/image-gate.sh`):** also put that `keyring.json` back as
+  `/data/keys/backup.keyring.json` (mode 600, folder 700) **before the first start** on the new volume. Otherwise the
+  first start makes a new backup keyring, and the restore is refused with `unknown_key` ("names data key ... as version
+  1, but version 1 here is ..."), with nothing changed. The gate's restore step does this, and the restore then passes.
+- **Rollback across a migration, since R15 (28 Nov 2026):** the new image keeps `/data/app` shared with the API's user
+  (mode 3770). Release 12's restore refuses a database folder that its group may use (`folder_permissions`: "Run: chmod
+  700 '/data/app'"), and changes nothing. So before the released image restores the pre-migration copy, run once in the
+  container as root: `chmod 700 /data/app`. Release 12's entrypoint has already given the volume back to `node`. A later
+  start of the new image sets the owners and modes again. Section 26 has the run.
 
 ## 9. Monitoring and incidents
 
@@ -582,7 +664,7 @@ read `ops.sh offsite-list` after rotating that key.
 
 | Control | State | Where |
 |---|---|---|
-| Non-root services, no capabilities, no new privileges | **Done in the image**: the entry script is root only to hand `/data` to `node`, then `setpriv --inh-caps=-all --no-new-privs` to the supervisor; the API, engine and wallet service run as `node` | `scripts/deploy/entrypoint.sh` |
+| Non-root services, no capabilities, no new privileges | (R15, 28 Nov: the supervisor also holds CAP_KILL, to stop the API's own user; the wallet service is started without it) **Done in the image**: the entry script is root only to hand `/data` to `node`, then `setpriv --inh-caps=-all --no-new-privs` to the supervisor; the API, engine and wallet service run as `node`. (R15, 28 Nov: the API and the engine now run as `qedapp`, which can read no key; the wallet service as `node`; the co-signer as `qedcosign`; `docs/LEAST-PRIVILEGE.md` section "R15") | `scripts/deploy/entrypoint.sh` |
 | Health check | **Added**: `HEALTHCHECK` (30 s, start period 90 s) runs `scripts/deploy/healthcheck.ts`: loopback `GET /api/live` with a Host the API accepts, exit 0 on 2xx; it is liveness, not readiness, so a runtime never restarts the service for a migration. Tests: `server/healthcheck.test.ts` (3). **Railway's docs describe only its own check, at deploy, and do not mention a Dockerfile HEALTHCHECK**: do not rely on it there | `Dockerfile` |
 | Read-only root filesystem | **Not possible on Railway as far as its documentation shows** (no setting found, read 24 Nov 2026). **Prepared for hosts that have it**: `deploy/hardening/compose.hardened.yml` sets `read_only: true`, with `/data` (volume), `/run/qed` (tmpfs, the key file) and `/tmp` (tmpfs, drill scratch) as the only writable places. **NOT VERIFIED**: I did not run it; a write outside those three would show as `EROFS` (H-13) | compose file |
 | Dropped Linux capabilities | `cap_drop: [ALL]` then `CHOWN, FOWNER, DAC_OVERRIDE, SETUID, SETGID` for the entry script only (`chown`, `chmod`, `setpriv`); the services themselves have none. Strictest form: pre-own the volume for uid 1000, run `user: "1000:1000"` and add nothing back (the entry script then just runs the supervisor). Not verified | compose file |
@@ -1046,3 +1128,174 @@ audience, expiry and nonce, and `email_verified`. The authorization response's `
 sends it; Google's authorization response may not carry one, and QED then accepts it only because the one issuer it is
 configured with is `https://accounts.google.com` (RFC 9207 allows this for a client of a single authorization server).
 Whether Google's real responses send `iss` today is NOT VERIFIED here.
+
+## Market data on a public address (RISK-046)
+
+With `QED_PUBLIC_ORIGIN` set, the deployment is a public address: a provider whose terms do not permit display and storage to third parties is not
+contacted, shown or stored, and its market shows generated prices labelled synthetic. CoinDCX's API terms forbid displaying or redistributing its market
+data and works derived from it; AMFI's allow personal, non-commercial use only. To use a provider's data on a public address, record that provider's
+written permission, one variable per provider: `QED_PROVIDER_PERMISSION_COINDCX=approved`, `QED_PROVIDER_PERMISSION_AMFI=approved` (also `_MFAPI_HISTORY`,
+`_BINANCE`, `_COINBASE`, `_FRANKFURTER`, `_NYFED`, `_FINNHUB`). Finnhub keeps its own statement, `QED_FINNHUB_DISPLAY=approved`. To see and remove data
+already stored from a provider that may not be stored, run `scripts/purge-denied-provider-data.ts` on a copy (docs/PROVIDERS.md).
+
+### What counts as public (RISK-046, fail closed)
+
+The owner's local review is only a **provably local** installation: no `QED_PUBLIC_ORIGIN` and the API bound to a loopback address (`QED_HOST` unset, 127.0.0.1, ::1 or localhost). Anything else is a public installation: a public origin, a bind to 0.0.0.0 or any other address (the image sets `QED_HOST=0.0.0.0`), or a `QED_HOST` that is not a loopback name. **A loopback API that is published through a tunnel or a same-host proxy is public, and must set `QED_PUBLIC_ORIGIN`** (the installation cannot see the tunnel: it would otherwise treat itself as the owner's review and show every provider's data to the people who reach it). Set it for the engine and the API alike: they read the same environment, record the mode they computed in the database, and refuse to start if the other (still running) disagrees. A public start over stored prices of a provider it may not use is refused until `scripts/purge-denied-provider-data.ts` has been run on the database (list first; `--apply <backup manifest>` after a backup); the purge is an explicit step of any public upgrade from release 12.
+
+## 26. Deploy and roll back locally, and the image gate (R15, 28 Nov 2026, `claude/r15-isolation`)
+
+These are the commands that were run on 28 Nov 2026, on one Mac with Colima (aarch64; the images are linux/amd64, as on
+Railway, run under emulation), on 127.0.0.1 ports 13010 and 13011 only, with throwaway volumes and a throwaway
+key-encryption key. Nothing was pushed or deployed. The results are in `apps/qed-demo/evidence/r15-image-gate/`
+(`results.json`, `summary.md`).
+
+**1. The released image, built from its tag** (a scratch checkout inside the worktree's git-ignored data folder):
+
+```bash
+git worktree add --detach apps/qed-demo/data/r15iso-release-12 release-12
+cd apps/qed-demo/data/r15iso-release-12
+docker build --platform linux/amd64 -f apps/qed-demo/Dockerfile \
+  --build-arg QED_REVISION=c311bc11607043abe496bca1b1099b55909a9c48 -t r15iso-release-12:c311bc11 .
+```
+
+**2. The gate**, which builds this revision's image from `git archive` of the SHA and runs every step on it. Run a copy
+of the script, so that an edit to the file cannot reach a running zsh:
+
+```bash
+cp tooling/release-checks/image-gate.sh /tmp/image-gate-run.sh
+QED_GATE_PREFIX=r15iso QED_IMAGE_GATE_PORT=13010 zsh /tmp/image-gate-run.sh "$(git rev-parse HEAD)" \
+  r15iso-release-12:c311bc11 apps/qed-demo/evidence/r15-image-gate
+```
+
+**3. Deploy locally by hand** (what the gate's `start_ctr` does; the record comes from the image's own `keys:init`, and is
+never printed):
+
+```bash
+KEK=$(docker run --rm --platform linux/amd64 -e QED_HOST=127.0.0.1 --entrypoint sh <image> \
+  -c 'QED_KEY_DIR=/tmp/k node scripts/backup.ts init-keys > /dev/null 2>&1 && cat /tmp/k/qed.kek' | tr -d '\n')
+docker volume create <volume>
+QED_KEK="$KEK" docker run -d --name <name> --platform linux/amd64 -p 127.0.0.1:13010:8080 -v <volume>:/data \
+  -e PORT=8080 -e QED_KEK -e QED_PUBLIC_ORIGIN=http://qed.localhost:13010 <image>
+curl -H 'Host: qed.localhost:13010' http://127.0.0.1:13010/api/ready      # {"ready":true,...,"wallet":true}
+docker exec --privileged <name> node scripts/deploy/isolation-check.ts    # every check PASS, exit 0
+```
+
+**4. Roll back locally:** stop the new container (`docker stop -t 30 <name>`), then start the released image on the same
+volume with the same `QED_KEK` (the command of step 3 with `r15iso-release-12:c311bc11`). What it does is recorded under
+"Rollback" below. To return, start the new image again on that volume.
+
+**Results (b39ca957, 28 Nov 2026, 10:32 to 10:57 UTC): 773 PASS, 0 FAIL, 14 LIMIT, exit 0.**
+`apps/qed-demo/evidence/r15-image-gate/summary.md` has each step; `results.json` has every check with its evidence file.
+- *build*: the image from `git archive` of the SHA, for linux/amd64.
+- *fresh*: ready with the wallet; keyrings made at the first start; the supervisor's probe as `qedapp` passed twice;
+  `isolation-check.ts` 40 of 40; every owner, mode and reader (and, as `qedapp` and `qedcosign`, every write) as in
+  `docs/LEAST-PRIVILEGE.md` section "R15"; `master.key` and `cosigner.key` only sealed; no log file on the volume; the
+  API and the engine with one configuration; a payment approved with a passkey through the API, carried out by the
+  engine; `ops.sh verify` and `status` while the services run; the smoke with a wallet, a mandate and a payment.
+- *restart*: the account, the payment, the wallet and the chain state all unchanged; no keyring made again; the chain
+  state restored; under the public origin, none of the 9 providers that `server/deployment.ts` denies was fetched or
+  stored (RISK-046); the wallet service killed with SIGKILL, restarted by the supervisor, isolation 40 of 40 again.
+- *backup*: `ops.sh backup` and `backup-verify`.
+- *local*: the same image without `QED_PUBLIC_ORIGIN` (API on 127.0.0.1 inside the container, no wallet): nothing denied,
+  and 7 of those 9 providers fetched or attempted. That run reached the providers' public endpoints from the container.
+- *restore*: on a second volume, with the backup keyring's copy put back first (section 8, corrected): restored and
+  verified before anything started, `ops.sh verify` passed, the accounts, payments, receipts and wallet records were the
+  same, and isolation held. LIMIT: the wallet service's own files are not in a database backup.
+- *migrate*: a copy of the volume set back to schema 9 was migrated to 11 by the supervisor's `migrate`, as `node`, after
+  one sealed copy, before the engine started. Everything was still there, and a second start took no copy.
+- *upgrade*: a volume made by release 12 (an account, a wallet, a payment, one payment left in flight) under the new
+  image: migrated 10 to 11 with one sealed copy, the in-flight payment finished, everything else unchanged, isolation
+  40 of 40, the smoke again.
+
+**Rollback (what happened).** Release 12's image on the upgraded volume **refused clearly and changed nothing**: its
+engine and API stopped with `newer_schema` ("written by a newer build of QED ... Nothing was changed"). The volume read
+afterwards held every account, payment, receipt and wallet record. Recovery, as run: `chmod 700 /data/app` as root, then
+release 12 with `QED_RESTORE_MANIFEST=/data/app/migration-copies/<mc id>.manifest.json` and `QED_RESTORE_CONFIRM=<mc id>`
+(the copy sealed before the upgrade's migration). It restored, verified, became ready with the wallet, and the smoke
+passed under it. What was written after the migration is lost (LIMIT). The new image started again on that volume
+migrated it once more, with one new copy, and isolation held. With no schema change between the two images, release
+12's entrypoint re-owns the volume (`/data` is not `node`'s) and runs on it unchanged; that path ran in an earlier
+revision of this gate (c0d681e8 before the merge of schema 11: 525 PASS, 0 FAIL).
+
+**Round 2 (FIN-B re-review K-1, K-2, B-3; 28 Nov 2026, `5c9f6c55`): 846 PASS, 0 FAIL, 23 LIMIT, exit 0.** Run at load
+averages 41.9 (start) and 11.7 (end), linux/amd64 under emulation on Colima (aarch64), as in every earlier run of this
+gate; the Dockerfile pins amd64 compilers, so a native arm64 build was not attempted. New steps and checks:
+- *k1-closure*: anvil 1.7.1 refuses `--host ''` and `--host ,`; `unshare -Urn` is refused for `node` and root
+  ("Operation not permitted"); the kernel is 6.8.0 with no securityfs in the container (Landlock not readable). Three
+  LIMIT lines.
+- *fresh* and every later step: as `qedapp`, `anvil_setBalance` on the chain's port took effect (LIMIT, with its
+  consequence), while the co-signer's door refused `qedapp` (EACCES); every service's umask is 0077;
+  `fs.protected_regular` is 2; B-3's proof store (an AMFI value under `amfi` and `amfi-navall`, and an unknown provider):
+  the old raw-string rule saw 1 of 3, the product's allow-list 3 of 3.
+- *restart*: the API, the engine and the wallet service stop gracefully (no child killed).
+- *plant*: as `qedapp`, the wallet's existing files could be neither removed nor opened for writing. A planted
+  `rail.db-journal` and a link `qed.db-journal` were refused: by the supervisor at maintenance-off, by the entrypoint at
+  a container start (the link), and by the wallet service's restart after a kill. `rail.db` was unchanged byte for byte.
+  After a killed wallet service, a stale folder lock with a reused process id was moved aside and the start succeeded.
+- *upgrade* and *re-upgrade*: the public start on release 12's volume refused (31,575 stored rows of denied providers)
+  and named the purge. A sealed backup, then `purge-denied-provider-data.ts --apply <manifest>`, then the start passed.
+
+*Replacing the lead's integration note of 28 Nov (the gate had not run with D-241): it has now; results under
+"Round 3" below.*
+
+**The first public start on a release-12 volume (production is such a volume): the operator's steps.** Since D-241 a public
+start is refused while the database holds stored prices of providers it may not use (release 12 stored them, and its price
+samples have no recorded provider) and while any household holds an instrument of a market it may not show (a coin bought
+at CoinDCX's price, a fund at AMFI's). The purge removes the first, never the second. The gate rehearses each step.
+1. **Deploy the new image.** The first start migrates the database once (sealed copy first, as the keys' user), then the
+   engine and the API refuse. The log names the stored rows, the households and instruments, and the permission
+   variables (`QED_PROVIDER_PERMISSION_<ID>=approved`). Nothing is served, and nothing is changed but the migration.
+2. **Back up.** With the services stopped (`ops.sh maintenance-on`, or the container stopped), take a sealed backup as
+   `node`: `QED_DB=/data/app/qed.db QED_KEY_DIR=/data/keys QED_BACKUP_DIR=/data/backups node scripts/backup.ts create
+   --json`, and note its `manifestPath`.
+3. **Purge, naming that backup.** As `node`, with `QED_PUBLIC_ORIGIN` set as the service runs:
+   `QED_DB=/data/app/qed.db node scripts/purge-denied-provider-data.ts --apply <manifestPath>`. It removes stored prices
+   (quotes, daily values, samples) of providers this installation may not use. It never touches holdings, orders, fills,
+   receipts or the ledger, and it writes an audit row naming the backup.
+4. **The holdings: record the permissions, or stay refused.** If the log of step 1 named households holding such
+   instruments, the start stays refused until each named provider's written permission is recorded as a variable on the
+   service (`QED_PROVIDER_PERMISSION_COINDCX=approved` and the others it names). That is an owner decision: record only a
+   permission the provider actually granted. Without it there is no public start on this volume. The rollback below
+   still works from this state.
+5. **Start.** Redeploy (or remove maintenance). Expect `/api/ready` to answer `{"ready":true,...}`, the wallet included;
+   the deployment line in the log (`"deployment":"public"`) lists the providers still denied. A held instrument's market
+   is no longer among them, and no stand-in price sits under the holding.
+6. **Readiness and checks.** `curl -H 'Host: <your host>' https://<your host>/api/ready`; in the container,
+   `ops.sh verify` (every ledger and receipt chain) and `ops.sh copies` (one new migration copy).
+
+If anything goes wrong at any step, the rollback is as in section 8, from any of these states: release 12 refuses the
+migrated database (`newer_schema`) and changes nothing; `chmod 700 /data/app`; then release 12 restores the copy sealed
+before the migration (`QED_RESTORE_MANIFEST`, `QED_RESTORE_CONFIRM`).
+
+A "local" installation refuses (421, `proxied_local`) a request that carries a forwarding header (`X-Forwarded-For`, `Forwarded`, `X-Real-IP`, `CF-Connecting-IP`): it came through a proxy or tunnel, and the installation must be run as public (`QED_PUBLIC_ORIGIN`). The purge now requires `--apply <backup manifest>` and refuses while an engine or API holds the database.
+A proxy that you tell the installation about (`QED_TRUST_PROXY_HOPS` above 0) makes it public for the same reason: forwarding headers are then expected and trusted, and the market-data boundary runs as public.
+
+**R15 cannot be started as a public installation over a database whose households hold instruments of denied markets, unless the providers' permission is recorded. Release 12's database is such a database.** A public start (a public origin, a bind to a non-loopback address, or trusted proxy hops) is refused by the engine and the API, with one message naming how many households and which instruments, while a household holds an instrument whose market the installation may not show. The purge removes stored provider prices; it never touches holdings. The ways forward are the provider's written permission recorded with `QED_PROVIDER_PERMISSION_<ID>=approved` (CoinDCX and AMFI are the two a release 12 household holds; after it nothing is denied for that provider), or the owner's decision (Q-116), which is not built. No header check can see a raw TCP tunnel (it adds none): a local installation is one nobody else can reach; if anyone else can reach it, run it as public.
+
+**Round 3 (D-241, the authority round's check, BR1; 28 Nov 2026): the gate on `claude/r14` at `b801124d` (its head when
+the round started), with the gate's scripts of `claude/r15-isolation`: 862 PASS, 1 FAIL, 24 LIMIT, exit 1.** Run at load
+averages 18.1 (start) and 7.2 (end), linux/amd64 under emulation on Colima, as before. The FAIL is BR1, as expected: its fix
+has not merged. What the run showed:
+- *upgrade*, the first public start on a release-12 volume, in three states. Release 12 made the volume: an account, a
+  wallet, payments, and one household's `coindcx:BTCINR` bought with its passkey through release 12's own API.
+  1. Before the purge: refused, naming 31,809 stored rows and "1 household holds 1 instrument".
+  2. After the backup and the purge (34 quotes, 31,541 daily values, 234 samples removed): refused over the holding
+     alone, naming `QED_PROVIDER_PERMISSION_COINDCX=approved`.
+  3. With that variable recorded: started, ready with the wallet. `coindcx` is denied nowhere, no household holds a denied
+     market, and no stand-in price sits under the holding. The other 14 providers, with no holding, stay denied (LIMIT).
+
+  From states 1 and 2, release 12 on a copy of the volume refused (`newer_schema`), then after `chmod 700 /data/app`
+  restored the pre-migration copy and became ready. From state 3 the full rollback ran as before. Release 12, rolled
+  back, fetched again (31,898 rows), so the re-upgrade needed the purge again before its start.
+- *migrate*: a volume set back to schema 9 is refused at its public start after the migration to 11. Its price samples
+  made before v11 have no recorded provider (an unknown origin, denied by rule), so it needs the same backup and purge.
+  Every production volume will meet this on its first public start of this revision.
+- *fresh* and later: the authority round's check ran in the image for the first time and passed. The API and the engine
+  check approvals against the same relying party (`qed.localhost`), with `QED_PUBLIC_ORIGIN` among the origins.
+- *br1*: a public installation started empty, one practice trade at the generated price, then a restart: **refused** ("1
+  household holds 1 instrument whose market it may not show (Bitcoin in rupees [coindcx])"). This is the reviewer's BR1;
+  the gate checks it from now on (`QED_GATE_BR1=0` leaves the step out).
+- Found and fixed in the gate itself:
+  - the probe hung under Rosetta once (in a run before this one), so every spawn in it now has a timeout;
+  - release 12's own engine crashed on "database is locked" under emulation and load, so its buy now retries;
+  - refused containers were removed with SIGKILL, which left release 12 a stale lock, so they are now stopped gracefully.

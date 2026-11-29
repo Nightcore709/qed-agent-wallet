@@ -17,6 +17,7 @@ import { seedRegistry } from './registry.ts'
 import { T0 } from './testkit.ts'
 import type { Ctx } from './types.ts'
 import { PaperCryptoVenue, PaperFundVenue, PaperRail } from './venues.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 const USER = 'usr_test'
 function stack() {
@@ -30,7 +31,7 @@ function stack() {
 async function pay(ctx: Ctx, handle: string, name: string, amount = 50_000) {
   const y = addPayee(ctx.db, USER, { name, handle, category: 'family' }, T0 - 3 * 86_400_000)
   const pv = await previewAction(ctx, USER, { kind: 'payment', purpose: 'spend', payeeId: y.id, amount })
-  confirmApproval(ctx.db, USER, pv.approvalId, { method: 'passkey', docHash: pv.docHash }, ctx.clock.now())
+  approveWithPasskey(ctx.db, USER, pv.approvalId, ctx.clock.now())
   const a = submitApprovedAction(ctx, USER, pv.approvalId)
   await stepAction(ctx, a.id)
   return a.id

@@ -49,18 +49,25 @@ test('every reserve figure on every screen equals the server\'s, and every state
   const expected: Record<string, number> = { need: liq.need, kept: Math.min(home.overview.bankAvailable, liq.need), free: liq.short > 0 ? 0 : liq.free, short: liq.short }
 
   const compared: Record<string, number> = {}
+  // R15 final: Home and Save no longer carry the "Counted: ..." statement (the mandate took the methodology off them); Spend,
+  // Protect and Safeguards still state it, and each says the same thing. Every page below still marks and compares its figures.
+  const STATES = new Set(['/pay', '/protect', '/safeguards'])
   for (const path of ['/', '/pay', '/protect', '/save', '/safeguards']) {
     await page.goto(`${s.base}${path}`)
-    // the statement of what is counted, with the look-ahead and the assumptions the server holds
-    const basis = page.locator('[data-reserve-basis]').first()
-    await expect(basis, path).toBeVisible({ timeout: 30_000 })
-    const said = (await basis.innerText()).replace(/\s+/g, ' ')
-    expect(said, path).toContain(`over the next ${liq.horizonDays} days`)
-    expect(said, path).toMatch(/^Counted: the bills and loan instalments on record/)
-    expect(said, path).toContain(`a salary up to ${liq.assumptions.lateDays} day${liq.assumptions.lateDays === 1 ? '' : 's'} late`)
-    expect(await basis.getAttribute('data-horizon'), path).toBe(String(liq.horizonDays))
-    expect(await basis.getAttribute('data-late-days'), path).toBe(String(liq.assumptions.lateDays))
-    expect(await basis.getAttribute('data-lost'), path).toBe(String(liq.assumptions.lostSalaries))
+    if (STATES.has(path)) {
+      // the statement of what is counted, with the look-ahead and the assumptions the server holds
+      const basis = page.locator('[data-reserve-basis]').first()
+      await expect(basis, path).toBeVisible({ timeout: 30_000 })
+      const said = (await basis.innerText()).replace(/\s+/g, ' ')
+      expect(said, path).toContain(`over the next ${liq.horizonDays} days`)
+      expect(said, path).toMatch(/^Counted: the bills and loan instalments on record/)
+      expect(said, path).toContain(`a salary up to ${liq.assumptions.lateDays} day${liq.assumptions.lateDays === 1 ? '' : 's'} late`)
+      expect(await basis.getAttribute('data-horizon'), path).toBe(String(liq.horizonDays))
+      expect(await basis.getAttribute('data-late-days'), path).toBe(String(liq.assumptions.lateDays))
+      expect(await basis.getAttribute('data-lost'), path).toBe(String(liq.assumptions.lostSalaries))
+    } else {
+      await expect(page.locator('[data-reserve-basis]'), `${path} does not draw the statement (it is one step away)`).toHaveCount(0)
+    }
     // every figure the screen marks as a reserve figure
     const marked = page.locator('[data-reserve]')
     await expect.poll(() => marked.count(), { message: `${path} marks at least one reserve figure`, timeout: 30_000 }).toBeGreaterThan(0)
@@ -75,4 +82,17 @@ test('every reserve figure on every screen equals the server\'s, and every state
   // every screen that states the reserve was compared, and more than one figure in all
   expect(Object.keys(compared).sort()).toEqual(['/', '/pay', '/protect', '/safeguards', '/save'])
   expect(Object.values(compared).reduce((a, b) => a + b, 0)).toBeGreaterThanOrEqual(8)
+
+  // Home: its headline figure is the server's free-to-use figure to the paisa, and the statement of what is counted is one step
+  // away: "What protects you" links to Protect, which states the basis, and so does Spend
+  await page.goto(`${s.base}/`)
+  const hero = page.locator('.hm-hero')
+  await expect(hero).toBeVisible({ timeout: 30_000 })
+  expect(paise((await hero.textContent()) ?? ''), 'Home: the headline figure is what the server says is free to use').toBe(expected.free)
+  const toProtect = page.locator('.hm-protect').getByRole('link', { name: 'Review all' })
+  await expect(toProtect).toBeVisible()
+  await toProtect.click()
+  await page.waitForURL(/\/protect$/)
+  const said = (await page.locator('[data-reserve-basis]').first().innerText()).replace(/\s+/g, ' ')
+  expect(said, 'one step from Home').toContain(`over the next ${liq.horizonDays} days`)
 })

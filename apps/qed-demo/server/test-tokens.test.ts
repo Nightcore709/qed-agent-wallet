@@ -1,5 +1,5 @@
 /**
- * Test tokens are never rupee money (R13; server/chain-books.ts). The on-chain wallet's tINR and tUSD are booked as assets of
+ * Test tokens are never rupee money (R13; server/chain-books.ts). The blockchain wallet's tINR and tUSD are booked as assets of
  * their own (eip155:31337/erc20:<contract>), and no rupee total may include them:
  *   1. a scan of the server: every SQL sum over the ledger's amounts names the one account it sums, or is a whole-book
  *      check listed here with why it is not a rupee figure; and no SQL picks accounts by a pattern a chain account matches;

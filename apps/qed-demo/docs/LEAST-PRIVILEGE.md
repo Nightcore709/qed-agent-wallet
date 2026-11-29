@@ -7,6 +7,8 @@ file that user can read. In the container image (since the R13 review fix F3) th
 section below, whose container statements are NOT VERIFIED on this computer (it has no container runtime) and are checked on
 the built image by `scripts/deploy/isolation-check.ts`. Machines, a KMS or an HSM are a production matter (`SECURITY.md`
 section 6; baseline L-01 in `chain/rail/cosigner-main.ts`).
+Since R15 (28 November 2026) the API and the engine also run as a user of their own in the image, which can read no key
+(section "R15" below, checked on the built image by `tooling/release-checks/image-gate.sh`).
 What the code does enforce is who is *given* what, and which records a request can reach. Labels: Verified (a test or the cited
 code shows it), NOT VERIFIED (stated by a comment or a document, not checked here).
 
@@ -102,8 +104,11 @@ What the image does (`Dockerfile`, `scripts/deploy/entrypoint.sh`, `scripts/depl
   user of the container, root included: root without any other capability (the bounding set holds only those two, and no new
   privileges can be gained), but the owner of the root-owned files in the image (the application code under `/app` among them,
   until the next deploy replaces the image). It already holds every key the co-signer holds, and more.
-- The API, the engine and the wallet service still run as the one user `node`: the API and the engine can read the wallet
-  service's key folder by the operating system's permission, as before; only the co-signer is separated.
+- ~~The API, the engine and the wallet service still run as the one user `node`: the API and the engine can read the wallet
+  service's key folder by the operating system's permission, as before; only the co-signer is separated.~~ **No longer true
+  in the image since R15 (28 Nov 2026, FIN-B F-2):** the API and the engine run as `qedapp` and can read neither the
+  key-encryption key nor the wallet's key folder. See section "R15" below for what each user can read and write, and the
+  gate check behind each statement. It is still true of the local review build (section "R15", "On a developer's machine").
 - Processes started by `docker exec` or the container's health check get the container's configured environment, `QED_KEK`
   included if the host set it there; they run as root, whose `/proc` entries neither `node` nor `qedcosign` can read. The
   isolation check scans only the processes under process 1.
@@ -175,12 +180,214 @@ restart on the same volume.
   suspend the household's other passkeys at once, after which the rule's "some passkey not frozen" is met by that passkey
   alone. SECURITY.md, section 8j.
 
+## R15: the API and the engine as a user of their own, holding no key (28 November 2026)
+
+Superseding, for the container image, the residual above: "The API, the engine and the wallet service still run as the one
+user `node`: the API and the engine can read the wallet service's key folder by the operating system's permission". That
+line stays as the record of R13 and R14. The reviewer's F-2 (`docs/research/qed-qa-reliability/20261128-r15-authority-recovery-review.md`)
+and the design with its rejected alternatives are in `docs/research/qed-systems-architect/20261128-r15-key-isolation.md`.
+
+**Property (verified in the image, see below):** a process running as the API's or the engine's user cannot read, derive or
+use the wallet service's master secret or the co-signer's keys, by the operating system's permissions.
+
+| Process | User | Holds |
+|---|---|---|
+| entrypoint | root, only until it execs the supervisor | sets owners and modes; writes `QED_KEK` to `/run/qed/qed.kek` |
+| supervisor, wallet service, keyed one-offs (keys, `migrate`, backup, restore, archive, sealing, `ops.sh`) | `node` (with the supplementary group `qedapp`, through which it shares the database only) | the key-encryption key, every keyring, the wallet's folder, the backups; `CAP_SETUID`/`CAP_SETGID` (supervisor and wallet service); `CAP_KILL` (supervisor only, 28 Nov: to stop the API's user; without it a SIGTERM to the API and the engine failed with EPERM and they could not be stopped gracefully, found by the gate's plant step; it adds nothing `CAP_SETUID` does not already allow) |
+| API, engine | `qedapp`: no supplementary group, no capability, no new privileges (`chain/rail/caps.ts asApiUser`) | the database (660, group `qedapp`) and a copy of the token (`/run/qed-api/rail.token`, 640) |
+| co-signer | `qedcosign` (unchanged) | its own keys, on a pipe |
+
+**What each user can read and write in the image.** Every cell is checked by `tooling/release-checks/image-gate.sh`, inside
+the running image, as that user (`setpriv` to the user, then `head -c1` or `ls` for read and `test -w` for write; checks
+`<step>-api-cannot-read-*`, `-api-cannot-write-*`, `-cosigner-cannot-read-*`, `-cosigner-cannot-write-*`, `-wallet-reads-*`,
+`-api-reads-*`, `-api-writes-database`, `-mode-*`, in `apps/qed-demo/evidence/r15-image-gate/results.json`), and again by
+`isolation-check.ts` checks 2 and 6, and by the supervisor's own probe at every start.
+
+| Path | `node` (supervisor, wallet service, keyed one-offs) | `qedapp` (API, engine) | `qedcosign` (co-signer) |
+|---|---|---|---|
+| key-encryption key `/run/qed/qed.kek` (600, folder 700) | read | none | none |
+| keyrings `/data/keys/*` (600, folder 700) | read, write | none | none |
+| sealed master secret, sealed co-signer keys, keyring copy, chain state `/data/app/rail/*` (folder 700) | read, write | none | none |
+| wallet's database `/data/app/rail.db`, its journal files `-wal`, `-shm` (600) | read, write | none | none |
+| wallet's own token file `/data/app/rail.token` (600) | read, write | none | none |
+| token copy for the API `/run/qed-api/rail.token` (640, `node:qedapp`, folder 2750) | read, write | read only | none |
+| application database `/data/app/qed.db`, `-wal`, `-shm` (660, `node:qedapp`) | read, write (through the group) | read, write | none |
+| backups and wallet-service archives `/data/backups` (700); migration copies `/data/app/migration-copies` (700) | read, write | none | none |
+| co-signer's state and records `/data/cosigner` (700) | none | none | read, write |
+| chain's own socket (in a 700 folder of `node`) | connect | refused | refused |
+| **chain's TCP control port** (Anvil, 127.0.0.1, no credential) | connect | **connect, and rewrite the chain** (K-1, below) | connect, and rewrite the chain |
+| chain's read-only door `/run/qed-chain-door/chain.sock` (660, group `qedcosign`) | connect | refused | connect (reads only) |
+| `/proc/<pid>/environ` and `/proc/<pid>/fd` of the supervisor, the wallet service and the co-signer | own processes only | refused | refused (the wallet's environ) |
+| logs | none on the volume: every service writes standard output, which the supervisor relays redacted (gate check `-no-log-files`) | | |
+
+**How each boundary is crossed.**
+- **API to wallet service:** HTTP on 127.0.0.1:5176 with the bearer token, read from the copy only `node` and `qedapp` can
+  read (gate check `-api-token-copy`: the API's environment names the copy). The wallet service checks the token and its
+  own rules on every request.
+- **Wallet service to co-signer:** an IPC pipe inherited at start, plus file descriptor 4 for the co-signer's own keys. The
+  co-signer listens on nothing (`isolation-check.ts` "the co-signer listens on nothing"), and no other user can open its
+  `/proc/<pid>/fd`.
+- **Wallet service to chain:** the chain's private Unix socket in a folder only `node` can enter. The co-signer gets the
+  read-only door instead.
+- **API and engine to the database:** the shared group. The keys' user keeps the journal files its own (see 2 below).
+- **API and engine configuration:** one environment from the supervisor. The gate checks that the API and the engine have
+  the same `QED_PUBLIC_ORIGIN`, `QED_RP_ID`, `QED_EXTRA_HOSTS` and `QED_LINK_ORIGIN` (`-one-configuration`). It also checks
+  that a payment approved with a passkey through the API is carried out by the engine (`approval-engine`).
+
+**What an attacker who takes over each process can and cannot reach.**
+- **API or engine (`qedapp`):** can read and change the application database (sessions, approvals, the ledger). That is
+  F-1's ground, not key isolation. It can call the wallet service with the token; through that path the wallet service
+  applies its own rules and asks for the owner's passkey. **It can also reach the chain's control port, and that path
+  needs neither (K-1, FIN-B re-review, 28 Nov; D-230).** On this installation the chain is a simulator (Anvil) run inside
+  the same container. Its TCP listener answers any local process with no credential and serves `anvil_setBalance`,
+  `anvil_setStorageAt`, `anvil_setCode`, `anvil_impersonateAccount` and `evm_increaseTime`. A process that took over the
+  API's user can therefore rewrite the chain: move the vault's test tokens, rewrite storage, and pass every on-chain delay
+  (time-lock, recovery), without the co-signer's key or the owner's passkey. The gate proves it each time
+  (`<step>-k1-api-sets-chain`: as `qedapp`, `anvil_setBalance` takes effect, printed as a LIMIT with this consequence),
+  and proves that the co-signer's door refuses the same user (`<step>-k1-api-door-refused`). The tokens are test tokens
+  of no value. On a real chain the same contracts would hold these rules against everyone, the operator included.
+  So on this installation "the owner account checks the passkey on the chain" holds against a caller of the wallet
+  service, not against a process that controls the simulator. R15 does not claim to close K-1 (D-230). For comparison,
+  release 12 had no boundary at all here: the API and the wallet service ran as one user, which could read every key as
+  well as reach this port. **Cannot** read the key-encryption key, any keyring, the sealed master secret or co-signer keys, the wallet's
+  database or chain state, the backups or the migration copies. It cannot open the chain's socket or the co-signer's door,
+  read another service's environment or open files, or change its copy of the token. So it cannot derive any host key or
+  sign as the co-signer.
+- **Co-signer (`qedcosign`):** holds its own keys. It can read the chain through the door (reads only), and it reaches
+  Anvil's TCP listener, with the same consequence as above (K-1: it can rewrite the simulator). **Cannot** read anything of `node`'s or `qedapp`'s above.
+- **Wallet service or supervisor (`node`):** everything of `node`'s above, which is every key, plus `CAP_SETUID` and
+  `CAP_SETGID`, so it can become any user in the container (residual, unchanged).
+- **Entrypoint (root):** runs only before the supervisor and follows no link.
+
+**Closing K-1: what was measured (28 Nov, in the gate's container; `evidence/r15-image-gate/k1-closure.txt`).**
+- Anvil cannot be told to open no TCP listener. In the image's anvil (**anvil 1.7.1**, the pinned version),
+  `anvil --host ''` and `anvil --host ,` each exit 2 with "invalid value '' for '--host <IP_ADDR>': invalid IP address
+  syntax". There is `--ipc` but no flag that removes HTTP. The lead found the same on the Mac's anvil 1.7.1.
+- An unprivileged user and network namespace for the chain (`unshare -Urn`): **refused in the gate's container runtime,
+  as `node` and as root** (exit 1, "unshare failed: Operation not permitted"; Docker's default seccomp profile and
+  capability set, Colima). So it closes nothing here. On a host that refuses it, it fails closed only if the start
+  stops: nothing is built that runs without it. Whether Railway's runtime permits it is NOT VERIFIED.
+- Landlock TCP-connect rules on the API's process tree: the kernel is 6.8.0 (Landlock ABI 4 needs 6.7 or later), but the
+  container has no securityfs (`/sys/kernel/security/lsm` absent), so whether Landlock is enabled could not be read. The
+  image has no helper that calls `landlock_restrict_self` (Node cannot, and the runtime has no compiler), so applying it
+  needs a new binary in the image: a dependency, not added. NOT VERIFIED.
+- A preload shim (`LD_PRELOAD`) that refuses `connect` to the port: **rejected**. It is not a boundary, because a
+  compromised process starts a child without the variable, or makes the system call itself.
+
+**K-2: the wallet's files stay in `/data/app` (not moved in R15), and what holds instead.** FIN-B proposed moving
+`rail.db*` and `rail.token` into `/data/app/rail/` (700). That cannot be made safe today. Release 12's wallet service
+treats a missing `/data/app/rail.db` as a new installation: with no recorded genesis it deploys a fresh chain
+(`chain/rail/host.ts:213-214` at the `release-12` tag). A rollback that forgot to put the files back would replace the
+wallet's registry and chain silently, and release 12 has no step of its own that could put them back first. A hard link
+at the old name would split the database's write-ahead log between two folders across images. So instead:
+- every start of the wallet service, a restart after a crash included, refuses a wallet file or folder in `/data/app`
+  that is not `node`'s, and any link with a database's name, and names them;
+- the entrypoint no longer adopts such a file: it changes the mode of the wallet's files only when they are `node`'s;
+- the gate plants them as `qedapp` (step `plant`). `qedapp` cannot remove or open for writing the wallet's existing
+  files. New names it plants (`rail.db-journal`, and a link `qed.db-journal` to the sealed master secret) are refused by
+  the supervisor at maintenance-off, by the entrypoint at a container start (the link), and by the wallet service's
+  restart after a crash. The wallet's database is unchanged byte for byte;
+- the gate reads `/proc/sys/fs/protected_regular` (`<step>-protected-regular`) and fails if it is not 2, because this
+  layout relies on it.
+
+**Found by the gate this round, and fixed (28 Nov).**
+- **The supervisor could not stop the API's user.** A SIGTERM from `node` to `qedapp`'s processes failed with EPERM, so a
+  graceful stop, maintenance mode and a restart never stopped the API and the engine. Earlier gate runs passed only
+  because `docker restart` killed everything after 30 s. The supervisor now also holds `CAP_KILL` (`entrypoint.sh`); the
+  wallet service is started without it. The gate checks the graceful stop of each service (`restart/graceful-stop-*`,
+  `no-kill-at-stop`) and that maintenance stops them (`plant/maintenance-stops`).
+- **A stale lock of the wallet folder stopped the wallet service for ever.** After a container stop with the wallet
+  service killed, the next container reused its process id, and the lock read as held. The supervisor now moves such a
+  lock aside (kept) before every start of the wallet service (`plant/recovered-again`, `plant/stale-lock`). This exposure
+  existed in release 12 too, after a killed container.
+
+**Which sentences the gate backs (re-review list).**
+- "The keys' user keeps the journal files its own": `<step>-mode-data-app-qed.db-wal` and `-shm` (owner `node`) and
+  `<step>-protected-regular`. NOT VERIFIED on Railway's host: the value there is unknown.
+- The supervisor's refusal of a planted link or foreign wallet file: step `plant`.
+- "Everything after it starts with umask 077": `<step>-umask-{supervisor,wallet,cosigner,api,engine}`.
+- "The entrypoint follows no link": `plant/entrypoint-refuses-link`. Only the planted name is tested; the entrypoint's
+  other names are covered by reading it.
+
+**Residuals of the start-time refusals (reviewer's read of round 2, 28 Nov).**
+- A process that took over the API's user can stop the whole installation by planting one file in the shared folder.
+  The start-time refusal fails closed: nothing is opened, and the operator moves the file aside as root. This is a
+  denial of service, not an escalation.
+- Low: the stale-lock move counts a lock as held only by a live process of the wallet service's own user whose command
+  line is the wallet service or its sealing command. A process of the API's user that reused the id and named
+  `chain/serve.ts` in its own command line would otherwise have kept the lock looking held (a denial of service); the
+  user check closes that. A process of `node` with such a command line is the wallet service's own. Checked by reading
+  `supervise.ts clearStaleWalletLock`; the gate exercises only the reused-id case (`plant/stale-lock`).
+
+**Low, by reading (no check).**
+- `qedapp` can fill `/data/app` and the disk.
+- SQL triggers or views planted in `qed.db` by `qedapp` run when `node` writes that database (the migration, a restore's
+  verify, `ops.sh`) and survive in every later backup. They run SQL on that database only: `node:sqlite` loads no
+  extension, and a trigger cannot `ATTACH` or `VACUUM INTO`.
+
+**On a developer's machine (the local review build, `scripts/review-build.sh`), none of this applies.** Every process runs
+as the one logged-in user, so a compromised API there can read the key-encryption key under `~/.qed/keys` and the
+wallet's folder. That case is **not isolated**. What holds there is only what the code gives each process (section "What
+each process is given") and the sealing at rest. The readiness page states no process or key isolation (checked by
+reading `server/readiness.ts`, 28 Nov). The wallet's screens say the co-signer's key is "held in its own process", which
+is true in both builds and claims no separate user.
+
+How it is kept (`Dockerfile`, `scripts/deploy/entrypoint.sh`, `scripts/deploy/supervise.ts`, `server/core.ts restrictFile`,
+`server/main.ts migrate`):
+1. The entrypoint sets the owners and modes at every start, refusing a link anywhere it writes: `/data` is `root:node` 1771;
+   `/data/app` is `node:qedapp` 3770 (set-group-id, so new files take the group; sticky, so `qedapp` cannot delete or rename
+   `node`'s `rail.token`, `rail.db` or `rail/`); the database files are `node:qedapp` 660; `rail.db*` and `rail.token` are
+   `node`'s 600; `rail/`, `keys/`, `backups/` and `migration-copies/` are `node`'s 700. `/run/qed-api` is made anew,
+   `node:qedapp` 2750. Everything after it starts with umask 077.
+2. The supervisor runs the migration (with its sealed copy) as `node` before the engine starts, so the engine and the API
+   never need the migration-copy key. It makes the token if missing and copies it for the API. Before starting the wallet
+   service it refuses any wallet file in `/data/app` that is not `node`'s, and any link among the database's names. It
+   gives its own database files (a restore writes them in a private scratch folder) the group `qedapp` and mode 660.
+   It keeps one idle connection to the database from the migration until it exits, so the database's `-wal` and `-shm`
+   are always made by `node`, the folder's owner. In the sticky folder, Linux's `fs.protected_regular` (2 on the
+   container host of 28 Nov) refuses an `O_CREAT` open of a file owned by neither the opener nor the folder's owner.
+   Without the idle connection, a journal file made by `qedapp` would make every read-write open by `node` fail
+   ("attempt to write a readonly database"): `ops.sh verify`, a scheduled backup's snapshot, the next migration. The
+   image gate found this.
+3. It probes as `qedapp` twice (`scripts/deploy/isolation-check.ts apiAttempts`): before the engine and the API start (key
+   paths refused; the database and the token copy open), and once the wallet service is ready (also the `/proc/<pid>/environ`
+   and `/proc/<pid>/fd` of the supervisor, the wallet service and the co-signer, and the chain's own socket). A failure
+   stops the start with exit 2.
+4. `isolation-check.ts` gained check 6: the API's and the engine's user, its capabilities, the same probe as that user, the
+   token copy in the API's environment, and that the co-signer listens on nothing (no TCP or Unix listener among its
+   sockets), so it is reached only through the wallet service's IPC pipe.
+5. In the image, a container started as one user (no `QED_API_UID`) refuses to start unless `QED_ALLOW_SHARED_USER=1`.
+
+**Railway.** Railway started this image as root: production's log of 25 Nov showed the co-signer, as its own user, refused
+`EACCES` (`docs/shared/EVIDENCE_LEDGER.md:902`), which only the entrypoint's root branch can produce. So nothing changes for
+the owner there: no variable and no setting. If Railway were ever configured to start the container as one user
+(`RAILWAY_RUN_UID`), the start would refuse, with the reason, until the owner either removes that setting or sets
+`QED_ALLOW_SHARED_USER=1`.
+
+**Residuals, stated plainly (open):**
+- **One user forced by the host:** no isolation by user is possible. What still holds: the sealed files at rest, `QED_KEK`
+  in no process's environment, the co-signer's code opening no keyring, and the wallet service's checks on every request.
+- **The wallet service's user holds everything,** and the two capabilities (unchanged, above). A compromised wallet service
+  or supervisor has every key and can become root in the container.
+- **Anvil's loopback TCP listener (RISK-114) is reachable by the API's user too.** It has no credential: a compromised API
+  could drive the valueless local chain directly (`anvil_*`), without any key and without the owner's passkey. It still
+  cannot read or use the master secret or the co-signer's keys. `isolation-check.ts` prints a LIMIT line for each user.
+  Closing it needs a chain with no TCP listener, or one in its own network namespace (which needs `CAP_SYS_ADMIN`).
+- **The token path:** the API still asks the wallet service with its token, bounded by the service's own checks and the
+  owner's passkey.
+- **The shared folder:** `qedapp` can create new names in `/data/app` and fill the disk. A foreign wallet file stops the
+  wallet service's start rather than being used. A scheduled backup reads `qed.db` as `node` while `qedapp` runs: a link
+  planted under that name could only send another SQLite file `node` can read into a sealed backup that `node` alone reads.
+- **The API and the engine share one user;** separating them is not part of this property.
+- **`docker exec` and `railway ssh`** run as root with the container's environment, as before.
+
 ## What is not done (NOT VERIFIED or open)
 
 1. No operating-system isolation between processes in the local build (above): there the co-signer's process could still read
    the key folder as the shared user (R13 removed every way its code and environment pointed there, not the operating system's
    permission). In the container image the co-signer runs as its own user since the R13 review fix F3 (section above): NOT
    VERIFIED until `scripts/deploy/isolation-check.ts` passes on the built image.
+   R15: the API and the engine are now separated from the wallet service's keys in the image too (section "R15").
 2. The engine and the API open the same database file with the same rights; the split is by code (the API cannot execute), not by
    file permission. A read-only database role for the API is possible in SQLite only by opening the file read-only for reads, which
    the API does not do.

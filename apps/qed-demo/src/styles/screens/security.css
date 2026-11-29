@@ -190,7 +190,7 @@
 .workspace .pg-head p { color: var(--ink-2); max-width: 64ch; margin-top: var(--s3); font-size: var(--t-lead); line-height: 1.45; }
 
 /* the state, four tiles that open their part */
-.security .sy-summary { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s3); }
+.security .sy-summary { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--s3); }
 .security .sy-tile { display: grid; align-content: start; gap: 4px; min-height: 124px; padding: var(--s4) var(--s5); border-radius: var(--r-md); color: inherit; text-decoration: none; border: 1px solid var(--rim);
   background: linear-gradient(152deg, var(--gloss), transparent 40%), var(--pane); box-shadow: var(--lift-1); transition: transform var(--d-spring) var(--ease-spring), border-color var(--d1) var(--ease-out); }
 .security .sy-tile:hover { transform: translateY(-2px); border-color: var(--edge); }
@@ -373,3 +373,30 @@
 .workspace .wk-part:has(> .wk-hint:only-child) { background: none; border: 0; border-top: 1px solid var(--rule-2); border-radius: 0; padding-inline: 0; }
 /* A member's role control is a control's width, with its two buttons beside it where the row has room */
 .workspace .wk-acts > select.input { width: auto; min-width: 9rem; }
+
+/* R15 (UX-B): five named parts, each with its state and its one action */
+.security .sy-tile { min-height: 0; }
+.security .sy-tile:hover { transform: none; }
+.security .sy-tile-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s3); margin-top: var(--s2); }
+.security .sy-tile-go { display: inline-flex; align-items: center; gap: 2px; min-height: 44px; font-size: var(--t-small); font-weight: 620; color: var(--brand); text-decoration: none; }
+.security .sy-tile-go:hover { text-decoration: underline; text-underline-offset: .2em; }
+.security .sy-tile-go svg { width: 15px; height: 15px; }
+.security .sy-tile-wide { grid-column: 1 / -1; min-height: 44px; text-decoration: none; }
+
+/* R15 (UX-B): a row's detail that is drawn under its action follows the action in the markup (tab order = drawn order) */
+.security .sy-rows > li > .sy-more { grid-column: 2 / -1; display: grid; gap: 2px; min-width: 0; }
+.security .sy-rows > li > .sy-more:empty { display: none; }
+@media (max-width: 759px) { .sy-rows > li > .sy-more { flex: 1 1 100%; padding-left: 44px; } }
+
+/* R15 (UX-B): on a phone a row's actions sit under its text inside the row: the earlier full-width-plus-indent rule made them
+   48 px wider than their grid column (the desk's queue ran 41 px past the edge at 390; found by element right edges) */
+@media (max-width: 759px) {
+  .workspace .wk-rows .wk-acts, .security .sy-rows .sy-acts { width: auto; min-width: 0; max-width: 100%; padding-left: 0; flex-wrap: wrap; }
+  .workspace .wk-rows .wk-acts > .btn, .security .sy-rows .sy-acts > .btn { max-width: 100%; }
+}
+
+/* R16: if something is wrong, as three actions with one line each */
+.security .sy-wrong { display: grid; gap: var(--s2); }
+.security .sy-wrong li { display: grid; grid-template-columns: minmax(190px, auto) minmax(0, 1fr); align-items: center; gap: var(--s3); font-size: var(--t-small); line-height: 1.4; color: var(--ink-2); }
+.security .sy-wrong .btn { min-height: 44px; justify-content: center; }
+@media (max-width: 559px) { .security .sy-wrong li { grid-template-columns: minmax(0, 1fr); gap: 4px; } }

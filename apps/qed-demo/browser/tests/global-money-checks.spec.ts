@@ -48,7 +48,7 @@ test('the new panels pass axe, overflow and glass-contrast checks at four widths
   await expect(page.getByRole('button', { name: 'Open the household' })).toHaveCount(0)
 
   // ---- the household: yen and dinars held, a payee in the United States, and a look-alike waiting for its confirmation
-  await page.goto(`${s.base}/save`)
+  await page.goto(`${s.base}/accounts`) // R15 final: the balances by currency and the paper FX desk are on My accounts, not Save
   const desk = page.locator('section.fx-desk')
   for (const [code, amount] of [['JPY', '50000'], ['BHD', '25.500']] as const) {
     await desk.getByLabel('Into').selectOption(code)

@@ -7,7 +7,7 @@
  * nothing else; and editing the stored document after it was signed stops the action before anything is created.
  *
  * Scope: the paper household, where the server is the authority; a process that can rewrite both the document and its
- * hash in the database is not stopped by this check. On the on-chain wallet the contract checks the passkey over its
+ * hash in the database is not stopped by this check. On the blockchain wallet the contract checks the passkey over its
  * own digests (R7-071), which a server or database compromise cannot satisfy.
  */
 import { describe, expect, it } from 'vitest'
@@ -15,6 +15,7 @@ import { confirmApproval } from './approvals.ts'
 import { previewAction, submitApprovedAction } from './owner.ts'
 import { approvalChallenge } from './passkeys.ts'
 import { type Kit, makeKit } from './testkit.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 const payee = (k: Kit, handle: string, name: string): string => {
   const id = `pay_${handle.replace(/\W/g, '')}`
@@ -67,7 +68,7 @@ describe('a passkey signature on a payment covers each of its terms (R7-072)', (
   it.each(edits)('editing %s in the stored document after it was signed stops the payment; nothing is created', async (_, edit) => {
     const { k, meera } = setup()
     const pv = await previewAction(k.ctx, k.userId, { ...terms, payeeId: meera })
-    confirmApproval(k.db, k.userId, pv.approvalId, { method: 'passkey', docHash: pv.docHash }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, pv.approvalId, k.clock.now())
     const d = JSON.parse(pv.document) as Doc
     edit(d)
     k.db.run('UPDATE approvals SET document = ? WHERE id = ?', JSON.stringify(d), pv.approvalId)
@@ -78,7 +79,7 @@ describe('a passkey signature on a payment covers each of its terms (R7-072)', (
   it('the same document, unedited, creates its payment once (the control for the cases above)', async () => {
     const { k, meera } = setup()
     const pv = await previewAction(k.ctx, k.userId, { ...terms, payeeId: meera })
-    confirmApproval(k.db, k.userId, pv.approvalId, { method: 'passkey', docHash: pv.docHash }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, pv.approvalId, k.clock.now())
     const first = submitApprovedAction(k.ctx, k.userId, pv.approvalId)
     // sent again before it runs, it returns the payment that exists (after it runs, server/execute.test.ts: "already been used")
     expect(submitApprovedAction(k.ctx, k.userId, pv.approvalId).id).toBe(first.id)
@@ -107,7 +108,7 @@ describe('a passkey signature on an order covers the asset, side, amount and the
   it.each(edits)('editing %s after it was signed stops the order; nothing is created', async (_, edit) => {
     const k = makeKit(); k.btc(6_600_000)
     const pv = await previewAction(k.ctx, k.userId, order)
-    confirmApproval(k.db, k.userId, pv.approvalId, { method: 'passkey', docHash: pv.docHash }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, pv.approvalId, k.clock.now())
     const d = JSON.parse(pv.document) as Doc
     edit(d)
     k.db.run('UPDATE approvals SET document = ? WHERE id = ?', JSON.stringify(d), pv.approvalId)
@@ -126,7 +127,7 @@ describe('a passkey signature on a limit order covers its limit price (R7-072)',
   it('editing the limit price after it was signed stops the order; nothing is created', async () => {
     const k = makeKit(); k.btc(6_600_000)
     const pv = await previewAction(k.ctx, k.userId, order)
-    confirmApproval(k.db, k.userId, pv.approvalId, { method: 'passkey', docHash: pv.docHash }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, pv.approvalId, k.clock.now())
     const d = JSON.parse(pv.document) as Doc
     d.action.params.limitPrice = '9900000'
     k.db.run('UPDATE approvals SET document = ? WHERE id = ?', JSON.stringify(d), pv.approvalId)

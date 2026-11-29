@@ -1,7 +1,7 @@
 /**
  * Savings automation, a payment by hand and a wallet operation, together, under the aggregate limit and the reserve
  * (R7-047; audit SV4). One household with a wallet signs a goal that runs by itself, pays a payee from its bank, and pays
- * from its on-chain wallet; then the clock moves to the goal's first contribution day and the instruction runs on its own.
+ * from its blockchain wallet; then the clock moves to the goal's first contribution day and the instruction runs on its own.
  * Read against the server: the wallet payment moved no rupee figure (the reserve, what is free, the bank); the table of
  * "the most your instructions could take" on Safeguards is the server's envelope; the contribution that ran is within
  * the monthly limit that was signed; and the household is not short afterwards. The property test of the same name
@@ -74,20 +74,20 @@ test('a goal that runs by itself, a payment from the bank and a payment from the
   }
   await page.goto(`${s.base}/protect`)
   await page.getByRole('button', { name: 'Write a mandate' }).click()
-  const mandate = page.getByRole('form', { name: 'A new mandate for your on-chain wallet' })
+  const mandate = page.getByRole('form', { name: 'A new mandate for your blockchain wallet' })
   await mandate.getByLabel('Most in one payment, in test rupees').fill('2500')
   await mandate.getByRole('button', { name: 'Review and sign' }).click()
   await signInSheet()
   await expect(page.getByText('Signed: the new mandate is in force on the chain.')).toBeVisible({ timeout: 60_000 })
   const before = await figures(page)
   await page.goto(`${s.base}/pay`)
-  await page.getByRole('group', { name: 'Pay from' }).getByRole('button', { name: 'On-chain wallet' }).click()
-  const pay = page.getByRole('form', { name: 'Pay from your on-chain wallet' })
+  await page.getByRole('group', { name: 'Pay from' }).getByRole('button', { name: 'Blockchain wallet' }).click()
+  const pay = page.getByRole('form', { name: 'Pay from your blockchain wallet' })
   await expect(pay.getByText(/Most that can be paid now/)).toBeVisible({ timeout: 20_000 })
   await pay.getByLabel('How much, in test rupees').fill('3')
   await pay.getByRole('button', { name: 'Review and sign' }).click()
   await signInSheet()
-  await expect(pay.getByText('Paid ₹3.00 in test rupees to CloudCo from your on-chain wallet.')).toBeVisible({ timeout: 60_000 })
+  await expect(pay.getByText('Paid ₹3.00 in test rupees to CloudCo from your blockchain wallet.')).toBeVisible({ timeout: 60_000 })
   // the wallet payment moved no rupee figure: the reserve, what is free, the bank, the net position
   const afterWallet = await figures(page)
   expect(afterWallet).toEqual(before)

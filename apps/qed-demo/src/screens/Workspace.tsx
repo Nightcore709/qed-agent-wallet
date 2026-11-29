@@ -78,7 +78,7 @@ export function WorkspaceScreen() {
       {business ? (
         <section className="pg-sec" aria-labelledby="queue-h">
           <div className="pg-sec-head"><div className="pg-sec-t"><h2 id="queue-h">Requests waiting for signatures</h2>{open.data?.approvals.length ? <span className="pg-aside">{open.data.approvals.length} waiting</span> : null}</div></div>
-          <p className="wk-lede">A request is prepared by QED or a member. Nothing moves until {ws.policy.signers === 1 ? 'a member who may sign has signed' : `${ws.policy.signers} different members have signed`} with a passkey; one that is not signed in time simply expires and moves nothing. Review and sign opens the exact text before you sign. This page does not approve anything: the vault\'s contract and QED\'s co-signer check each signature.</p>
+          <p className="wk-lede">A request is prepared by QED or a member. Nothing moves until {ws.policy.signers === 1 ? 'a member who may sign has signed' : `${ws.policy.signers} different members have signed`} with a passkey; one that is not signed in time simply expires and moves nothing. Review and sign opens the exact text before you sign. This page does not approve anything: the wallet's contract and QED's co-signer check each signature.</p>
           {!open.data ? (open.error ? <Problem error={open.error} /> : <Loading what="Reading the requests" />)
             : open.data.approvals.length ? <ul className="pg-sheet wk-rows">{open.data.approvals.map((o) => (
               <li key={o.id} className="wk-need">
@@ -150,7 +150,7 @@ export function WorkspaceScreen() {
       <section className="pg-sec" aria-labelledby="roles-h">
         <div className="pg-sec-head"><div className="pg-sec-t"><h2 id="roles-h">{business ? 'What each member may do' : 'What members of a business may do'}</h2></div><p className="pg-note">Only owners, admins and approvers can sign. An operator prepares requests for others to sign, so the person who asks for a payment need not be the person who approves it.</p></div>
         <div className="pg-sheet">
-          <table className="wk-roles">
+          <table className="wk-roles stack-table">
             <thead><tr><th scope="col">Member</th><th scope="col">May do</th><th scope="col" className="c">Signs</th></tr></thead>
             <tbody>{ROLES.map((r) => { const [k, d] = ROLE_TEXT[r].split(': ') as [string, string]; return (
               <tr key={r} className={business && ws.role === r ? 'you' : ''}><th scope="row">{k}{business && ws.role === r ? <span className="wk-tag">you</span> : null}</th><td>{d.replace(/^./, (c) => c.toUpperCase())}</td><td className="c">{signs(r) ? <span className="wk-yes"><Check aria-hidden="true" /><span className="sr">Yes</span></span> : <span className="wk-no"><Minus aria-hidden="true" /><span className="sr">No</span></span>}</td></tr>
@@ -226,14 +226,14 @@ function PolicyForm({ ws, onSaved }: { ws: WorkspaceView; onSaved: () => void })
   const [large, setLarge] = useState<number | null>(ws.policy.largePaise), [largeSigners, setLargeSigners] = useState(String(ws.policy.largeSigners ?? ''))
   const [bands, setBands] = useState<{ from: number | null; signers: string }[]>(ws.policy.bands.map((b) => ({ from: b.fromPaise, signers: String(b.signers) })))
   const [limits, setLimits] = useState<Record<string, number | null>>({ ...ws.policy.limits })
-  const [result, setResult] = useState<{ applied: boolean; effectiveAt: number | null } | null>(null)
+  const [result, setResult] = useState<{ applied: boolean; effectiveAt: number | null; onFewer?: { kind: string; id: string; title: string; signedBy: number; wouldNeed: number }[]; fewerWords?: string } | null>(null)
   // Any member who may sign can cancel a scheduled lowering while it waits; their passkey confirms it.
   const cancel = useAction(async (id: string) => { await fresh(session.stepUpFresh); await api('POST', `/api/security/changes/${id}/cancel`); setResult(null); onSaved() })
   const save = useAction(async () => { await fresh(session.stepUpFresh); setResult(await api('POST', '/api/workspace/policy', { signers: Number(signers), makerChecker: mc, largePaise: large, largeSigners: largeSigners ? Number(largeSigners) : null, bands: bands.filter((b) => b.from && b.signers).map((b) => ({ fromPaise: b.from, signers: Number(b.signers) })), limits: Object.fromEntries([...ws.members.map((m) => [m.personId, limits[m.personId] ?? null])]) })); onSaved() })
   const editable = can(ws.role, 'admin')
   return (
     <div className="wk-part wk-policy">
-      <p className="wk-hint">Asking for more signatures takes effect at once. Asking for fewer waits 72 hours, and any member who signs can cancel it in that time, so no one member can quietly weaken the rule.</p>
+      <p className="wk-hint">Asking for more signatures takes effect at once, for what is asked from then on: what is already approved stands on the signatures it was given. Asking for fewer waits 72 hours, and any member who signs can cancel it in that time, so no one member can quietly weaken the rule.</p>
       {ws.pending.map((c) => <Note key={c.id} tone="wait" title="A lowering is waiting to take effect">{policyLowering(c)}, from {fmt.full(c.effectiveAt)}; asked by @{ws.members.find((m) => m.personId === c.requestedBy)?.handle ?? 'a member'} {fmt.dayTime(c.requestedAt)}.{can(ws.role, 'approver') ? <div style={{ marginTop: 8 }}><Btn small tone="void" busy={cancel.busy} onClick={() => void cancel.run(c.id)}>Cancel this lowering</Btn></div> : null}</Note>)}
       <Problem error={cancel.error} />
       {editable ? <form className="wk-form" onSubmit={(e) => { e.preventDefault(); void save.run() }}>
@@ -266,7 +266,8 @@ function PolicyForm({ ws, onSaved }: { ws: WorkspaceView; onSaved: () => void })
         </fieldset>
         <p className="wk-hint" data-testid="enforcement-form">{ws.enforcement.note}</p>
         <label className="check"><input type="checkbox" checked={mc} onChange={(e) => setMc(e.target.checked)} /> Whoever prepares a request cannot sign it (maker-checker)</label>
-        {result ? result.applied ? <Note tone="ok" title="In force now">The new requirement applies to every request from now on.</Note> : <Note tone="wait" title="Scheduled">It applies {fmt.full(result.effectiveAt!)} unless a member who signs cancels it under Security.</Note> : null}
+        {result ? result.applied ? <Note tone="ok" title="In force now">The new requirement applies to every request from now on. {result.fewerWords ?? ''}
+          {result.onFewer?.length ? <><p>These stay in force, or waiting, on fewer signatures than the new rule asks. Revoke one, or ask for it again, if it should have the new number:</p><ul>{result.onFewer.map((x) => <li key={`${x.kind}-${x.id}`}>{x.title}: signed on {x.signedBy} signature{x.signedBy === 1 ? '' : 's'}; the new rule asks for {x.wouldNeed}</li>)}</ul></> : <p>Nothing in force or waiting stands on fewer signatures than the new rule asks.</p>}</Note> : <Note tone="wait" title="Scheduled">It applies {fmt.full(result.effectiveAt!)} unless a member who signs cancels it under Security.</Note> : null}
         <Problem error={save.error} />
         <div><Btn type="submit" busy={save.busy}>Save who must sign</Btn></div>
       </form> : null}

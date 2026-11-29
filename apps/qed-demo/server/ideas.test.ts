@@ -20,6 +20,7 @@ import { type Kit, makeKit, settle } from './testkit.ts'
 import { overview } from './valuation.ts'
 import { prng } from '../shared/portfolio.ts'
 import { canonical } from '../shared/sha256.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 const DAY = 86_400_000
 /** A synthetic weekday record for one fund, written as the app records NAVs, its last value the market's latest. */
@@ -83,6 +84,7 @@ describe('the investigation keeps five things apart', () => {
     // the basket leaves out the fund whose record starts later, so every plan is judged on the same windows
     expect(i.evidence.outcomes.find((o) => o.id === 'basket')!.label).toBe('Equal shares of 4 funds')
     expect(i.evidence.windows).toBeGreaterThan(500)
+    expect(i.evidence.sources).toEqual(['test']) // the providers of every series used, so the page can show each one's attribution (R15)
     expect(i.evidence.firstStart! >= '2022-10-03').toBe(true)
     const cash = i.evidence.outcomes.find((o) => o.id === 'cash')!
     expect(cash.lostIn).toBe(0)
@@ -183,7 +185,7 @@ describe('the decision and what follows', () => {
     expect(rec1).toMatchObject({ state: 'awaiting-signature', choice: 'order', reason: 'For the long run', order: { approvalId, signed: false, action: null } })
     // the owner signs; the action is made from the signed document and runs through the engine's own checks
     const docHash = k.db.get<{ doc_hash: string }>('SELECT doc_hash FROM approvals WHERE id = ?', approvalId)!.doc_hash
-    confirmApproval(k.db, k.userId, approvalId, { method: 'passkey', docHash }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, approvalId, k.clock.now())
     submitApprovedAction(k.ctx, k.userId, approvalId)
     await stepAllActions(k.ctx)
     const rec2 = ideaRecord(k.ctx, k.userId, id, k.clock.now())
@@ -223,7 +225,7 @@ describe('the decision and what follows', () => {
     expect(ideaRecord(k.ctx, k.userId, id, k.clock.now()).state).toBe('awaiting-signature')
     const req = requestProgramApproval(k.ctx, k.userId, programId)
     const hash = k.db.get<{ doc_hash: string }>('SELECT doc_hash FROM approvals WHERE id = ?', req.approvalId)!.doc_hash
-    confirmApproval(k.db, k.userId, req.approvalId, { method: 'passkey', docHash: hash }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, req.approvalId, k.clock.now())
     activateProgram(k.ctx, k.userId, programId, req.approvalId)
     const rec = ideaRecord(k.ctx, k.userId, id, k.clock.now())
     expect(rec.state).toBe('acted')

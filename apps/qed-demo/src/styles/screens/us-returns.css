@@ -1,0 +1,26 @@
+/* ------------------------------------------------------------------------------------------------ US shares' returns (R14)
+   Beside grow.css, using only existing tokens. Nothing is wider than its container: figures wrap, never scroll sideways. */
+.ur-sum { margin: 0 0 var(--s3); font-size: var(--t-small); color: var(--ink-2); line-height: 1.5; overflow-wrap: anywhere; }
+.ur-sum b { color: var(--ink); font-weight: 650; }
+.ur-n { font-variant-numeric: tabular-nums lining-nums; font-weight: 620; color: var(--ink); }
+.ur-n.gain { color: var(--gain); } .ur-n.loss { color: var(--loss); }
+.ur { display: grid; gap: 2px; max-width: 46rem; margin-bottom: var(--s2); min-width: 0; }
+.ur-line { display: flex; flex-wrap: wrap; gap: 2px var(--s4); margin: 0; font-size: var(--t-small); color: var(--ink-2); }
+.ur-det { width: 100%; }
+.ur-det > summary { width: fit-content; min-height: 32px; padding: 6px 0 4px; font-size: var(--t-small); font-weight: 600; color: var(--brand); cursor: pointer; }
+.ur-det[open] { padding-bottom: var(--s3); }
+.ur-lines { display: grid; margin: var(--s2) 0 0; font-variant-numeric: tabular-nums lining-nums; }
+.ur-lines > div { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 2px var(--s3); padding: 8px 0; min-width: 0; }
+.ur-lines > div + div { border-top: 1px solid var(--rule); }
+.ur-lines > .sum { border-top: 1px solid var(--rule-2); }
+.ur-lines dt { flex: 1 1 11rem; min-width: 0; font-size: var(--t-small); font-weight: 600; color: var(--ink); line-height: 1.4; overflow-wrap: anywhere; }
+.ur-lines dt .sub { display: block; margin-top: 1px; font-weight: 430; color: var(--ink-3); }
+.ur-lines dd { margin: 0 0 0 auto; text-align: right; }
+.ur-h { margin: var(--s3) 0 0; font-size: var(--t-body); font-weight: 650; }
+.ur-annual, .ur-foot { margin: var(--s2) 0 0; font-size: var(--t-small); line-height: 1.5; color: var(--ink-2); overflow-wrap: anywhere; }
+.ur-dim { color: var(--ink-3); }
+.ur-wrap { display: grid; gap: 2px; margin-bottom: var(--s3); min-width: 0; }
+.ur-wrap .ur-sum { margin-bottom: 0; }
+.ur-how { margin-top: var(--s2); }
+.ur-how > summary { width: fit-content; min-height: 32px; padding: 6px 0 4px; font-size: var(--t-small); font-weight: 600; color: var(--brand); cursor: pointer; }
+.ur-how ul { margin: 0; padding-left: 1.2rem; display: grid; gap: 4px; }

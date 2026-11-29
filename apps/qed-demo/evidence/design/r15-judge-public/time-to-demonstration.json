@@ -1,0 +1,20 @@
+{
+ "measuredAt": "2026-11-28T10:28:06.872Z",
+ "elapsedMs": 1016,
+ "interactions": 3,
+ "steps": [
+  "open the address (page load)",
+  "follow \"See how QED decides, no account needed\" (click)",
+  "check the first evidence case (click)"
+ ],
+ "requests": [
+  "GET /api/session 200",
+  "POST /api/auth/passkey/login/begin 200",
+  "GET /api/judge/demo 200",
+  "GET /api/judge/recorded 200",
+  "GET /api/judge/adversarial 200",
+  "GET /api/judge/october 200",
+  "GET /api/judge/demo/cases/ask.aic_1m8gtxnn31hh60vyz91 200"
+ ],
+ "limitMs": 60000
+}

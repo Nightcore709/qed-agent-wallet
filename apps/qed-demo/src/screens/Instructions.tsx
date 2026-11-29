@@ -7,24 +7,24 @@
  * for the owner; then one row per instruction on shared columns: what it does, how it acts (on its own, tells you first,
  * asks you each time; the colours and words of Home's "What QED may do"), what is left of its limit (the lit part is
  * what it may still move), its next run and its state. Drafts follow (they can do nothing until signed), then the ended
- * ones; then every kind QED can follow. An instruction's own page: what it may still do, who enforces it, its coming
+ * ones. Each row opens the rule's page in the section its work belongs to (R16, lib/flows.ts). An instruction's own page: what it may still do, who enforces it, its coming
  * runs on their days, its signed document, what follows from it, what it has done and its history, in two independent
  * columns ordered by importance. `statusLine` and `Consequences` are shared with Safeguards, Earn and Compose.
  */
 import { RevocationOf } from '../ui/revocation.tsx'
-import { ChevronRight, Plus } from 'lucide-react'
-import { type ReactNode, useState } from 'react'
-import { api, fmt, navigate, useData, useNow } from '../lib/core.ts'
+import { Plus } from 'lucide-react'
+import { type ReactNode, useEffect, useState } from 'react'
+import { api, fmt, navigate, useData, useLocation, useNow } from '../lib/core.ts'
+import { carry, safeFrom } from '../lib/return-to.ts'
+import { flowOfKind, flowOfPath, instructionPath } from '../lib/flows.ts'
 import { ApprovalSheet, Bound, InstrumentDoc, type PendingApproval } from '../ui/instrument.tsx'
 import { KindTag } from '../ui/kinds.tsx'
-import { Basis, Btn, Crumb, Link, Loading, Note, Problem, Sheet, StateStamp, stateWord, useAction, useMasonry, useSession, needsAttention, NEEDS_ATTENTION } from '../ui/kit.tsx'
+import { Basis, Btn, Crumb, Link, Loading, Note, Problem, Sheet, Stamp, StateStamp, stateWord, useAction, useMasonry, useSession, needsAttention, NEEDS_ATTENTION } from '../ui/kit.tsx'
 import type { Analysis, Authority, AuthorityEnvelope, ProgramDetail, ProgramSummary, RunCalendar, RunView } from '../lib/types.ts'
 import type { AuthDoc } from '../ui/instrument.tsx'
 import { heldByPause, statusLine } from '../lib/words.ts'
 import { MODE_WORD, monthLeft, resumeInstruction, sellsOnly, withPasskeyIfAsked } from './Protect.tsx'
 import { GoalCard } from '../ui/goal.tsx'
-
-const PURPOSES: [string, string, string][] = [['spend', 'Spending', 'Paying people and bills'], ['save', 'Saving and debt', 'Idle cash, deposits and what you owe'], ['grow', 'Growing', 'Investing regularly and keeping a mix'], ['earn', 'Earning', 'What happens when income arrives'], ['protect', 'Protecting', 'Selling risk when it matters']]
 
 // one definition, in lib/words.ts, so Safeguards (and through it Save, Grow and the Statement) need not download this
 // screen and Protect with it (R12 perf); re-exported here for this screen's other callers
@@ -44,6 +44,7 @@ const modeOf = (p: ProgramSummary | { kind: string; state: string; authority: Au
 /** When it next acts, in two short lines. */
 function nextOf(p: ProgramSummary, now: number, stop?: Parameters<typeof heldByPause>[1]): { text: string; sub?: string; wait?: boolean } {
   if (p.state === 'draft') return { text: 'Not until you sign it' }
+  if (p.stopped) return { text: 'Stopped until you sign it again', sub: p.stopped.reason, wait: true }
   if (p.state === 'paused') return { text: 'None while paused', ...(p.pausedReason ? { sub: p.pausedReason } : {}) }
   if (p.state !== 'active') return { text: 'It can no longer act' }
   if (heldByPause(p.kind, stop)) return { text: 'None while QED is paused', sub: 'Until you resume it' }
@@ -67,24 +68,24 @@ function Row({ p, now }: { p: ProgramSummary; now: number }) {
     : <span className="pr-il-would">{ceilingOf(p)}</span>
   return (
     <li className={`pr-il-row ${p.state}`}>
-      <span className="pr-il-what"><Link to={`/instructions/${p.id}`}>{p.title}</Link><small>{p.state === 'draft' ? 'Drafted, not signed: it can do nothing until you sign it.' : p.state === 'active' || p.state === 'paused' ? `${ceilingOf(p)}. ${countsOf(p)}.` : `${p.counts.done} run${p.counts.done === 1 ? '' : 's'} done. Last changed ${fmt.dayTime(p.updatedAt)}.`}</small></span>
+      <span className="pr-il-what"><Link to={instructionPath(p.kind, p.id)}>{p.title}</Link><small>{p.state === 'draft' ? 'Drafted, not signed: it can do nothing until you sign it.' : p.state === 'active' || p.state === 'paused' ? `${ceilingOf(p)}. ${countsOf(p)}.` : `${p.counts.done} run${p.counts.done === 1 ? '' : 's'} done. Last changed ${fmt.dayTime(p.updatedAt)}.`}</small></span>
       <span className={`pr-il-mode m-${m.key}`}><span><i aria-hidden="true" />{p.state === 'draft' ? `Would be: ${m.text.toLowerCase()}` : m.text}</span>{m.sub && p.state !== 'draft' ? <small>{m.sub}</small> : null}</span>
       <span className="pr-il-bound">{bound}</span>
       <span className={`pr-il-next ${n.wait ? 'wait' : ''}`}><span>{n.text}</span>{n.sub ? <small>{n.sub}</small> : null}</span>
-      <span className="pr-il-state"><StateStamp state={p.state} />{p.state === 'draft' ? <Link className="btn sm" to={`/instructions/${p.id}`}>Review and sign<span className="sr"> “{p.title}”</span></Link> : null}</span>
+      <span className="pr-il-state">{p.stopped ? <Stamp tone="void">Stopped</Stamp> : <StateStamp state={p.state} />}{p.stopped ? <Link className="btn sm" to={instructionPath(p.kind, p.id)}>Sign it again<span className="sr"> “{p.title}”</span></Link> : null}{p.state === 'draft' ? <Link className="btn sm" to={instructionPath(p.kind, p.id)}>Review and sign<span className="sr"> “{p.title}”</span></Link> : null}</span>
     </li>
   )
 }
 
 export function InstructionsScreen() {
   const now = useNow(5000)
-  const { data, error } = useData<{ programs: ProgramSummary[]; kinds: { kind: string; pillar: string; label: string; blurb: string }[] }>('/api/programs', ['program', 'run'])
+  const { data, error } = useData<{ programs: ProgramSummary[]; kinds: { kind: string; pillar: string; label: string; blurb: string }[]; closedNote?: string | null }>('/api/programs', ['program', 'run'])
   const liq = useData<{ envelope: AuthorityEnvelope }>('/api/liquidity', ['action', 'run', 'program', 'bill', 'profile'])
   const head = (
     <header className="page-head">
       <div>
-        <h1>Instructions</h1>
-        <p>What QED may do with your paper money. Each instruction is a document you signed, with a limit and an end date, and revoking one takes effect at once. On your on-chain wallet, what QED may do is its mandate and its standing policy, <Link to="/protect">under Protect</Link>.</p>
+        <h1>Your rules</h1>
+        <p>Every rule you signed, what is left of its limit and when it next runs. Each opens in the section it belongs to.</p>
       </div>
       <Link className="btn fill" to="/instructions/new"><Plus aria-hidden="true" />Write a new instruction</Link>
     </header>
@@ -93,8 +94,6 @@ export function InstructionsScreen() {
   const signed = [...data.programs.filter((p) => p.state === 'active'), ...data.programs.filter((p) => p.state === 'paused')]
   const drafts = data.programs.filter((p) => p.state === 'draft')
   const ended = data.programs.filter((p) => !['active', 'paused', 'draft'].includes(p.state))
-  const inUse = new Set(signed.map((p) => p.kind))
-  const drafted = new Set(drafts.map((p) => p.kind))
   const active = signed.filter((p) => p.state === 'active').length
   const waiting = signed.reduce((s, p) => s + p.counts.waiting, 0)
   const month = liq.data?.envelope.windows.find((w) => w.days === 30)?.most ?? null
@@ -135,20 +134,8 @@ export function InstructionsScreen() {
         ) : null}
       </section>
 
-      <section className="panel pr-il-cat" aria-labelledby="could-h">
-        <div className="pr-il-cat-head"><h2 id="could-h">Write another</h2><p>Every kind QED can follow. You see the exact document, its limit and what follows from it before you sign anything.</p></div>
-        <ul className="pr-il-cat-rows">
-          {PURPOSES.map(([key, name, about]) => {
-            const kinds = data.kinds.filter((k) => k.pillar === key)
-            return kinds.length ? (
-              <li key={key}>
-                <span className="pr-il-cat-p"><h3>{name}</h3><small>{about}</small></span>
-                <span className="pr-il-cat-k">{kinds.map((k) => <Link key={k.kind} className="pr-il-kind" to={`/instructions/new?kind=${k.kind}`}><span>{k.label}</span>{inUse.has(k.kind) ? <small className="pr-il-tag">in use</small> : drafted.has(k.kind) ? <small className="pr-il-tag">a draft, not signed</small> : null}<ChevronRight aria-hidden="true" /></Link>)}</span>
-              </li>
-            ) : null
-          })}
-        </ul>
-      </section>
+      {/* R16: the kinds QED can follow are offered in one place, "Write a new instruction" (each opens in its own section); a currency's closed kinds are still said here */}
+      {data.closedNote ? <p className="muted small" data-testid="kinds-closed">{data.closedNote}</p> : null}
     </div>
   )
 }
@@ -307,7 +294,7 @@ function WhoEnforces({ p, version, now }: { p: ProgramDetail; version: number; n
         <li><KindTag kind="set" /><p>{p.state === 'draft' ? 'Its limits and how it acts, as drafted. Nothing holds until your passkey signs it.' : `Its limits and how it acts, as your passkey signed them (version ${version}). Changing them makes a new version, which you sign before it is in force.`}</p></li>
         <li><KindTag kind="enforced" by="server" /><p>Every run is checked against those limits before anything is sent, and a run beyond any of them is refused, not postponed. No model decides.</p></li>
         {waits && (p.state === 'active' || p.state === 'paused') ? <li><KindTag kind="watched" /><p>{statusLine(p, now, session.stop)} Watching stops nothing by itself; a run follows only within the limits above.</p></li> : null}
-        <li><span className="pr-ix-none">Outside QED</span><p>Nothing: on your bank account no bank, rail or venue checks it in this build. If QED's server failed, nothing outside QED would stop a larger run from your bank account.</p></li>
+        <li><span className="pr-ix-none">Outside QED</span><p>Nothing: this is practice money, so no bank, rail or venue checks it. If QED's server failed, nothing outside QED would stop a larger run from your bank account.</p></li>
       </ul>
     </section>
   )
@@ -316,35 +303,54 @@ function WhoEnforces({ p, version, now }: { p: ProgramDetail; version: number; n
 export function InstructionScreen({ id }: { id: string }) {
   const { session } = useSession()
   const now = useNow(5000)
+  // R15: the screen this was opened from (Save), so the way back is one step and the amendment keeps it
+  const { path, query } = useLocation()
+  const from = safeFrom(query)
+  const q = carry(from)
   const board = useMasonry()
   const { data: p, error, reload } = useData<ProgramDetail>(`/api/programs/${id}`, ['program', 'run', 'action'])
+  // R16: the page is drawn in the section the instruction's own kind belongs to (lib/flows.ts): its back link, its
+  // amendment and where discarding leads. Opened at another section's address (an old link), the address is replaced.
+  const here = flowOfPath(path)
+  const flow = p ? flowOfKind(p.kind) : here
+  useEffect(() => { if (p && flow !== here) navigate(`${flow.base}/${id}${location.search}${location.hash}`, true) }, [p, flow, here, id])
   const [confirm, setConfirm] = useState<'pause' | 'revoke' | null>(null)
   const [approval, setApproval] = useState<(PendingApproval & { doc: AuthDoc; version: number }) | null>(null)
-  const act = useAction(async (what: 'pause' | 'resume' | 'revoke' | 'discard-draft') => { if (what === 'resume') await resumeInstruction(id, session.hasPasskey); else await withPasskeyIfAsked(() => api('POST', `/api/programs/${id}/${what}`), session.hasPasskey); setConfirm(null); reload(); if (what === 'discard-draft' && p?.liveVersion === null) navigate('/instructions') })
-  const sign = useAction(async () => { const a = await api<PendingApproval & { doc: AuthDoc; version: number }>('POST', `/api/programs/${id}/approval`); setApproval(a) })
-  if (!p) return <div className="pr pr-ix"><Crumb to="/instructions">Instructions</Crumb>{error ? <><Problem error={error} /><p><Link to="/instructions">Back to instructions</Link></p></> : <div className="page-wait"><Loading what="Opening the instruction" /></div>}</div>
-  const live = p.versions.find((v) => v.state === 'live'), draft = p.versions.find((v) => v.state === 'draft'), shown = live ?? draft ?? p.versions[0]
-  if (!shown) return <div className="pr pr-ix"><Crumb to="/instructions">Instructions</Crumb><Note tone="void">This instruction has no version on record.</Note></div>
+  const act = useAction(async (what: 'pause' | 'resume' | 'revoke' | 'discard-draft') => { if (what === 'resume') await resumeInstruction(id, session.hasPasskey); else await withPasskeyIfAsked(() => api('POST', `/api/programs/${id}/${what}`), session.hasPasskey); setConfirm(null); reload(); if (what === 'discard-draft' && p?.liveVersion === null) navigate(from?.to ?? flow.home) })
+  // AR4-2: "Sign it again" signs the terms in force; a drafted amendment is signed only when asked for as the amendment
+  const sign = useAction(async (amendment?: boolean) => { const a = await api<PendingApproval & { doc: AuthDoc; version: number }>('POST', `/api/programs/${id}/approval`, amendment ? { amendment: true } : undefined); setAgain([]); setApproval(a) })
+  // AR4-3: what the person accepted when they signed the terms in force, asked again in the same words before signing again
+  const [again, setAgain] = useState<string[]>([])
+  if (!p) return <div className="pr pr-ix"><Crumb to={from?.to ?? flow.home}>{from?.name ?? flow.back}</Crumb>{error ? <><Problem error={error} /><p><Link to={flow.home}>Back to {flow.section}</Link></p></> : <div className="page-wait"><Loading what="Opening the instruction" /></div>}</div>
+  // the amendment is a draft the person made, never the copy "Sign it again" makes of the terms in force (AR4-2)
+  const live = p.versions.find((v) => v.state === 'live'), draft = p.versions.find((v) => v.state === 'draft' && !(v as { resign?: boolean }).resign) ?? p.versions.find((v) => v.state === 'draft'), shown = live ?? draft ?? p.versions[0]
+  const amendment = !!(live && draft && !(draft as { resign?: boolean }).resign)
+  const reasked = approval?.doc.signedAgain ? approval.doc.accepted ?? [] : []
+  if (!shown) return <div className="pr pr-ix"><Crumb to={flow.home}>{flow.back}</Crumb><Note tone="void">This instruction has no version on record.</Note></div>
   const used = usedSoFar(p.runs)
-  const stamp = p.state === 'active' ? { label: 'In force', tone: 'ok' as const, sub: live?.approvedAt ? `since ${fmt.day(live.approvedAt)}` : undefined } : p.state === 'paused' ? { label: 'Paused', tone: 'wait' as const } : p.state === 'revoked' ? { label: 'Revoked', tone: 'void' as const, sub: fmt.day(p.updatedAt) } : p.state === 'draft' ? null : { label: stateWord(p.state), tone: 'plain' as const, sub: fmt.day(p.updatedAt) }
+  const stamp = p.stopped ? { label: 'Stopped', tone: 'void' as const, sub: p.stopped.at ? `since ${fmt.day(p.stopped.at)}` : undefined } : p.state === 'active' ? { label: 'In force', tone: 'ok' as const, sub: live?.approvedAt ? `since ${fmt.day(live.approvedAt)}` : undefined } : p.state === 'paused' ? { label: 'Paused', tone: 'wait' as const } : p.state === 'revoked' ? { label: 'Revoked', tone: 'void' as const, sub: fmt.day(p.updatedAt) } : p.state === 'draft' ? null : { label: stateWord(p.state), tone: 'plain' as const, sub: fmt.day(p.updatedAt) }
   const analysis = p.current && shown.state === 'live' ? p.current : shown.analysis
   const inForce = p.state === 'active' || p.state === 'paused'
   return (
     <div className="pr pr-ix">
       <header className="page-head pr-ix-head">
         <div>
-          <Crumb to="/instructions">Instructions</Crumb>
+          <Crumb to={from?.to ?? flow.home}>{from?.name ?? flow.back}</Crumb>
           <h1>{p.title}</h1>
-          <p className={`pr-ix-status ${p.watching ? 'wait' : ''}`}><StateStamp state={p.state} /><span>{statusLine(p, now, session.stop)}</span></p>
+          <p className={`pr-ix-status ${p.watching || p.stopped ? 'wait' : ''}`}>{p.stopped ? <Stamp tone="void">Stopped</Stamp> : <StateStamp state={p.state} />}<span>{p.stopped ? `${p.stopped.at ? `Stopped on ${fmt.day(p.stopped.at)}` : 'Stopped'}: ${p.stopped.reason}.` : statusLine(p, now, session.stop)}</span></p>
         </div>
         <div className="pr-ix-acts">
-          {p.state === 'active' ? <><Btn onClick={() => setConfirm('pause')}>Pause</Btn><Link className="btn" to={`/instructions/${id}/amend`}>Amend</Link><Btn tone="void" onClick={() => setConfirm('revoke')}>Revoke</Btn></> : null}
+          {p.stopped ? <Btn tone="fill" busy={sign.busy} onClick={() => void sign.run()}>Sign it again</Btn> : null}
+          {p.stopped && amendment && draft ? <Btn busy={sign.busy} onClick={() => void sign.run(true)}>Sign your amendment instead<span className="sr"> (version {draft.version})</span></Btn> : null}
+          {p.state === 'active' ? <><Btn onClick={() => setConfirm('pause')}>Pause</Btn><Link className="btn" to={`${flow.base}/${id}/amend${q}`}>Amend</Link><Btn tone="void" onClick={() => setConfirm('revoke')}>Revoke</Btn></> : null}
           {p.state === 'paused' ? <><Btn tone="fill" busy={act.busy} onClick={() => void act.run('resume')}>Resume</Btn><Btn tone="void" onClick={() => setConfirm('revoke')}>Revoke</Btn></> : null}
-          {p.state === 'draft' ? <><Btn tone="fill" busy={sign.busy} onClick={() => void sign.run()}>Review and sign</Btn><Link className="btn" to={`/instructions/${id}/amend`}>Change it</Link><Btn tone="quiet" busy={act.busy} onClick={() => void act.run('discard-draft')}>Discard</Btn></> : null}
+          {p.state === 'draft' ? <><Btn tone="fill" busy={sign.busy} onClick={() => void sign.run()}>Review and sign</Btn><Link className="btn" to={`${flow.base}/${id}/amend${q}`}>Change it</Link><Btn tone="quiet" busy={act.busy} onClick={() => void act.run('discard-draft')}>Discard</Btn></> : null}
+          {from ? <Link className="btn quiet" to={from.to}>Back to {from.name}</Link> : null}
         </div>
       </header>
       <Problem error={act.error ?? sign.error} />
-      {live && draft ? <Note tone="wait" title="An amended version is drafted but not signed">Version {live.version} stays in force until you sign version {draft.version}. <span className="row pr-ix-note-acts"><Btn small tone="fill" busy={sign.busy} onClick={() => void sign.run()}>Review and sign version {draft.version}</Btn><Btn small tone="quiet" busy={act.busy} onClick={() => void act.run('discard-draft')}>Discard the draft</Btn></span></Note> : null}
+      {p.stopped ? <Note tone="void" title={`Stopped${p.stopped.at ? ` on ${fmt.day(p.stopped.at)}` : ''}: ${p.stopped.reason}`}>It runs nothing until you sign it again. Sign it again signs the same terms, shown below and in full before you approve, with the passkey you use now: a new version of the same terms, so the history shows who signed which. Nothing about it changes.</Note> : null}
+      {amendment && live && draft ? <Note tone="wait" title="An amended version is drafted but not signed">{p.stopped ? <>“Sign it again” signs version {live.version}, the terms that were in force. Your amendment, version {draft.version}, stays a draft until you sign it instead.</> : <>Version {live.version} stays in force until you sign version {draft.version}.</>} <span className="row pr-ix-note-acts"><Btn small tone="fill" busy={sign.busy} onClick={() => void sign.run(true)}>Review and sign version {draft.version}</Btn><Btn small tone="quiet" busy={act.busy} onClick={() => void act.run('discard-draft')}>Discard the draft</Btn></span></Note> : null}
 
       {/* a savings goal's standing, remedies and release, as Save shows it (R12 task comparison, gap 5) */}
       {p.goal ? <section className="panel" id="goal" aria-labelledby="goal-h"><div className="pr-ix-sec-head"><h2 id="goal-h">The goal</h2><p>Where it stands by the rule below, worked out now from your records</p></div><GoalCard g={p.goal} onChanged={reload} onRecord /></section> : null}
@@ -433,7 +439,11 @@ export function InstructionScreen({ id }: { id: string }) {
       </Sheet>
 
       <ApprovalSheet approval={approval} title="Sign this instruction" action="Sign and put in force" onClose={() => setApproval(null)}
+        blockedWhy={reasked.length > again.length ? 'Accept again what you accepted before, or close this and amend the instruction.' : undefined}
         onApproved={async (approvalId) => { await api('POST', `/api/programs/${id}/activate`, { approvalId }); setApproval(null); reload() }}>
+        {reasked.length ? <fieldset className="pr-ix-reask"><legend>When you signed it before, you accepted {reasked.length === 1 ? 'this' : 'these'}. Signing again accepts {reasked.length === 1 ? 'it' : 'them'} again.</legend>
+          {reasked.map((t, i) => <label key={i}><input type="checkbox" checked={again.includes(t)} onChange={(e) => setAgain((xs) => e.target.checked ? [...xs, t] : xs.filter((x) => x !== t))} /> I accept again: {t}</label>)}
+        </fieldset> : null}
         {approval ? <InstrumentDoc doc={approval.doc} version={approval.version} state="review" /> : null}
       </ApprovalSheet>
     </div>

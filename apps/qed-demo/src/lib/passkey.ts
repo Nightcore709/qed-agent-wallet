@@ -23,8 +23,8 @@ export async function platformPasskeyAvailable(): Promise<boolean | null> {
 }
 
 /**
- * What this device can offer for the step "use your fingerprint, Face ID or device PIN" (R14):
- *   'this-device'   it has a built-in check that verifies the person (Touch ID, Face ID, Windows Hello, a screen lock):
+ * What this device can offer for the step "use your fingerprint, face or device PIN" (R14):
+ *   'this-device'   it has a built-in check that verifies the person (a fingerprint, face or screen-lock check):
  *                   PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable() answered true;
  *   'other-device'  the browser can use passkeys, but this device has no such check: a phone nearby or a security key works;
  *   'none'          the browser cannot use passkeys at all.
@@ -38,20 +38,14 @@ export async function deviceCheck(): Promise<DeviceCheck> {
 
 /**
  * What this device will ask for, so the button says what will happen. A passkey is unlocked by the device in whatever
- * way it is set up (R12: no promise of a particular biometric method): the platform's usual checks are named only as
- * examples, always with the one that is not a biometric (a passcode, a PIN, a password), because the device may have no
- * biometric, the person may not use it, or the passkey may live in a password manager or on a phone nearby that asks
- * its own way. QED never receives the face, the fingerprint or the PIN, only a signature. The words follow the platform
- * the browser reports; where it cannot tell, they name the general case.
+ * way it is set up (R12: no promise of a particular biometric method): the checks are named only as examples, always
+ * with one that is not a biometric, because the device may have no biometric, the person may not use it, or the passkey
+ * may live in a password manager or on a phone nearby that asks its own way. QED never receives the face, the
+ * fingerprint or the PIN, only a signature. R15 (owner, 28 Nov): the words are the same on every platform and name no
+ * one vendor's feature (Touch ID, Face ID, Windows Hello); the browser's own prompt names the device's check.
  */
 export function deviceWords(): string {
-  const ua = typeof navigator === 'undefined' ? '' : navigator.userAgent
-  const platform = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform ?? ''
-  if (/iPhone|iPad|iPod/.test(ua)) return 'its usual check, such as Face ID, Touch ID or its passcode'
-  if (/Android/.test(ua) || platform === 'Android') return 'its usual check, such as a fingerprint, face or screen lock'
-  if (/Mac OS X|Macintosh/.test(ua) || platform === 'macOS') return 'its usual check, such as Touch ID or your Mac\'s password, or a phone nearby'
-  if (/Windows/.test(ua) || platform === 'Windows') return 'its usual check, such as Windows Hello (face, fingerprint or PIN), or a phone nearby'
-  return 'its usual check, such as its screen lock, a phone nearby or a security key'
+  return 'its usual check, such as a fingerprint, face or screen-lock PIN, or a phone or security key nearby'
 }
 
 /** Whether this browser can offer the account's passkeys in the handle field's own suggestions (conditional mediation). */
@@ -281,9 +275,9 @@ export async function requestAuthority(): Promise<{ changeId: string; effectiveA
   return api('POST', '/api/security/authority/finish', { challengeId: b.challengeId, response })
 }
 
-// ------------------------------------------------------------------------------------------------ the on-chain wallet's recovery key
+// ------------------------------------------------------------------------------------------------ the blockchain wallet's recovery key
 /*
- * A recovery key for the on-chain wallet (RISK-053): a raw P-256 key that can do one thing on the chain, start a
+ * A recovery key for the blockchain wallet (RISK-053): a raw P-256 key that can do one thing on the chain, start a
  * recovery that adds one passkey as a signer after the wallet's recovery delay, which any signer can cancel. It is made
  * here, on this device, from a code shown once: 130 random bits as 26 Crockford base-32 characters. The key is derived
  * exactly as chain/accounts/webauthn.ts RecoveryKey derives it (scrypt N 2^15, r 8, p 1, the fixed salt, 48 bytes,

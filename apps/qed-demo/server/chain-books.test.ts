@@ -1,5 +1,5 @@
 /**
- * The on-chain wallet in the household's books (R13; RISK-084 and F-068; server/chain-books.ts), against a stand-in of the
+ * The blockchain wallet in the household's books (R13; RISK-084 and F-068; server/chain-books.ts), against a stand-in of the
  * wallet service's HTTP contract (server/rail-fake.ts, FakeChain). chain/test/movements.test.ts reads the same movements
  * from a real chain. What is checked here:
  *   - every final movement is booked once, balanced, with the block's time as its effective time and the posting as its
@@ -29,6 +29,7 @@ import { assetInstrumentId, seedRegistry } from './registry.ts'
 import { toSchemaV7 } from './schema-fixture.ts'
 import { makeKit, T0, type Kit } from './testkit.ts'
 import { testKeys } from './key-fixture.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 const fake = new FakeRail()
 const CFG = { dbPath: '/nowhere/qed.db' }
@@ -305,7 +306,7 @@ describe('reconciling the books with the wallet service\'s balances', () => {
     const row = k.db.get<{ state: string; figures_json: string; block_number: number; ts: number }>(`SELECT state, figures_json, block_number, ts FROM chain_recon WHERE user_id = ? ORDER BY ts DESC LIMIT 1`, k.userId)!
     expect(row).toMatchObject({ state: 'disagrees', block_number: c.head.number, ts: k.clock.now() })
     expect(JSON.parse(row.figures_json)).toEqual(cmp.assets)
-    expect(k.db.get(`SELECT kind, level, title FROM notices WHERE user_id = ? AND kind = 'chain-books-disagree' AND resolved_at IS NULL`, k.userId)).toMatchObject({ level: 'action', title: 'Your books and your on-chain wallet disagree' })
+    expect(k.db.get(`SELECT kind, level, title FROM notices WHERE user_id = ? AND kind = 'chain-books-disagree' AND resolved_at IS NULL`, k.userId)).toMatchObject({ level: 'action', title: 'Your books and your blockchain wallet disagree' })
     // never corrected: no entry was posted and no balance moved
     expect({ entries: chainEntries(k.db, k.userId).length, held: held(k.db, k.userId, c, 'tINR') }).toEqual(before)
     // the error state cannot be edited away
@@ -314,7 +315,7 @@ describe('reconciling the books with the wallet service\'s balances', () => {
     // the scheduled reconciliation records it as a break, under its own words, without a second notice for it
     const rec = reconcileUser(k.ctx, k.userId)
     expect(rec.ok).toBe(false)
-    expect(rec.breaks.some((b) => /books and your on-chain wallet disagree/.test(b) && /5\.00/.test(b))).toBe(true)
+    expect(rec.breaks.some((b) => /books and your blockchain wallet disagree/.test(b) && /5\.00/.test(b))).toBe(true)
     expect(k.db.get(`SELECT 1 x FROM notices WHERE user_id = ? AND kind = 'recon-break' AND resolved_at IS NULL`, k.userId)).toBeUndefined()
 
     // the chain agrees again: a new row, the old one kept, the notice resolved
@@ -337,7 +338,7 @@ describe('reconciling the books with the wallet service\'s balances', () => {
     expect(cmp.why).toMatch(/did not answer/)
     expect(chainEntries(k.db, k.userId)).toEqual([])
     expect(k.db.get(`SELECT 1 x FROM notices WHERE user_id = ? AND kind = 'chain-books-disagree'`, k.userId)).toBeUndefined()
-    expect(reconcileUser(k.ctx, k.userId).breaks.filter((b) => /on-chain wallet/.test(b))).toEqual([])
+    expect(reconcileUser(k.ctx, k.userId).breaks.filter((b) => /blockchain wallet/.test(b))).toEqual([])
   })
 
   it('a wallet service on a different chain (its data folder replaced): nothing is booked or reversed, and the books and the chain are said to disagree', async () => {
@@ -395,7 +396,7 @@ describe('closing the books of a replaced chain (R13): on the owner\'s passkey a
     confirmApproval(k.db, k.userId, ap.approvalId, { method: 'password', docHash: ap.docHash }, k.clock.now())
     await expect(closeReplacedChain(CFG, k.db, k.userId, k.userId, ap.approvalId, k.clock.now())).rejects.toMatchObject({ code: 'passkey_required' })
     const ap2 = await prepareClosing(CFG, k.db, k.userId, k.clock.now())
-    confirmApproval(k.db, k.userId, ap2.approvalId, { method: 'passkey', docHash: ap2.docHash }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, ap2.approvalId, k.clock.now())
     // the service moved to yet another chain after the approval: what was approved is not what closing would do
     c.genesisId = 'genesis-replaced-again'
     await expect(closeReplacedChain(CFG, k.db, k.userId, k.userId, ap2.approvalId, k.clock.now())).rejects.toMatchObject({ code: 'preview_changed' })

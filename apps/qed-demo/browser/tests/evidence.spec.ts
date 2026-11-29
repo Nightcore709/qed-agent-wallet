@@ -1,5 +1,5 @@
 /**
- * Judge-facing evidence in QED (N-010): a fresh household whose on-chain wallet has done something reads the case
+ * Judge-facing evidence in QED (N-010): a fresh household whose blockchain wallet has done something reads the case
  * for it in the interface: the eight steps in plain words, the hashes recomputed in the browser, what the case cannot
  * prove and what was left out; and the same case is "not found" to another household. The case itself is assembled
  * by the server from the stack's own records (server/evidence.ts); this test reads what a person would see.
@@ -13,8 +13,8 @@ test('a household reads the evidence for its own wallet operation, step by step,
   await a.page.goto('/evidence')
   // the page is named for what it is; its tabs are the shell's, drawn once (the screen's own second copy of the same
   // three links, "Activity views", was removed in the Bounds redesign as a duplicate navigation landmark)
-  await expect(a.page.getByRole('heading', { level: 1 })).toHaveText('Evidence')
-  await expect(a.page.getByRole('navigation', { name: 'Activity pages' }).getByRole('link', { name: 'Evidence' })).toHaveAttribute('aria-current', 'page')
+  await expect(a.page.getByRole('heading', { level: 1 })).toHaveText('Proof')
+  await expect(a.page.getByRole('navigation', { name: 'Activity pages' }).getByRole('link', { name: 'Proof' })).toHaveAttribute('aria-current', 'page')
   const first = a.page.locator('table.ledger tbody tr').first().getByRole('link')
   await expect(first).toBeVisible({ timeout: 30_000 })
   await first.click()

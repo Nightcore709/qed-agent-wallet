@@ -18,6 +18,8 @@
 import { createHash } from 'node:crypto'
 import { AppError, type Db, newId, parse } from './core.ts'
 import { amountText } from './programs.ts'
+import { isMoneyLeaf, labelFor, type ReplyReview } from './ask-claims.ts'
+import type { TimingView } from './ask-timing.ts'
 
 // ---------------------------------------------------------------------------------------------- payee tokens
 
@@ -104,7 +106,18 @@ export function numbersIn(v: unknown, scale: number, out: number[] = []): number
   return out
 }
 
-export interface Grounding { checked: number; ungrounded: { text: string; paise: number }[] }
+/**
+ * What was checked in a reply, as stored with the turn. R15: the fields of server/ask-claims.ts ReplyReview and, for a turn
+ * that had them, the intent, the investment-timing answer, the proposals withheld from a question and the kinds that could
+ * not be drafted. A turn stored before R15 has only `checked` and `ungrounded`.
+ */
+export interface Grounding extends Partial<Omit<ReplyReview, 'checked' | 'ungrounded'>> {
+  checked: number; ungrounded: { text: string; paise: number }[]
+  intent?: 'research' | 'action'; intentSure?: boolean; timingQuestion?: boolean; timing?: TimingView | null
+  /** The model's own reply when QED replaced it (an investment-timing reply without the required shape), as checked. */
+  replaced?: Pick<ReplyReview, 'figures' | 'percents' | 'comparisons' | 'removed'> | null
+  withheld?: { id: string; title: string; kind: string }[]; draftedFrom?: string; notDrafted?: { title: string; kind: string; reason: string }[]
+}
 /**
  * Which rupee figures in the text are found among the known values. A figure matches a value within half the step it
  * was written to, and never more than 5% of the figure: "₹2 lakh" is not a fair way to write ₹1,51,000.
@@ -119,17 +132,6 @@ export function groundingOf(text: string, known: Iterable<number>): Grounding {
 // ---------------------------------------------------------------------------------------------- records cited
 
 export interface Cite { path: string; label: string; value: string }
-const LABELS: [RegExp, string | ((m: RegExpExecArray) => string)][] = [
-  [/^position\.bank$/, 'Bank balance'], [/^position\.fixedDeposit$/, 'Fixed deposits'], [/^position\.holdingsValue$/, 'Value of holdings'],
-  [/^position\.bankReserve\.mustStayForWhatIsDue$/, 'Must stay in the bank for what is due'], [/^position\.bankReserve\.freeBeyondThat$/, 'Free in the bank beyond that'],
-  [/^position\.bankReserve\.shortBy$/, 'Short of what is due by'], [/^position\.creditCardOwed$/, 'Credit card owed'], [/^position\.personalLoanOwed$/, 'Personal loan owed'],
-  [/^position\.homeLoanOwed$/, 'Home loan owed'], [/^position\.worstCase$/, 'Worst case'], [/^position\.floor$/, 'Your floor'], [/^position\.cushionAboveFloor$/, 'Cushion above your floor'],
-  [/^profile\.monthlyIncome$/, 'Monthly income, as recorded'], [/^profile\.monthlyEverydaySpending$/, 'Everyday spending a month, as recorded'],
-  [/^profile\.personalLoanInstalment$/, 'Personal loan instalment'], [/^profile\.homeLoanInstalment$/, 'Home loan instalment'],
-  [/^cashFlow\.monthlySpareAfterOutflowsAndInstalments$/, 'Spare each month after outflows and instalments'],
-  [/^dueInNext30Days\[\d+\]/, 'Due in the next 30 days'], [/^holdings\[\d+\]/, 'Holding'], [/^instruments\[\d+\]/, 'Instrument'],
-  [/^programs\[\d+\]/, 'Standing instruction'], [/^cashFlow\.countedMonthlyOutflows\[\d+\]/, 'Counted monthly outflow'], [/^rates\./, 'Rate'],
-]
 /** Numbers in the snapshot that are not rupee amounts (rates are under 'rates.' and are shown as written). */
 const NOT_RUPEES = new Set(['quantity', 'priceAgeSeconds', 'incomeLateDays', 'salariesLost', 'limitUsedForWorstCase', 'count'])
 
@@ -137,6 +139,8 @@ function walk(data: unknown, path: string): { ok: boolean; value: unknown; last:
   const parts = [...path.matchAll(/([^.[\]]+)|\[(\d+)\]|\['([^']+)'\]|\["([^"]+)"\]/g)].map((m) => m[1] ?? m[2] ?? m[3] ?? m[4]!)
   let cur: unknown = data
   for (const p of parts) {
+    // a money value is one record; a path into its amount, currency or text is that record
+    if (isMoneyLeaf(cur)) return { ok: true, value: cur, last: parts.at(-1) ?? '' }
     // Own properties only (X11): "constructor", "toString" or "__proto__" are not records of the snapshot.
     if (cur === null || typeof cur !== 'object' || !Object.hasOwn(cur, p)) return { ok: false, value: undefined, last: p }
     cur = (cur as Record<string, unknown>)[p]
@@ -150,23 +154,25 @@ export function resolveCites(data: Record<string, unknown>, paths: string[], res
   for (const path of [...new Set(paths)].slice(0, 8)) {
     const w = walk(data, path)
     if (!w.ok || w.value === undefined || w.value === null) { unresolved.push(path); continue }
-    const label = LABELS.find(([re]) => re.test(path))
+    const label = labelFor(path)
     const v = w.value
     // Only what JSON can carry is a record; anything else is unresolved, never shown (X11).
     if (typeof v === 'function' || typeof v === 'symbol' || typeof v === 'bigint') { unresolved.push(path); continue }
     let value: string
-    if (typeof v === 'number') value = NOT_RUPEES.has(w.last) || path.startsWith('rates.') ? String(v) : amountText(Math.round(v * 100))
-    else if (typeof v === 'string') value = restore(v)
+    if (isMoneyLeaf(v)) value = v.text
+    else if (typeof v === 'number') value = NOT_RUPEES.has(w.last) ? String(v) : String(v)
+    else if (typeof v === 'string') value = path.startsWith('rates.') && /^\d*\.?\d+$/.test(v) && Number(v) <= 1 ? `${Math.round(Number(v) * 1e6) / 1e4}%, a modelled assumption` : restore(v)
     else if (Array.isArray(v)) value = `${v.length} entries`
     else {
       const o = v as Record<string, unknown>
-      if (typeof o.what === 'string' && typeof o.rupees === 'number') value = `${restore(o.what)}: ${amountText(Math.round(o.rupees * 100))}${typeof o.due === 'string' ? `, due ${o.due.slice(0, 10)}` : ''}`
-      else if (typeof o.name === 'string' && typeof o.value === 'number') value = `${o.name}: ${amountText(Math.round(o.value * 100))}`
-      else if (typeof o.name === 'string' && typeof o.price === 'number') value = `${o.name}: price ${amountText(Math.round(o.price * 100))}`
+      if (typeof o.what === 'string' && isMoneyLeaf(o.amount)) value = `${restore(o.what)}: ${o.amount.text}${typeof o.due === 'string' ? `, due ${o.due.slice(0, 10)}` : ''}`
+      else if (typeof o.name === 'string' && isMoneyLeaf(o.value)) value = `${o.name}: ${o.value.text}`
+      else if (typeof o.name === 'string' && isMoneyLeaf(o.price)) value = `${o.name}: price ${o.price.text}`
+      else if (path.startsWith('rates.') && typeof o.apr === 'string') value = `${Math.round(Number(o.apr) * 1e6) / 1e4}% a year, ${String(o.status)} (${String(o.source)}): an assumption, not your own rate`
       else if (typeof o.title === 'string') value = restore(o.title)
       else { const text = JSON.stringify(o); if (typeof text !== 'string') { unresolved.push(path); continue } value = restore(text).slice(0, 140) }
     }
-    cites.push({ path, label: label ? (typeof label[1] === 'string' ? label[1] : label[1](label[0].exec(path)!)) : path, value })
+    cites.push({ path, label: label ?? path, value })
   }
   return { cites, unresolved }
 }
@@ -212,9 +218,22 @@ export function openProposals(db: Db, conversationId: string): Map<string, { id:
   return new Map(db.all<{ id: string; title: string; state: string; kind: string }>(`SELECT id, COALESCE(json_extract(analysis_json, '$.title'), title) title, state, kind FROM proposals WHERE conversation_id = ? AND state IN ('new', 'invalid', 'drafted') ORDER BY ts, rowid`, conversationId).map((p) => [p.id, p]))
 }
 
-/** The owner's own rupee figures in every earlier question of the conversation (paise). */
+/** What the owner wrote in every earlier turn of the conversation. A turn QED wrote itself (the owner pressed a draft button) is not the owner's words and is left out. */
 export function earlierQuestions(db: Db, conversationId: string): string[] {
-  return db.all<{ question: string }>('SELECT question FROM conversation_turns WHERE conversation_id = ? ORDER BY ts, rowid', conversationId).map((t) => t.question)
+  const turns = db.all<{ question: string; kind: string; clarify_json: string | null }>(`SELECT question, kind, clarify_json FROM conversation_turns WHERE conversation_id = ? ORDER BY ts, rowid`, conversationId)
+  const out: string[] = []
+  let asked: { question: string; answer: { value: string; typed?: boolean; ownerText?: string } | null }[] = []
+  for (const t of turns) {
+    if (t.kind !== 'draft') {
+      // a turn that answered one of Ask's own questions reads "<the model's question> <the answer>": only the answer is the owner's
+      const hit = asked.find((c) => c.answer && t.question === `${c.question} ${c.answer.value}`)
+      // typed text and an owner's own record are the owner's; a picked model choice is the model's text chosen, and adds nothing
+      if (!hit) out.push(t.question)
+      else { const a = hit.answer!; const own = a.ownerText ?? (a.typed === false ? '' : a.value); if (own) out.push(own) }
+    }
+    asked = parse<{ question: string; answer: { value: string; typed?: boolean; ownerText?: string } | null }[]>(t.clarify_json, [])
+  }
+  return out
 }
 
 /**

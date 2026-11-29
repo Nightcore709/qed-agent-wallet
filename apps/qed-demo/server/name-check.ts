@@ -89,12 +89,16 @@ export const isNameOutcome = (v: unknown): v is NameOutcome => typeof v === 'str
  * financial institution). The directory is PAPER_DIRECTORY above, on this QED installation; nothing is asked of a bank or of NPCI.
  */
 export const NAME_CHECK_LIMITS = 'It can say only whether a name matches the one held for the address, not who controls the account or whether someone is pressing you to pay.'
-const PAPER = `Made when the payee was added, against the paper bank's own directory on this QED installation; no real bank or NPCI was asked. ${NAME_CHECK_LIMITS}`
+/** NPCI is India's payments body: a household whose home currency is the rupee reads the sentence as written; any other reads only that no real bank was asked (R15). */
+const outsideIndia = (home: string, sentence: string): string => (home === 'INR' ? sentence : sentence.replace('no real bank or NPCI was asked', 'no real bank was asked'))
+const PAPER_INR = `Made when the payee was added, against the paper bank's own directory on this QED installation; no real bank or NPCI was asked. ${NAME_CHECK_LIMITS}`
 /**
  * The check as a line of a payment's terms and of the payee: what the paper bank answered, and in the note whose check it
  * was. `outcome` null is a payee added before QED checked names.
  */
-export function nameCheckWords(outcome: NameOutcome | null, registered: string | null, typed: string): { value: string; note: string } {
+export function nameCheckWords(outcome: NameOutcome | null, registered: string | null, typed: string, home: string = 'INR'): { value: string; note: string } {
+  // NPCI is India's payments body: it is named to a household whose home currency is the rupee only (R15); any other is told that no real bank was asked
+  const PAPER = outsideIndia(home, PAPER_INR)
   const yours = 'You said you checked the address with the payee yourself.'
   switch (outcome) {
     case 'match': return { value: `Matches the name the paper bank holds for this address: ${registered ?? typed}`, note: PAPER }
@@ -110,8 +114,8 @@ export function nameCheckWords(outcome: NameOutcome | null, registered: string |
  * What to do about the answer, for the form that already shows the name given beside the name the paper bank holds (so the
  * names are not said twice): null on a match.
  */
-export function nameCheckAdvice(o: NameOutcome): string | null {
-  const end = 'It is the paper bank\'s own directory on this QED installation: no real bank or NPCI was asked, and it cannot tell who controls the account or whether someone is pressing you to pay.'
+export function nameCheckAdvice(o: NameOutcome, home: string = 'INR'): string | null {
+  const end = outsideIndia(home, 'It is the paper bank\'s own directory on this QED installation: no real bank or NPCI was asked, and it cannot tell who controls the account or whether someone is pressing you to pay.')
   switch (o) {
     case 'match': return null
     case 'close': return `Use its name if this is who you mean to pay; to keep yours, say you checked the address with the payee yourself. ${end}`
@@ -122,8 +126,8 @@ export function nameCheckAdvice(o: NameOutcome): string | null {
 }
 
 /** What adding a payee needs the owner to see and confirm, in a sentence or two: null on a match. */
-export function nameCheckAddMessage(c: NameCheck, typed: string, handle: string): string | null {
-  const end = 'It is the paper bank\'s own directory on this QED installation: no real bank or NPCI was asked, and it cannot tell who controls the account or whether someone is pressing you to pay.'
+export function nameCheckAddMessage(c: NameCheck, typed: string, handle: string, home: string = 'INR'): string | null {
+  const end = outsideIndia(home, 'It is the paper bank\'s own directory on this QED installation: no real bank or NPCI was asked, and it cannot tell who controls the account or whether someone is pressing you to pay.')
   switch (c.outcome) {
     case 'match': return null
     case 'close': return `The paper bank holds a slightly different name for ${handle}: ${c.registeredName}, not ${typed}. Use its name if this is who you mean to pay; to keep yours, say you checked the address with the payee yourself. ${end}`

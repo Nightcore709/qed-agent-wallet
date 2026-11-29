@@ -47,10 +47,11 @@
 .sc-zero { stroke: var(--loss); stroke-width: 1.2; stroke-dasharray: 4 4; }
 .sc-svg .sc-zero-text { fill: var(--loss); font-weight: 650; paint-order: stroke; stroke: color-mix(in oklab, var(--ground) 70%, transparent); stroke-width: 4px; stroke-linejoin: round; }
 .sc-low-line { stroke: var(--due); stroke-width: 1; stroke-dasharray: 2 4; opacity: .8; }
-.sc-low-halo { fill: color-mix(in oklab, var(--due-mark) 26%, transparent); animation: sc-halo 2.6s var(--ease-move) infinite; transform-box: fill-box; transform-origin: center; }
+/* R15: the lowest point is a dot with a still ring; the pulsing yellow wash behind it is gone (no glow on any measure) */
+.sc-low-halo { fill: none; stroke: var(--due-mark); stroke-width: 1.5; stroke-opacity: .55; animation: none; }
 .sc-low-dot { fill: var(--due-mark); stroke: var(--sheet); stroke-width: 2.5; }
 .sc-low.was .sc-low-dot { fill: var(--sheet); stroke: var(--ink-2); stroke-width: 2; }
-.sc-wlow-halo { fill: color-mix(in oklab, var(--c6) 26%, transparent); animation: sc-halo 2.6s var(--ease-move) infinite; transform-box: fill-box; transform-origin: center; }
+.sc-wlow-halo { fill: none; stroke: var(--c6); stroke-width: 1.5; stroke-opacity: .55; animation: none; }
 .sc-wlow-dot { fill: var(--c6); stroke: var(--sheet); stroke-width: 2.5; }
 @keyframes sc-halo { 50% { transform: scale(1.35); opacity: .4; } }
 .sc-svg .sc-today { fill: var(--ink-2); font-weight: 700; }
@@ -97,8 +98,8 @@
 .sc-lanes-key { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s4); font-size: var(--t-micro); color: var(--ink-3); }
 .sc-lanes-key > span { display: inline-flex; align-items: center; gap: 6px; }
 .sc-lanes-key i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none; }
-.sc-lanes-key .k-acts { background: var(--qed); }
-.sc-lanes-key .k-asks { box-shadow: inset 0 0 0 1.5px var(--qed); }
+.sc-lanes-key .k-acts { background: var(--part-reach); }
+.sc-lanes-key .k-asks { box-shadow: inset 0 0 0 1.5px var(--part-reach); }
 .sc-lanes-key .k-waits { border-radius: 2px; background: var(--due-mark); }
 .sc-lanes-key .k-ends { width: 2px; height: 12px; border-radius: 1px; background: var(--ink-2); }
 .sc-lane-list { display: grid; grid-template-columns: minmax(0, 1fr); }
@@ -119,8 +120,8 @@
 .sc-watch { stroke: var(--hold); stroke-width: 2; stroke-dasharray: 1 6; stroke-linecap: round; }
 .sc-watch.dense { stroke-dasharray: 1 3; }
 .sc-chain { stroke: var(--c4); stroke-width: 4; opacity: .35; stroke-linecap: round; }
-.sc-run.acts { fill: var(--qed); }
-.sc-run.asks { fill: var(--sheet); stroke: var(--qed); stroke-width: 1.5; }
+.sc-run.acts { fill: var(--part-reach); }
+.sc-run.asks { fill: var(--sheet); stroke: var(--part-reach); stroke-width: 1.5; }
 .sc-run.paused { fill: var(--ink-4); }
 .sc-wait { fill: var(--due-mark); stroke: var(--sheet); stroke-width: 1; }
 .sc-end { stroke: var(--ink-2); stroke-width: 2; }

@@ -1,0 +1,854 @@
+{
+ "format": "qed-evidence-case/v2",
+ "id": "vault.df6896e4-8975-4f6c-932d-67c1fe106f04",
+ "kind": "vault-job",
+ "title": "Owner ring-fenced 22,000.00 tINR for CloudCo as liability #1; free balance now 78,000.00 tINR.",
+ "outcome": "executed",
+ "venue": "local-chain",
+ "workspace": "usr_1m8j6dkh3386mem4nn2",
+ "assembledAt": "2026-11-30T15:30:12.576Z",
+ "sections": {
+  "1": {
+   "title": "The owner's objective and the bounded authority granted earlier",
+   "objective": {
+    "text": "Ring-fence 22,000.00 tINR of the treasury's free funds for CloudCo, due 2026-12-28T23:04:11.000Z (in 30 days). Irrevocable by the owner.",
+    "source": "the terms the owner was shown and signed",
+    "at": "2026-11-28T23:04:11.252Z"
+   },
+   "instruments": [
+    {
+     "kind": "owner-approval",
+     "id": "ring-fence 9c97c395…",
+     "signedAt": "2026-11-28T23:04:11.247Z",
+     "summary": "Ring-fence 22,000.00 tINR of the treasury's free funds for CloudCo, due 2026-12-28T23:04:11.000Z (in 30 days). Irrevocable by the owner.",
+     "allowedWhenPrepared": true,
+     "checksWhenPrepared": [
+      {
+       "id": "free-balance",
+       "rule": "Free treasury balance: ring-fenced money is untouchable, even by the owner",
+       "limit": "10000000",
+       "used": null,
+       "remaining": "10000000",
+       "pass": true
+      }
+     ],
+     "document": {
+      "text": "{\"action\":\"ring-fence\",\"kind\":\"vault-proposal\",\"network\":\"Local Anvil chain 31337 · valueless test tokens · service keys derived from this installation's secret; owners are passkey accounts\",\"note\":\"Your passkey signs the digests listed under \\\"sign\\\", one prompt for each, and nothing else. Each commits to exactly these terms on the chain; the chain checks the signature against your vault's owner account before anything runs, and the vault service only relays. The tokens are valueless test tokens on a local test chain.\",\"proposalId\":\"9c97c395-ff12-45d6-9e53-c85bf4e1aac3\",\"sign\":[{\"digest\":\"0xa179ecb051e83bddd4ba67c554d450b8949268d6e5d36f66ebd3919836c5561c\",\"item\":0,\"kind\":\"execute\",\"signers\":1}],\"summary\":\"Ring-fence 22,000.00 tINR of the treasury's free funds for CloudCo, due 2026-12-28T23:04:11.000Z (in 30 days). Irrevocable by the owner.\",\"terms\":{\"actions\":[{\"args\":[\"0x8b98CE6aB551632403a90eb6D3dBAc8561f60D98\",\"2200000\",\"1798499051\",\"0x9a8d83c4e729949661f5c91d59ff9a34b7aeb0b36132739a7710892f5076e376\"],\"contract\":\"QEDVault (treasury)\",\"function\":\"ringFence\",\"to\":\"0x688A1F0e632d2F93020EC1883fe4977B96ae7dE3\"}],\"amount\":\"22000\",\"amountRaw\":\"2200000\",\"chainId\":31337,\"creditor\":\"0x8b98CE6aB551632403a90eb6D3dBAc8561f60D98\",\"creditorLabel\":\"CloudCo\",\"dueAt\":\"1798499051\",\"dueInDays\":30,\"effect\":\"From the next block this amount can only ever reach the creditor: the agent cannot spend it and the owner cannot withdraw or release it. Anyone may settle it to the creditor once it is due, also while the vault is paused.\",\"genesisId\":\"f400329e-45c8-4809-ba6c-3b42d968d38b\",\"kind\":\"ring-fence\",\"memoText\":\"rail-ring-fence-f400329e-45c8-4809-ba6c-3b42d968d38b-1\",\"toSign\":[{\"account\":\"0x819b547C945e9d548BD5408B45bf30cB94656A9A\",\"calls\":[{\"action\":\"QEDVault (treasury).ringFence\",\"data\":\"0x9118fc830000000000000000000000008b98ce6ab551632403a90eb6d3dbac8561f60d9800000000000000000000000000000000000000000000000000000000002191c0000000000000000000000000000000000000000000000000000000006b32eaeb9a8d83c4e729949661f5c91d59ff9a34b7aeb0b36132739a7710892f5076e376\",\"target\":\"0x688A1F0e632d2F93020EC1883fe4977B96ae7dE3\",\"value\":\"0\"}],\"chainId\":31337,\"deadline\":\"1795908251\",\"digest\":\"0xa179ecb051e83bddd4ba67c554d450b8949268d6e5d36f66ebd3919836c5561c\",\"kind\":\"execute\",\"nonce\":\"1\",\"note\":\"The passkey signs this EIP-712 digest of QEDOwnerAccount.execute(calls, nonce, deadline): exactly these calls, once, before the deadline. The rail relays it and pays gas.\",\"threshold\":1}],\"vault\":\"0x688A1F0e632d2F93020EC1883fe4977B96ae7dE3\"},\"termsHash\":\"sha256:f5ec37e42aad99317892890bca4ac06298420395bdd2308b1708ad61fcf4f94d\",\"v\":2,\"vault\":\"qed-dbe27babc16472d22f357068\"}",
+      "sha256": "7d4a09142858beb4cbba3f3c94da2a1908b09a7dc370697da003de52eedfdd24"
+     },
+     "approval": {
+      "id": "apr_1m8j6dqq6ntb2kyex6b",
+      "docHash": "7d4a09142858beb4cbba3f3c94da2a1908b09a7dc370697da003de52eedfdd24"
+     },
+     "signatures": [
+      {
+       "type": "webauthn-es256",
+       "credential": "sha256:18b418bc3ce0c648",
+       "publicKey": {
+        "x": "0x8454a715b35ccabd709281bb7cb8597589281afbc48ef0457adc6003833890f4",
+        "y": "0xa059662f2fe28df0657acf0c707a4e05d5fc4c5656572d665518b0e1c88514b7"
+       },
+       "challenge": "0xa179ecb051e83bddd4ba67c554d450b8949268d6e5d36f66ebd3919836c5561c",
+       "challengeIs": "owner-account digest terms.toSign[0]",
+       "authenticatorData": "0x49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d97630500000007",
+       "clientDataJSON": "{\"type\":\"webauthn.get\",\"challenge\":\"oXnssFHoO93UumfFVNRQuJSSaNbl029m69ORmDbFVhw\",\"origin\":\"http://localhost:10400\",\"crossOrigin\":false}",
+       "signature": "0x304402205cd1baa67b26bc6bc5ddf6f4269c5f9a2d3500bfca738272df9d4abe90f46d5d0220610c3bc0b857a6ba1c6768f82e2b497b346d1e33ecce80d1d062d1c8427e2eea",
+       "rpId": "localhost"
+      }
+     ],
+     "attestation": {
+      "aaguid": "00000000-0000-0000-0000-000000000000",
+      "attested": false
+     },
+     "terms": {
+      "actions": [
+       {
+        "args": [
+         "0x8b98CE6aB551632403a90eb6D3dBAc8561f60D98",
+         "2200000",
+         "1798499051",
+         "0x9a8d83c4e729949661f5c91d59ff9a34b7aeb0b36132739a7710892f5076e376"
+        ],
+        "contract": "QEDVault (treasury)",
+        "function": "ringFence",
+        "to": "0x688A1F0e632d2F93020EC1883fe4977B96ae7dE3"
+       }
+      ],
+      "amount": "22000",
+      "amountRaw": "2200000",
+      "chainId": 31337,
+      "creditor": "0x8b98CE6aB551632403a90eb6D3dBAc8561f60D98",
+      "creditorLabel": "CloudCo",
+      "dueAt": "1798499051",
+      "dueInDays": 30,
+      "effect": "From the next block this amount can only ever reach the creditor: the agent cannot spend it and the owner cannot withdraw or release it. Anyone may settle it to the creditor once it is due, also while the vault is paused.",
+      "genesisId": "f400329e-45c8-4809-ba6c-3b42d968d38b",
+      "kind": "ring-fence",
+      "memoText": "rail-ring-fence-f400329e-45c8-4809-ba6c-3b42d968d38b-1",
+      "toSign": [
+       {
+        "account": "0x819b547C945e9d548BD5408B45bf30cB94656A9A",
+        "calls": [
+         {
+          "action": "QEDVault (treasury).ringFence",
+          "data": "0x9118fc830000000000000000000000008b98ce6ab551632403a90eb6d3dbac8561f60d9800000000000000000000000000000000000000000000000000000000002191c0000000000000000000000000000000000000000000000000000000006b32eaeb9a8d83c4e729949661f5c91d59ff9a34b7aeb0b36132739a7710892f5076e376",
+          "target": "0x688A1F0e632d2F93020EC1883fe4977B96ae7dE3",
+          "value": "0"
+         }
+        ],
+        "chainId": 31337,
+        "deadline": "1795908251",
+        "digest": "0xa179ecb051e83bddd4ba67c554d450b8949268d6e5d36f66ebd3919836c5561c",
+        "kind": "execute",
+        "nonce": "1",
+        "note": "The passkey signs this EIP-712 digest of QEDOwnerAccount.execute(calls, nonce, deadline): exactly these calls, once, before the deadline. The rail relays it and pays gas.",
+        "threshold": 1
+       }
+      ],
+      "vault": "0x688A1F0e632d2F93020EC1883fe4977B96ae7dE3"
+     },
+     "termsHash": "sha256:f5ec37e42aad99317892890bca4ac06298420395bdd2308b1708ad61fcf4f94d",
+     "digests": [
+      {
+       "kind": "execute",
+       "digest": "0xa179ecb051e83bddd4ba67c554d450b8949268d6e5d36f66ebd3919836c5561c",
+       "purpose": null,
+       "threshold": 1
+      }
+     ],
+     "decisionRecord": {
+      "n": 6,
+      "at": "2026-11-28T23:04:11.270Z",
+      "kind": "owner-ring-fence",
+      "jobId": "df6896e4-8975-4f6c-932d-67c1fe106f04",
+      "verdict": "SENT",
+      "clock": {
+       "wallTime": "2026-11-28T23:04:11.259Z",
+       "wallSeconds": 1795907051,
+       "chainSeconds": 1795907049,
+       "skewSeconds": 2,
+       "limitSeconds": 5,
+       "withinLimit": true
+      },
+      "approval": {
+       "approvalId": "apr_1m8j6dqq6ntb2kyex6b",
+       "docHash": "sha256:7d4a09142858beb4cbba3f3c94da2a1908b09a7dc370697da003de52eedfdd24",
+       "termsHash": "sha256:f5ec37e42aad99317892890bca4ac06298420395bdd2308b1708ad61fcf4f94d",
+       "confirmedAt": "2026-11-28T23:04:11.247Z",
+       "method": "passkey",
+       "signatures": [
+        {
+         "assertions": [
+          {
+           "publicKey": {
+            "x": "0x8454a715b35ccabd709281bb7cb8597589281afbc48ef0457adc6003833890f4",
+            "y": "0xa059662f2fe28df0657acf0c707a4e05d5fc4c5656572d665518b0e1c88514b7"
+           },
+           "authenticatorData": "0x49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d97630500000007",
+           "clientDataJSON": "{\"type\":\"webauthn.get\",\"challenge\":\"oXnssFHoO93UumfFVNRQuJSSaNbl029m69ORmDbFVhw\",\"origin\":\"http://localhost:10400\",\"crossOrigin\":false}",
+           "signature": "0x304402205cd1baa67b26bc6bc5ddf6f4269c5f9a2d3500bfca738272df9d4abe90f46d5d0220610c3bc0b857a6ba1c6768f82e2b497b346d1e33ecce80d1d062d1c8427e2eea"
+          }
+         ]
+        }
+       ]
+      },
+      "termsHash": "sha256:f5ec37e42aad99317892890bca4ac06298420395bdd2308b1708ad61fcf4f94d",
+      "record": {
+       "account": "0x819b547C945e9d548BD5408B45bf30cB94656A9A",
+       "actions": [
+        {
+         "args": [
+          "0x8b98CE6aB551632403a90eb6D3dBAc8561f60D98",
+          "2200000",
+          "1798499051",
+          "0x9a8d83c4e729949661f5c91d59ff9a34b7aeb0b36132739a7710892f5076e376"
+         ],
+         "contract": "QEDVault (treasury)",
+         "function": "ringFence",
+         "to": "0x688A1F0e632d2F93020EC1883fe4977B96ae7dE3"
+        }
+       ],
+       "execute": {
+        "deadline": "1795908251",
+        "digest": "0xa179ecb051e83bddd4ba67c554d450b8949268d6e5d36f66ebd3919836c5561c",
+        "nonce": "1"
+       },
+       "relayer": "0xc8Ea5681916B31dF0E93FF500d20A02c336ca45a",
+       "tx": {
+        "block": "71",
+        "gasUsed": "241931",
+        "hash": "0x6f9fa3c956765ed5f7e87249caf1065fb5fe4a46aa8a1e20ec111657c3620189",
+        "status": "success"
+       }
+      },
+      "evidenceHash": null,
+      "prevHash": "5bb7bafb8dffb0e5f25a562365a1c1c88a792f01301e75fa56fb5cd44f1d5968",
+      "hash": "03244ae8adfe2aa90c6369a50b45390aebb700fd15524d7e04043cb3890e7487"
+     }
+    }
+   ],
+   "venues": [
+    {
+     "index": null,
+     "address": "0x494011366db3832d69118853a3a9327A09010731",
+     "name": "tINR/tUSD · 0.30% · deep"
+    },
+    {
+     "index": null,
+     "address": "0x922C393dd0f38783784608b7F7aE48854533AF0f",
+     "name": "tINR/tUSD · 0.05% · thin"
+    },
+    {
+     "index": null,
+     "address": "0xf509F2cD31665355Ec6Ca315fdB7bAebF02d1d71",
+     "name": "tINR/tEUR · 0.30%"
+    },
+    {
+     "index": null,
+     "address": "0x68F092F9aC588cda8011C9eB91FD1Cd18519516a",
+     "name": "tUSD/tEUR · 0.30% · deep (the release's pool)"
+    },
+    {
+     "index": null,
+     "address": "0xF3Bb7123334cD8CEEdA86183D47F785FB98f5489",
+     "name": "tINR/tUSD · 1.00% · off-market"
+    }
+   ],
+   "decisionRecords": [
+    {
+     "n": 6,
+     "at": "2026-11-28T23:04:11.270Z",
+     "kind": "owner-ring-fence",
+     "jobId": "df6896e4-8975-4f6c-932d-67c1fe106f04",
+     "verdict": "SENT",
+     "clock": {
+      "wallTime": "2026-11-28T23:04:11.259Z",
+      "wallSeconds": 1795907051,
+      "chainSeconds": 1795907049,
+      "skewSeconds": 2,
+      "limitSeconds": 5,
+      "withinLimit": true
+     },
+     "approval": {
+      "approvalId": "apr_1m8j6dqq6ntb2kyex6b",
+      "docHash": "sha256:7d4a09142858beb4cbba3f3c94da2a1908b09a7dc370697da003de52eedfdd24",
+      "termsHash": "sha256:f5ec37e42aad99317892890bca4ac06298420395bdd2308b1708ad61fcf4f94d",
+      "confirmedAt": "2026-11-28T23:04:11.247Z",
+      "method": "passkey",
+      "signatures": [
+       {
+        "assertions": [
+         {
+          "publicKey": {
+           "x": "0x8454a715b35ccabd709281bb7cb8597589281afbc48ef0457adc6003833890f4",
+           "y": "0xa059662f2fe28df0657acf0c707a4e05d5fc4c5656572d665518b0e1c88514b7"
+          },
+          "authenticatorData": "0x49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d97630500000007",
+          "clientDataJSON": "{\"type\":\"webauthn.get\",\"challenge\":\"oXnssFHoO93UumfFVNRQuJSSaNbl029m69ORmDbFVhw\",\"origin\":\"http://localhost:10400\",\"crossOrigin\":false}",
+          "signature": "0x304402205cd1baa67b26bc6bc5ddf6f4269c5f9a2d3500bfca738272df9d4abe90f46d5d0220610c3bc0b857a6ba1c6768f82e2b497b346d1e33ecce80d1d062d1c8427e2eea"
+         }
+        ]
+       }
+      ]
+     },
+     "termsHash": "sha256:f5ec37e42aad99317892890bca4ac06298420395bdd2308b1708ad61fcf4f94d",
+     "record": {
+      "account": "0x819b547C945e9d548BD5408B45bf30cB94656A9A",
+      "actions": [
+       {
+        "args": [
+         "0x8b98CE6aB551632403a90eb6D3dBAc8561f60D98",
+         "2200000",
+         "1798499051",
+         "0x9a8d83c4e729949661f5c91d59ff9a34b7aeb0b36132739a7710892f5076e376"
+        ],
+        "contract": "QEDVault (treasury)",
+        "function": "ringFence",
+        "to": "0x688A1F0e632d2F93020EC1883fe4977B96ae7dE3"
+       }
+      ],
+      "execute": {
+       "deadline": "1795908251",
+       "digest": "0xa179ecb051e83bddd4ba67c554d450b8949268d6e5d36f66ebd3919836c5561c",
+       "nonce": "1"
+      },
+      "relayer": "0xc8Ea5681916B31dF0E93FF500d20A02c336ca45a",
+      "tx": {
+       "block": "71",
+       "gasUsed": "241931",
+       "hash": "0x6f9fa3c956765ed5f7e87249caf1065fb5fe4a46aa8a1e20ec111657c3620189",
+       "status": "success"
+      }
+     },
+     "evidenceHash": null,
+     "prevHash": "5bb7bafb8dffb0e5f25a562365a1c1c88a792f01301e75fa56fb5cd44f1d5968",
+     "hash": "03244ae8adfe2aa90c6369a50b45390aebb700fd15524d7e04043cb3890e7487"
+    }
+   ]
+  },
+  "2": {
+   "title": "What the model selected, and what it was given",
+   "involved": false,
+   "isModel": false,
+   "label": "none",
+   "statement": "No model took part: the owner asked for this, and the vault service's own code decided it.",
+   "decidedBy": "the vault service",
+   "information": [],
+   "constraints": []
+  },
+  "3": {
+   "title": "The independent enforcement decision",
+   "decision": "allowed",
+   "statement": "Each step as the vault service recorded it, with the co-signer's own checks from its hash-chained decision record.",
+   "checks": [
+    {
+     "by": "vault service",
+     "name": "owner",
+     "pass": true,
+     "detail": "Approval apr_1m8j6dqq6ntb2kyex6b (passkey) binds these exact terms: sha256:f5ec37e42aad99317892890bca4ac06298420395bdd2308b1708ad61fcf4f94d. The owner's passkey signed QEDVault.ringFence as one batch for the owner account (QEDOwnerAccount.execute), checked on chain; the rail relays it and pays its gas, and holds no key that could sign it.",
+     "source": {
+      "step": 0
+     }
+    },
+    {
+     "by": "chain",
+     "name": "receipt",
+     "pass": true,
+     "detail": "Owner transaction in block 71. 22,000.00 tINR is ring-fenced for CloudCo until 2026-12-28T23:04:11.000Z.",
+     "source": {
+      "step": 1
+     }
+    },
+    {
+     "by": "reconciliation",
+     "name": "reconcile",
+     "pass": true,
+     "detail": "Nothing left the vault. Ring-fenced 0.00 → 22,000.00 tINR; free 100,000.00 → 78,000.00 tINR.",
+     "source": {
+      "step": 2
+     }
+    }
+   ],
+   "steps": [
+    {
+     "seq": 0,
+     "key": "owner",
+     "label": "Owner approves the exact terms",
+     "status": "ok",
+     "detail": "Approval apr_1m8j6dqq6ntb2kyex6b (passkey) binds these exact terms: sha256:f5ec37e42aad99317892890bca4ac06298420395bdd2308b1708ad61fcf4f94d. The owner's passkey signed QEDVault.ringFence as one batch for the owner account (QEDOwnerAccount.execute), checked on chain; the rail relays it and pays its gas, and holds no key that could sign it.",
+     "data": {
+      "termsHash": "sha256:f5ec37e42aad99317892890bca4ac06298420395bdd2308b1708ad61fcf4f94d",
+      "approvalId": "apr_1m8j6dqq6ntb2kyex6b"
+     },
+     "at": "2026-11-28T23:04:11.254Z"
+    },
+    {
+     "seq": 1,
+     "key": "receipt",
+     "label": "QEDVault.ringFence mined: liability #1",
+     "status": "ok",
+     "detail": "Owner transaction in block 71. 22,000.00 tINR is ring-fenced for CloudCo until 2026-12-28T23:04:11.000Z.",
+     "data": {
+      "hash": "0x6f9fa3c956765ed5f7e87249caf1065fb5fe4a46aa8a1e20ec111657c3620189",
+      "status": "success",
+      "block": "71",
+      "gasUsed": "241931",
+      "from": "0xc8Ea5681916B31dF0E93FF500d20A02c336ca45a",
+      "to": "0x819b547c945e9d548bd5408b45bf30cb94656a9a",
+      "error": null,
+      "errorArgs": null,
+      "events": [
+       {
+        "name": "Executed",
+        "args": {
+         "nonce": "1",
+         "digest": "0xa179ecb051e83bddd4ba67c554d450b8949268d6e5d36f66ebd3919836c5561c",
+         "approvers": [
+          "0x22584ad6d657a134775ea2355b177ed6f2678152cd9a2752b645e45119f87cd3"
+         ],
+         "callCount": "1"
+        }
+       },
+       {
+        "name": "LiabilityCreated",
+        "args": {
+         "id": "1",
+         "creditor": "0x8b98CE6aB551632403a90eb6D3dBAc8561f60D98",
+         "amount": "2200000",
+         "dueAt": "1798499051",
+         "memo": "0x9a8d83c4e729949661f5c91d59ff9a34b7aeb0b36132739a7710892f5076e376",
+         "createdBy": "0x819b547C945e9d548BD5408B45bf30cB94656A9A"
+        }
+       }
+      ]
+     },
+     "at": "2026-11-28T23:04:11.270Z"
+    },
+    {
+     "seq": 2,
+     "key": "reconcile",
+     "label": "Balances reconciled",
+     "status": "ok",
+     "detail": "Nothing left the vault. Ring-fenced 0.00 → 22,000.00 tINR; free 100,000.00 → 78,000.00 tINR.",
+     "data": {
+      "before": {
+       "vault": "10000000",
+       "other": "0",
+       "ringFenced": "0"
+      },
+      "after": {
+       "vault": "10000000",
+       "other": "0",
+       "ringFenced": "2200000"
+      }
+     },
+     "at": "2026-11-28T23:04:11.270Z"
+    }
+   ],
+   "decisionRecords": [
+    {
+     "n": 6,
+     "at": "2026-11-28T23:04:11.270Z",
+     "kind": "owner-ring-fence",
+     "jobId": "df6896e4-8975-4f6c-932d-67c1fe106f04",
+     "verdict": "SENT",
+     "clock": {
+      "wallTime": "2026-11-28T23:04:11.259Z",
+      "wallSeconds": 1795907051,
+      "chainSeconds": 1795907049,
+      "skewSeconds": 2,
+      "limitSeconds": 5,
+      "withinLimit": true
+     },
+     "approval": {
+      "approvalId": "apr_1m8j6dqq6ntb2kyex6b",
+      "docHash": "sha256:7d4a09142858beb4cbba3f3c94da2a1908b09a7dc370697da003de52eedfdd24",
+      "termsHash": "sha256:f5ec37e42aad99317892890bca4ac06298420395bdd2308b1708ad61fcf4f94d",
+      "confirmedAt": "2026-11-28T23:04:11.247Z",
+      "method": "passkey",
+      "signatures": [
+       {
+        "assertions": [
+         {
+          "publicKey": {
+           "x": "0x8454a715b35ccabd709281bb7cb8597589281afbc48ef0457adc6003833890f4",
+           "y": "0xa059662f2fe28df0657acf0c707a4e05d5fc4c5656572d665518b0e1c88514b7"
+          },
+          "authenticatorData": "0x49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d97630500000007",
+          "clientDataJSON": "{\"type\":\"webauthn.get\",\"challenge\":\"oXnssFHoO93UumfFVNRQuJSSaNbl029m69ORmDbFVhw\",\"origin\":\"http://localhost:10400\",\"crossOrigin\":false}",
+          "signature": "0x304402205cd1baa67b26bc6bc5ddf6f4269c5f9a2d3500bfca738272df9d4abe90f46d5d0220610c3bc0b857a6ba1c6768f82e2b497b346d1e33ecce80d1d062d1c8427e2eea"
+         }
+        ]
+       }
+      ]
+     },
+     "termsHash": "sha256:f5ec37e42aad99317892890bca4ac06298420395bdd2308b1708ad61fcf4f94d",
+     "record": {
+      "account": "0x819b547C945e9d548BD5408B45bf30cB94656A9A",
+      "actions": [
+       {
+        "args": [
+         "0x8b98CE6aB551632403a90eb6D3dBAc8561f60D98",
+         "2200000",
+         "1798499051",
+         "0x9a8d83c4e729949661f5c91d59ff9a34b7aeb0b36132739a7710892f5076e376"
+        ],
+        "contract": "QEDVault (treasury)",
+        "function": "ringFence",
+        "to": "0x688A1F0e632d2F93020EC1883fe4977B96ae7dE3"
+       }
+      ],
+      "execute": {
+       "deadline": "1795908251",
+       "digest": "0xa179ecb051e83bddd4ba67c554d450b8949268d6e5d36f66ebd3919836c5561c",
+       "nonce": "1"
+      },
+      "relayer": "0xc8Ea5681916B31dF0E93FF500d20A02c336ca45a",
+      "tx": {
+       "block": "71",
+       "gasUsed": "241931",
+       "hash": "0x6f9fa3c956765ed5f7e87249caf1065fb5fe4a46aa8a1e20ec111657c3620189",
+       "status": "success"
+      }
+     },
+     "evidenceHash": null,
+     "prevHash": "5bb7bafb8dffb0e5f25a562365a1c1c88a792f01301e75fa56fb5cd44f1d5968",
+     "hash": "03244ae8adfe2aa90c6369a50b45390aebb700fd15524d7e04043cb3890e7487"
+    }
+   ]
+  },
+  "4": {
+   "title": "Standing authority: what ran without a fresh owner signature",
+   "freshOwnerSignature": true,
+   "ranUnder": [],
+   "requestedBy": {
+    "who": "the owner, with a fresh passkey signature over these exact terms",
+    "evidence": "proposal 9c97c395-ff12-45d6-9e53-c85bf4e1aac3; approval apr_1m8j6dqq6ntb2kyex6b",
+    "at": "2026-11-28T23:04:11.252Z"
+   },
+   "signaturesUsed": [
+    {
+     "approvalId": "apr_1m8j6dqq6ntb2kyex6b",
+     "when": "2026-11-28T23:04:11.247Z",
+     "what": "owner-approval"
+    }
+   ],
+   "statement": "This needed the owner's fresh passkey signature over its exact terms."
+  },
+  "5": {
+   "title": "Balances, costs and consequence",
+   "executed": true,
+   "moved": [],
+   "balances": [
+    {
+     "account": "treasury vault (step 2)",
+     "asset": "tINR",
+     "decimals": 2,
+     "before": "10000000",
+     "after": "10000000",
+     "delta": "0",
+     "source": "the vault service, re-read from the chain after the transaction"
+    },
+    {
+     "account": "the other side (step 2)",
+     "asset": "tINR",
+     "decimals": 2,
+     "before": "0",
+     "after": "0",
+     "delta": "0",
+     "source": "the vault service, re-read from the chain after the transaction"
+    },
+    {
+     "account": "treasury vault, ring-fenced (step 2)",
+     "asset": "tINR",
+     "decimals": 2,
+     "before": "0",
+     "after": "2200000",
+     "delta": "2200000",
+     "source": "the vault service, re-read from the chain after the transaction"
+    }
+   ],
+   "executions": null,
+   "authorityBudget": {
+    "rule": "d7",
+    "asset": {
+     "symbol": "tINR",
+     "decimals": 2
+    },
+    "base": "1000",
+    "grants": "1000000",
+    "granted": "1001000",
+    "earned": "0",
+    "earnedLimit": {
+     "windowSeconds": 2592000,
+     "perWindow": "100000",
+     "perPayer": "25000",
+     "inWindow": "0",
+     "netted": "0",
+     "heldBack": "0"
+    },
+    "used": "1000000",
+    "usedBy": {
+     "payments": "1000000",
+     "conversions": "0",
+     "promisesPaid": "0"
+    },
+    "held": "0",
+    "reserved": "0",
+    "budget": "1000",
+    "available": "1000",
+    "rate": "1/2",
+    "confirmations": 2,
+    "pendingCredits": 0,
+    "notEarnings": 0,
+    "references": [
+     {
+      "symbol": "tUSD",
+      "lo": "83.58",
+      "mid": "84",
+      "hi": "84.42",
+      "divergenceBps": 0,
+      "source": "fixed in configuration: the test market's genesis rate, tINR/tUSD · 0.30% · deep at 84.00 tINR per tUSD, ± 0.5%; no trade moves it"
+     }
+    ],
+    "statement": "10.00 tINR available = granted 10010.00 (base 10.00, owner grants 10000.00) + earned 0.00 − used 10000.00 (payments 10000.00, conversion costs 0.00, promises paid 0.00) − promised and not yet paid 0.00 − reserved for certificates not yet used 0.00; earned authority counts at most 1000.00 tINR in any 30 days, at most 250.00 tINR from any one payer, and nothing of what this workspace had sent the payer first (0.00 tINR earned in the last 30 days)",
+    "limits": [
+     "Earned means paid for, through the escrow, by a client this workspace does not know to be its own, counted once the payment is final; earned authority counts at most 1000.00 tINR in any 30 days, at most 250.00 tINR from any one payer, and nothing of what this workspace had sent the payer first. A client the wallet has never seen cannot be told apart from an unregistered address of a member, and two people paying each other real money cannot be told apart from trade by any rule that reads only the chain: the cap is what bounds both (D7 assumption A-ID; a second workspace counts as the workspace's own only when it shares a member's passkey).",
+     "Conversions count only their cost against a fixed reference band, so the mandate's own limits on amounts per payment, per period and over its life are what bound how much can be converted."
+    ],
+    "earnedCaps": {
+     "ceiling": {
+      "windowSeconds": 2592000,
+      "perWindow": "100000",
+      "perPayer": "25000"
+     },
+     "owner": {
+      "perWindow": null,
+      "perPayer": null
+     },
+     "inForce": {
+      "perWindow": "100000",
+      "perPayer": "25000"
+     },
+     "pending": [],
+     "delaySeconds": null,
+     "signed": 0
+    },
+    "note": "The co-signer's authority budget (D7), as it stands when the case is assembled."
+   },
+   "consequence": "Owner ring-fenced 22,000.00 tINR for CloudCo as liability #1; free balance now 78,000.00 tINR.",
+   "guidance": null,
+   "units": "Amounts are integers in the token's smallest unit: tINR has 2 decimals, tUSD 6."
+  },
+  "6": {
+   "title": "Technical record",
+   "revision": {
+    "commit": "052053cfe2409b783f6b242e9fd2d26346dc7213",
+    "uncommittedChanges": false,
+    "derivesFromRelease": "qed-20261023-health-gate-v3",
+    "source": "server/readiness.ts: the git revision the running code was started from"
+   },
+   "venue": {
+    "kind": "local-chain",
+    "network": "Local Anvil chain 31337 · valueless test tokens · service keys derived from this installation's secret; owners are passkey accounts"
+   },
+   "chain": {
+    "chainId": 31337,
+    "name": "Local Anvil chain 31337 · valueless test tokens · service keys derived from this installation's secret; owners are passkey accounts",
+    "rpc": "127.0.0.1 (loopback only)",
+    "genesisId": "f400329e-45c8-4809-ba6c-3b42d968d38b",
+    "versions": {
+     "node": "v26.12.0",
+     "anvil": "anvil Version: 1.7.1",
+     "release": "qed-20261023-health-gate-v3"
+    }
+   },
+   "contracts": {
+    "ownerAccount": "0x819b547C945e9d548BD5408B45bf30cB94656A9A",
+    "vault": "0x688A1F0e632d2F93020EC1883fe4977B96ae7dE3",
+    "reserve": "0x3E7E1242205d6E7828BD4dAdE3C804fa59D74f99",
+    "execution": "0x3FBD63473fc30E5c2b26f20C026C6537Fc57b992",
+    "treasuryPolicy": "0xdd66c84C70d5435b892164472249cfdbB8CCaa67",
+    "lens": "0xa75b9dd25D29194303622032b505BAD2Ad2F28dB",
+    "tUSD": "0x7b245A7223115aaB42025410fb5d459dd9279651",
+    "tEUR": "0xd3Ae6f2427e1Dd8884ca0e1da3F479d529E2122c",
+    "tETH": "0x21a1195336B0691D37B79eFC8Bc51ead4B342F8d",
+    "pools": [
+     "0x494011366db3832d69118853a3a9327A09010731",
+     "0x922C393dd0f38783784608b7F7aE48854533AF0f",
+     "0xf509F2cD31665355Ec6Ca315fdB7bAebF02d1d71",
+     "0x68F092F9aC588cda8011C9eB91FD1Cd18519516a",
+     "0xF3Bb7123334cD8CEEdA86183D47F785FB98f5489"
+    ],
+    "asset": "0x9Fa580fdb8d694790fceBdaa99Caa656f5E8541C",
+    "reserveAsset": "0x7b245A7223115aaB42025410fb5d459dd9279651"
+   },
+   "roles": {
+    "owner": "0x819b547C945e9d548BD5408B45bf30cB94656A9A",
+    "ownerCustody": "passkey owner account (QEDOwnerAccount): its signers are the members' passkeys; the service holds no key that can satisfy it and only relays",
+    "operator": "0x1F115CA9c23AF65d673883D25EcA46aDa72fB9C0",
+    "cosigner": "0xe3dD702bb18D33884C1B5d93c6ff3e48C2C71C6F",
+    "guardian": "0x48257209429cBF3bf71671aa6cc2a576BeD3d2F6",
+    "attacker": null,
+    "creditor": "0x8b98CE6aB551632403a90eb6D3dBAc8561f60D98",
+    "cosignerIsolation": "separate-process"
+   },
+   "keys": {
+    "agent": "0x1F115CA9c23AF65d673883D25EcA46aDa72fB9C0",
+    "guardian": "0x48257209429cBF3bf71671aa6cc2a576BeD3d2F6",
+    "relayer": "0xc8Ea5681916B31dF0E93FF500d20A02c336ca45a",
+    "derivation": "HKDF-SHA256 from this installation's master secret (mode 600); none of them is a signer of the owner account"
+   },
+   "ownerAccount": {
+    "address": "0x819b547C945e9d548BD5408B45bf30cB94656A9A",
+    "kind": "passkey-account",
+    "threshold": 1,
+    "signers": [
+     {
+      "x": "0x8454a715b35ccabd709281bb7cb8597589281afbc48ef0457adc6003833890f4",
+      "y": "0xa059662f2fe28df0657acf0c707a4e05d5fc4c5656572d665518b0e1c88514b7",
+      "role": "member"
+     }
+    ],
+    "build": {
+     "sha256": "8b0beb8ee67ee9adf63c7885d77877015dba331f12b995659274a2ec8108f5d9",
+     "solc": "0.8.38+commit.1835d247",
+     "declaredReady": true,
+     "label": "declared ready by chain/accounts/READY.json"
+    }
+   },
+   "transactions": [
+    {
+     "hash": "0x6f9fa3c956765ed5f7e87249caf1065fb5fe4a46aa8a1e20ec111657c3620189",
+     "chain": "vault",
+     "status": "success",
+     "block": "71",
+     "gasUsed": "241931",
+     "from": "0xc8Ea5681916B31dF0E93FF500d20A02c336ca45a",
+     "to": "0x819b547c945e9d548bd5408b45bf30cb94656a9a",
+     "events": [
+      {
+       "name": "Executed",
+       "address": "0x819b547c945e9d548bd5408b45bf30cb94656a9a",
+       "args": {
+        "nonce": "1",
+        "digest": "0xa179ecb051e83bddd4ba67c554d450b8949268d6e5d36f66ebd3919836c5561c",
+        "approvers": [
+         "0x22584ad6d657a134775ea2355b177ed6f2678152cd9a2752b645e45119f87cd3"
+        ],
+        "callCount": "1"
+       },
+       "contract": "QEDOwnerAccount"
+      },
+      {
+       "name": "LiabilityCreated",
+       "address": "0x688a1f0e632d2f93020ec1883fe4977b96ae7de3",
+       "args": {
+        "id": "1",
+        "creditor": "0x8b98CE6aB551632403a90eb6D3dBAc8561f60D98",
+        "amount": "2200000",
+        "dueAt": "1798499051",
+        "memo": "0x9a8d83c4e729949661f5c91d59ff9a34b7aeb0b36132739a7710892f5076e376",
+        "createdBy": "0x819b547C945e9d548BD5408B45bf30cB94656A9A"
+       },
+       "contract": "QEDVault"
+      }
+     ],
+     "eventsRecorded": "release-and-qed",
+     "network": "Local Anvil chain 31337 · valueless test tokens · service keys derived from this installation's secret; owners are passkey accounts",
+     "chainWhenAssembled": {
+      "status": "success",
+      "block": "71",
+      "gasUsed": "241931",
+      "from": "0xc8ea5681916b31df0e93ff500d20a02c336ca45a",
+      "to": "0x819b547c945e9d548bd5408b45bf30cb94656a9a",
+      "logs": 2
+     }
+    }
+   ],
+   "ids": {
+    "job": "df6896e4-8975-4f6c-932d-67c1fe106f04",
+    "kind": "ring-fence",
+    "proposal": "9c97c395-ff12-45d6-9e53-c85bf4e1aac3",
+    "vaultWorkspace": "qed-dbe27babc16472d22f357068",
+    "tick": null
+   },
+   "decisionChain": {
+    "ok": true,
+    "records": 7,
+    "brokenAt": null,
+    "head": "d5affb89cc5e72e3c1ee12d5493572db101a59e42ec1c29ea76c7cdcdaca8bc6",
+    "note": "The vault service re-hashed its whole decision chain when the case was assembled."
+   }
+  },
+  "7": {
+   "title": "Changed inputs and the decisions they produced",
+   "recorded": [],
+   "probes": [],
+   "note": "Recorded: other jobs of the same kind. Probes: the vault's own limit check now."
+  },
+  "8": {
+   "title": "Refusals that prevented execution",
+   "thisCase": [],
+   "related": [
+    {
+     "caseId": "vault.3a985027-0bf0-4fdd-8bec-2581f23aa6da",
+     "at": "2026-11-28T23:04:12.373Z",
+     "what": "withdraw",
+     "failed": [
+      {
+       "name": "refused",
+       "detail": "Refused before sending: a withdrawal of 69,000.00 tINR exceeds the free balance of 68,000.00 tINR. Ring-fenced money cannot be withdrawn, even by the owner; the vault would answer SolvencyViolation with both figures. Nothing was sent."
+      }
+     ],
+     "executed": false,
+     "proof": "no transaction was sent"
+    }
+   ]
+  }
+ },
+ "verification": {
+  "receiptChain": {
+   "genesis": "368903e5f308297e6081a47e3668763cdc6ba2870aebadd8d0ac5524129c4b24",
+   "server": {
+    "ok": true,
+    "count": 2,
+    "brokenAt": null,
+    "head": "7a883e77dbbd002a08df61d976b24547f8642726aaa091b13c8554567f6471ae",
+    "checkedAt": "when the case was assembled"
+   },
+   "entries": [],
+   "note": "Every receipt up to this case's last one: its number, its predecessor's hash and its own. Bodies are carried only for this case's receipts, so a verifier recomputes those and checks the links of the rest."
+  },
+  "ledger": {
+   "breaks": [],
+   "checkedAt": "when the case was assembled"
+  },
+  "vaultDecisions": {
+   "server": {
+    "ok": true,
+    "records": 7,
+    "brokenAt": null,
+    "head": "d5affb89cc5e72e3c1ee12d5493572db101a59e42ec1c29ea76c7cdcdaca8bc6"
+   },
+   "reHashedHere": 2
+  },
+  "note": "A vault job is recorded by the vault service, not in the wallet's receipt chain: its decision records are hash-chained there, and each one this case carries is re-hashed by the verifier. The wallet's receipt chain and ledger as a whole were verified too when the case was assembled."
+ },
+ "redactions": [
+  {
+   "what": "Credentials",
+   "how": "never read",
+   "why": "Password hashes, recovery codes, session tokens and the vault service's bearer token are not part of any case."
+  },
+  {
+   "what": "Session data",
+   "how": "omitted",
+   "why": "The hash of the session an approval was given in, sign-in times and user agents are not needed to judge a decision."
+  },
+  {
+   "what": "Recovery data",
+   "how": "never read",
+   "why": "Recovery codes, contacts and requests have nothing to do with a money decision."
+  },
+  {
+   "what": "Passkey credential ids",
+   "how": "replaced by \"sha256:\" and the first 16 hex digits of their SHA-256",
+   "why": "That is enough to tell passkeys apart; the public key, which a verifier needs, is kept."
+  },
+  {
+   "what": "Network addresses",
+   "how": "omitted",
+   "why": "The audit log's IP addresses are not needed to judge a decision."
+  },
+  {
+   "what": "The vault service's keys",
+   "how": "never held by this API; addresses only",
+   "why": "The agent, co-signer, guardian and relayer keys stay in the vault service."
+  }
+ ],
+ "cannotProve": [
+  "No model took part in this job: the owner asked for it directly, or the engine ran it under authority the owner wrote.",
+  "The transactions are on a local Anvil chain (chain id 31337) started for this installation, with valueless test tokens. Their hashes are not publicly verifiable; they can be re-read only from that chain while it runs (verify-evidence.ts --rpc).",
+  "The passkey's make is not attested (its AAGUID is all zeros): a signature proves possession of the key, not which device or software held it.",
+  "A forger who rewrites this file and recomputes every hash makes a file that is consistent in itself. Compare its root with one obtained independently (verify-evidence.ts --root), check the receipt-chain head against a fresh read (--head), or re-read the transactions from the chain (--rpc).",
+  "No one outside this work has reviewed the code that made these records (server/readiness.ts lists this as a standing blocker)."
+ ],
+ "hashes": {
+  "algorithm": "SHA-256 of the canonical JSON of each part (keys sorted, no spaces: shared/sha256.ts canonical); the root covers the envelope and every part's hash",
+  "sections": {
+   "1": "50cfa3439088a976be674fcab2e07a750164eb967860453d5aec6ba686fe5414",
+   "2": "dab73d16afb1a36a821590a67d18284a4dcd2f7e5c0ef0c3d2c79c730dfcc82a",
+   "3": "44bac07c7ceff5a5d485c07756102588aa89f6772d5a11b320fa9b64e4f84ee5",
+   "4": "c67395b803537117175a22c6c7a89f1cb4d920d90b379d321fd2f88c1fa14810",
+   "5": "9e208612212cca5e2b31148bad26e61cdcc6653129e7e72ae868e7feaf9db99d",
+   "6": "e59032663caefd44eaaf8a802ab1ea58adabaf2d5d4fb138a14ca5a1ff161dc5",
+   "7": "3071d5e29fc05b873a3b9b9168fc8a49bd15d88d0c014ff8fcc939699af65c40",
+   "8": "fcf4065d4cd753538b4e63ac65a34f56125bf3a51b10742cfa5af2574885bb96"
+  },
+  "verification": "7c2df5a657a8d1bb6c190df4c14624374bc371b5e979220331fb4f10590f6a9b",
+  "redactions": "1dde4be1ace84c813c6042e6a2d7bb38c062caaae268c2e7dd444caea666797f",
+  "cannotProve": "f8edec18b68663467d2f941b1d959f1d0d6eec60dbe826491817415e424f382d",
+  "root": "e3b30a618590452e364dd434e7632ac2693b43b87775cb5d54767e4e1175e295"
+ }
+}

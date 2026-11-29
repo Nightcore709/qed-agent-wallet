@@ -89,6 +89,11 @@
 .jg-expert { border-top: 1px solid var(--rule); padding-top: var(--s3); }
 .jg-expert > summary { cursor: pointer; font-size: var(--t-small); font-weight: 600; color: var(--ink-2); min-height: 24px; display: inline-flex; align-items: center; }
 .jg-expert[open] > summary { margin-bottom: var(--s3); }
+.jg-expert > summary::before { content: ''; flex: none; width: .5em; height: .5em; margin-right: var(--s2); border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .15s ease; }
+.jg-expert[open] > summary::before { transform: rotate(45deg); }
+.jg-expert > summary:hover { color: var(--brand); }
+.jg-expert > summary:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; border-radius: var(--r-sm, 4px); }
+@media (prefers-reduced-motion: reduce) { .jg-expert > summary::before { transition: none; } }
 .jg-expert .kv { grid-template-columns: minmax(120px, max-content) minmax(0, 1fr); }
 .jg-fact { display: contents; }
 
@@ -165,3 +170,40 @@ html[data-fx="plain"] .jg-st.is-current .jg-node::after { display: none; }
 .jg-scroll { overflow-x: auto; max-width: 100%; }
 .jg-orig td { vertical-align: top; }
 .jg-orig code { overflow-wrap: anywhere; }
+
+/* ------------------------------------------------------------------------------------------------ the recorded demonstration (R15) */
+.jg-public-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s3); max-width: 1120px; margin: 0 auto; padding: var(--s5) var(--s5) 0; }
+.jg-public { max-width: 1120px; margin: 0 auto; padding: var(--s5); }
+.jg-demo-wrap { display: flex; flex-direction: column; gap: var(--s5); min-width: 0; }
+.jg-demo { display: flex; flex-direction: column; gap: var(--s4); }
+.jg-demo h1, .jg-demo h2 { font-size: var(--t-h2); line-height: 1.2; }
+.jg-demo-scene { color: var(--ink-2); line-height: 1.5; }
+.jg-demo-scene strong { color: var(--ink); }
+.jg-demo-lead { font-size: var(--t-lead); line-height: 1.5; max-width: 62ch; }
+.jg-figures { display: grid; gap: var(--s3); grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; }
+.jg-figure { display: grid; gap: var(--s1); align-content: start; margin: 0; }
+.jg-figure dt { font-size: var(--t-small); color: var(--ink-2); line-height: 1.35; }
+.jg-figure dd { margin: 0; font-size: var(--t-fig-s); font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.jg-figure.is-key { border-color: var(--qed-line); background: var(--qed-bg); }
+.jg-tag-layer { border-style: solid; border-color: var(--edge); }
+.jg-case { display: grid; gap: var(--s2); justify-items: start; }
+.jg-ok { color: var(--ink); }
+.jg-demo-step .jg-finding { font-size: var(--t-body); line-height: 1.5; }
+.jg-demo-chain-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s4); grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.jg-demo-chain-step { display: grid; gap: var(--s2); align-content: start; padding: var(--s4); border: 1px solid var(--rule); border-radius: var(--r-md); }
+.jg-demo-chain-step h4 { font-size: var(--t-body); }
+.jg-apart { display: flex; flex-direction: column; gap: var(--s5); padding-top: var(--s5); border-top: 1px solid var(--rule); }
+.jg-signin { display: flex; justify-content: center; padding: var(--s4) 0 var(--s7); }
+.welcome-demo { margin-top: var(--s4); }
+@media (max-width: 900px) { .jg-figures, .jg-demo-chain-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 520px) { .jg-figures, .jg-demo-chain-list { grid-template-columns: minmax(0, 1fr); } .jg-public, .jg-public-top { padding-inline: var(--s3); } }
+.jg-ok svg, .jg-void svg { display: inline; width: 1em; height: 1em; vertical-align: -2px; }
+.jg-two { display: grid; gap: var(--s3); }
+.jg-two-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.jg-two-list .tile { display: grid; gap: var(--s1); align-content: start; }
+.jg-two-fig strong { margin-right: var(--s2); }
+@media (max-width: 700px) { .jg-two-list { grid-template-columns: minmax(0, 1fr); } }
+.jg-sum { font-size: var(--t-body); font-variant-numeric: tabular-nums; font-weight: 600; overflow-wrap: anywhere; }
+.jg-figure dd.jg-figure-sub { font-size: var(--t-small); font-weight: 400; color: var(--ink-2); line-height: 1.35; }
+.jg-demo { gap: var(--s3); }
+.jg-answer { font-size: var(--t-body); font-weight: 600; line-height: 1.5; }

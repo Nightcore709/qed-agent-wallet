@@ -3,22 +3,26 @@
  * in: the atmosphere, a glass bar with Ask at its centre, one frosted stage for the page, and a dock with the seven
  * sections (five on a phone, Ask in the middle). Design system "Meridian" (DESIGN.md).
  */
+import { ClosedPage, closedLink, kindOpen, useFeatures } from '../ui/closed.tsx'
 import {
-  ArrowLeft, ArrowRight, Bell, Building2, ChartLine, Check, ChevronDown, ChevronRight, Fingerprint, HandCoins, House, KeyRound, ListChecks, LogOut, Menu,
-  Monitor, Moon, PiggyBank, ReceiptText, Route, ShieldCheck, Sparkles, Sun, Users, Wallet, ArrowUpRight, FileText, Settings2, X,
+  ArrowLeft, ArrowRight, Bell, Briefcase, ChartLine, Check, ChevronDown, ChevronRight, Fingerprint, HandCoins, House, KeyRound, Landmark, LogOut, Menu,
+  Monitor, Moon, PiggyBank, ReceiptText, ShieldCheck, Sparkles, Sun, ArrowUpRight, X,
 } from 'lucide-react'
 import { type ComponentType, lazy, type ReactNode, Suspense, useCallback, useEffect, useRef, useState } from 'react'
 import { type Id, t, useT } from '../lib/i18n.ts'
 import { api, ApiError, beginSignOut, endSignOut, fmt, handAsk, match, navigate, onSignedOut, setCsrf, setDisplayZone, setHomeCurrency, startLive, stopLive, useData, useLocation, useNow } from '../lib/core.ts'
+import { keepDraftsFor, safeFrom } from '../lib/return-to.ts'
+import { composeHeading, flowHomeAt, flowOfKind, flowOfPath, RULES } from '../lib/flows.ts'
 import { addPasskey, beginGoogle, confirmWithPasskey, holdCodes, takeCodes, type DeviceCheck, deviceCheck, deviceWords, passkeyAutofillAvailable, passkeysAvailable, signIn, signInWithAutofill, signInWithPassword, signUp, signUpWithEmail, stopAutofill } from '../lib/passkey.ts'
 import { DEVICE_SIGN_IN, NO_DEVICE_CHECK, NO_PASSKEYS_AT_ALL, ORDINARY_SIGN_IN_LIMIT } from '../../shared/access-operations.ts'
 import { outboxWords } from '../../shared/delivery-words.ts'
 import { homeCurrency } from '../../shared/home-money.ts'
 import { entryFormat } from '../lib/money-entry.ts'
-import { Btn, Crumb, Field, Link, Loading, Logo, MoneyInput, Note, Orb, PasswordField, Problem, Seal, SectionNav, type SessionInfo, SessionCtx, Sheet, SourceNote, useAction, useSession, useStickySide } from '../ui/kit.tsx'
+import { Btn, Crumb, Field, LinkRows, Link, Loading, Logo, MoneyInput, Note, Orb, PasswordField, Problem, Seal, SectionNav, type SessionInfo, SessionCtx, Sheet, useStackedTables, useAction, useSession, useStickySide } from '../ui/kit.tsx'
 import { SavedCodes } from '../ui/SavedCodes.tsx'
 import { applyFx, type Fx, readFx, setFx, useArrival, useDockIndicator, useSection } from '../ui/motion.ts'
 import { HomeScreen } from '../screens/Home.tsx'
+import { exampleOption } from '../lib/example-history.ts'
 
 /**
  * Every screen but Home is fetched when it is first opened (and, once Home has drawn and the browser is idle, ahead of
@@ -38,7 +42,7 @@ const ForgotPassword = lazy(async () => ({ default: (await accessMod()).ForgotPa
 const LostPasskey = lazy(async () => ({ default: (await accessMod()).LostPasskey }))
 const RecoveredStep = lazy(async () => ({ default: (await accessMod()).RecoveredStep }))
 const AccessPage = lazy(async () => ({ default: (await accessMod()).AccessPage }))
-// the pause sheet's "Also pause the on-chain wallet": the wallet page's code, fetched only when asked for
+// the pause sheet's "Also pause the blockchain wallet": the wallet page's code, fetched only when asked for
 const WalletPauseNow = lazy(async () => ({ default: (await import('../ui/wallet-pause.tsx')).WalletPauseNow }))
 /** The pages a message's link opens, and the developer outbox: drawn on their own, signed in or out. */
 const ACCESS_PATHS = ['/reset-password', '/recover', '/verify-email', '/dev/outbox', '/auth/google/callback']
@@ -46,14 +50,18 @@ const EvidenceCaseScreen = screen(() => import('../screens/Evidence.tsx'), 'Evid
 const EvidenceListScreen = screen(() => import('../screens/Evidence.tsx'), 'EvidenceListScreen')
 // the judge's walk-through (Topic F, R11-018): on demand only, not fetched ahead with the everyday screens
 const JudgeScreen = named(() => import('../screens/Judge.tsx'), 'JudgeScreen')
+// the same page for a visitor who is not signed in (R15): the recorded demonstration and its evidence, read from committed files
+const PublicJudge = named(() => import('../screens/Judge.tsx'), 'PublicJudge')
 const ProtectScreen = screen(() => import('../screens/Protect.tsx'), 'ProtectScreen')
 const SaveScreen = screen(() => import('../screens/Save.tsx'), 'SaveScreen')
 const AskScreen = screen(() => import('../screens/Ask.tsx'), 'AskScreen')
 const ComposeScreen = screen(() => import('../screens/Compose.tsx'), 'ComposeScreen')
 const EarnScreen = screen(() => import('../screens/Earn.tsx'), 'EarnScreen')
 const BountiesScreen = screen(() => import('../screens/Bounties.tsx'), 'BountiesScreen')
+const SettleUpScreen = screen(() => import('../screens/SettleUp.tsx'), 'SettleUpScreen')
 const HoldingsScreen = screen(() => import('../screens/Holdings.tsx'), 'HoldingsScreen')
 const LabScreen = screen(() => import('../screens/Lab.tsx'), 'LabScreen')
+const StressScreen = screen(() => import('../screens/Stress.tsx'), 'StressScreen')
 const IdeaScreen = screen(() => import('../screens/Idea.tsx'), 'IdeaScreen')
 const IdeaRecordScreen = screen(() => import('../screens/Idea.tsx'), 'IdeaRecordScreen')
 const InstructionScreen = screen(() => import('../screens/Instructions.tsx'), 'InstructionScreen')
@@ -67,6 +75,18 @@ const ReceiptScreen = screen(() => import('../screens/Record.tsx'), 'ReceiptScre
 const SafeguardsScreen = screen(() => import('../screens/Safeguards.tsx'), 'SafeguardsScreen')
 const ReadinessScreen = screen(() => import('../screens/Readiness.tsx'), 'ReadinessScreen')
 const SecurityScreen = screen(() => import('../screens/Security.tsx'), 'SecurityScreen')
+const YourDataScreen = screen(() => import('../screens/YourData.tsx'), 'YourDataScreen')
+const AboutScreen = screen(() => import('../screens/About.tsx'), 'AboutScreen')
+const BusinessScreen = screen(() => import('../screens/Business.tsx'), 'BusinessScreen')
+const ServicesScreen = screen(() => import('../screens/Business.tsx'), 'ServicesScreen')
+/**
+ * My accounts (/accounts): src/screens/Accounts.tsx exports AccountsScreen (the household's accounts, written by another
+ * lane). Found by a glob, so this tree builds before that file exists: with it, the page is that screen; without it, a
+ * plain page that points at where accounts are managed today.
+ */
+const accountsFile = Object.values(import.meta.glob<{ AccountsScreen: ComponentType }>('../screens/Accounts.tsx'))[0]
+const AccountsFallback = () => <div className="more"><header className="page-head"><div><h1>My accounts</h1><p>Your bank accounts, cards and household details.</p></div></header><p><Link to="/pay">Open Spend</Link></p></div>
+const AccountsScreen = accountsFile ? lazy(async () => ({ default: (await accountsFile()).AccountsScreen })) : AccountsFallback
 const WorkspaceScreen = screen(() => import('../screens/Workspace.tsx'), 'WorkspaceScreen')
 const DeskScreen = screen(() => import('../screens/Desk.tsx'), 'DeskScreen')
 const NotificationsScreen = screen(() => import('../screens/Notifications.tsx'), 'NotificationsScreen')
@@ -93,8 +113,11 @@ firstSession?.catch(() => {}) // a failure is reported where App reads it
  * asking for other screens' data early competed with their code on a slow link (both measured and refused, 24 Nov).
  */
 const BOOT: { test: (p: string) => boolean; load: () => Promise<unknown> }[] = [
+  // an instruction written or managed inside Grow, Save or Spend (lib/flows.ts): the composer and its page, not the section's own screen
+  { test: (p) => flowOfPath(p) !== RULES, load: () => import('../screens/Compose.tsx') },
   { test: (p) => p.startsWith('/pay'), load: () => import('../screens/Pay.tsx') },
   { test: (p) => p.startsWith('/save'), load: () => import('../screens/Save.tsx') },
+  { test: (p) => p === '/holdings/lab/stress', load: () => import('../screens/Stress.tsx') },
   { test: (p) => p.startsWith('/holdings/lab'), load: () => import('../screens/Lab.tsx') },
   { test: (p) => p.startsWith('/workspace/desk'), load: () => import('../screens/Desk.tsx') },
   { test: (p) => p.startsWith('/holdings/idea'), load: () => import('../screens/Idea.tsx') },
@@ -102,6 +125,7 @@ const BOOT: { test: (p: string) => boolean; load: () => Promise<unknown> }[] = [
   { test: (p) => p.startsWith('/protect'), load: () => import('../screens/Protect.tsx') },
   { test: (p) => p.startsWith('/activity'), load: () => import('../screens/Activity.tsx') },
   { test: (p) => p.startsWith('/earn/bounties'), load: () => import('../screens/Bounties.tsx') },
+  { test: (p) => p.startsWith('/settle'), load: () => import('../screens/SettleUp.tsx') },
   { test: (p) => p.startsWith('/earn'), load: () => import('../screens/Earn.tsx') },
   { test: (p) => p.startsWith('/ask'), load: () => import('../screens/Ask.tsx') },
   { test: (p) => p.startsWith('/vault'), load: () => import('../screens/Vault.tsx') },
@@ -124,31 +148,38 @@ type Icon = typeof House
 interface NavItem { to: string; label: Id; icon: Icon; on: (p: string) => boolean }
 /**
  * The seven sections, in the order a person meets their money: the overview, the five things money does, and the record.
- * Ask is not a section: it is docked on every page (wide screens) or the middle tab (narrow ones). The on-chain wallet's
+ * Ask is not a section: it is docked on every page (wide screens) or the middle tab (narrow ones). The blockchain wallet's
  * own pages sit under Protect (set-up, mandate, signers, records); it is used from the everyday pages (D-080).
  */
 const NAV: NavItem[] = [
-  { to: '/', label: 'nav.home', icon: House, on: (p) => p === '/' },
+  { to: '/', label: 'nav.home', icon: House, on: (p) => p === '/' || p.startsWith('/accounts') },
   { to: '/pay', label: 'nav.spend', icon: ArrowUpRight, on: (p) => p.startsWith('/pay') },
   { to: '/save', label: 'nav.save', icon: PiggyBank, on: (p) => p.startsWith('/save') },
   { to: '/holdings', label: 'nav.grow', icon: ChartLine, on: (p) => p.startsWith('/holdings') },
   { to: '/earn', label: 'nav.earn', icon: HandCoins, on: (p) => p.startsWith('/earn') },
-  { to: '/protect', label: 'nav.protect', icon: ShieldCheck, on: (p) => ['/protect', '/instructions', '/safeguards', '/security', '/workspace', '/readiness', '/vault', '/notifications'].some((x) => p.startsWith(x)) },
+  { to: '/protect', label: 'nav.protect', icon: ShieldCheck, on: (p) => ['/protect', '/instructions', '/safeguards', '/security', '/your-data', '/vault', '/notifications'].some((x) => p.startsWith(x)) },
   { to: '/activity', label: 'nav.activity', icon: ReceiptText, on: (p) => ['/activity', '/record', '/receipts', '/passbook', '/tax', '/evidence', '/judge'].some((x) => p.startsWith(x)) },
 ]
 const ASK_TAB: NavItem = { to: '/ask', label: 'nav.ask', icon: Sparkles, on: (p) => p.startsWith('/ask') }
-/** The pages inside Protect and Activity, drawn as tabs at the top of each of their pages. */
-const SECTIONS: { label: Id; on: (p: string) => boolean; items: { to: string; label: Id; on: (p: string) => boolean }[] }[] = [
+const isBusiness = (p: string): boolean => ['/business', '/workspace', '/settle'].some((x) => p === x || p.startsWith(`${x}/`))
+/** The pages inside Protect, Activity and Business, drawn as tabs at the top of each of their pages. */
+const SECTIONS: { label: Id; on: (p: string) => boolean; items: { to: string; label: Id; on: (p: string) => boolean; more?: boolean }[] }[] = [
   { label: 'nav.protectPages', on: NAV[5]!.on, items: [
     { to: '/protect', label: 'nav.overview', on: (p) => p === '/protect' },
-    { to: '/instructions', label: 'nav.instructions', on: (p) => p.startsWith('/instructions') },
-    { to: '/vault', label: 'nav.onchainWallet', on: (p) => p.startsWith('/vault') },
+    { to: '/instructions', label: 'nav.rules', on: (p) => p.startsWith('/instructions') },
     { to: '/security', label: 'nav.security', on: (p) => p.startsWith('/security') },
+    { to: '/your-data', label: 'nav.yourData', on: (p) => p.startsWith('/your-data') },
+    { to: '/vault', label: 'nav.onchainWallet', on: (p) => p.startsWith('/vault'), more: true },
+    { to: '/safeguards', label: 'nav.safeguards', on: (p) => p.startsWith('/safeguards'), more: true },
+    { to: '/notifications', label: 'nav.notifications', on: (p) => p.startsWith('/notifications'), more: true },
+  ] },
+  // Business and advanced: not in the dock; reached from the account menu and the More page
+  { label: 'nav.businessPages', on: isBusiness, items: [
+    { to: '/business', label: 'nav.businessOverview', on: (p) => p === '/business' },
     { to: '/workspace', label: 'nav.workspace', on: (p) => p === '/workspace' },
     { to: '/workspace/desk', label: 'nav.desk', on: (p) => p.startsWith('/workspace/desk') },
-    { to: '/safeguards', label: 'nav.safeguards', on: (p) => p.startsWith('/safeguards') },
-    { to: '/notifications', label: 'nav.notifications', on: (p) => p.startsWith('/notifications') },
-    { to: '/readiness', label: 'nav.thisBuild', on: (p) => p.startsWith('/readiness') },
+    { to: '/business/services', label: 'nav.services', on: (p) => p.startsWith('/business/services') },
+    { to: '/settle', label: 'nav.settle', on: (p) => p.startsWith('/settle') },
   ] },
   { label: 'nav.activityPages', on: NAV[6]!.on, items: [
     { to: '/activity', label: 'nav.activity', on: (p) => ['/activity', '/record', '/receipts'].some((x) => p.startsWith(x)) },
@@ -162,9 +193,10 @@ export function App() {
   const [session, setSession] = useState<SessionInfo | null>(null)
   const [failed, setFailed] = useState<string | null>(null)
   const reload = useCallback(async () => {
+    // kept form drafts are one person's in one workspace: dropped before anything is drawn for anyone else (lib/return-to.ts)
     const first = firstSession
     firstSession = null
-    try { const s = await (first ?? api<SessionInfo>('GET', '/api/session')); if (s.csrf) setCsrf(s.csrf); if (s.authenticated) endSignOut(); setDisplayZone(s.profile?.timeZone); setHomeCurrency(s.homeCurrency); setSession(s); setFailed(null) }
+    try { const s = await (first ?? api<SessionInfo>('GET', '/api/session')); if (s.csrf) setCsrf(s.csrf); if (s.authenticated) endSignOut(); keepDraftsFor(s.authenticated && s.user && s.workspace ? `${s.user.id}:${s.workspace.id}` : null); setDisplayZone(s.profile?.timeZone); setHomeCurrency(s.homeCurrency); setSession(s); setFailed(null) }
     catch (e) { setFailed(e instanceof Error ? e.message : String(e)) }
   }, [])
   useEffect(() => { void reload() }, [reload])
@@ -191,7 +223,19 @@ function AppBody() {
   const { session } = useSession()
   const { path } = useLocation()
   if (ACCESS_PATHS.includes(path)) return <Suspense fallback={<main className="solo"><Loading what="Opening the page" /></main>}><AccessPage path={path} /></Suspense>
+  if (!session.authenticated && path === '/judge') return <PublicJudgePage />
   return !session.authenticated ? <Welcome /> : !session.setup ? <BeforeSetup /> : <Shell />
+}
+
+/** The judges' page without an account: a plain header (the mark, and the way in) around the recorded demonstration. */
+function PublicJudgePage() {
+  return (
+    <>
+      <PresentationBanner />
+      <header className="jg-public-top"><Brand to="/" /><Link to="/" className="btn">Sign in to run it yourself</Link></header>
+      <main className="jg-public" id="content"><Suspense fallback={<Loading what="Opening the demonstration" />}><PublicJudge /></Suspense></main>
+    </>
+  )
 }
 
 /**
@@ -246,7 +290,7 @@ function useTheme(): void { useEffect(() => { applyTheme(readTheme()); applyFx()
 /**
  * Signing in and opening an account (R14, Priority 1): one screen, with the ordinary ways first.
  *
- *   Sign in            email (or handle) and password; or the device ("your fingerprint, Face ID or device PIN", a passkey);
+ *   Sign in            email (or handle) and password; or the device ("your fingerprint, face or device PIN", a passkey);
  *                      or Google, rendered only where this installation has it configured. Phone sign-in has no provider
  *                      here, so nothing is shown for it.
  *   Create an account  name, email and password; or Google; or, for someone who wants no password, a passkey.
@@ -311,9 +355,10 @@ function Welcome() {
           <div className="welcome-pitch">
             <h1 id="pitch-h">Money that moves <span className="dim">only with proof.</span></h1>
             <p>QED pays, saves, invests and earns for you within limits you sign. Code the assistant cannot change enforces every limit, and every action keeps who did it, why, and the checks it passed.</p>
+            <p className="welcome-demo"><Link to="/judge" className="btn lg">See how QED decides, no account needed</Link></p>
           </div>
           <Vignette />
-          <p className="welcome-fine">Examples. This build uses practice money: paper balances, valueless test tokens on a chain on this QED installation, and live market prices.</p>
+          <p className="welcome-fine">Examples. QED here uses practice money: paper balances, valueless test tokens on a chain on this QED installation, and {session.prices?.words ?? 'market prices'}.</p>
         </section>
 
         <main className="welcome-access" id="content">
@@ -339,7 +384,7 @@ function Welcome() {
                 <Btn className="lg block" busy={signin.busy} disabled={!supported} onClick={() => void signin.run()}><Fingerprint aria-hidden="true" />{DEVICE_SIGN_IN}</Btn>
                 {!supported ? <p className="access-explain">{NO_PASSKEYS_AT_ALL}</p>
                   : check === 'other-device' ? <p className="access-explain">{NO_DEVICE_CHECK}</p>
-                    : <p className="access-explain">For a device you have set up. It asks for {deviceWords()}; QED never receives it, only a signature.</p>}
+                    : <p className="access-explain">For a device you have set up. It asks for its usual check, such as a fingerprint, face or PIN. QED never receives it, only a signature.</p>}
               </div>
               <Problem error={signin.error} />
               {googleButton}
@@ -362,14 +407,14 @@ function Welcome() {
                 {signup.error && !f.handle && !f.password && !f.email ? <Problem error={signup.error} /> : null}
                 <div className="access-act">
                   <Btn tone="fill" className="lg block" type="submit" busy={signup.busy}>Create account</Btn>
-                  <p className="access-explain">Next, you can set up your fingerprint, Face ID or device PIN for faster, more secure access. QED keeps your password in a form it cannot read back.</p>
+                  <p className="access-explain">Next, you can set up your fingerprint, face or device PIN for faster, more secure access. QED keeps your password in a form it cannot read back.</p>
                 </div>
               </form>
               {googleButton}
               <div className="or"><span>or</span></div>
               <div className="access-act" data-method="passkey">
                 <Btn className="lg block" disabled={!supported} onClick={() => go('new-passkey')}><Fingerprint aria-hidden="true" />Use a passkey instead</Btn>
-                <p className="access-explain">{supported ? 'No password: a passkey is your device\'s own fingerprint, Face ID or PIN check, kept for QED.' : NO_PASSKEYS_AT_ALL}</p>
+                <p className="access-explain">{supported ? 'No password: a passkey is your device\'s own fingerprint, face or PIN check, kept for QED.' : NO_PASSKEYS_AT_ALL}</p>
               </div>
               <p className="small faint">{ORDINARY_SIGN_IN_LIMIT}</p>
             </div> : null}
@@ -418,7 +463,7 @@ function GoogleMark() {
   )
 }
 
-/** What this device can offer for "your fingerprint, Face ID or device PIN"; null until the browser has answered. */
+/** What this device can offer for "your fingerprint, face or device PIN"; null until the browser has answered. */
 function useDeviceCheck(): DeviceCheck | null {
   const [c, setC] = useState<DeviceCheck | null>(null)
   useEffect(() => { let live = true; void deviceCheck().then((v) => { if (live) setC(v) }); return () => { live = false } }, [])
@@ -499,7 +544,7 @@ function OnboardTop({ step, skippedDevice }: { step: 'account' | 'device' | 'hou
  * Before the household is opened, the account still has its security screen, a way to sign out, and the warning about
  * a recovery somebody started: an account with nothing set up is still an account someone may be trying to take.
  *
- * After an account is opened (R14): one optional step offers the device, "Use your fingerprint, Face ID or device PIN
+ * After an account is opened (R14): one optional step offers the device, "Use your fingerprint, face or device PIN
  * for faster, more secure access"; when a device has just been set up, one screen says so and offers a way back in
  * (saved recovery codes, made only if asked for). Nothing here is a wall: each can be left for later.
  */
@@ -619,7 +664,14 @@ function PresentationBanner() {
   const { session } = useSession()
   if (!session.presentation) return null
   // Claims review F2: what is synthetic is the market data; the wallet's transactions are real on a local test chain
-  return <div className="banner wait" role="note">Presentation mode: market prices, NAVs, rates and their history are synthetic, generated on this QED installation; no data from CoinDCX, AMFI, Binance, Coinbase or any other market data provider is used. On-chain wallet transactions are real, on a test chain running on this QED installation, with valueless test tokens. The 19-20 October record is historical.</div>
+  return (
+    <div className="banner wait pres-note" role="note">
+      <details>
+        <summary>Practice mode<span className="pres-note-what">: generated prices, local test chain.</span></summary>
+        <p>Prices are generated on this installation; wallet transactions run on a local test chain. Market prices, NAVs, rates and their history are synthetic, generated on this QED installation; no data from CoinDCX, AMFI, Binance, Coinbase or any other market data provider is used. Blockchain wallet transactions are real, on a test chain running on this QED installation, with valueless test tokens. The transactions of 19 and 20 October 2026 shown in Proof were made by the earlier release and are historical.</p>
+      </details>
+    </div>
+  )
 }
 
 /** Shown on every page while a recovery somebody started is open. */
@@ -644,25 +696,47 @@ function Setup() {
   const { session, reload } = useSession()
   const d = session.defaults ?? { opening: {}, profile: {} }
   const [v, setV] = useState<Record<string, number | null>>({ bank: d.opening.bank ?? 0, card: d.opening.card ?? 0, personalLoan: d.opening.personalLoan ?? 0, homeLoan: d.opening.homeLoan ?? 0, fd: d.opening.fd ?? 0, income: d.profile.income ?? 0, spending: d.profile.spending ?? 0, line: d.profile.line ?? 0, personalLoanEmi: d.profile.personalLoanEmi ?? 0, homeLoanEmi: d.profile.homeLoanEmi ?? 0 })
+  // R15: the figures the example starts from (they change with the home currency), and whether the person wants example spending with them
+  const [example, setExample] = useState<Record<string, number | null>>(v)
+  const [wantsExample, setWantsExample] = useState(true)
+  const exampleOpt = exampleOption(v, example, wantsExample)
   const set = (k: string) => (x: number | null) => setV((s) => ({ ...s, [k]: x }))
   // R13 S7: the home currency is chosen here and not changed afterwards. The rupee writes nothing; another converts the example's figures once, at a recorded rate that is named beside them.
+  // D-253: what the person chose is what is opened, or nothing is opened. `ccy` is the currency the figures on the screen are in;
+  // `choice` is what the select shows, at once; `reading` is the currency whose example figures are on their way (the figures
+  // are marked as loading and "Open the household" opens nothing meanwhile); only the answer for the LAST choice is applied.
   const [ccy, setCcy] = useState<string>('INR')
+  const [choice, setChoice] = useState<string>('INR')
+  const [reading, setReading] = useState<string | null>(null)
+  const readingRef = useRef<string | null>(null)
+  const shownRef = useRef<string>('INR')
+  const latest = useRef(0)
   // Until the household is opened, this form is where the home currency is chosen: every draw of it writes the figures in
   // the currency chosen here, whatever the session last said (a session read again mid-form reads the rupee, R14).
   setHomeCurrency(ccy)
   const [basis, setBasis] = useState<HomeBasisView | null>(null)
   const [ccyError, setCcyError] = useState<string | null>(null)
   const pick = async (c: string) => {
-    setCcyError(null)
+    const seq = ++latest.current
+    setCcyError(null); setChoice(c); setReading(c); readingRef.current = c
     try {
       const r = await api<{ opening: Record<string, number>; profile: Record<string, number>; basis: HomeBasisView | null }>('GET', `/api/household/defaults?currency=${encodeURIComponent(c)}`)
-      setHomeCurrency(c); setCcy(c); setBasis(r.basis)
-      setV({ bank: r.opening.bank ?? 0, card: r.opening.card ?? 0, personalLoan: r.opening.personalLoan ?? 0, homeLoan: r.opening.homeLoan ?? 0, fd: r.opening.fd ?? 0, income: r.profile.income ?? 0, spending: r.profile.spending ?? 0, line: r.profile.line ?? 0, personalLoanEmi: r.profile.personalLoanEmi ?? 0, homeLoanEmi: r.profile.homeLoanEmi ?? 0 })
-    } catch (e) { setCcyError(e instanceof Error ? e.message : 'The example figures could not be read.') }
+      if (seq !== latest.current) return // an earlier answer arriving late is dropped
+      setHomeCurrency(c); setCcy(c); shownRef.current = c; setBasis(r.basis); setReading(null); readingRef.current = null
+      const fresh = { bank: r.opening.bank ?? 0, card: r.opening.card ?? 0, personalLoan: r.opening.personalLoan ?? 0, homeLoan: r.opening.homeLoan ?? 0, fd: r.opening.fd ?? 0, income: r.profile.income ?? 0, spending: r.profile.spending ?? 0, line: r.profile.line ?? 0, personalLoanEmi: r.profile.personalLoanEmi ?? 0, homeLoanEmi: r.profile.homeLoanEmi ?? 0 }
+      setV(fresh); setExample(fresh)
+    } catch (e) {
+      if (seq !== latest.current) return
+      // the figures could not be read: the choice returns to the currency whose figures are on the screen, with the error beside the field
+      setChoice(shownRef.current); setReading(null); readingRef.current = null
+      setCcyError(e instanceof Error ? e.message : 'The example figures could not be read.')
+    }
   }
   const go = useAction(async () => {
     const n = (k: string) => v[k] ?? 0
-    await api('POST', '/api/household', { opening: { bank: n('bank'), fd: n('fd'), card: n('card'), personalLoan: n('personalLoan'), homeLoan: n('homeLoan') }, profile: { income: n('income'), spending: n('spending'), line: n('line'), personalLoanEmi: n('personalLoanEmi'), homeLoanEmi: n('homeLoanEmi'), ...(ccy !== 'INR' ? { homeCurrency: ccy } : {}) } })
+    // opens nothing while the figures for a new choice are on their way, whichever way this is reached (the button, Enter)
+    if (readingRef.current !== null) throw new ApiError(409, 'reading_figures', `The example figures for ${readingRef.current} are still being read. Open the household when they appear.`)
+    await api('POST', '/api/household', { opening: { bank: n('bank'), fd: n('fd'), card: n('card'), personalLoan: n('personalLoan'), homeLoan: n('homeLoan') }, profile: { income: n('income'), spending: n('spending'), line: n('line'), personalLoanEmi: n('personalLoanEmi'), homeLoanEmi: n('homeLoanEmi'), homeCurrency: shownRef.current }, ...(exampleOpt.checked ? { exampleHistory: true } : {}) })
     await reload()
   })
   const n = (k: string) => v[k] ?? 0
@@ -682,11 +756,11 @@ function Setup() {
         <p className="muted">QED starts from these figures and checks every action against them. They are practice money: change them to resemble your own, or keep the example.</p>
       </div>
       {/* the form is the two columns: the figures on the left; beside them, where they leave you and the one action */}
-      <form className="setup" onSubmit={(e) => { e.preventDefault(); void go.run() }}>
-        <div className="setup-form">
+      <form className="setup" aria-busy={reading !== null} onSubmit={(e) => { e.preventDefault(); if (readingRef.current === null) void go.run() }}>
+        <div className="setup-form" style={reading !== null ? { opacity: 0.55 } : undefined}>
           <fieldset className="setup-group"><legend>Your home currency</legend>
             <div className="setup-ccy">
-              <Field label="Home currency" hint="It cannot be changed after you open the household." error={ccyError ?? go.error?.fields.homeCurrency}>{(p) => <select className="input" {...p} value={ccy} onChange={(e) => void pick(e.target.value)}>{currencies.map((c) => <option key={c.code} value={c.code}>{c.name} ({c.code})</option>)}</select>}</Field>
+              <Field label="Home currency" hint="It cannot be changed after you open the household." error={ccyError ?? go.error?.fields.homeCurrency}>{(p) => <select className="input" {...p} value={choice} onChange={(e) => void pick(e.target.value)}>{currencies.map((c) => <option key={c.code} value={c.code}>{c.name} ({c.code})</option>)}</select>}</Field>
               <div className="setup-ccy-says">
                 <p>Every figure below, and everything QED writes to you, is in this currency.</p>
                 <p className="muted small">Buying funds, shares and coins, the rupee desk and payments abroad work in rupees only, and stay closed to a household in another currency.</p>
@@ -696,7 +770,8 @@ function Setup() {
             {basis ? (
               <div className="setup-basis" role="status">
                 <p><b>The example figures are converted at {basis.rupeesPerUnit} rupees to one {ccyName}.</b> Change any of them to your own.</p>
-                <p className="small muted">Rate: {basis.source} ({basis.label}). Rounded {basis.rounding}.</p>
+                <p className="small muted">{basisSentence(basis)}</p>
+                <details className="disclose small muted"><summary>Details</summary><p>Source: {basisSource(basis.source)}. {basisMethod(basis)} Rounded {basis.rounding}.</p></details>
               </div>
             ) : null}
           </fieldset>
@@ -711,15 +786,19 @@ function Setup() {
               <div className="setup-ccy-says"><p className="muted small">QED's own purchases are refused if they would take your worst case below this. You can still go below it by hand.</p></div>
             </div>
             {above ? <Note tone="wait">This floor is above where you start, so QED could not buy anything for you until that changes.</Note> : null}</fieldset>
+          <fieldset className="setup-group"><legend>Example spending</legend>
+            <label className="check"><input type="checkbox" checked={exampleOpt.checked} disabled={exampleOpt.locked} onChange={(e) => setWantsExample(e.target.checked)} aria-describedby="su-ex" /> Start with about three months of example spending, so Spend can compare this month with last. These are practice entries, labelled as examples wherever they appear.</label>
+            {exampleOpt.reason ? <p className="muted small" id="su-ex">{exampleOpt.reason}</p> : <p className="muted small" id="su-ex">You can remove it in one step from Spend.</p>}
+          </fieldset>
           {go.error && Object.keys(go.error.fields).length === 0 ? <Problem error={go.error} /> : null}
         </div>
         <aside className="setup-side sticky-side" ref={side} aria-label="Where these figures leave you">
-          <div className="setup-preview field-hero">
+          <div className="setup-preview field-hero" style={reading !== null ? { opacity: 0.55 } : undefined}>
             <p className="sp-label">Room above your floor</p>
             <p className="sp-figure">{fmt.money(Math.max(0, worst - n('line')))}</p>
             <p className="sp-sub">What QED could spend for you, only under instructions you sign, before your worst case reaches your floor</p>
             <dl className="sp-rows">
-              <div><dt>You have, less what you owe</dt><dd className={have - owe < 0 ? 'neg' : ''}>{fmt.money(have - owe)}</dd><dd className="sp-note">{fmt.money(have)} less {fmt.money(owe)}; a home is not counted, only its loan</dd></div>
+              <div><dt>Net worth</dt><dd className={have - owe < 0 ? 'neg' : ''}>{fmt.money(have - owe)}</dd><dd className="sp-note">{fmt.money(have)} less {fmt.money(owe)}; a home is not counted, only its loan</dd></div>
               <div><dt>Coming in each month</dt><dd>{fmt.money(n('income'))}</dd></div>
               <div><dt>Going out each month</dt><dd>{fmt.money(n('spending') + n('personalLoanEmi') + n('homeLoanEmi'))}</dd></div>
               <div><dt>Left over each month</dt><dd className={monthly < 0 ? 'neg' : ''}>{fmt.money(monthly)}</dd></div>
@@ -728,14 +807,23 @@ function Setup() {
             </dl>
             {above ? <p className="sp-verdict warn">Your floor is above your worst case: QED would refuse every purchase.</p> : null}
           </div>
-          <div className="setup-go"><Btn tone="fill" className="lg block" type="submit" busy={go.busy}>Open the household</Btn><p className="small faint">You can change every figure later.</p></div>
+          <div className="setup-go"><Btn tone="fill" className="lg block" type="submit" busy={go.busy} disabled={reading !== null} aria-describedby={reading !== null ? 'su-reading' : undefined}>Open the household</Btn>{reading !== null ? <p className="small muted" id="su-reading" role="status">Reading the example figures in {currencies.find((c) => c.code === reading)?.name ?? reading}. You can open the household when they appear.</p> : <p className="small faint">You can change every figure later.</p>}</div>
         </aside>
       </form>
     </main>
   )
 }
 /** The rate a household's example figures were converted at, as the server recorded it (server/home-currency.ts HomeBasis). */
-interface HomeBasisView { currency: string; rupeesPerUnit: string; source: string; label: string; rounding: string }
+interface HomeBasisView { currency: string; rupeesPerUnit: string; source: string; label: string; rounding: string; observedAt?: number; lapsedOn?: string | null }
+const basisDay = (ms: number): string => new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }).format(ms)
+/** The one sentence under the set-up rate: what kind of rate, that nobody can trade at it, and its date (the same shape for every currency). */
+const basisSentence = (b: HomeBasisView): string => `${b.label === 'synthetic' ? 'An illustrative rate' : 'A reference rate'} for these example figures, not a rate anyone can trade at${b.observedAt ? `, as of ${basisDay(b.observedAt)}` : ''}${b.lapsedOn ? `; it had gone out of date on ${b.lapsedOn} when these figures were made` : ''}.`
+/** The source's name, not its address: the server's words carry web addresses and research codes that are not for reading. */
+const basisSource = (source: string): string => [/Hong Kong Monetary Authority/.test(source) ? 'Hong Kong Monetary Authority' : '', /FBIL/.test(source) ? 'FBIL, as shown on the Reserve Bank of India website' : ''].filter(Boolean).join(' and ') || 'recorded reference rate'
+const basisMethod = (b: HomeBasisView): string => b.label === 'synthetic'
+  ? "QED chose an illustrative rate to the US dollar and crossed it with FBIL's rupee rate to the US dollar. It is not a published rate."
+  : /cross of two/.test(b.source) ? "A cross of two reference rates: the currency's rate to the US dollar and FBIL's rupee rate to the US dollar. It is not a published rupee rate."
+    : 'A published reference rate, used as recorded.'
 
 /**
  * The one control that pauses QED, in the sidebar on every page and in the top bar on a phone. Its label is QED's state;
@@ -743,7 +831,7 @@ interface HomeBasisView { currency: string; rupeesPerUnit: string; source: strin
  * needs no confirmation; resuming needs the passkey. Single instructions are paused on their own pages.
  * In an emergency one place stops everything (R12 task comparison, gaps 2 and 15): the sheet names the runs and bills
  * of the next two weeks that will not happen and what happens anyway; it can also sign out every other session (no
- * confirmation, as ending one session needs none: it only takes access away) and pause the on-chain wallet's contract
+ * confirmation, as ending one session needs none: it only takes access away) and pause the blockchain wallet's contract
  * (its exact terms, signed with the passkey, once QED is paused). While paused, it says whether the wallet is paused too.
  */
 interface StopItem { label: string; amount: number | null; dueAt: number; why: string }
@@ -810,17 +898,17 @@ function QedStatus({ engineRunning, compact, inForce }: { engineRunning: boolean
           <p>Paused {fmt.dayTime(session.stop!.at)}{session.stop!.reason && !/^(Paused|Stopped) by you$/.test(session.stop!.reason) ? `: ${session.stop!.reason.replace(/^Paused /, 'paused ')}` : ''}{session.stop!.protectiveContinues ? (session.stop!.reason && !/^(Paused|Stopped) by you$/.test(session.stop!.reason) ? '; protective selling that runs without asking carries on, and one set to ask first still waits for a passkey approval before each sale' : '; protective selling kept running, as you chose') : ''}. Resuming lets every instruction in force start runs again from its next scheduled time. Runs that fell due while QED was paused were skipped and stay skipped. A payment on hold whose wait has ended is sent when you resume, unless you cancel it first on its record.</p>
           {ended !== null ? <p className="small">When you paused, {ended === 0 ? 'no other session was signed in.' : `${ended} other session${ended === 1 ? ' was' : 's were'} signed out.`}</p> : null}
           {hasWallet ? (walletPaused
-            ? <p className="small">The on-chain wallet is paused too. Resuming QED does not resume it: you resume it under <Link to="/vault">On-chain wallet</Link>.</p>
-            : <Note tone="wait" title="The on-chain wallet's mandate is still in force">
+            ? <p className="small">The blockchain wallet is paused too. Resuming QED does not resume it: you resume it under <Link to="/vault">Blockchain wallet</Link>.</p>
+            : <Note tone="wait" title="The blockchain wallet's mandate is still in force">
               <p>{walletLeft ? 'Its pause was not signed, so ' : ''}QED's agent can still pay from the wallet, within the mandate's limits, until the wallet itself is paused.</p>
               {walletLeft?.error ? <Problem error={walletLeft.error} /> : null}
-              <div><Btn onClick={() => { setOpen(false); setWalletLeft(null); setWalletAsk(true) }}>Pause the on-chain wallet too</Btn></div>
+              <div><Btn onClick={() => { setOpen(false); setWalletLeft(null); setWalletAsk(true) }}>Pause the blockchain wallet too</Btn></div>
             </Note>) : null}
           <Problem error={resume.error} />
         </> : <>
           <p>Takes effect at once. Pausing needs no confirmation; resuming needs your passkey.</p>
           <fieldset className="choice"><legend className="sr">What to pause</legend>
-            <label><input type="radio" name="pause-scope" checked={!keepProtective} disabled={signinOnly} onChange={() => setKeepProtective(false)} /><b>Everything QED does on its own</b><small>{signinOnly ? 'Not from this session: its passkey signs in only, so it cannot switch protective selling off. A passkey that can approve can.' : 'No instruction starts a new run, protective selling included. Runs waiting for your approval or in a notice period are cancelled. Your on-chain wallet\'s standing conversions stop too.'}</small></label>
+            <label><input type="radio" name="pause-scope" checked={!keepProtective} disabled={signinOnly} onChange={() => setKeepProtective(false)} /><b>Everything QED does on its own</b><small>{signinOnly ? 'Not from this session: its passkey signs in only, so it cannot switch protective selling off. A passkey that can approve can.' : 'No instruction starts a new run, protective selling included. Runs waiting for your approval or in a notice period are cancelled. Your blockchain wallet\'s standing conversions stop too.'}</small></label>
             <label><input type="radio" name="pause-scope" checked={keepProtective} onChange={() => setKeepProtective(true)} /><b>Everything except protective selling</b><small>Instructions that sell to hold your floor, or when a price falls, keep watching and can still sell. Everything else stops.</small></label>
           </fieldset>
           {preview.data ? <>
@@ -830,12 +918,12 @@ function QedStatus({ engineRunning, compact, inForce }: { engineRunning: boolean
           </> : null}
           <fieldset className="choice qs-also"><legend>Also, in an emergency</legend>
             <label><input type="checkbox" checked={alsoSessions} onChange={(e) => setAlsoSessions(e.target.checked)} /><b>Sign out every other session</b><small>Every other browser and device signed in to this account is signed out; this one stays. Whoever is signed out signs in again with their passkey.</small></label>
-            {hasWallet && !walletPaused ? <label><input type="checkbox" checked={alsoWallet} onChange={(e) => setAlsoWallet(e.target.checked)} /><b>Pause the on-chain wallet too</b><small>Its contract then refuses every payment QED would make from it, even with QED's own keys. Once QED is paused, your passkey signs the wallet's pause.</small></label> : null}
+            {hasWallet && !walletPaused ? <label><input type="checkbox" checked={alsoWallet} onChange={(e) => setAlsoWallet(e.target.checked)} /><b>Pause the blockchain wallet too</b><small>Its contract then refuses every payment QED would make from it, even with QED's own keys. Once QED is paused, your passkey signs the wallet's pause.</small></label> : null}
           </fieldset>
           <dl className="kv small"><dt>Cannot be recalled</dt><dd>A payment or order already sent to a bank rail, a venue or the chain. It finishes, and you see it in Activity.</dd>
             <dt>Payments on hold</dt><dd>A payment to a new payee that is waiting before it is sent stays on hold, even past the end of its wait, until you resume or cancel it.</dd>
-            <dt>Still yours to do</dt><dd>Anything you sign yourself: a payment, an order, a conversion on the on-chain wallet.</dd>
-            <dt>Paused elsewhere</dt><dd>One instruction alone: on its own page.{hasWallet ? (walletPaused ? ' The on-chain wallet is already paused.' : '') : ' The on-chain wallet: under On-chain wallet.'}</dd></dl>
+            <dt>Still yours to do</dt><dd>Anything you sign yourself: a payment, an order, a conversion on the blockchain wallet.</dd>
+            <dt>Paused elsewhere</dt><dd>One instruction alone: on its own page.{hasWallet ? (walletPaused ? ' The blockchain wallet is already paused.' : '') : ' The blockchain wallet: under Blockchain wallet.'}</dd></dl>
           <Problem error={stop.error} />
         </>}
       </Sheet>
@@ -879,11 +967,9 @@ function AccountMenu({ up }: { up?: boolean }) {
         <div className="menu-pop" id="account-menu">
           <div className="who"><strong>{name}</strong><div className="small muted">{where}</div></div>
           <WorkspaceSwitch />
+          <a href="/accounts" onClick={(e) => { e.preventDefault(); go('/accounts')() }}><Landmark aria-hidden="true" />My accounts</a>
           <a href="/security" onClick={(e) => { e.preventDefault(); go('/security')() }}><KeyRound aria-hidden="true" />Security and recovery</a>
-          <a href="/workspace" onClick={(e) => { e.preventDefault(); go('/workspace')() }}><Users aria-hidden="true" />Workspace and members</a>
-          <a href="/workspace/desk" onClick={(e) => { e.preventDefault(); go('/workspace/desk')() }}><Building2 aria-hidden="true" />Institutional desk</a>
-          <a href="/safeguards" onClick={(e) => { e.preventDefault(); go('/safeguards')() }}><Settings2 aria-hidden="true" />Safeguards and records</a>
-          <a href="/readiness" onClick={(e) => { e.preventDefault(); go('/readiness')() }}><FileText aria-hidden="true" />What this build is</a>
+          <a href="/business" onClick={(e) => { e.preventDefault(); go('/business')() }}><Briefcase aria-hidden="true" />Business and advanced</a>
           <hr />
           <div className="theme-pick" role="group" aria-label="Appearance">
             {([['system', 'System', Monitor], ['light', 'Day', Sun], ['dark', 'Night', Moon]] as const).map(([t, l, I]) => <button key={t} type="button" aria-pressed={theme === t} onClick={() => pick(t)}><I aria-hidden="true" />{l}</button>)}
@@ -895,6 +981,7 @@ function AccountMenu({ up }: { up?: boolean }) {
           </label>
           <hr />
           <button type="button" className="item" onClick={() => void out.run()}><LogOut aria-hidden="true" />Sign out</button>
+          <a href="/about" className="menu-tech" onClick={(e) => { e.preventDefault(); go('/about')() }}>About this version</a>
         </div>
       ) : null}
     </div>
@@ -925,9 +1012,15 @@ function usePinnedBars(): void {
 }
 
 function Shell() {
+  const features = useFeatures()
   useT() // the shell's own strings come from the catalogue; a change of locale redraws it
   const { session } = useSession()
-  const { path } = useLocation()
+  const { path, query } = useLocation()
+  // R16: a rule no everyday section owns (selling a holding if its price falls, say), started from a section that named
+  // itself (?from=, lib/return-to.ts: only this app's own sections), keeps that section's chrome from its first field to
+  // its own page: the bar marks where the person came from, and Protect's tab row is not drawn over another section's work.
+  const cameFrom = path.startsWith('/instructions/') ? safeFrom(query) : null
+  const navPath = cameFrom ? cameFrom.to.split(/[?#]/)[0]! : path
   usePinnedBars()
   const now = useNow(5000)
   const sys = useData<{ engine: { running: boolean; lastBeat: number | null; startedAt: number | null } }>('/api/engine', ['beat', 'engine'])
@@ -939,7 +1032,8 @@ function Shell() {
   const waiting = notify.data?.unacknowledged.length ?? 0
   const onAsk = path.startsWith('/ask')
   const stage = useRef<HTMLElement>(null)
-  useSection(path)
+  useSection(navPath)
+  useStackedTables(path)
   useArrival(stage, path)
   useEffect(() => { prefetchScreens() }, [])
   return (
@@ -948,7 +1042,7 @@ function Shell() {
       <header className="topbar">
         <span className="topbar-start">
           <Brand to="/" />
-          <span className="practice-chip" title={session.presentation ? 'Every price and value is synthetic, generated on this QED installation.' : 'The bank account is paper money and the on-chain wallet holds valueless test tokens. Prices are live market observations.'}><span className="long">{session.presentation ? 'Synthetic prices' : 'Practice money'}</span><span className="short">Practice</span></span>
+          <span className="practice-chip" title={session.presentation ? 'Every price and value is synthetic, generated on this QED installation.' : 'The bank account is paper money and the blockchain wallet holds valueless test tokens. Prices: ' + (session.prices?.words ?? 'market prices') + '.'}>Practice money</span>
         </span>
         {onAsk ? <span className="ask-gap" aria-hidden="true" /> : <AskField path={path} />}
         <span className="topbar-tools">
@@ -962,13 +1056,15 @@ function Shell() {
       <RecoveryBanner />
       <AuthorityBanner />
       {session.stop ? <div className="banner wait" role="status">{session.stop.protectiveContinues ? `QED is paused, except protective selling, since ${fmt.dayTime(session.stop.at)}.` : `QED is paused since ${fmt.dayTime(session.stop.at)}: it does nothing on its own.`} Resume it from the status control.</div> : null}
-      <main className="main" id="content" ref={stage}>{(() => { const sec = SECTIONS.find((x) => x.on(path)); return sec ? <SectionNav label={t(sec.label)} items={sec.items.map((i) => ({ ...i, label: t(i.label) }))} path={path} /> : null })()}<Suspense fallback={<Loading what="Opening this page" />}><Routes path={path} /><SourceNote path={path} /></Suspense></main>
-      <Dock path={path} />
+      <main className="main" id="content" ref={stage}>{(() => { const found = SECTIONS.find((x) => x.on(navPath)); const sec = found && { ...found, items: found.items.filter((i) => !closedLink(i.to, features)) }; return sec ? <SectionNav label={t(sec.label)} items={sec.items.map((i) => ({ ...i, label: t(i.label) }))} path={navPath} /> : null })()}<Suspense fallback={<Loading what="Opening this page" />}><Routes path={path} /></Suspense></main>
+      <Dock path={navPath} />
     </div>
   )
 }
 
-const MORE_PATHS = ['/save', '/holdings', '/earn', '/protect', '/instructions', '/safeguards', '/security', '/workspace', '/vault', '/readiness', '/notifications', '/more']
+// R16: only what the More page leads to. '/accounts' is Home's (NAV): listed here too, a phone marked both Home and
+// More on it; business pages are reached from the account menu, so the bar marks nothing on them, as on a computer.
+const MORE_PATHS = ['/save', '/holdings', '/earn', '/protect', '/instructions', '/safeguards', '/security', '/your-data', '/vault', '/notifications', '/more']
 /**
  * The dock: the seven sections on a computer or tablet; on a phone, Home, Spend, Ask, Activity and More. One list, so a
  * person who resizes the window keeps their place; the items a size does not show are not displayed at that size.
@@ -1008,7 +1104,7 @@ const DOCK_SUGGEST: [string, string[]][] = [
   ['/holdings', ['How much could my investments lose in a bad month?', 'What happens if Bitcoin falls 20%?']],
   ['/earn', ['Which client payments are still held in escrow?', 'What is left to deliver this month?']],
   ['/protect', ['What can QED do without asking me?', 'What happens if I lose this phone?']],
-  ['/vault', ['What can QED do with my on-chain wallet?', 'What happens if I lose this phone?']],
+  ['/vault', ['What can QED do with my blockchain wallet?', 'What happens if I lose this phone?']],
   ['/activity', ['What did QED do on its own this week?', 'Why was a payment refused?']],
   ['/', ['Why is part of my money kept aside?', 'What will QED do for me this week?', 'What could go wrong this month?']],
 ]
@@ -1056,33 +1152,29 @@ function AskField({ path }: { path: string }) {
   )
 }
 
-/** Every part of QED not in the phone's tab bar, grouped by what it is for. */
+/**
+ * The phone's More page: the sections its tab bar has no room for, and the account's own pages (R16). The pages inside
+ * Protect and Activity are reached from those sections' own tab rows, and business and institutional pages from
+ * "Business and advanced" in the account menu, so none of them is repeated here.
+ */
 const MORE: [string, [string, string, string, Icon][]][] = [
-  ['Money', [
-    ['/save', 'Save', 'What is kept for what is due, money set aside, what if', PiggyBank],
-    ['/holdings', 'Grow', 'Holdings at live prices, buying and selling, your worst case', ChartLine],
+  ['Sections', [
+    ['/save', 'Save', 'Money set aside, goals, automatic saving', PiggyBank],
+    ['/holdings', 'Grow', 'Your investments, buying and selling', ChartLine],
     ['/earn', 'Earn', 'Work for clients, escrow, money in', HandCoins],
+    ['/protect', 'Protect', 'Your rules, security, your data, the blockchain wallet', ShieldCheck],
   ]],
-  ['Protect', [
-    ['/protect', 'Protect', 'What QED may do, what watches it, what enforces it', ShieldCheck],
-    ['/instructions', 'Instructions', 'Each standing instruction, its limits and what it has done', ListChecks],
-    ['/vault', 'On-chain wallet', 'Test money on a local chain, owned by your passkey', Wallet],
-    ['/security', 'Security and recovery', 'Passkeys, sessions, recovery', KeyRound],
-    ['/workspace', 'Workspace and members', 'Business workspaces, who must sign', Users],
-    ['/workspace/desk', 'Institutional desk', 'Netting, quotes and client reports', Building2],
-    ['/safeguards', 'Safeguards and records', 'Your floor, the engine, data sources, records', Settings2],
+  ['Your account', [
+    ['/accounts', 'My accounts', 'Bank accounts, cards, loans and household details', Landmark],
     ['/notifications', 'Notifications', 'What waits for you, quiet hours, the daily digest', Bell],
-  ]],
-  ['Records', [
-    ['/passbook', 'Statement', 'Your bank account, line by line, with what is expected', ReceiptText],
-    ['/tax', 'Tax statement', 'Realised gains by year and kind of asset, tied to the ledger (modelled, not tax advice)', FileText],
-    ['/evidence', 'Evidence', 'What happened, who decided and what checked it, on demand', FileText],
-    ['/judge', 'From objective to evidence', 'One decision followed from what you asked to the chain and back', Route],
+    ['/security', 'Security and recovery', 'Passkeys, sessions, recovery', KeyRound],
   ]],
 ]
 
 function Routes({ path }: { path: string }): ReactNode {
   const { session } = useSession()
+  const features = useFeatures()
+  const { query: routeQuery } = useLocation()
   let m: Record<string, string> | null
   if (path === '/') return <HomeScreen />
   if (path === '/passbook') return <PassbookScreen />
@@ -1095,21 +1187,48 @@ function Routes({ path }: { path: string }): ReactNode {
   if (path === '/activity') return <ActivityScreen />
   if (path === '/pay') return <PayScreen />
   if (path === '/instructions') return <InstructionsScreen />
-  if (path === '/instructions/new') return <ComposeScreen />
-  if ((m = match('/instructions/:id/amend', path))) return <ComposeScreen amendId={m.id!} />
-  if ((m = match('/instructions/:id', path))) return <InstructionScreen id={m.id!} />
+  // R16: an instruction is written and managed inside the section its work belongs to (lib/flows.ts). The same composer
+  // and the same page are drawn at /holdings/regular (Grow), /save/auto (Save) and /pay/repeat (Spend); the kinds no
+  // everyday section owns stay under Protect's "Your rules". A kind opened at another section's address (every old
+  // /instructions/new?kind=… link) is replaced by its own; an existing instruction's page does the same once it is read.
+  const flow = flowOfPath(path)
+  if (flowHomeAt(path)) return <Redirect to={flowHomeAt(path)!} />
+  if (path === `${flow.base}/new`) {
+    const kind = routeQuery.get('kind'), search = routeQuery.toString()
+    if (kind && flowOfKind(kind) !== flow) return <Redirect to={`${flowOfKind(kind).base}/new?${search}`} />
+    // "Invest regularly" and a repeating payment open on their one usual kind; "?kind=" (empty) asks for the section's choice
+    if (flow.first && !routeQuery.has('kind') && !routeQuery.has('proposal')) return <Redirect to={`${flow.base}/new?kind=${flow.first}${search ? `&${search}` : ''}`} />
+    if (kind && !kindOpen(kind, features)) return flow === RULES
+      ? <ClosedPage title="Write a new instruction" what="This kind of instruction" back={{ to: '/instructions/new', label: 'Back to the instructions you can write' }} />
+      : <ClosedPage title={composeHeading(kind)} what="This kind of instruction" back={{ to: flow.home, label: `Back to ${flow.section}` }} />
+    return <ComposeScreen />
+  }
+  if ((m = match(`${flow.base}/:id/amend`, path))) return <ComposeScreen amendId={m.id!} />
+  if ((m = match(`${flow.base}/:id`, path))) return <InstructionScreen id={m.id!} />
   if (path === '/holdings') return <HoldingsScreen />
+  if (features.closed.includes('bounties') && path === '/earn/bounties') return <ClosedPage title="Refutation bounties" what="Refutation bounties" back={{ to: '/earn', label: 'Back to Earn' }} />
+  if (features.closed.includes('vault') && path === '/settle') return <ClosedPage title="Settle up" what="Settling up through the blockchain wallet" back={{ to: '/business', label: 'Back to Business and advanced' }} />
+  if (!features.lab && (path === '/holdings/lab' || path === '/holdings/lab/stress')) return <ClosedPage title="Portfolio lab" what="The Portfolio lab" back={{ to: '/holdings', label: 'Back to Grow' }} />
+  if (!features.ideas && (path === '/holdings/idea' || path.startsWith('/holdings/idea/'))) return <ClosedPage title="Test an idea" what="Testing an idea" back={{ to: '/holdings', label: 'Back to Grow' }} />
   if (path === '/holdings/lab') return <LabScreen />
+  if (path === '/holdings/lab/stress') return <StressScreen />
   if (path === '/holdings/idea') return <IdeaScreen />
   if ((m = match('/holdings/idea/:id', path))) return <IdeaRecordScreen id={m.id!} />
   if (path === '/earn') return <EarnScreen />
   if (path === '/earn/bounties') return <BountiesScreen />
+  if (path === '/settle') return <SettleUpScreen />
   if (path === '/safeguards') return <SafeguardsScreen />
   if (path === '/readiness') return <ReadinessScreen />
   if (path === '/security') return <SecurityScreen />
+  if (path === '/your-data') return <YourDataScreen />
+  if (path === '/about') return <AboutScreen />
+  if (path === '/business') return <BusinessScreen />
+  if (path === '/business/services') return <ServicesScreen />
+  if (path === '/accounts') return <AccountsScreen />
   if (path === '/workspace') return <WorkspaceScreen />
-  if (path === '/workspace/desk') return <DeskScreen />
+  if (path === '/workspace/desk') return features.closed.includes('desk') ? <ClosedPage title="Institutional desk" what="The institutional desk (netting, quotes and client reports)" back={{ to: '/workspace', label: 'Back to the workspace' }} /> : <DeskScreen />
   if (path === '/notifications') return <NotificationsScreen />
+  if (features.closed.includes('vault') && (path === '/vault' || path.startsWith('/vault/'))) return <ClosedPage title="Blockchain wallet" what="The blockchain wallet" back={{ to: '/protect', label: 'Back to Protect' }} />
   if (path === '/vault') return <VaultScreen sub="" />
   if ((m = match('/vault/job/:id', path))) return <VaultJobScreen id={m.id!} />
   if ((m = match('/vault/:sub', path))) return <VaultScreen sub={m.sub!} />
@@ -1119,17 +1238,23 @@ function Routes({ path }: { path: string }): ReactNode {
   if ((m = match('/receipts/:id', path))) return <ReceiptScreen id={m.id!} />
   if (path === '/more') return (
     <div className="more">
-      <div className="page-head"><div><h1>More</h1><p><span className="narrow-only">Every part of QED that is not in the bar below.</span><span className="desk">Every part of QED in one place.</span></p></div></div>
-      {[...MORE, ['This build', [['/readiness', 'What this build is', session.presentation ? 'Presentation mode, and why it is not for real money' : 'Why it is not ready for real money', FileText]]] as [string, [string, string, string, Icon][]]].map(([group, items]) => (
+      <div className="page-head"><div><h1>More</h1><p>The sections not in the bar, and your account.</p></div></div>
+      {MORE.map(([group, items]) => (
         <section key={group} className="more-group" aria-labelledby={`more-${group}`}>
           <h2 id={`more-${group}`} className="more-h">{group}</h2>
-          <ul className="more-list">{items.map(([to, t, d, I]) => <li key={to}><Link to={to} className="more-row"><span className="glyph"><I aria-hidden="true" /></span><span className="more-t"><strong>{t}</strong><span className="small muted">{d}</span></span><ChevronRight className="more-chev" aria-hidden="true" /></Link></li>)}</ul>
+          <LinkRows rows={items.filter(([to]) => !closedLink(to, features))} />
         </section>
       ))}
       <SignOutRow />
     </div>
   )
   return <div className="empty-state"><span className="glyph"><X aria-hidden="true" /></span><h1>Nothing at this address</h1><p>The page you asked for does not exist.</p><Link to="/" className="btn">Back to home</Link></div>
+}
+
+/** An address that has moved: replaced, so that Back does not return to it. */
+function Redirect({ to }: { to: string }) {
+  useEffect(() => { navigate(to, true) }, [to])
+  return <Loading what="Opening this page" />
 }
 
 function SignOutRow() {

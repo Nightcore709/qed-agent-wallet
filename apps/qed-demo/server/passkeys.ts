@@ -60,6 +60,7 @@ import { ABSOLUTE_MS, capSessions, checkNewPassword, checkRetyped, dummyHash, em
 import { AppError, audit, bad, type Config, type Db, emit, j, layerDigest, LEGACY_LAYER, legacyLayerSalt, newId, parse, whenIst } from './core.ts'
 import { sha256hex } from './receipts.ts'
 import { notice } from './execute.ts'
+import { type Resting, restingOn, restingWords } from './authority-rests.ts'
 import { maskAddress, notifyChannels, redactSpent } from './delivery.ts'
 import { PROFILE_KEYS, saveProfile, validateProfile } from './household.ts'
 import { homeMoneyExact } from '../shared/home-money.ts'
@@ -241,6 +242,22 @@ export function refuseCoolingOffApproval(db: Db, credentialId: string, sizePaise
   if (until !== null && sizePaise !== null && sizePaise > NEW_PASSKEY_LIMIT_PAISE) throw coolOffError(db, credentialId, until, `approve this request of ${homeMoneyExact(sizePaise)}`)
 }
 
+/**
+ * D-225 (R15): what rested on a passkey that can no longer approve, told at once: the history, an urgent notice listing each
+ * item (protective instructions first) with the one action, sign it again; and every confirmed address. `when`: 'suspended',
+ * 'removal-asked' (it will stop when the removal takes effect) or 'removed'.
+ */
+export function toldOfResting(db: Db, personId: string, credentialId: string, when: 'suspended' | 'removal-asked' | 'removed', now: number): Resting[] {
+  const items = restingOn(db, credentialId, now)
+  if (!items.length) return items
+  const head = when === 'removal-asked' ? 'What a passkey being removed signed will stop when its removal takes effect' : `What a passkey that was ${when === 'suspended' ? 'suspended' : 'removed'} signed has stopped`
+  const body = when === 'removal-asked' ? restingWords(items).replace('stop until', 'will stop, when the removal takes effect, until') : restingWords(items)
+  db.run('INSERT INTO security_events (person_id, ts, kind, detail_json) VALUES (?, ?, ?, ?)', personId, now, 'signatures-stopped', j({ when, credentialId, items: items.map((x) => ({ kind: x.kind, id: x.id, title: x.title, protective: x.protective })) }))
+  notice(db, personId, { level: 'action', kind: 'security-change', title: head, body, subject: 'signatures-stopped', dedupe: `signatures-stopped:${credentialId}:${when}` }, now)
+  notifyChannels(db, personId, { kind: 'signatures-stopped', title: head, body }, now)
+  return items
+}
+
 export function securityEvent(db: Db, personId: string, kind: string, detail: unknown, now: number): void {
   db.run('INSERT INTO security_events (person_id, ts, kind, detail_json) VALUES (?, ?, ?, ?)', personId, now, kind, j(detail))
   // A change to who can act for the account is also told to the person as an urgent notice, beside the history, with
@@ -308,9 +325,9 @@ const SENSITIVE: Record<string, [string, string]> = {
   'paused-with-saved-code': ['QED was paused with one of your saved recovery codes', 'Someone typed your handle and a saved code on the sign-in page. Everything QED does on its own is paused, except protective selling that runs without asking (a protective instruction set to ask first still waits for your passkey before each sale); no money moved and no one was signed in. Resume it from the status control with a passkey. If this was not you, someone has one of your saved codes: under Security and recovery, make new ones with another unused code of yours, which stops the old ones working. With no unused code left, or with more than one passkey and none, new codes cannot be made at once: name a recovery contact, or recover the account.'],
   'pause-code-failures': ['Wrong saved codes were tried for your account', 'Three or more codes that do not match were typed with your handle on the sign-in page today, to pause QED. Nothing was paused by them. If this was not you, someone knows your handle; your saved codes are still safe unless you shared them.'],
   'paused-by-contact': ['Your recovery contact paused QED for you', 'Everything QED does on its own is paused, except protective selling that runs without asking (a protective instruction set to ask first still waits for your passkey before each sale); no money moved. Resume it from the status control with a passkey. If you did not ask them to, ask them why, and choose another recovery contact under Security and recovery if you need to.'],
-  'vault-recovery-started': ['A recovery of your on-chain wallet has started', `It can be completed only after its delay, and any signer can cancel it. ${IF_NOT_YOU}`],
-  'vault-recovery-refused': ['A recovery of your on-chain wallet was refused', `It was confirmed with a passkey other than the one it would add, so nothing was sent. ${IF_NOT_YOU}`],
-  'vault-signer-frozen': ['A suspended passkey was frozen on your on-chain wallet', 'From now its signature moves no money and changes nothing there; it can still stop things. It stays a signer until it is removed under Security.'],
+  'vault-recovery-started': ['A recovery of your blockchain wallet has started', `It can be completed only after its delay, and any signer can cancel it. ${IF_NOT_YOU}`],
+  'vault-recovery-refused': ['A recovery of your blockchain wallet was refused', `It was confirmed with a passkey other than the one it would add, so nothing was sent. ${IF_NOT_YOU}`],
+  'vault-signer-frozen': ['A suspended passkey was frozen on your blockchain wallet', 'From now its signature moves no money and changes nothing there; it can still stop things. It stays a signer until it is removed under Security.'],
   'policy-lowering-scheduled': ['A change that lowers your protections is scheduled', `It takes effect only when its delay ends, and you can cancel it before then. ${IF_NOT_YOU}`],
   'payee-added-in-password-session': ['A payee was added in a password session', `A password can be phished: check the payee before you pay it. ${IF_NOT_YOU}`],
   'payee-added-in-signin-session': ['A payee was added in a session that cannot approve', `It was added in a session opened with a passkey that signs in only (one a recovery added, or one added after a password reset): check the payee before you pay it. ${IF_NOT_YOU}`],
@@ -321,10 +338,10 @@ const SENSITIVE: Record<string, [string, string]> = {
   // removing a bill that is counted in what must stay in the bank frees that money (loosening.ts requestBillRemoval)
   'bill-removal-scheduled': ['Removing a bill that your bank reserve counts is scheduled', `The bill stays, and so does the money kept for it, until the delay ends; any of your passkeys can cancel it before then, under Safeguards. ${IF_NOT_YOU}`],
   'bill-removed': ['A bill that your bank reserve counted was removed', `No passkey of yours cancelled the removal while it waited. ${IF_NOT_YOU}`],
-  // a raise of the on-chain wallet's caps on earned authority (D-K1b; rail.ts announceCapsRaise, vault-watch.ts): told when
+  // a raise of the blockchain wallet's caps on earned authority (D-K1b; rail.ts announceCapsRaise, vault-watch.ts): told when
   // it is signed, and again when it comes into force
-  'vault-earned-caps-raise-scheduled': ['A raise of your on-chain wallet\'s caps on earned authority is scheduled', `It lets more of what clients pay count as authority for the agent, so it waits the account's delay before it counts. Signing a lower cap before then, under Vault, stops it. If someone is telling you to raise it so that a payment can go through, do not: that is how this kind of fraud works. ${IF_NOT_YOU}`],
-  'vault-earned-caps-raised': ['A raise of your on-chain wallet\'s caps on earned authority is now in force', `It waited the account's delay and no lower cap was signed meanwhile. The wallet's page shows the caps in force. ${IF_NOT_YOU}`],
+  'vault-earned-caps-raise-scheduled': ['A raise of your blockchain wallet\'s caps on earned authority is scheduled', `It lets more of what clients pay count as authority for the agent, so it waits the account's delay before it counts. Signing a lower cap before then, under Vault, stops it. If someone is telling you to raise it so that a payment can go through, do not: that is how this kind of fraud works. ${IF_NOT_YOU}`],
+  'vault-earned-caps-raised': ['A raise of your blockchain wallet\'s caps on earned authority is now in force', `It waited the account's delay and no lower cap was signed meanwhile. The wallet's page shows the caps in force. ${IF_NOT_YOU}`],
   'contact-loosening-scheduled': ['Someone you are a recovery contact for is loosening a protection', 'They asked QED to protect their money less: a lower floor, a smaller reserve, or less of a wait on payments to new payees. It takes effect only after a delay, and any of their passkeys can cancel it before then. If they did not tell you about it, call them on a number you already have.'],
 }
 
@@ -540,15 +557,22 @@ export async function finishAddPasskey(db: Db, rp: RelyingParty, s: Session, inp
     // made while the account had no device (with only the password, or Google) were made by whoever held that credential,
     // who would otherwise keep the tie-breaker for good.
     const earlier = unusedCodes(db, s.userId)
-    const makeCodes = before === 0 && !held
+    // D-224 (R15): the SECOND usable device brings a fresh set too, when the account has no unused code: it is the last
+    // moment codes can be made at once (afterwards, with two passkeys and none unused, regenerateRecoveryCodes refuses
+    // 'codes_none'). Only when the passkey that confirmed this could itself have made them at this instant (the account's one
+    // usable passkey, full authority, past its cool-off) and the new passkey is not a sign-in-only one; nobody's codes are
+    // replaced (none exist), and it is told on every channel ('recovery-codes-made', reason 'second-device').
+    const confirmer = s.stepUpFresh && s.confirmedBy ? db.get<Credential>(`SELECT * FROM webauthn_credentials WHERE id = ? AND person_id = ? AND removed_at IS NULL AND suspended_at IS NULL AND authority = 'full'`, s.confirmedBy, s.userId) : undefined
+    const second = before === 1 && earlier === 0 && !held && !!confirmer && coolingOffUntil(db, confirmer.id, now) === null && usableCredentials(db, s.userId)[0]?.id === confirmer.id
+    const makeCodes = (before === 0 && !held) || second
     const cred = storeCredential(db, s.userId, info.credential, { deviceType: info.credentialDeviceType, backedUp: info.credentialBackedUp, aaguid: info.aaguid, name: nameOf(input.passkeyName, ua), coolOffUntil, ...(held ? { authority: 'signin' as const, reason: 'after-password-reset' } : {}) }, now)
     securityEvent(db, s.userId, coolOffUntil ? 'passkey-added' : 'first-passkey-added', { passkey: cred.name, ...(coolOffUntil ? { coolOffUntil } : {}), ...(held ? { signinOnly: true } : {}) }, now)
     audit(db, now, s.userId, 'owner', 'passkey.add', cred.id, {})
     if (!makeCodes) return cred
     const recoveryCodes = makeRecoveryCodes(db, s.userId, now)
     armJustMade(db, s.userId, s.sessionHash, now)
-    securityEvent(db, s.userId, 'recovery-codes-made', { reason: 'first-device', ...(earlier ? { replacedEarlier: earlier } : {}) }, now)
-    audit(db, now, s.userId, 'owner', 'recovery-codes.make', s.userId, { reason: 'first-device', replacedEarlier: earlier })
+    securityEvent(db, s.userId, 'recovery-codes-made', { reason: second ? 'second-device' : 'first-device', ...(earlier ? { replacedEarlier: earlier } : {}) }, now)
+    audit(db, now, s.userId, 'owner', 'recovery-codes.make', s.userId, { reason: second ? 'second-device' : 'first-device', replacedEarlier: earlier })
     return { ...cred, recoveryCodes, ...(earlier ? { replacedEarlier: true } : {}) }
   })
 }
@@ -972,6 +996,42 @@ export function completeRecovery(db: Db, r: { id: string; person_id: string }, i
   return { session: openSession(db, r.person_id, { ua: meta.ua, method: 'passkey', credentialId: cred.id, signinOnly: true, ip: meta.ip }, now), recoveryCodes, authority: 'signin' }
 }
 
+/**
+ * D-266: a completed recovery adds a passkey that signs in only; it stops nothing the account's other passkeys signed, and those
+ * passkeys keep working. So after a recovery, and at each sign-in until it is answered, the person is asked in plain words whether
+ * the device they recovered from is lost or stolen, shown what rests on each passkey the account had before (restingOn), and
+ * offered its suspension there. "I still have it" is an answer. The answer is recorded in the history. Nothing is suspended for
+ * them: a suspension is theirs to confirm, with a saved code, as on Security (suspendPasskeyWithCode).
+ */
+export interface RecoveryPrompt {
+  requestId: string; completedAt: number
+  passkeys: { id: string; name: string; addedAt: number; lastUsedAt: number | null; resting: Resting[] }[]
+  codesLeft: number
+  /** Said when no saved code is left: a suspension needs one (the owner's question Q-110 is whether another way is offered). */
+  noCode: string | null
+}
+export const RECOVERY_NO_CODE = 'You have no saved code left, and suspending a passkey needs one. You can still ask to remove it: the removal waits the protection delay (and someone holding that device could cancel it), and what it signed stops when the removal takes effect. Or sign in with a passkey that has approval authority and make new codes.'
+export const RECOVERY_ANSWERS = ['lost', 'stolen', 'still-have'] as const
+export function recoveryPrompt(db: Db, personId: string, now: number): RecoveryPrompt | null {
+  const r = db.get<{ id: string; completed_at: number; credential_id: string | null }>('SELECT id, completed_at, credential_id FROM recovery_requests WHERE person_id = ? AND completed_at IS NOT NULL ORDER BY completed_at DESC LIMIT 1', personId)
+  if (!r) return null
+  if (db.get(`SELECT 1 FROM security_events WHERE person_id = ? AND kind = 'recovery-device-answer' AND json_extract(detail_json, '$.requestId') = ?`, personId, r.id)) return null
+  const old = db.all<{ id: string; name: string; created_at: number; last_used_at: number | null }>('SELECT id, name, created_at, last_used_at FROM webauthn_credentials WHERE person_id = ? AND removed_at IS NULL AND suspended_at IS NULL AND created_at < ? AND id IS NOT ? ORDER BY created_at', personId, r.completed_at, r.credential_id)
+  if (!old.length) return null
+  const codesLeft = unusedCodes(db, personId)
+  return { requestId: r.id, completedAt: r.completed_at, passkeys: old.map((c) => ({ id: c.id, name: c.name, addedAt: c.created_at, lastUsedAt: c.last_used_at ?? null, resting: restingOn(db, c.id, now) })), codesLeft, noCode: codesLeft === 0 ? RECOVERY_NO_CODE : null }
+}
+/** The person's answer, recorded in the history once per recovery: lost, stolen, or "I still have it". */
+export function answerRecoveryPrompt(db: Db, s: Session, input: { requestId?: unknown; answer?: unknown }, now: number): { recorded: true; answer: string } {
+  const answer = RECOVERY_ANSWERS.find((a) => a === input.answer)
+  if (!answer) throw bad('Say whether the device is lost, stolen, or still with you.', { answer: 'One of lost, stolen or still-have.' })
+  const open = recoveryPrompt(db, s.userId, now)
+  if (!open || open.requestId !== input.requestId) throw new AppError(409, 'nothing_to_answer', 'There is no recovery waiting for this answer.')
+  securityEvent(db, s.userId, 'recovery-device-answer', { requestId: open.requestId, answer, passkeys: open.passkeys.map((p) => ({ id: p.id, name: p.name, resting: p.resting.length })) }, now)
+  audit(db, now, s.userId, 'owner', 'recovery.device-answer', open.requestId, { answer })
+  return { recorded: true, answer }
+}
+
 // ---------------------------------------------------------------------------------------------- suspension
 
 /**
@@ -980,7 +1040,8 @@ export function completeRecovery(db: Db, r: { id: string; person_id: string }, i
  * at least one usable passkey must remain. It also spends one of the person's saved codes (`spentCodeId`, matched by
  * suspendPasskeyWithCode): independent review of the R13 fixes, H2.
  */
-export function suspendPasskey(db: Db, s: Session & { credentialId?: string | null }, credentialId: string, now: number, spentCodeId?: string): void {
+export function suspendPasskey(db: Db, s: Session & { credentialId?: string | null }, credentialId: string, now: number, spentCodeId?: string): { resting: Resting[] } {
+  let resting: Resting[] = []
   if (!s.stepUpFresh) throw stepUpNeeded()
   const cred = db.get<Credential>('SELECT * FROM webauthn_credentials WHERE id = ? AND person_id = ? AND removed_at IS NULL AND suspended_at IS NULL', credentialId, s.userId)
   if (!cred) throw new AppError(404, 'not_found', 'That passkey was not found, or it is already suspended.')
@@ -1001,11 +1062,14 @@ export function suspendPasskey(db: Db, s: Session & { credentialId?: string | nu
     db.run(`UPDATE scheduled_changes SET cancelled_at = ?, cancelled_by = 'requester-suspended' WHERE requested_by = ? AND cancelled_at IS NULL AND applied_at IS NULL`, now, credentialId)
     securityEvent(db, s.userId, 'passkey-suspended', { passkey: cred.name }, now)
     audit(db, now, s.userId, 'owner', 'passkey.suspend', credentialId, {})
+    // D-225: what it signed stops now; listed for the person (the answer, the history, a notice, every address)
+    resting = toldOfResting(db, s.userId, credentialId, 'suspended', now)
   })
+  return { resting }
 }
 
 // Independent review of the R13 fixes, H2 (25 Nov 2026). One passkey could, at once, suspend every other passkey of its
-// person (they can then no longer sign in, and QED freezes them on every on-chain wallet), or make new saved codes (the
+// person (they can then no longer sign in, and QED freezes them on every blockchain wallet), or make new saved codes (the
 // owner's printed ones stop working). Someone holding only one of the person's devices could so lock the owner out and,
 // at an admin threshold of 1, remove the frozen passkeys after the delay. Both now need one of the person's unused saved
 // codes, which a device thief does not have: every suspension of another passkey, the at-once removal of one in its
@@ -1029,11 +1093,11 @@ function spendSavedCode(db: Db, personId: string, codeId: string, now: number): 
   }
 }
 /** suspendPasskey, with the saved code it needs (H2). */
-export async function suspendPasskeyWithCode(db: Db, s: Session & { credentialId?: string | null }, credentialId: string, code: unknown, now: number): Promise<void> {
+export async function suspendPasskeyWithCode(db: Db, s: Session & { credentialId?: string | null }, credentialId: string, code: unknown, now: number): Promise<{ resting: Resting[] }> {
   const usable = usableCredentials(db, s.userId)
   const target = usable.some((c) => c.id === credentialId) && s.credentialId !== credentialId && usable.length > 1
   const spent = s.stepUpFresh && target ? (await savedCodeFor(db, s.userId, code, 'suspend another of your passkeys')).id : undefined
-  suspendPasskey(db, s, credentialId, now, spent)
+  return suspendPasskey(db, s, credentialId, now, spent)
 }
 /** scheduleRemovePasskey, with the saved code that the at-once removal of a passkey in its cool-off needs (H2). */
 export async function removePasskeyWithCode(db: Db, s: Session & { credentialId?: string | null }, credentialId: string, code: unknown, now: number): Promise<ScheduledRemoval> {
@@ -1041,7 +1105,7 @@ export async function removePasskeyWithCode(db: Db, s: Session & { credentialId?
   const spent = typed && s.stepUpFresh ? (await savedCodeFor(db, s.userId, code, 'remove it at once')).id : undefined
   return scheduleRemovePasskey(db, s, credentialId, now, spent)
 }
-type ScheduledRemoval = { changeId: string | null; effectiveAt: number; removed?: true }
+type ScheduledRemoval = { changeId: string | null; effectiveAt: number; removed?: true; resting?: Resting[] }
 export const unusedCodes = (db: Db, personId: string): number =>
   db.get<{ n: number }>('SELECT COUNT(*) n FROM recovery_codes WHERE person_id = ? AND used_at IS NULL AND replaced_at IS NULL', personId)?.n ?? 0
 /** regenerateRecoveryCodes, with the saved code it needs while unused ones remain (H2). */
@@ -1075,7 +1139,8 @@ export function scheduleUnsuspend(db: Db, s: Session & { credentialId?: string |
  * passkey in its cool-off is removed at once instead when an older passkey with full authority asks (the cool-off's
  * remedy: RISK-068, Q-062); the person is told.
  */
-export function scheduleRemovePasskey(db: Db, s: Session & { credentialId?: string | null }, credentialId: string, now: number, spentCodeId?: string): { changeId: string | null; effectiveAt: number; removed?: true } {
+export function scheduleRemovePasskey(db: Db, s: Session & { credentialId?: string | null }, credentialId: string, now: number, spentCodeId?: string): { changeId: string | null; effectiveAt: number; removed?: true; resting?: Resting[] } {
+  let resting: Resting[] = []
   if (!s.stepUpFresh) throw new AppError(401, 'stepup_required', 'Confirm with one of your passkeys first.')
   const cred = db.get<Credential>('SELECT * FROM webauthn_credentials WHERE id = ? AND person_id = ? AND removed_at IS NULL', credentialId, s.userId)
   if (!cred) throw new AppError(404, 'not_found', 'That passkey was not found.')
@@ -1094,8 +1159,9 @@ export function scheduleRemovePasskey(db: Db, s: Session & { credentialId?: stri
       db.run(`UPDATE scheduled_changes SET cancelled_at = ?, cancelled_by = 'requester-removed' WHERE requested_by = ? AND cancelled_at IS NULL AND applied_at IS NULL`, now, credentialId)
       securityEvent(db, s.userId, 'passkey-removed-in-cool-off', { passkey: cred.name, addedAt: cred.created_at, by: by!.name }, now)
       audit(db, now, s.userId, 'owner', 'passkey.remove-in-cool-off', credentialId, { by: by!.id })
+      resting = toldOfResting(db, s.userId, credentialId, 'removed', now) // D-225
     })
-    return { changeId: null, effectiveAt: now, removed: true }
+    return { changeId: null, effectiveAt: now, removed: true, resting }
   }
   // Removing another passkey loosens the account's protection: a passkey in its own cool-off cannot ask for it.
   refuseCoolingOff(db, s, 'remove another passkey', now)
@@ -1104,8 +1170,9 @@ export function scheduleRemovePasskey(db: Db, s: Session & { credentialId?: stri
   db.tx(() => {
     db.run(`INSERT INTO scheduled_changes (id, person_id, kind, subject, detail_json, requested_at, requested_by, effective_at) VALUES (?, ?, 'remove-passkey', ?, ?, ?, ?, ?)`, changeId, s.userId, credentialId, j({ name: cred.name }), now, s.credentialId ?? null, effectiveAt)
     securityEvent(db, s.userId, 'passkey-removal-scheduled', { passkey: cred.name, effectiveAt }, now)
+    resting = toldOfResting(db, s.userId, credentialId, 'removal-asked', now) // D-225: what will stop when it applies
   })
-  return { changeId, effectiveAt }
+  return { changeId, effectiveAt, resting }
 }
 
 export function cancelScheduledChange(db: Db, s: Session, changeId: string, now: number): void {
@@ -1235,6 +1302,7 @@ export function applyDueChanges(db: Db, now: number): number {
         db.run(`UPDATE webauthn_credentials SET removed_at = ?, removed_reason = 'removed by the owner' WHERE id = ?`, now, c.subject)
         db.run('UPDATE sessions SET revoked_at = ? WHERE credential_id = ? AND revoked_at IS NULL', now, c.subject)
         securityEvent(db, c.person_id, 'passkey-removed', { credentialId: c.subject }, now)
+        toldOfResting(db, c.person_id, c.subject, 'removed', now) // D-225
       }
       if (c.kind === 'unsuspend-passkey') {
         db.run('UPDATE webauthn_credentials SET suspended_at = NULL, suspended_by = NULL WHERE id = ? AND removed_at IS NULL', c.subject)
@@ -1568,6 +1636,8 @@ export function securityView(db: Db, s: Session, now: number): unknown {
     sessions: db.all<{ id_hash: string; created_at: number; last_seen_at: number; ua: string | null; auth_method: string }>('SELECT id_hash, created_at, last_seen_at, ua, auth_method FROM sessions WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ? ORDER BY last_seen_at DESC', s.userId, now)
       .map((x) => ({ id: x.id_hash.slice(0, 12), current: x.id_hash === s.sessionHash, createdAt: x.created_at, lastSeenAt: x.last_seen_at, device: x.ua, method: x.auth_method })),
     codesAgainUntil: justMadeUntil(db, s, now),
+    // D-266: after a recovery, until it is answered: is the device recovered from lost or stolen, and what rests on each old passkey
+    recoveryDevice: recoveryPrompt(db, s.userId, now),
     // R2: from when the codes made with a waiting request for approval authority will work (they replace every earlier one then)
     codesFrom: (pending.find((c) => c.kind === 'restore-authority' && db.get('SELECT 1 FROM meta WHERE key = ?', pendingKey(c.id as string)))?.effective_at as number | undefined) ?? null,
     recoveryCodesLeft: db.get<{ n: number }>('SELECT COUNT(*) n FROM recovery_codes WHERE person_id = ? AND used_at IS NULL AND replaced_at IS NULL', s.userId)?.n ?? 0,

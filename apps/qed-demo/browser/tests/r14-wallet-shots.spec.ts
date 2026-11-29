@@ -8,7 +8,8 @@ import { mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { type Browser, expect, type Page, test } from '../support/test.ts'
 import { addAuthenticator } from '../support/passkey.ts'
-import { allowSignups } from '../support/stack.ts'
+import { allowSignups, query } from '../support/stack.ts'
+import { openHouseholdIn } from '../support/household.ts'
 import { accept, approve, setUpVault, signupCodes } from '../support/vault.ts'
 
 const out = process.env.QED_SHOTS ? join(process.cwd(), process.env.QED_SHOTS, process.env.QED_SHOT_LABEL ?? 'shots') : ''
@@ -26,9 +27,7 @@ async function owner(page: Page, currency: string): Promise<string> {
   await expect(page.getByRole('list', { name: 'Recovery codes' }).locator('li')).toHaveCount(10)
   signupCodes.set(handle, await page.getByRole('list', { name: 'Recovery codes' }).locator('li').allInnerTexts())
   await page.getByRole('button', { name: 'Continue' }).click()
-  if (currency !== 'INR') { await page.getByLabel('Home currency').selectOption(currency); await page.waitForTimeout(500) }
-  await page.getByRole('button', { name: 'Open the household' }).click()
-  await expect(page.getByRole('button', { name: 'Open the household' })).toHaveCount(0)
+  await openHouseholdIn(page, currency, (sql, ...p) => query<{ profile_json: string | null }>(sql, ...p), handle)
   return handle
 }
 async function sheet(page: Page): Promise<void> {
@@ -58,7 +57,7 @@ for (const ccy of ['INR', 'USD']) {
     await addAuthenticator(page)
     await owner(page, ccy)
     if (ccy !== 'INR') {
-      // the on-chain wallet and Earn are test-rupee only (server/home-currency.ts): a household in another currency sees them closed
+      // the blockchain wallet and Earn are test-rupee only (server/home-currency.ts): a household in another currency sees them closed
       for (const [r, n] of [['/vault', 'overview'], ['/vault/mandate', 'mandate'], ['/vault/treasury', 'treasury'], ['/vault/convert', 'convert'], ['/vault/policy', 'policy'], ['/vault/records', 'records'], ['/earn', 'earn'], ['/pay', 'pay']] as const) await photo(page, r, `${ccy.toLowerCase()}-${n}`)
       return
     }
@@ -66,19 +65,19 @@ for (const ccy of ['INR', 'USD']) {
     await accept(page).catch(async () => { /* the treasury figure differs by currency */ })
     await page.goto('/protect')
     await page.getByRole('button', { name: 'Write a mandate' }).click()
-    const mandate = page.getByRole('form', { name: 'A new mandate for your on-chain wallet' })
+    const mandate = page.getByRole('form', { name: 'A new mandate for your blockchain wallet' })
     await mandate.getByLabel('Most in one payment, in test rupees').fill('2500')
     await mandate.getByRole('button', { name: 'Review and sign' }).click()
     await sheet(page)
     await expect(page.getByText('Signed: the new mandate is in force on the chain.')).toBeVisible({ timeout: 60_000 })
     await page.goto('/pay')
-    await page.getByRole('group', { name: 'Pay from' }).getByRole('button', { name: 'On-chain wallet' }).click()
-    const pay = page.getByRole('form', { name: 'Pay from your on-chain wallet' })
+    await page.getByRole('group', { name: 'Pay from' }).getByRole('button', { name: 'Blockchain wallet' }).click()
+    const pay = page.getByRole('form', { name: 'Pay from your blockchain wallet' })
     await pay.getByLabel('How much, in test rupees').fill('3')
     await pay.getByRole('button', { name: 'Review and sign' }).click()
     await sheet(page)
     await expect(pay.getByText(/^Paid /)).toBeVisible({ timeout: 60_000 })
-    await page.goto('/holdings')
+    await page.goto('/holdings?tab=automate')
     const convert = page.getByRole('form', { name: 'Convert into your dollar reserve' })
     await convert.getByLabel('Convert how much, in test rupees').fill('10')
     await convert.getByRole('button', { name: 'Check the limits and the price' }).click()

@@ -18,6 +18,8 @@
 .lb-chip.research { border-style: solid; border-color: color-mix(in oklab, var(--ink) 30%, transparent); }
 .lb-chip.simulation { border-style: dashed; }
 .lb-chip.illustration { border-style: dotted; }
+.lb-page .lb-table thead th { white-space: normal; vertical-align: bottom; line-height: 1.3; }
+.lb-chip.modelled { border-style: solid; font-weight: 700; }
 .lb-chips { display: inline-flex; gap: 6px; flex-wrap: wrap; }
 
 .lb-page .panel-head h2 { display: inline-flex; align-items: center; gap: 8px; }
@@ -138,3 +140,99 @@
 .lb-policy { margin: var(--s3) 0 var(--s4); max-width: 46ch; }
 .lb-evidence { margin-top: var(--s5); padding-top: var(--s4); border-top: 1px solid var(--rule); }
 .lb-evidence h3 { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-bottom: var(--s3); }
+
+/* R15: the three plain facts first; one comparison with two selectable records; each strategy's plain sentence before its
+   technical name; the methodology report (/holdings/lab?view=method). Tokens only. */
+.lb-plain { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); }
+.lb-plain li { padding: var(--s3) var(--s4); border-radius: var(--r-md); border: 1px solid var(--rim); background: color-mix(in oklab, var(--pane-2) 60%, transparent); font-size: var(--t-small); color: var(--ink-2); line-height: 1.5; }
+.lb-plain b { display: block; color: var(--ink); font-size: var(--t-body); font-weight: 650; margin-bottom: 2px; }
+.lb-views { margin: var(--s2) 0 var(--s4); flex-wrap: wrap; }
+.lb-view { display: grid; gap: 0; min-width: 0; }
+.lb-view-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+.lb-view-h { font-size: var(--t-body); font-weight: 650; color: var(--ink); }
+.lb-meta { margin-top: var(--s2); font-size: var(--t-small); color: var(--ink-2); max-width: 82ch; line-height: 1.5; }
+.lb-view .lb-lead-s { margin-top: var(--s3); }
+.lb-compare .lb-scroll { margin-top: var(--s4); }
+.lb-plain-s { display: block; font-weight: 600; color: var(--ink); }
+.lb-about { margin-top: var(--s2); }
+.lb-about-list { display: grid; gap: 2px; margin-top: var(--s2); }
+.lb-about-list > li { border-bottom: 1px solid var(--rule); }
+.lb-about-list .disclose > summary { color: var(--ink); font-weight: 560; align-items: flex-start; padding-top: var(--s2); padding-bottom: var(--s2); }
+.lb-about-list .disclose > summary::before { margin-top: 7px; }
+.lb-sum { display: grid; gap: 2px; min-width: 0; }
+.lb-tech { font-size: var(--t-micro); font-weight: 450; color: var(--ink-2); }
+.lb-about-list .lb-dl { padding-left: calc(var(--s3) + 6px); }
+.lb-dl { display: grid; gap: var(--s2); margin: var(--s2) 0 var(--s3); font-size: var(--t-small); }
+.lb-dl > div { display: grid; grid-template-columns: 9.5rem minmax(0, 1fr); gap: var(--s3); align-items: start; }
+.lb-dl dt { font-weight: 600; color: var(--ink); }
+.lb-dl dd { color: var(--ink-2); line-height: 1.5; overflow-wrap: anywhere; }
+.lb-left { margin-top: var(--s4); }
+.lb-left .lb-notes { margin-top: var(--s3); }
+@media (max-width: 900px) { .lb-plain { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 720px) { .lb-dl > div { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+/* on a phone the three plain facts are three short lines under Grow's parts, so the comparison starts on the first screen */
+@media (max-width: 720px) {
+  .lb-plain { gap: var(--s2); }
+  .lb-plain li { padding: 0; border: 0; background: none; border-radius: 0; }
+  .lb-plain b { display: inline; font-size: var(--t-small); margin: 0; }
+}
+.lb-method .lb-dl > div { grid-template-columns: 14rem minmax(0, 1fr); align-items: center; }
+@media (max-width: 720px) { .lb-method .lb-dl > div { grid-template-columns: minmax(0, 1fr); } }
+
+/* R16: the lab as a part of Grow's Research. One comparison (one chart, one card a strategy), the household's mix beside its one
+   action, and everything else one press away. Tokens only. */
+.lb-page > .secnav { margin: 0; }
+.lb-plain li { line-height: 1.45; }
+.lb-compare { display: grid; gap: var(--s3); }
+.lb-compare-head { margin-bottom: 0; flex-wrap: wrap; gap: var(--s3); }
+.lb-compare-head .lb-views { margin: 0; }
+.lb-view .lb-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: 0; }
+.lb-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); margin-top: var(--s5); list-style: none; padding: 0; }
+.lb-card { display: grid; grid-template-rows: auto auto auto 1fr auto auto; align-content: start; gap: var(--s3); padding: var(--s4); border-radius: var(--r-lg); border: 1px solid var(--rim); background: color-mix(in oklab, var(--pane-2) 60%, transparent); min-width: 0; }
+.lb-card h3 { display: flex; align-items: center; gap: var(--s2); font-size: var(--t-body); font-weight: 650; color: var(--ink); line-height: 1.3; }
+.lb-card h3 .lb-swatch { flex: none; margin: 0; }
+.lb-card-p { font-size: var(--t-small); color: var(--ink-2); line-height: 1.45; }
+.lb-alloc { display: flex; gap: 2px; height: 10px; border-radius: var(--r-pill); overflow: hidden; background: color-mix(in oklab, var(--well) 70%, transparent); }
+.lb-alloc i { display: block; height: 100%; min-width: 2px; }
+.lb-alloc-l { display: grid; gap: 4px; align-content: start; font-size: var(--t-micro); color: var(--ink-2); }
+.lb-alloc-l li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: var(--s2); align-items: center; }
+.lb-alloc-l i { display: block; width: 8px; height: 8px; border-radius: 2px; }
+.lb-alloc-l span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lb-alloc-l b { color: var(--ink); font-weight: 620; font-variant-numeric: tabular-nums lining-nums; }
+.lb-card-f { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); padding-top: var(--s3); border-top: 1px solid var(--rule); }
+/* a label that wraps never lifts its figure off the row's line */
+.lb-card-f > div { display: grid; align-content: space-between; gap: 2px; }
+.lb-card-f dt { font-size: var(--t-micro); color: var(--ink-2); line-height: 1.3; }
+.lb-card-f dd { font-size: var(--t-lead); font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums lining-nums; }
+/* every card keeps this line's height, so the figures of a row sit on one line */
+.lb-card-vs { font-size: var(--t-micro); color: var(--ink-2); line-height: 1.4; min-height: 1.4em; }
+.lb-more { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s2) var(--s4); align-items: start; margin-top: var(--s4); padding-top: var(--s3); border-top: 1px solid var(--rule); }
+.lb-more-d > summary { min-height: 44px; font-size: var(--t-small); font-weight: 600; }
+.lb-more-d > summary:focus-visible { outline: 2px solid var(--focus, var(--brand)); outline-offset: 2px; }
+.lb-more-d[open] { grid-column: 1 / -1; }
+.lb-more-b { padding-bottom: var(--s3); }
+.lb-more-b > :first-child { margin-top: 0; }
+.lb-mix { display: grid; gap: var(--s3); }
+.lb-mix .panel-head { margin-bottom: 0; }
+.lb-mix-grid { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: var(--s6); align-items: start; }
+.lb-mix-grid .lb-legs { margin-top: var(--s4); }
+.lb-mix-do { display: grid; gap: var(--s3); align-content: start; }
+.lb-mix-do .lb-policy { margin: 0; max-width: none; }
+.lb-mix-do .lb-propose { margin-top: 0; }
+.lb-mix-do .lb-propose .btn { margin-top: 0; }
+.lb-page > .lb-acts { align-items: center; }
+@media (max-width: 1080px) { .lb-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } .lb-mix-grid { grid-template-columns: minmax(0, 1fr); gap: var(--s4); } }
+@media (max-width: 720px) {
+  .lb-plain { grid-template-columns: minmax(0, 1fr); }
+  .lb-cards { grid-template-columns: minmax(0, 1fr); }
+  .lb-card-f { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s2); }
+  .lb-card-f dd { font-size: var(--t-body); }
+  .lb-more { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .lb-compare-head .lb-views { width: 100%; }
+  .lb-compare-head .lb-views button { flex: 1 1 0; }
+  .lb-page > .lb-acts .btn { flex: 1 1 100%; justify-content: center; }
+}
+/* every control at least 44px tall inside the lab and the stress test */
+.lb-page .crumb a { min-height: 44px; }
+.lb-page .btn { min-height: 44px; }
+.lb-views button { min-height: 44px; }

@@ -1,0 +1,121 @@
+{
+ "at": "2026-11-28T21:33:00.435Z",
+ "schema": "11",
+ "users": [
+  {
+   "id": "usr_1m8j16933xwg1vky2fv",
+   "handle": "ownermx0xf72p",
+   "kind": "person"
+  }
+ ],
+ "actions": [
+  {
+   "id": "act_1m8j16a0p5tkse5se6c",
+   "user_id": "usr_1m8j16933xwg1vky2fv",
+   "state": "done"
+  }
+ ],
+ "receipts": 1,
+ "credentials": 1,
+ "quotesByProvider": {
+  "synthetic": 34,
+  "synthetic-markets": 41
+ },
+ "dailyBySource": {
+  "synthetic": 2565,
+  "synthetic-markets": 3282
+ },
+ "providerStatus": [
+  {
+   "provider": "synthetic",
+   "state": "live",
+   "messages": 41,
+   "last_ok": 1795901579750,
+   "last_error_at": null
+  },
+  {
+   "provider": "synthetic-markets",
+   "state": "live",
+   "messages": 41,
+   "last_ok": 1795901579816,
+   "last_error_at": null
+  }
+ ],
+ "holdings": [],
+ "standIns": {},
+ "chainBooks": [
+  {
+   "user_id": "usr_1m8j16933xwg1vky2fv",
+   "rail_workspace": "qed-a9660340be357cf777c8e337"
+  }
+ ],
+ "boundary": {
+  "public": true,
+  "denied": [
+   "amfi",
+   "binance",
+   "bis",
+   "cbb-recorded",
+   "coinbase",
+   "coindcx",
+   "fbil-recorded",
+   "fed-h10",
+   "fed-h15",
+   "finnhub",
+   "frankfurter",
+   "french-data-library",
+   "hkma-recorded",
+   "mfapi-history",
+   "nyfed"
+  ],
+  "stored": {
+   "total": 0,
+   "rows": []
+  },
+  "heldDenied": {
+   "households": 0,
+   "instruments": [],
+   "mixed": []
+  }
+ },
+ "migrationCopies": [],
+ "backups": [],
+ "secrets": {
+  "master.key": {
+   "plaintext": false,
+   "sealed": true
+  },
+  "cosigner.key": {
+   "plaintext": false,
+   "sealed": true
+  }
+ },
+ "wallet": {
+  "qed-a9660340be357cf777c8e337": {
+   "status": 200,
+   "treasury": "9999700",
+   "contracts": {
+    "vault": "0x3B677182Aab14Bb16D950DdBAADA260D481958A9",
+    "reserve": "0x9eEc31b5cB4931AEd8acf5aa2958dfF6D5d7B175",
+    "execution": "0x077c8FC9eCad5540f68d8881257147A0A9800306",
+    "lens": "0xAfb8695cD1b71f0159635fc0A2488EC607fFA0D4",
+    "tUSD": "0xF787E42D93EB0776aD7605fFB6f52d7329AAdAAf",
+    "tEUR": "0x8087f569AEaF56FE77d878F9D92B09bEBc94C31E",
+    "tETH": "0xaE1f4BD24154139cB8A82dE66d2989fCa46928DC",
+    "pools": [
+     "0xf75d98fB8E494E75FC6499e0594E1f740860B3a2",
+     "0x8E870F92443AEcef7c33ade0dFB75335fb3a76A7",
+     "0x62075f0d78CC3a005545aaE653E36DDF04b9c4dd",
+     "0x382EDdc4F8679e507F8c9c9F7Ac0Df65c89FeaEb",
+     "0x89b2b0f9F9828f0d24ff576141fcB5eB96c12d73"
+    ],
+    "treasuryPolicy": "0x7297B2DdE12E269Da20a2cC62D552B6C7DB921c7",
+    "asset": "0x5146a4489917a843FDB2fEd41c61CBA06d8fb31E",
+    "reserveAsset": "0xF787E42D93EB0776aD7605fFB6f52d7329AAdAAf",
+    "ownerAccount": "0x2DE5f257aa09463B77168029412Bdf2D3F3ac563"
+   },
+   "mandate": "active"
+  }
+ },
+ "chainBlock": 72
+}

@@ -55,7 +55,7 @@ export function NotificationsScreen() {
   // A change to your security asks for a passkey when this session was opened with a password (server/api.ts).
   const ack = useAction(async (id: string) => { await withPasskeyIfAsked(() => api('POST', `/api/notices/${id}/ack`), session.hasPasskey); v.reload() })
   const save = useAction(async () => { if (prefs) { const r = await api<{ prefs: Prefs }>('POST', '/api/notify/prefs', prefs); setPrefs(r.prefs); v.reload() } })
-  const head = <header className="page-head"><div><h1>Notifications</h1><p>What QED tells you, and when. A notice is only a message: it moves no money and stops nothing. To stop QED, use Pause; to change what it may do, change a limit you signed. QED's checks run whether or not you read a notice.</p></div></header>
+  const head = <header className="page-head"><div><h1>Notifications</h1><p>What QED tells you, and when. A notice moves no money and stops nothing.</p></div></header>
   if (!v.data || !prefs) return <div className="pr pr-nt">{head}{v.error ? <Problem error={v.error} /> : <div className="page-wait"><Loading what="Opening notifications" /></div>}</div>
   const d = v.data
   const f = save.error?.fields ?? {}

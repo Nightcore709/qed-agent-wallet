@@ -17,18 +17,20 @@
  * Risk estimates: a historical-simulation value at risk and expected shortfall of today's holdings over past days. They
  * are estimates with their method, window and confidence, never limits and never protections: nothing in QED is set by them.
  */
+import { instrumentsPricedByDenied, notShownLines } from './fill-provenance.ts'
 import { addDays, type Db, ist } from './core.ts'
 import { fromAmountText } from '../shared/amount-text.ts'
 import { isSecurity, securityCosts } from './securities.ts'
 import { type Instrument, instrument, instruments, term } from './registry.ts'
 import type { HoldingView } from './valuation.ts'
+import { allowedSql } from './deployment.ts'
 
 export interface Point { d: string; v: number }
 const DAY = 86_400_000
 const dayNo = (d: string): number => Math.round(Date.parse(`${d}T00:00:00Z`) / DAY)
 
 function seriesOf(db: Db, id: string): Point[] {
-  return db.all<{ value_date: string; value: string }>('SELECT value_date, value FROM daily_values WHERE instrument_id = ? ORDER BY value_date', id).map((r) => ({ d: r.value_date, v: Number(r.value) })).filter((p) => Number.isFinite(p.v) && p.v > 0)
+  return db.all<{ value_date: string; value: string }>('SELECT value_date, value FROM daily_values WHERE instrument_id = ? AND ' + allowedSql('source') + ' ORDER BY value_date', id).map((r) => ({ d: r.value_date, v: Number(r.value) })).filter((p) => Number.isFinite(p.v) && p.v > 0)
 }
 /** The last value on or before a date (binary search); null before the series begins. */
 function at(s: Point[], d: string): number | null {
@@ -46,7 +48,7 @@ export function benchmarkChoices(db: Db): Choice[] {
   const out: Choice[] = []
   for (const i of instruments(db)) {
     if (!(i.kind === 'mutual_fund' || isSecurity(i))) continue
-    const n = db.get<{ n: number }>('SELECT COUNT(*) n FROM daily_values WHERE instrument_id = ?', i.id)!.n
+    const n = db.get<{ n: number }>('SELECT COUNT(*) n FROM daily_values WHERE instrument_id = ? AND ' + allowedSql('source') + '', i.id)!.n
     const synthetic = i.provider === 'synthetic-markets'
     out.push({ id: i.id, label: i.name, group: i.kind === 'mutual_fund' ? 'Mutual funds' : i.kind === 'etf' ? 'ETFs' : i.kind === 'equity' ? 'Shares' : 'Government securities', observations: n, usable: n >= MIN_HISTORY,
       note: n < MIN_HISTORY ? `Only ${n} daily value${n === 1 ? '' : 's'} on record: too few to compare against.` : synthetic ? 'A synthetic price series generated on this QED installation, not market data.' : 'Published NAVs on record.' })
@@ -56,21 +58,24 @@ export function benchmarkChoices(db: Db): Choice[] {
 }
 
 interface Fill { instrumentId: string; side: 'buy' | 'sell'; date: string; cash: number }
-interface Book { fills: Fill[]; ids: string[]; series: Map<string, Point[]>; excluded: { id: string; name: string; value: number }[] }
+interface Book { fills: Fill[]; ids: string[]; series: Map<string, Point[]>; excluded: { id: string; name: string; value: number }[]; notShown: { instrumentId: string; name: string; why: string }[] }
 
 function loadBook(db: Db, userId: string, hs: HoldingView[]): Book {
   const rows = db.all<{ instrument_id: string; side: string; ts: number; amount: string; fee: string; tax: string; qty: string }>(`SELECT instrument_id, side, ts, CAST(amount AS TEXT) amount, CAST(fee AS TEXT) fee, CAST(tax AS TEXT) tax, CAST(qty AS TEXT) qty FROM pv_fills WHERE user_id = ? ORDER BY ts, id`, userId)
   const series = new Map<string, Point[]>()
   const excluded = new Map<string, { id: string; name: string; value: number }>()
   const fills: Fill[] = []
+  // fills priced by a source this installation may not display are not replayed into a comparison (fill-provenance.ts); the comparison says so
+  const hidden = instrumentsPricedByDenied(db, userId)
   for (const r of rows) {
+    if (hidden.has(r.instrument_id)) continue
     if (!series.has(r.instrument_id)) series.set(r.instrument_id, seriesOf(db, r.instrument_id))
     if (series.get(r.instrument_id)!.length < MIN_HISTORY) { const h = hs.find((x) => x.instrumentId === r.instrument_id); excluded.set(r.instrument_id, { id: r.instrument_id, name: instrument(db, r.instrument_id)?.name ?? r.instrument_id, value: h?.value ?? 0 }); continue }
     const amount = Number(r.amount), fee = Number(r.fee), tax = Number(r.tax)
     fills.push({ instrumentId: r.instrument_id, side: r.side as 'buy' | 'sell', date: ist(r.ts).date, cash: r.side === 'buy' ? amount + fee + tax : amount - fee - tax })
   }
   const ids = [...new Set(fills.map((f) => f.instrumentId))]
-  return { fills, ids, series, excluded: [...excluded.values()] }
+  return { fills, ids, series, excluded: [...excluded.values()], notShown: notShownLines(db, hidden) }
 }
 
 function unitsAt(db: Db, userId: string, id: string, date: string): number {
@@ -118,7 +123,7 @@ export interface CompareWindow {
 }
 export interface Comparison {
   asOf: number; chosen: string | null; choices: Choice[]; statement: string
-  windows: CompareWindow[]; excluded: { id: string; name: string; value: number }[]; method: string[]
+  windows: CompareWindow[]; excluded: { id: string; name: string; value: number }[]; /** Holdings left out because their fills were priced by a source this installation may not display. */ notShown?: { instrumentId: string; name: string; why: string }[]; method: string[]
 }
 const STATEMENT = 'QED does not choose a benchmark for you. The choice decides what doing better means, and a benchmark unlike what you hold makes any comparison misleading. Pick one below.'
 
@@ -129,7 +134,7 @@ export function compare(db: Db, userId: string, hs: HoldingView[], chosen: strin
   if (!choices.some((c) => c.id === chosen && c.usable)) return { ...base, windows: [], method: [`That cannot be used as a benchmark: ${choices.find((c) => c.id === chosen)?.note ?? 'it is not one of the choices'}`] }
   const book = loadBook(db, userId, hs)
   const bench = benchmarkSeries(db, chosen, book.series)
-  const out: Comparison = { ...base, chosen, excluded: book.excluded }
+  const out: Comparison = { ...base, chosen, excluded: book.excluded, ...(book.notShown.length ? { notShown: book.notShown } : {}) }
   const binst = chosen === EQUAL_WEIGHT ? undefined : instrument(db, chosen)
   const costs = benchCosts(db, binst)
   out.method = [

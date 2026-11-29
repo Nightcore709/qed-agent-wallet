@@ -30,7 +30,9 @@
 import { AsyncLocalStorage } from 'node:async_hooks'
 import { AppError, audit, bad, type Db, emit, j, newId, parse } from './core.ts'
 import { activeContacts, handleOf, PROTECTION_DELAY_MS, securityEvent } from './passkeys.ts'
-import { homeMoneyExact } from '../shared/home-money.ts'
+import { homeMinor, homeMoneyExact } from '../shared/home-money.ts'
+import { restingOnMember, restingWords } from './authority-rests.ts'
+import { notice } from './execute.ts'
 
 export type Role = 'owner' | 'admin' | 'approver' | 'operator' | 'viewer'
 export const ROLES: Role[] = ['owner', 'admin', 'approver', 'operator', 'viewer']
@@ -228,6 +230,19 @@ function narrowed(db: Db, workspaceId: string, by: { personId: string }, personI
   db.run(`UPDATE scheduled_changes SET cancelled_at = ?, cancelled_by = 'narrowed' WHERE workspace_id = ? AND kind = ? AND subject = ? AND cancelled_at IS NULL AND applied_at IS NULL`, now, workspaceId, GRANT_MEMBER, personId)
   audit(db, now, workspaceId, 'owner', change.role ? 'member.narrow' : 'member.remove', personId, { ...change, by: by.personId })
   tellMembers(db, workspaceId, now, { member: personId })
+  // R15-L4 (D-260): what rested on this member's signature stops, for good, when they can no longer approve here; every member
+  // who still may sign is told what, protective instructions first, and can sign it again (as for a passkey, R3A-5 a)
+  if (!change.role || !canSign(change.role)) {
+    const items = restingOnMember(db, workspaceId, personId, now)
+    if (items.length) {
+      const who = handleOf(db, personId)
+      const signers = db.all<{ person_id: string }>(`SELECT person_id FROM memberships WHERE workspace_id = ? AND removed_at IS NULL AND role IN ('owner', 'admin', 'approver')`, workspaceId).map((m) => m.person_id)
+      for (const p of signers) {
+        db.run('INSERT INTO security_events (person_id, ts, kind, detail_json) VALUES (?, ?, ?, ?)', p, now, 'signatures-stopped', j({ when: change.role ? 'member-lowered' : 'member-removed', member: who, workspaceId, items: items.map((x) => ({ kind: x.kind, id: x.id, title: x.title, protective: x.protective })) }))
+        notice(db, p, { level: 'action', kind: 'security-change', title: `What @${who} signed in this workspace has stopped`, body: restingWords(items).replace('the passkey you use now', 'your passkey (any member who may sign)'), subject: 'signatures-stopped', dedupe: `member-signatures-stopped:${workspaceId}:${personId}:${now}` }, now)
+      }
+    }
+  }
   emit(db, now, personId, 'workspace', { workspaceId, member: personId })
   const detail = { workspaceId, person: handleOf(db, personId), role: change.role, before: change.before }
   for (const who of new Set([personId, ...members(db, workspaceId).filter((m) => canSign(m.role)).map((m) => m.personId)])) securityEvent(db, who, change.role ? 'workspace-role-lowered' : 'workspace-member-removed', detail, now)
@@ -259,7 +274,28 @@ const probes = (p: Policy): number[] => [0, ...(p.largePaise !== null ? [p.large
  * there are members who may sign (and whose limit reaches the amount where the requirement begins) is refused, because
  * nothing could then be approved.
  */
-export function setPolicy(db: Db, workspaceId: string, by: { personId: string; role: Role; beforeLoosening?: () => void }, next: PolicyPatch, now: number): { applied: boolean; effectiveAt: number | null; changeId: string | null } {
+/** What is in force or waiting in a workspace on fewer signatures than a policy would ask for it now (D-267). */
+export interface OnFewer { kind: 'instruction' | 'mandate' | 'action' | 'request'; id: string; title: string; signedBy: number; wouldNeed: number }
+/**
+ * D-267: an approval stands on the number of signatures asked when it was made (approvals.required_signers, fixed then); a policy
+ * that asks for more applies from then on, to what is asked from then on. So a raise lists what stays in force, or waiting, on
+ * fewer signatures than the new rule would ask for it, for the members to see and, if they want, to revoke or ask again.
+ */
+export function onFewerSignatures(db: Db, workspaceId: string, p: Policy, now: number): OnFewer[] {
+  const size = (a: { size_paise: number | null; document: string }): number | null => { if (a.size_paise) return a.size_paise; const n = Number(parse<{ sizePaise?: unknown }>(a.document, {}).sizePaise ?? 0); return Number.isFinite(n) && n > 0 ? n : null }
+  type A = { id: string; required_signers: number; size_paise: number | null; document: string }
+  const out: OnFewer[] = []
+  const add = (kind: OnFewer['kind'], id: string, title: string, a: A | undefined) => { if (!a) return; const need = requiredFor(p, size(a)); if (a.required_signers < need) out.push({ kind, id, title, signedBy: a.required_signers, wouldNeed: need }) }
+  const ap = (id: string | null) => id ? db.get<A>('SELECT id, required_signers, size_paise, document FROM approvals WHERE id = ? AND user_id = ?', id, workspaceId) : undefined
+  for (const r of db.all<{ id: string; title: string; approval_id: string | null }>(`SELECT p.id, p.title, v.approval_id FROM programs p JOIN program_versions v ON v.program_id = p.id AND v.version = p.live_version WHERE p.user_id = ? AND p.state IN ('active', 'paused')`, workspaceId)) add('instruction', r.id, r.title, ap(r.approval_id))
+  for (const m of db.all<{ id: string; version: number; approval_id: string | null }>(`SELECT id, version, approval_id FROM commerce_mandates WHERE user_id = ? AND state = 'active'`, workspaceId)) add('mandate', m.id, `Shopping mandate, version ${m.version}`, ap(m.approval_id))
+  for (const x of db.all<{ id: string; kind: string; approval_id: string | null }>(`SELECT id, kind, approval_id FROM actions WHERE user_id = ? AND state IN ('planned', 'awaiting_approval', 'held', 'submitting', 'working') AND approval_id IS NOT NULL`, workspaceId)) add('action', x.id, x.kind === 'payment' ? 'A payment not yet sent' : 'An order not yet carried out', ap(x.approval_id))
+  for (const a of db.all<A & { purpose: string }>(`SELECT id, purpose, required_signers, size_paise, document FROM approvals WHERE user_id = ? AND consumed_at IS NULL AND cancelled_at IS NULL AND confirmed_at IS NULL AND expires_at > ? AND NOT EXISTS (SELECT 1 FROM actions x WHERE x.approval_id = approvals.id)`, workspaceId, now)) add('request', a.id, `A request waiting for signatures (${a.purpose.replace(/[-_]/g, ' ')})`, a)
+  return out
+}
+export const FEWER_WORDS = 'Approvals already given stand on the number of signatures asked when they were given; the new number applies to what is asked from now on.'
+
+export function setPolicy(db: Db, workspaceId: string, by: { personId: string; role: Role; beforeLoosening?: () => void }, next: PolicyPatch, now: number): { applied: boolean; effectiveAt: number | null; changeId: string | null; onFewer?: OnFewer[]; fewerWords?: string } {
   if (!canAdminister(by.role)) throw new AppError(403, 'not_permitted', 'Only an owner or an admin can change the approval policy.')
   const cur = policyOf(db, workspaceId)
   const { limits: limitPatch, ...rest } = next
@@ -268,7 +304,7 @@ export function setPolicy(db: Db, workspaceId: string, by: { personId: string; r
   for (const [who, v] of Object.entries(limitPatch ?? {})) {
     if (!people.some((m) => m.personId === who)) throw bad('A limit can be set only for a member of this workspace.', { limits: 'Not a member.' })
     if (v === null) delete limits[who]
-    else if (!Number.isSafeInteger(v) || v < 1) throw bad('A limit is a whole number of paise above zero; remove it to leave the member with none.', { limits: 'Not a valid limit.' })
+    else if (!Number.isSafeInteger(v) || v < 1) throw bad(`A limit is a whole number of ${homeMinor()} above zero; remove it to leave the member with none.`, { limits: 'Not a valid limit.' })
     else limits[who] = v
   }
   const p: Policy = { ...cur, ...rest, limits }
@@ -294,8 +330,10 @@ export function setPolicy(db: Db, workspaceId: string, by: { personId: string; r
   if (!lower) {
     return db.tx(() => {
       db.run('UPDATE users SET policy_json = ? WHERE id = ?', j(p), workspaceId)
-      audit(db, now, workspaceId, 'owner', 'policy.raise', workspaceId, { policy: p, by: by.personId })
-      return { applied: true, effectiveAt: null, changeId: null }
+      // D-267: what stays in force on fewer signatures than the raised rule is said with the raise, and kept in the audit trail
+      const onFewer = onFewerSignatures(db, workspaceId, p, now)
+      audit(db, now, workspaceId, 'owner', 'policy.raise', workspaceId, { policy: p, by: by.personId, ...(onFewer.length ? { onFewer: onFewer.map((x) => ({ kind: x.kind, id: x.id, signedBy: x.signedBy, wouldNeed: x.wouldNeed })) } : {}) })
+      return { applied: true, effectiveAt: null, changeId: null, onFewer, fewerWords: FEWER_WORDS }
     })
   }
   by.beforeLoosening?.()

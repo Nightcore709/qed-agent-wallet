@@ -1,0 +1,322 @@
+{
+ "generatedAt": "2026-11-28T10:46:43.158Z",
+ "counts": {
+  "routes": 46,
+  "pages": 738,
+  "distinct": 1566,
+  "exercised": 272,
+  "notExercised": 1294,
+  "unnamed": 0,
+  "dead": 0,
+  "small24": 70,
+  "below44": 823,
+  "overflowPages": 0,
+  "issuePages": 4
+ },
+ "states": {
+  "reached": {
+   "normal": 46,
+   "empty": 32,
+   "pending": 27,
+   "refused": 20,
+   "expired": 5,
+   "interrupted": 12,
+   "failed": 9,
+   "recoverable": 32
+  },
+  "marked": {
+   "normal": 1,
+   "empty": 6,
+   "pending": 3,
+   "refused": 3,
+   "expired": 2,
+   "interrupted": 0,
+   "failed": 1,
+   "recoverable": 2
+  }
+ },
+ "gaps": [
+  {
+   "route": "/judge",
+   "total": 70,
+   "exercised": 0,
+   "gap": 70
+  },
+  {
+   "route": "/save",
+   "total": 74,
+   "exercised": 5,
+   "gap": 69
+  },
+  {
+   "route": "/holdings",
+   "total": 78,
+   "exercised": 12,
+   "gap": 66
+  },
+  {
+   "route": "/",
+   "total": 79,
+   "exercised": 15,
+   "gap": 64
+  },
+  {
+   "route": "/security",
+   "total": 75,
+   "exercised": 12,
+   "gap": 63
+  },
+  {
+   "route": "/safeguards",
+   "total": 66,
+   "exercised": 12,
+   "gap": 54
+  },
+  {
+   "route": "/protect",
+   "total": 64,
+   "exercised": 12,
+   "gap": 52
+  },
+  {
+   "route": "/pay",
+   "total": 56,
+   "exercised": 7,
+   "gap": 49
+  },
+  {
+   "route": "/vault/treasury",
+   "total": 59,
+   "exercised": 12,
+   "gap": 47
+  },
+  {
+   "route": "/vault",
+   "total": 55,
+   "exercised": 12,
+   "gap": 43
+  },
+  {
+   "route": "/instructions/:id/amend",
+   "total": 43,
+   "exercised": 0,
+   "gap": 43
+  },
+  {
+   "route": "/vault/runs",
+   "total": 41,
+   "exercised": 0,
+   "gap": 41
+  },
+  {
+   "route": "/earn",
+   "total": 60,
+   "exercised": 20,
+   "gap": 40
+  },
+  {
+   "route": "/vault/lab",
+   "total": 38,
+   "exercised": 0,
+   "gap": 38
+  },
+  {
+   "route": "/activity",
+   "total": 48,
+   "exercised": 11,
+   "gap": 37
+  },
+  {
+   "route": "/evidence/:id",
+   "total": 36,
+   "exercised": 0,
+   "gap": 36
+  },
+  {
+   "route": "/earn/bounties",
+   "total": 35,
+   "exercised": 0,
+   "gap": 35
+  },
+  {
+   "route": "/evidence",
+   "total": 46,
+   "exercised": 11,
+   "gap": 35
+  },
+  {
+   "route": "/vault/policy",
+   "total": 46,
+   "exercised": 12,
+   "gap": 34
+  },
+  {
+   "route": "/workspace",
+   "total": 44,
+   "exercised": 11,
+   "gap": 33
+  },
+  {
+   "route": "/instructions/:id",
+   "total": 32,
+   "exercised": 0,
+   "gap": 32
+  },
+  {
+   "route": "/holdings/lab",
+   "total": 30,
+   "exercised": 0,
+   "gap": 30
+  },
+  {
+   "route": "/readiness",
+   "total": 41,
+   "exercised": 11,
+   "gap": 30
+  },
+  {
+   "route": "/vault/mandate",
+   "total": 42,
+   "exercised": 12,
+   "gap": 30
+  },
+  {
+   "route": "*",
+   "total": 39,
+   "exercised": 10,
+   "gap": 29
+  },
+  {
+   "route": "/vault/convert",
+   "total": 41,
+   "exercised": 12,
+   "gap": 29
+  },
+  {
+   "route": "/vault/records",
+   "total": 41,
+   "exercised": 12,
+   "gap": 29
+  },
+  {
+   "route": "/workspace/desk",
+   "total": 33,
+   "exercised": 12,
+   "gap": 21
+  },
+  {
+   "route": "/instructions/new",
+   "total": 16,
+   "exercised": 0,
+   "gap": 16
+  },
+  {
+   "route": "/record/:id",
+   "total": 11,
+   "exercised": 0,
+   "gap": 11
+  },
+  {
+   "route": "/no-such-page",
+   "total": 9,
+   "exercised": 0,
+   "gap": 9
+  },
+  {
+   "route": "/ (sign-up)",
+   "total": 9,
+   "exercised": 0,
+   "gap": 9
+  },
+  {
+   "route": "/ (sign-in)",
+   "total": 9,
+   "exercised": 0,
+   "gap": 9
+  },
+  {
+   "route": "/receipts/:id",
+   "total": 9,
+   "exercised": 0,
+   "gap": 9
+  },
+  {
+   "route": "/passbook",
+   "total": 15,
+   "exercised": 7,
+   "gap": 8
+  },
+  {
+   "route": "/record/:id/pack",
+   "total": 8,
+   "exercised": 0,
+   "gap": 8
+  },
+  {
+   "route": "/holdings/idea",
+   "total": 7,
+   "exercised": 0,
+   "gap": 7
+  },
+  {
+   "route": "/notifications",
+   "total": 17,
+   "exercised": 11,
+   "gap": 6
+  },
+  {
+   "route": "/ask",
+   "total": 10,
+   "exercised": 4,
+   "gap": 6
+  },
+  {
+   "route": "/more",
+   "total": 5,
+   "exercised": 0,
+   "gap": 5
+  },
+  {
+   "route": "/instructions",
+   "total": 14,
+   "exercised": 10,
+   "gap": 4
+  },
+  {
+   "route": "/dev/outbox",
+   "total": 3,
+   "exercised": 0,
+   "gap": 3
+  },
+  {
+   "route": "/reset-password",
+   "total": 1,
+   "exercised": 0,
+   "gap": 1
+  },
+  {
+   "route": "/recover",
+   "total": 1,
+   "exercised": 0,
+   "gap": 1
+  },
+  {
+   "route": "/verify-email",
+   "total": 1,
+   "exercised": 0,
+   "gap": 1
+  },
+  {
+   "route": "/auth/google/callback",
+   "total": 1,
+   "exercised": 0,
+   "gap": 1
+  },
+  {
+   "route": "/tax",
+   "total": 8,
+   "exercised": 7,
+   "gap": 1
+  }
+ ]
+}

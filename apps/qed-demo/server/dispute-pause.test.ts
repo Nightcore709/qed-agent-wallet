@@ -14,6 +14,7 @@ import { seedRegistry } from './registry.ts'
 import { T0 } from './testkit.ts'
 import type { Ctx } from './types.ts'
 import { PaperCryptoVenue, PaperFundVenue, PaperRail } from './venues.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 const USER = 'usr_test', OTHER = 'usr_other'
 function stack() {
@@ -32,7 +33,7 @@ async function settledPayment(ctx: Ctx, userId = USER) {
   const [name, handle] = KNOWN[n]!
   const y = addPayee(ctx.db, userId, { name, handle, category: 'family' }, T0 - 3 * 86_400_000)
   const pv = await previewAction(ctx, userId, { kind: 'payment', purpose: 'spend', payeeId: y.id, amount: 50_000 + n * 1000 })
-  confirmApproval(ctx.db, userId, pv.approvalId, { method: 'passkey', docHash: pv.docHash }, ctx.clock.now())
+  approveWithPasskey(ctx.db, userId, pv.approvalId, ctx.clock.now())
   const a = submitApprovedAction(ctx, userId, pv.approvalId)
   await stepAction(ctx, a.id)
   ;(ctx.clock as FakeClock).set(ctx.clock.now() + 10_000)
@@ -96,7 +97,7 @@ describe('the pause holds an instruction\'s run and an agent purchase, not only 
     k.db.run('INSERT INTO payees (id, user_id, name, handle, category, created_at, verified_at) VALUES (?, ?, ?, ?, ?, ?, ?)', 'pay_power', k.userId, 'City Power', 'power@upi', 'utility', k.clock.now(), k.clock.now())
     const d = saveDraft(k.ctx, k.userId, { kind: 'bills', params: { payeeHandles: ['power@upi'], capPerBill: 300_000 }, authority: { expiresAt: k.clock.now() + 30 * DAY, maxPerRun: 300_000, maxPerMonth: 1_000_000, runMode: 'auto' } })
     const req = requestProgramApproval(k.ctx, k.userId, d.programId, [])
-    confirmApproval(k.db, k.userId, req.approvalId, { method: 'passkey', docHash: sha256hex(req.draft.document) }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, req.approvalId, k.clock.now())
     activateProgram(k.ctx, k.userId, d.programId, req.approvalId)
     k.db.run("INSERT INTO bills (id, user_id, payee_id, amount, due_at, memo, state, created_at) VALUES (?, ?, ?, ?, ?, ?, 'due', ?)", 'bill_1', k.userId, 'pay_power', 245_000, k.clock.now(), 'November', k.clock.now())
     startPause(k.ctx, k.userId, 'dsp_x', 'act_x', 'paper-rail')

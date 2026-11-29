@@ -10,8 +10,12 @@ import { newOwner, shot } from '../support/vault.ts'
 test('the readiness view names the build and its release, and is never ready while a blocker remains', async ({ page }) => {
   await addAuthenticator(page)
   await newOwner(page)
-  await page.goto('/safeguards')
-  await page.getByRole('link', { name: 'Readiness' }).click()
+  // the quiet way in: About this version, then "Technical records for reviewers" (also a row in Business and advanced)
+  await page.goto('/about')
+  await expect(page.getByRole('heading', { level: 1, name: 'About this version' })).toBeVisible()
+  await expect(page.getByText(/^[0-9a-f]{12}$/)).toBeVisible()
+  await expect(page.getByText(/Not ready for real money|blockers/)).toHaveCount(0) // no scores on the consumer page
+  await page.getByRole('link', { name: 'Technical records for reviewers' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Readiness' })).toBeVisible()
   await expect(page.getByText('Not ready for real money', { exact: true })).toBeVisible()
   const build = page.getByRole('region', { name: 'This build' })

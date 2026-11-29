@@ -110,3 +110,8 @@
 .ab-lrs-k { font-size: var(--t-small); font-weight: 600; color: var(--ink-2); }
 .ab-lrs-v { color: var(--ink-2); font-variant-numeric: tabular-nums lining-nums; }
 .ab-lrs-v b { color: var(--ink); font-weight: 650; }
+
+/* R16: the same form as the Abroad side of Spend's pay flow (PayAbroad inline): no card of its own, one column inside the step */
+.ab-inline { display: grid; gap: var(--s4); min-width: 0; }
+.ab-inline .ab-grid, .ab-inline .ab-grid.adding { grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
+.ab-inline .ab-paper { font-size: var(--t-small); color: var(--ink-3); }

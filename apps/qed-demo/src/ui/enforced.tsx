@@ -11,6 +11,7 @@
  * Styles: src/styles/screens/vault.css (`vt-by`, `vt-key`).
  */
 import { Blocks, Eye } from 'lucide-react'
+import { type ReactNode, useState } from 'react'
 import { Seal } from './kit.tsx'
 
 export type Enforcer = 'contract' | 'qed' | 'seen'
@@ -39,4 +40,25 @@ export function EnforcementKey({ only }: { only?: Enforcer[] }) {
       {kinds.map((k) => <div key={k}><dt><EnforcedBy by={k} /></dt><dd>{ENFORCER[k].long}</dd></div>)}
     </dl>
   )
+}
+
+/**
+ * A folded part of a page, drawn once it is opened: a native disclosure (keyboard and tap), so a long list or an
+ * explanation does not lengthen the page for someone who has not asked for it. It is not a control, and it never holds a
+ * warning that bears on the step beside it (that stays in the open, by the step).
+ */
+export function Fold({ summary, className, children, open: held, onOpen }: { summary: ReactNode; className?: string; children: ReactNode; /** Held by the page, when something else on it can open the fold. */ open?: boolean; onOpen?: (open: boolean) => void }) {
+  const [own, setOwn] = useState(false)
+  const open = held ?? own
+  return (
+    <details className={className} open={open} onToggle={(e) => { const o = e.currentTarget.open; if (o !== open) { setOwn(o); onOpen?.(o) } }}>
+      <summary>{summary}</summary>
+      {open ? children : null}
+    </details>
+  )
+}
+
+/** An explanation behind its own line: "How this works". */
+export function How({ title = 'How this works', className, children }: { title?: string; className?: string; children: ReactNode }) {
+  return <Fold className={`how${className ? ` ${className}` : ''}`} summary={title}><div className="how-b">{children}</div></Fold>
 }

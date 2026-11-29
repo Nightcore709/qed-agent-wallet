@@ -29,7 +29,7 @@ test('the price chart states its question, answers it with exact values, gives a
   // enough synthetic values for a line
   await expect.poll(() => s.query<{ n: number }>('SELECT COUNT(*) n FROM quotes')[0]!.n, { timeout: 30_000 }).toBeGreaterThan(20)
 
-  await page.goto(`${s.base}/holdings`)
+  await page.goto(`${s.base}/holdings?tab=trade`)
   const fig = page.locator('figure#chart')
   // a fund: its synthetic NAV history covers the whole period from the start
   // (screens load as their own chunks since R11, so wait for the chart's choices before reading them)

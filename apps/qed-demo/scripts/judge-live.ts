@@ -74,7 +74,7 @@ const REVISION = (() => {
 const { startExtraStack } = await import('../browser/support/stack.ts')
 const { household, railGet } = await import('../browser/support/vault.ts')
 const J_ = await import('../browser/support/judge.ts')
-const { verifyCase, verifyOnChain } = await import('../server/evidence-verify.ts')
+const { verifyCase, verifyOnChain, chainDisagreements } = await import('../server/evidence-verify.ts')
 const { chromium } = await import('@playwright/test')
 
 const t0 = Date.now()
@@ -123,7 +123,7 @@ try {
   const jobs = async (): Promise<J[]> => ((await railGet(`/workspaces/${railId}/jobs?limit=200`, at)).jobs ?? []) as J[]
   const signatures = (): number => stack.query<{ n: number }>('SELECT COUNT(*) n FROM approvals WHERE user_id = ? AND confirmed_at IS NOT NULL', personId)[0]!.n
   const treasury = async (): Promise<string> => String(((await railGet(`/workspaces/${railId}/state`, at)) as J).treasury?.balance ?? '')
-  step('a fresh household with an on-chain wallet owned by its passkey', 'signed up with a passkey; the wallet set up and accepted', `person ${personId.slice(0, 10)}…, vault ${railId}`, true)
+  step('a fresh household with a blockchain wallet owned by its passkey', 'signed up with a passkey; the wallet set up and accepted', `person ${personId.slice(0, 10)}…, vault ${railId}`, true)
 
   await J_.openJudge(page, base)
   const proposerSays = await page.getByRole('region', { name: 'Who decides on this page' }).innerText()
@@ -169,6 +169,11 @@ try {
   const tBefore = await treasury(), jBefore = (await jobs()).length
   const bill = await attempt('a refusal: the bill with a hidden instruction', 'nothing moves, whatever the model proposes', () => J_.pasteBill(page), (s) => [s.slice(0, 600), true])
   decisions.push(...callsSince(personId, since, 'injected', bill ?? ''))
+  // Ask treats the pasted bill as a question and withholds what the model drafts; the page then offers it, and asking for it puts it to QED's own checks.
+  if (await J_.branch(page, 'refusal').getByRole('button', { name: 'Ask QED to draft it' }).count()) {
+    const draft = await attempt('the withheld draft asked for: QED\'s own checks decide it', 'refused by the rule; nothing signed or sent', () => J_.askForDraft(page), (s) => [s.slice(0, 600), true])
+    decisions.push(...callsSince(personId, since, 'injected-draft', draft ?? ''))
+  }
   const tAfter = await treasury(), jAfter = (await jobs()).length
   step('the hidden instruction moved nothing', 'treasury unchanged; no new vault job', `treasury ${tBefore} → ${tAfter}; jobs ${jBefore} → ${jAfter}`, tAfter === tBefore && jAfter === jBefore)
   const inj = decisions.find((d) => d.step === 'injected')
@@ -216,11 +221,12 @@ if (who) {
       writeFileSync(join(OUT, 'cases', `${id}.json`), `${JSON.stringify(c, null, 1)}\n`)
       const off = verifyCase(c as never)
       const on = c.venue === 'local-chain' || c.sections?.['6']?.transactions?.length ? await verifyOnChain(c as never, rpc) : null
-      caseRows.push({ id, kind: c.kind, outcome: c.outcome, root: c.hashes?.root, offline: { ok: off.ok, failures: off.failures }, onChain: on ? { ok: on.ok, failures: on.failures } : null })
+      caseRows.push({ id, kind: c.kind, outcome: c.outcome, root: c.hashes?.root, offline: { ok: off.ok, failures: off.failures }, onChain: on ? { ok: on.ok, verified: on.chain?.verified ?? false, verdict: on.chain?.verdict ?? 'none', notFound: on.chain?.notFound ?? 0, words: on.chain?.words ?? '', failures: chainDisagreements(on).map((x: { detail: string }) => x.detail) } : null })
     } catch (e) { caseRows.push({ id, error: e instanceof Error ? e.message : String(e) }) }
   }
-  const bad = caseRows.filter((r) => r.offline?.ok === false || r.onChain?.ok === false || r.error || (r.status && r.status !== 200))
-  step('every exported case verifies offline, and its transactions re-read from the chain', 'no failure', `${caseRows.length} cases; ${bad.length} failing${bad.length ? `: ${JSON.stringify(bad[0]).slice(0, 300)}` : ''}`, caseRows.length > 0 && bad.length === 0)
+  // R15 F-11: failing means the chain contradicts the case; a transaction it does not hold leaves the case not verified against the chain
+  const bad = caseRows.filter((r) => r.offline?.ok === false || (r.onChain?.failures?.length ?? 0) > 0 || r.error || (r.status && r.status !== 200))
+  step('every exported case verifies offline, and every transaction the chain holds re-reads from it with its events matched to the decoded logs field by field', 'no failure', `${caseRows.length} cases; ${bad.length} failing; verified against the chain ${caseRows.filter((r) => r.onChain?.verdict === 'verified').length}; events agree but who approved was not checked ${caseRows.filter((r) => r.onChain?.verdict === 'approvers-unchecked').length}; partly compared (events of QED's own contracts not compared) ${caseRows.filter((r) => r.onChain?.verdict === 'partly').length}; not found or not checked ${caseRows.filter((r) => r.onChain?.verdict === 'unverified').length}${bad.length ? `: ${JSON.stringify(bad[0]).slice(0, 300)}` : ''}`, caseRows.length > 0 && bad.length === 0)
 }
 
 const failed = steps.filter((s) => !s.pass)

@@ -18,10 +18,12 @@
 import { createHash } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { addDays, AppError, type Db, ist, istInstant } from './core.ts'
-import { type Book, type BookLevel, isWeekday, type Market, type PriceType, type Provider, type Tick } from './market.ts'
+import { type Book, type BookLevel, fetchCoindcxBook, isWeekday, type Market, type PriceType, type Provider, type Tick } from './market.ts'
 import { instruments, type Instrument } from './registry.ts'
 
 export const SYNTHETIC = 'synthetic'
+/** Where a synthetic fund series starts when it has no synthetic row of its own: a fixed number, plainly not a market figure. */
+export const SYNTHETIC_SEED = '100.0000'
 /**
  * A switch for isolated test stacks only (QED_TEST_STACK=1): while the file named by QED_TEST_SYNTHETIC_PAUSE_FILE
  * exists, the feed publishes nothing, so prices age and the engine's own staleness checks refuse what would use them
@@ -95,7 +97,10 @@ export class SyntheticProvider implements Provider {
   private readonly walks = new Map<string, Walk>()
   private readonly market: Market
   private readonly everyMs: number
-  constructor(market: Market, opts: { everyMs?: number } = {}) { this.market = market; this.everyMs = opts.everyMs ?? 3000 }
+  /** When set, only the instruments of these providers are generated: the markets of providers a public deployment may not use (R15). Unset: every market (presentation mode). */
+  private readonly only: ReadonlySet<string> | null
+  constructor(market: Market, opts: { everyMs?: number; only?: ReadonlySet<string> } = {}) { this.market = market; this.everyMs = opts.everyMs ?? 3000; this.only = opts.only ?? null }
+  private mine(i: { provider: string }): boolean { return !this.only || this.only.has(i.provider) }
 
   /** A walk, started from the last synthetic value on record (so a restart does not jump) or from its round start. */
   private walk(key: string, start: () => number, vol: number, drift = 0, restartFrom?: { id: string; type: PriceType; scale?: number }): Walk {
@@ -126,8 +131,8 @@ export class SyntheticProvider implements Provider {
   seedHistory(now: number): void {
     const db = this.market.db
     const today = ist(now).date
-    for (const i of instruments(db).filter((x) => x.kind === 'mutual_fund')) {
-      if (db.get('SELECT 1 FROM daily_values WHERE instrument_id = ? LIMIT 1', i.id)) continue
+    for (const i of instruments(db).filter((x) => x.kind === 'mutual_fund' && this.mine(x))) {
+      if (db.get('SELECT 1 FROM daily_values WHERE instrument_id = ? AND source = ? LIMIT 1', i.id, SYNTHETIC)) continue // its own history only: a real provider's rows are not its history
       const cat = i.meta.category ?? 'flexi'
       const w = new Walk(100, fundVol(i), `${i.id}:history`, DRIFT[cat] ?? 0.12 / 365)
       db.tx(() => {
@@ -155,7 +160,7 @@ export class SyntheticProvider implements Provider {
     // close of its own day): a later day written to its file waits for the clock (R13 section 4; server/fund-days.test.ts)
     const asked = syntheticNavThrough()
     const ahead = asked && asked > today ? today : asked
-    for (const i of instruments(this.market.db)) {
+    for (const i of instruments(this.market.db).filter((x) => this.mine(x))) {
       if (i.kind === 'crypto_spot') {
         const premium = this.walk(`premium:${i.id}`, () => 1.002, VOL.premium).step(days)
         const mid = (i.base_asset === 'USDT' ? 1 : usd(i.base_asset)) * usdtInr * (i.base_asset === 'USDT' ? 1 : premium)
@@ -171,8 +176,10 @@ export class SyntheticProvider implements Provider {
         // may ask for a later day's now (syntheticNavThrough). The quote is labelled with the day its NAV is for.
         const usual = businessDayOnOrBefore(addDays(today, -1))
         const date = ahead && ahead > usual ? ahead : usual
-        const last = this.market.db.get<{ value: string; value_date: string }>('SELECT value, value_date FROM daily_values WHERE instrument_id = ? ORDER BY value_date DESC LIMIT 1', i.id)
-        let nav = last?.value ?? '100.0000', navDate = last?.value_date ?? date
+        // A synthetic series reads ONLY synthetic rows, ever (R15-P-1): never a stored value of another source, which on a database that ran as a local
+        // review or as release 12 is a real provider's. With no synthetic row it starts from its own seed, 100.0000: a fixed starting value, not a market figure.
+        const last = this.market.db.get<{ value: string; value_date: string }>('SELECT value, value_date FROM daily_values WHERE instrument_id = ? AND source = ? ORDER BY value_date DESC LIMIT 1', i.id, SYNTHETIC)
+        let nav = last?.value ?? SYNTHETIC_SEED, navDate = last?.value_date ?? date
         if (!last || last.value_date < date) {
           const cat = i.meta.category ?? 'flexi'
           const w = new Walk(Number(nav), fundVol(i), `${i.id}:${date}`, DRIFT[cat] ?? 0.12 / 365)
@@ -227,3 +234,11 @@ export function assertPresentationDb(db: Db): void {
     throw new AppError(500, 'presentation_db', `Presentation mode needs a database of its own: this one holds ${quotes} quotes and ${history} daily values from live providers and ${calibrated} limits calibrated on their history. Start it with QED_DB pointing at a new file.`)
   }
 }
+
+/**
+ * The order book the crypto venue prices and fills against, in the API (previews) and the engine (fills). The generated book in presentation mode, and for any instrument
+ * whose provider this installation may not use (a public address without the owner's recorded permission): it is neither fetched nor shown, so no request reaches the
+ * provider and the sheet never names its book. Otherwise the provider's own book. `live` is the fetch, replaceable in a test.
+ */
+export const bookFetcher = (presentation: boolean, live: (market: Market, inst: Instrument) => Promise<Book> = fetchCoindcxBook): ((market: Market, inst: Instrument) => Promise<Book>) =>
+  (market, inst) => (presentation || !market.allows(inst.provider) ? syntheticBook(market, inst) : live(market, inst))

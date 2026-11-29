@@ -720,3 +720,35 @@ folder. A separate user, machine, HSM or KMS remains a production matter (baseli
 **Still plaintext after this section:** the live databases (`data/qed.db`, `data/rail.db`; field encryption under the
 `database` keyring is not built), the wallet service's bearer token `data/rail.token` (a local credential between the
 API and the wallet service), `data/review-account.json` (D-098), and the logs.
+
+## 10. Who holds which key in the container image (28 Nov 2026, R15 section 4)
+
+This supersedes, for the container image only, two sentences of section 9's **Limits**: "The wallet service holds the
+key-encryption key while it runs, as the API does, so a process of the same user can still read the secrets" and "A
+separate user ... remains a production matter". Section 9 stays as written for the local review build, where everything
+still runs as one user. Design and rejected alternatives: `docs/research/qed-systems-architect/20261128-r15-key-isolation.md`
+(ADR-0016 draft).
+
+| Key or secret | Held by (user) | Not reachable by |
+|---|---|---|
+| Key-encryption key (`/run/qed/qed.kek`, 600, folder 700) | the supervisor and the wallet service (`node`); keyed one-off commands, as `node` | the API and the engine (`qedapp`), the co-signer (`qedcosign`) |
+| Backup, migration-copy and wallet-secret keyrings (`/data/keys`, 700) | `node` | `qedapp`, `qedcosign` |
+| Sealed master secret, sealed co-signer keys, keyring copy (`/data/app/rail`, 700) | the wallet service (`node`); the co-signer receives only its own keys on a pipe | `qedapp`, `qedcosign` (the folder) |
+| Backups, wallet-service archives (`/data/backups`, 700); migration copies (`/data/app/migration-copies`, 700) | `node` | `qedapp`, `qedcosign` |
+| The database (`/data/app/qed.db`, 660, group `qedapp`) | the API and the engine; `node`'s keyed one-offs through the group | `qedcosign` |
+| The bearer token (`/data/app/rail.token`, 600) and its copy for the API (`/run/qed-api/rail.token`, 640, group `qedapp`) | the wallet service; the API and the engine read the copy | `qedcosign` |
+
+What changed for encryption at rest:
+- **The migration copy is taken by the keys' user.** The supervisor runs `node server/main.ts migrate` as `node` before
+  the engine starts. It is the same `openDb`, which seals and checks the copy under the migration-copy key before any
+  step runs, or refuses and changes nothing (section 4). The engine and the API open the database already at the current
+  schema. If one ever met an older schema, it would refuse to migrate, because it has no key.
+- **Nothing is re-sealed or re-wrapped.** The same key-encryption key, keyrings and sealed files are used, and the wallet
+  service opens them as the same user as in release 12. A release-12 volume opens unchanged and needs no owner action.
+- **The start fails if the API's user can open a key.** The supervisor's own probe (section 7 of the design note)
+  stops the start with exit 2.
+
+Still true: the live databases, the token and the logs are plaintext on the volume (section 9's last paragraph). The
+wallet service's user holds every key and two capabilities (`docs/LEAST-PRIVILEGE.md`, residuals). On a host that starts
+the container as one user, none of this separation exists; the image refuses to start there unless
+`QED_ALLOW_SHARED_USER=1`.

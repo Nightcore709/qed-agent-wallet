@@ -34,7 +34,7 @@ const LEVEL_NAMES: Record<string, string> = {
 // Files written by scripts that drive the integrated application in a real browser, as the browser suite does
 const BROWSER_EVIDENCE = new Set(['evidence/20261120-away.json', 'evidence/20261120-accessibility.json', 'evidence/design/clear-final/report.json', 'evidence/design/measures-before/measures.json', 'evidence/design/measures-after/measures.json', 'evidence/design/checks-final/checks.json'])
 
-interface Entry { id: string; section: string; title: string; acceptance: string; implementation: string[]; journey: string; evidence: string[]; deps: string[]; needs: string; level: string; status: string; note?: string }
+interface Entry { id: string; section: string; title: string; acceptance: string; implementation: string[]; journey: string; evidence: string[]; deps: string[]; needs: string; level: string; status: string; note?: string; /** Where the requirement comes from (a mandate section, a finding id): optional, set for the R14 and R15 sections */ source?: string }
 interface Dependency { id: string; what: string; who: string; unblocks: string[] }
 /** A view of readiness: the entries it rests on ("*" for all of them, inherited rows included) and its rule. */
 interface View { id: string; title: string; rule: string; entries: string[] | '*' }
@@ -78,7 +78,10 @@ function checkEvidence(id: string, items: string[], problems: string[]): { ran: 
     if (quoted) {
       const body = readFileSync(path, 'utf8')
       const isTest = file.endsWith('.test.ts') || file.endsWith('.spec.ts')
-      const found = isTest
+      // `~TOKEN`: a test whose title contains the token (a finding's id), so that a reviewer restating "FINDING F-14" as "F-14 fixed" does not break the citation
+      const esc = quoted.slice(1).replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      const byToken = quoted.startsWith('~') && isTest && new RegExp(`(?:it|test)(?:\\.\\w+)?\\(\\s*(['"\`])[^\\n]*?${esc}(?![\\w-])`).test(body)
+      const found = byToken ? true : isTest
         ? body.includes(`it('${quoted}`) || body.includes(`it("${quoted}`) || body.includes(`test('${quoted}`) || body.includes(`test("${quoted}`)
         : body.includes(`"${quoted}`) || body.includes(JSON.stringify(quoted).slice(0, -1))
       if (!found) problems.push(`${id}: ${file} has no ${isTest ? 'test' : 'step'} starting "${quoted}"`)
@@ -191,7 +194,7 @@ function render(inherited: Register['inherited'], s: Source): string {
   for (const sec of s.sections) {
     const rows = s.entries.filter((e) => e.section === sec.id)
     out.push(`## ${sec.title}`, '', '| ID | Requirement | Acceptance | Implementation | Journey | Evidence | Depends on | Level (needs) | Status |', '|---|---|---|---|---|---|---|---|---|')
-    for (const e of rows) out.push(`| ${e.id} | ${cell(e.title)} | ${cell(e.acceptance)} | ${code(e.implementation)} | ${cell(e.journey)} | ${cell(e.evidence.join('; ') || '—')} | ${e.deps.join(', ') || '—'} | ${e.level} (${e.needs}) | **${e.status}**${e.note ? `: ${cell(e.note)}` : ''} |`)
+    for (const e of rows) out.push(`| ${e.id} | ${cell(e.title)}${e.source ? ` *(source: ${cell(e.source)})*` : ''} | ${cell(e.acceptance)} | ${code(e.implementation)} | ${cell(e.journey)} | ${cell(e.evidence.join('; ') || '—')} | ${e.deps.join(', ') || '—'} | ${e.level} (${e.needs}) | **${e.status}**${e.note ? `: ${cell(e.note)}` : ''} |`)
     out.push('')
   }
 

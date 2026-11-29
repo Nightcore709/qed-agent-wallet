@@ -1,5 +1,5 @@
 /**
- * The on-chain wallet in the household's books (R13; RISK-084 and F-068). The wallet's double-entry ledger is the system
+ * The blockchain wallet in the household's books (R13; RISK-084 and F-068). The wallet's double-entry ledger is the system
  * of record for the household's books and the chain is the custodian of record for its test tokens (R7 decision D6).
  *
  * What is booked. Every value movement of the household's wallet that QED submits or observes, as the wallet service reads
@@ -104,13 +104,13 @@ function tokenAsset(db: Db, t: { symbol: string; address: string; decimals: numb
 }
 type Place = 'treasury' | 'reserve' | 'owner' | 'grant' | 'conversion' | 'fee' | 'paid' | 'escrow' | 'work-paid' | 'work-received' | 'received' | 'closed'
 const PLACES: Record<Place, { kind: AccountKind; name: string; meta?: Record<string, unknown> }> = {
-  treasury: { kind: 'asset', name: 'On-chain wallet: treasury vault' },
-  reserve: { kind: 'asset', name: 'On-chain wallet: reserve vault' },
-  owner: { kind: 'asset', name: 'On-chain wallet: its own account' },
+  treasury: { kind: 'asset', name: 'Blockchain wallet: treasury vault' },
+  reserve: { kind: 'asset', name: 'Blockchain wallet: reserve vault' },
+  owner: { kind: 'asset', name: 'Blockchain wallet: its own account' },
   grant: { kind: 'equity', name: 'Granted by the local chain\'s faucet' },
   conversion: { kind: 'trading', name: 'Conversions on the chain' },
   fee: { kind: 'expense', name: 'Venue fees on conversions on the chain' },
-  paid: { kind: 'expense', name: 'Paid from the on-chain wallet to others' },
+  paid: { kind: 'expense', name: 'Paid from the blockchain wallet to others' },
   escrow: { kind: 'asset', name: 'Held by the escrow for work you commissioned' },
   'work-paid': { kind: 'expense', name: 'Paid for work through the escrow' },
   // Not 'income': whether money received for work counts as income (the split instruction, Home's figures) is Q-075.
@@ -165,7 +165,7 @@ function booking(db: Db, userId: string, m: Movement, asset: string, firstOut: b
   const job = m.escrow ? `escrow job #${m.escrow.jobId}` : 'an escrow job'
   if (m.kind === 'escrow-settled') return { kind: 'chain-escrow-settled', memo: `Paid for work you commissioned: ${job} settled`, lines: [{ account: acc('work-paid'), amount: x }, { account: acc('escrow'), amount: -x }] }
   const into = m.toRole ? acc(HOLDER[m.toRole]) : null, outOf = m.fromRole ? acc(HOLDER[m.fromRole]) : null
-  if (into && outOf) return { kind: 'chain-own-transfer', memo: `Moved within the on-chain wallet: from its ${PLACE_WORDS[m.fromRole!]} to its ${PLACE_WORDS[m.toRole!]}`, lines: [{ account: into, amount: x }, { account: outOf, amount: -x }] }
+  if (into && outOf) return { kind: 'chain-own-transfer', memo: `Moved within the blockchain wallet: from its ${PLACE_WORDS[m.fromRole!]} to its ${PLACE_WORDS[m.toRole!]}`, lines: [{ account: into, amount: x }, { account: outOf, amount: -x }] }
   const cp = m.counterparty
   if (into) {
     if (cp.kind === 'faucet') return { kind: 'chain-grant', memo: 'Opening grant from the local chain\'s faucet', lines: [{ account: into, amount: x }, { account: acc('grant'), amount: -x }] }
@@ -218,7 +218,7 @@ function reverseAbove(db: Db, userId: string, keepUpTo: number, now: number): nu
       const lines = db.all<{ code: string; t: string }>('SELECT a.code, p.amount_text t FROM postings p JOIN accounts a ON a.id = p.account_id WHERE p.entry_id = ?', g.entry_id).map((l) => ({ account: l.code, amount: -fromAmountText(l.t, `a line of ${orig.ref}`) }))
       const r = post(db, { userId, ts: now, effectiveTs: now, kind: 'chain-reversal', ref: `reversal:${orig.ref}`, memo: `Reversed: block ${g.block_number} is no longer on the chain (${orig.memo})`, lines, meta: { reverses: orig.ref, txHash: g.tx_hash, logIndex: g.log_index, blockNumber: String(g.block_number), test: TEST_TOKEN_WORDS } })
       db.run('UPDATE chain_movements SET reversed_at = ?, reversal_entry_id = ? WHERE id = ?', now, r.id, g.id)
-      notice(db, userId, { level: 'warning', kind: 'chain-reorganised', title: 'A movement on your on-chain wallet is no longer on the chain', body: `Block ${g.block_number} was replaced on the local chain, so “${orig.memo}” no longer happened there. Your books reverse it with a new entry; nothing was deleted. If the chain holds it again in another block, it is entered again once. These are ${TEST_TOKEN_WORDS}.`, subject: g.entry_id, dedupe: `chain-reorg:${g.tx_hash}:${g.log_index}` }, now)
+      notice(db, userId, { level: 'warning', kind: 'chain-reorganised', title: 'A movement on your blockchain wallet is no longer on the chain', body: `Block ${g.block_number} was replaced on the local chain, so “${orig.memo}” no longer happened there. Your books reverse it with a new entry; nothing was deleted. If the chain holds it again in another block, it is entered again once. These are ${TEST_TOKEN_WORDS}.`, subject: g.entry_id, dedupe: `chain-reorg:${g.tx_hash}:${g.log_index}` }, now)
     })
   }
   return gone.length
@@ -310,7 +310,7 @@ export function tokenText(raw: bigint, decimals: number, symbol: string): string
 /** The disagreement in one sentence, with its figures. */
 export function disagreementText(c: Comparison): string {
   const parts = c.assets.filter((a) => a.difference !== '0').map((a) => a.chain === null ? `${wordsOf(a.symbol)}: the books hold ${tokenText(BigInt(a.books), a.decimals, a.symbol)}; the chain's balance is not known` : `${wordsOf(a.symbol)}: the books hold ${tokenText(BigInt(a.books), a.decimals, a.symbol)} with ${tokenText(BigInt(a.inFlight), a.decimals, a.symbol)} in flight, the chain ${tokenText(BigInt(a.chain), a.decimals, a.symbol)} (a difference of ${tokenText(BigInt(a.difference ?? '0'), a.decimals, a.symbol)})`)
-  return `Your books and your on-chain wallet disagree${c.why ? `: ${c.why}` : ''}${parts.length ? `${c.why ? ' ' : ': '}${parts.join('; ')}` : ''}. These are ${TEST_TOKEN_WORDS}; nothing was corrected.`
+  return `Your books and your blockchain wallet disagree${c.why ? `: ${c.why}` : ''}${parts.length ? `${c.why ? ' ' : ': '}${parts.join('; ')}` : ''}. These are ${TEST_TOKEN_WORDS}; nothing was corrected.`
 }
 
 function store(db: Db, userId: string, c: Comparison): void {
@@ -320,7 +320,7 @@ function store(db: Db, userId: string, c: Comparison): void {
       db.run('INSERT INTO chain_recon (id, user_id, network, ts, state, block_number, figures_json, why) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', newId('crc', c.at), userId, CHAIN_NETWORK, c.at, c.state, c.block, j(c.assets), c.why)
     }
     db.run('UPDATE chain_books SET compared_at = ?, compare_state = ?, compare_json = ? WHERE user_id = ? AND network = ?', c.at, c.state, j(c), userId, CHAIN_NETWORK)
-    if (c.state === 'disagrees') notice(db, userId, { level: 'action', kind: 'chain-books-disagree', title: 'Your books and your on-chain wallet disagree', body: `${disagreementText(c)} Look at the on-chain wallet's records before relying on either figure.`, dedupe: `chain-books:${userId}`, rolling: true }, c.at)
+    if (c.state === 'disagrees') notice(db, userId, { level: 'action', kind: 'chain-books-disagree', title: 'Your books and your blockchain wallet disagree', body: `${disagreementText(c)} Look at the blockchain wallet's records before relying on either figure.`, dedupe: `chain-books:${userId}`, rolling: true }, c.at)
     else if (c.state === 'agrees') resolveNotices(db, userId, `chain-books:${userId}`, c.at)
   })
 }
@@ -332,7 +332,7 @@ function store(db: Db, userId: string, c: Comparison): void {
 export async function compareChainBooks(cfg: RailCfg, db: Db, userId: string, now: number): Promise<Comparison> {
   const v = vaultOf(db, userId)
   const books = () => [...booksByAsset(db, userId)].map(([asset, b]): AssetFigures => ({ asset, symbol: b.symbol, decimals: b.decimals, words: wordsOf(b.symbol), books: b.books.toString(), inFlight: '0', chain: null, difference: null }))
-  if (!v) return { state: 'unknown', at: now, block: null, assets: [], why: 'This household has no on-chain wallet.' }
+  if (!v) return { state: 'unknown', at: now, block: null, assets: [], why: 'This household has no blockchain wallet.' }
   const s = await syncChainBooks(cfg, db, userId, now)
   if (s.state === 'busy') return lastChainComparison(db, userId) ?? { state: 'unknown', at: now, block: null, assets: books(), why: s.why }
   const finish = (c: Comparison): Comparison => { store(db, userId, c); return c }
@@ -403,7 +403,7 @@ export interface ChainBooksView {
   disagreements: { ts: number; block: number | null; assets: unknown; why: string | null }[]
   books: { backfill: string | null; backfillAt: number | null; syncedAt: number | null; cursorBlock: number } | null
 }
-/** The on-chain wallet as the books hold it: each token's balance, each entry with both times, and the last comparison. */
+/** The blockchain wallet as the books hold it: each token's balance, each entry with both times, and the last comparison. */
 export function chainBooksView(db: Db, userId: string, now: number, limit = 200): ChainBooksView {
   const assets = [...booksByAsset(db, userId)].sort(([, a], [, b]) => (a.symbol < b.symbol ? -1 : 1)).map(([asset, b]) => ({ asset, symbol: b.symbol, decimals: b.decimals, words: wordsOf(b.symbol), books: b.books.toString(), label: TEST_TOKEN_WORDS }))
   const entries = listEntries(db, userId, { limit: 500 }).filter((e) => e.kind.startsWith('chain-')).slice(0, limit).reverse().map((e) => {

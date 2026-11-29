@@ -1,8 +1,11 @@
 /**
- * Entry point.  node server/main.ts <engine | api | status | verify | reset>
+ * Entry point.  node server/main.ts <engine | api | migrate | status | verify | reset>
  *
  *   engine   the continuously running service (data, scheduling, execution, reconciliation)
  *   api      the authenticated HTTP service the interface talks to; it also serves the built interface
+ *   migrate  open the database, migrating it after its sealed copy if it is at an older schema (or creating it), then
+ *            close it: the container's supervisor runs it as the keys' user before the engine starts, so that the engine
+ *            and the API, which run as a user that holds no key, never need the migration-copy key (R15)
  *   status   print what the database says about the engine, providers and clock
  *   verify   re-check every owner's ledger and receipt chain; exit code 1 if anything is broken
  *   reset    seal the database into an encrypted backup (the backup key, docs/ENCRYPTION.md), then remove its files, so
@@ -76,6 +79,11 @@ if (cmd === 'engine') {
     const r = await api.drain(GRACE_MS)
     log('api', r.abandoned ? 'warn' : 'info', 'stopped', { waitedMs: r.waitedMs, abandonedRequests: r.abandoned, graceMs: GRACE_MS })
   })
+} else if (cmd === 'migrate') {
+  const db = openDb(cfg.dbPath)
+  const v = db.get<{ value: string }>('SELECT value FROM meta WHERE key = ?', 'schema_version')?.value ?? null
+  db.close()
+  log('qed', 'info', 'database ready', { database: cfg.dbPath, schema: v })
 } else if (cmd === 'status') {
   const db = openDb(cfg.dbPath)
   const now = Date.now()

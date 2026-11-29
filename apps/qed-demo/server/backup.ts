@@ -119,7 +119,8 @@ export function restoreBackup(o: RestoreOptions): RestoreResult {
   if (intoLive && !liveRing) throw new BackupError('live_backup_required', 'Restoring a migration copy over the live database needs the backup key too, to back the current one up first.')
   liveRing?.requirePurpose('backup')
   if (intoLive && (existsSync(`${target}-wal`) || existsSync(`${target}-shm`))) throw new BackupError('live_in_use', `${target} has a -wal or -shm file, so a process may still have it open. Stop the API and the engine first.`)
-  const dir = privateFolder(dirname(target), 'The folder the database is restored into')
+  // R15: in the image the database's folder is shared with the API's user through its group (privateFolder, sharedGroup)
+  const dir = privateFolder(dirname(target), 'The folder the database is restored into', { sharedGroup: process.env.QED_DB_SHARED_GROUP === '1' })
   // The plaintext is decrypted into a private folder that records its owner; one an interrupted restore left is swept first.
   sweepOrRefuse(dir, RESTORE_PREFIX, log)
   const checkMs = ms(t0)

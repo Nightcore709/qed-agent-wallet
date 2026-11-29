@@ -58,6 +58,8 @@ import { ensureBountyBoard, installBounties, type BountyBoardRecord } from "./bo
 import { ensureDisputeEscrow, type DisputeEscrow } from "./disputes.ts";
 import { installMovements } from "./movements.ts";
 import { installOwnership } from "./ownership.ts";
+import { installClearing } from "./clearing.ts";
+import { withOwnEvents } from "./receipt-events.ts";
 
 export type Rail = RailService & {
   policy: ReturnType<typeof installPolicy>;
@@ -71,6 +73,8 @@ export type Rail = RailService & {
   movements: ReturnType<typeof installMovements>;
   /** Ownership transfer and the creditor's release or assignment of a claim (rail/ownership.ts, R13 S5). */
   ownership: ReturnType<typeof installOwnership>;
+  /** Clearing between households through the release's QEDClearing (rail/clearing.ts, R15). */
+  clearing: ReturnType<typeof installClearing>;
 };
 
 /** A workspace with every operation installed: the core service plus policy, scenarios, economies, treasury and incident response. */
@@ -88,6 +92,7 @@ export function composeWorkspace(ws: RailService): Rail {
   rail.bounties = installBounties(rail);
   rail.movements = installMovements(rail);
   rail.ownership = installOwnership(rail);
+  rail.clearing = installClearing(rail);
   return rail;
 }
 
@@ -196,7 +201,8 @@ export class RailHost {
       this.anvil.onExit(() => void this.onChainExit());
       const { reapedOrphan } = await this.anvil.start();
       // receipts looked for every 100 ms, not viem's 4 s: on this chain a transaction is mined milliseconds after it is sent
-      this.c = quickReceipts(new this.v.chain.Chain$(this.anvil.url, CHAIN_ID, FEES));
+      // D-245: every receipt also records the events of QED's own contracts (rail/receipt-events.ts)
+      this.c = withOwnEvents(quickReceipts(new this.v.chain.Chain$(this.anvil.url, CHAIN_ID, FEES)), this.v.chain.ALL_ABIS as never);
       if (this.cfg.mode === "multi-tenant") {
         // a chain created before is created with a master secret: a missing one is refused, and one that is not the one
         // recorded at genesis is refused (review of 09db70b, M-4); a genesis from before the check records it now

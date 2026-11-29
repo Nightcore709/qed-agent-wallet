@@ -17,26 +17,28 @@
  * then; the engine checks again when an order is sent (policy.ts). The idea's record follows what was signed and ran.
  */
 import { closedText, isSecurity, securityCosts, sessionOf } from './securities.ts'
+import { isUsVenue } from './us-equities.ts'
 import { cancelApproval } from './approvals.ts'
 import { AppError, bad, type Db, ist, newId, notFound, parse, refused } from './core.ts'
 import { getProfile, type Profile } from './household.ts'
 import { balance } from './ledger.ts'
 import { liquidity } from './liquidity.ts'
-import { previewAction } from './owner.ts'
+import { MIN_FUND_PURCHASE, previewAction } from './owner.ts'
 import { buildDraft, discardDraft, freeCashFlow, saveDraft } from './programs.ts'
 import { sha256hex } from './receipts.ts'
 import { exchangeCostsStatus, type Instrument, instrument, instruments, term } from './registry.ts'
 import type { Ctx } from './types.ts'
-import { limitFor, overview } from './valuation.ts'
+import { buyAtRisk, fundStamp, limitFor, overview } from './valuation.ts'
 import { fundEntitlement, smallestMarketBuy } from './venues.ts'
 import { actionView } from './views.ts'
 import { dayText } from '../shared/day-text.ts'
 import { notional, parsePrice } from '../shared/fixed.ts'
 import { difference, monthly, NOT_FITTED, OVERLAP, type Plan, type PlanResult, rolling, type Series, stress, SURVIVORSHIP, TAX_RATES, type TaxClass } from '../shared/ideaEval.ts'
-import { type IdeaInstrument, type IdeaPlan, readIdea } from '../shared/ideaParse.ts'
-import type { Choice, ChoiceId, Claim, DecideResult, IdeaEvent, IdeaReadView, IdeaRecord, IdeaState, IdeaSummary, Investigation, Judgement, Outcome, Verdict } from '../shared/ideaTypes.ts'
+import { countWords, horizonWords, type IdeaInstrument, type IdeaPlan, readIdea } from '../shared/ideaParse.ts'
+import type { AllocationCandidate, AllocationStudy, Choice, ChoiceId, Claim, DecideResult, IdeaEvent, IdeaReadView, IdeaRecord, IdeaState, IdeaSummary, Investigation, Judgement, Outcome, Verdict } from '../shared/ideaTypes.ts'
 import { inr } from '../shared/money.ts'
 import { canonical } from '../shared/sha256.ts'
+import { allowedSql } from './deployment.ts'
 
 const DAY = 86_400_000
 /** One year and a day: a window long enough that an equity fund's gain is taxed as long-term, as a sale after a year would be. */
@@ -44,13 +46,13 @@ const HORIZON = 366
 const LIQUID = 'amfi:118701'
 const GROWTH = ['amfi:120716', 'amfi:120684', 'amfi:122639', 'amfi:148381', 'amfi:119788']
 const CASH_LIKE = new Set(['liquid', 'overnight', 'arbitrage'])
-/** The smallest fund purchase QED places (owner.ts buildOrder). */
-const MIN_FUND = 10_000
+/** The smallest fund purchase QED places: owner.ts's own figure, which buildOrder enforces. */
+const MIN_FUND = MIN_FUND_PURCHASE
 const MAX_IDEA = 1_000_000_000
 /** QED's caution, not a regulation: one holding over a quarter of what the household has, digital assets over a tenth. */
 const ONE_HOLDING = 0.25, DIGITAL = 0.1
 type Row = Record<string, unknown>
-type Answers = { instrumentId?: unknown; amount?: unknown; cadence?: unknown }
+type Answers = { instrumentId?: unknown; amount?: unknown; cadence?: unknown; count?: unknown }
 
 const pct = (x: number, dp = 1): string => `${(x * 100).toFixed(dp)}%`
 const ordinal = (n: number): string => `${n}${n % 10 === 1 && n !== 11 ? 'st' : n % 10 === 2 && n !== 12 ? 'nd' : n % 10 === 3 && n !== 13 ? 'rd' : 'th'}`
@@ -69,7 +71,8 @@ const taxOf = (i: Instrument): TaxClass => {
 }
 
 function investable(db: Db): IdeaInstrument[] {
-  return instruments(db).filter((i) => i.tradable && (i.kind === 'mutual_fund' || i.kind === 'crypto_spot' || isSecurity(i))).map((i) => ({ id: i.id, name: i.name, kind: i.kind, category: String(i.meta.category ?? '') }))
+  // US shares and ETFs are priced and bought in US dollars: an idea is sized in rupees, so it would size a dollar order with rupees (R15). They are bought with the ticket.
+  return instruments(db).filter((i) => i.tradable && !isUsVenue(i) && (i.kind === 'mutual_fund' || i.kind === 'crypto_spot' || isSecurity(i))).map((i) => ({ id: i.id, name: i.name, kind: i.kind, category: String(i.meta.category ?? '') }))
 }
 /** Whole thousands of what is free, all of it or half: the figures an idle-cash idea is asked to choose from. */
 function parkChoices(free: number): { value: string; label: string }[] {
@@ -85,23 +88,25 @@ export function readWithAnswers(ctx: Ctx, userId: string, text: unknown, answers
   const a = (answers ?? {}) as Answers
   const plan: IdeaPlan = { ...r.plan }
   if (!r.refusal) {
-    if (typeof a.instrumentId === 'string' && inv.some((i) => i.id === a.instrumentId)) plan.instrumentId = a.instrumentId
+    // an allocation names no instrument: an answer naming one is ignored, never taken as the person's choice
+    if (plan.action !== 'allocate' && typeof a.instrumentId === 'string' && inv.some((i) => i.id === a.instrumentId)) plan.instrumentId = a.instrumentId
+    if (plan.action === 'allocate' && typeof a.count === 'number' && Number.isSafeInteger(a.count) && a.count >= 2 && a.count <= 6) plan.count = a.count
     if (typeof a.amount === 'number' && Number.isSafeInteger(a.amount) && a.amount > 0) plan.amount = a.amount
     if (a.cadence === 'once' || a.cadence === 'monthly') plan.cadence = a.cadence
   }
   const free = liquidity(ctx.db, userId, now).free
   const questions = r.questions
-    .filter((q) => (q.key === 'instrument' ? !plan.instrumentId : q.key === 'amount' ? plan.amount === null : !plan.cadence))
+    .filter((q) => (q.key === 'instrument' ? !plan.instrumentId : q.key === 'amount' ? plan.amount === null : q.key === 'count' ? !plan.count : !plan.cadence))
     .map((q) => (q.key === 'amount' && plan.action === 'park' ? { ...q, choices: parkChoices(free) } : q))
   const inst = plan.instrumentId ? inv.find((i) => i.id === plan.instrumentId) ?? null : null
-  return { reading: { plan, heard: r.heard, questions, refusal: r.refusal }, instrument: inst ? { id: inst.id, name: inst.name, kind: inst.kind } : null, free }
+  return { reading: { plan, heard: r.heard, questions, refusal: r.refusal, intent: r.intent }, instrument: inst ? { id: inst.id, name: inst.name, kind: inst.kind } : null, free }
 }
 
 // ------------------------------------------------------------------------------------------------ the record of prices
 function seriesOf(db: Db, id: string): { s: Series; sources: Set<string> } | null {
   const inst = instrument(db, id)
   if (!inst) return null
-  const rows = db.all<{ value_date: string; value: string; source: string }>('SELECT value_date, value, source FROM daily_values WHERE instrument_id = ? ORDER BY value_date', id)
+  const rows = db.all<{ value_date: string; value: string; source: string }>('SELECT value_date, value, source FROM daily_values WHERE instrument_id = ? AND ' + allowedSql('source') + ' ORDER BY value_date', id)
   if (rows.length < 30) return null
   return { s: { id, name: short(inst.name), dates: rows.map((r) => r.value_date), values: rows.map((r) => Number(r.value)) }, sources: new Set(rows.map((r) => r.source)) }
 }
@@ -132,8 +137,11 @@ export async function investigate(ctx: Ctx, userId: string, text: unknown, answe
   if (read.reading.refusal) throw refused('idea_refused', read.reading.refusal)
   if (read.reading.questions.length) throw bad(`Answer first: ${read.reading.questions.map((q) => q.text).join(' ')}`)
   const p = read.reading.plan
+  // lab.ts is loaded when first needed: a static import closes a cycle back to ai.ts (through ask-kinds.ts) at start-up
+  if (p.action === 'allocate') return allocate(ctx, userId, read, now, (await import('./lab.ts')).optimiseMix)
   const inst = instrument(db, p.instrumentId!)
   if (!inst || !inst.tradable) throw bad('Choose something QED can buy.', { instrumentId: 'Choose something QED can buy.' })
+  if (isUsVenue(inst)) throw refused('idea_us_dollars', `${inst.name} is priced and bought in US dollars, and an idea here is worked out in rupees, so QED does not test it as one: it would size a dollar order with rupees. Buy it from Grow's "Buy or sell by hand", where the sheet shows every figure in dollars.`)
   const amount = p.amount!, cadence = p.cadence!
   if (amount > MAX_IDEA) throw bad(`QED tests ideas of up to ${inr(MAX_IDEA)}.`, { amount: `QED tests ideas of up to ${inr(MAX_IDEA)}.` })
   const name = short(inst.name), fund = inst.kind === 'mutual_fund', sec = isSecurity(inst), today = ist(now).date
@@ -367,12 +375,14 @@ export async function investigate(ctx: Ctx, userId: string, text: unknown, answe
   // ---- the case for and against, from the figures
   const forIt: string[] = [], against: string[] = []
   const cashR = result('cash')
-  if (ideaR && roll) {
+  // R15 walk: past figures only from a real record long enough for a claim; never from generated prices, never when the record cannot tell
+  const showPast = basis === 'recorded' && claims.length > 0 && !claims.every((c) => c.difference.tooShort)
+  if (ideaR && roll && showPast) {
     forIt.push(`In ${pct(1 - ideaR.lostIn, 0)} of ${roll.windows.toLocaleString('en-IN')} past windows it ended above what was put in; the middle outcome was ${inr(Math.round(total * ideaR.median))} for ${inr(total)}.`)
     if (cashR && ideaR.median > cashR.median) forIt.push(`Its middle outcome was ${inr(Math.round(total * (ideaR.median - cashR.median)))} more than doing nothing.`)
     if (ideaR.lostIn > 0) against.push(`It lost money in ${pct(ideaR.lostIn, 0)} of the windows; the worst lost ${inr(Math.max(0, Math.round(total * (1 - ideaR.worst))))}.`)
     const better = outcomes.filter((x) => x.id !== 'idea' && x.median !== null && x.lostIn !== null && x.median > ideaR.median && x.lostIn <= ideaR.lostIn)
-    if (better.length) against.push(`${better.map((x) => x.label).join(' and ')} did better in the middle and lost no more often, on the same windows.`)
+    for (const x of better) against.push(`${x.label} did better in the middle case and lost money no more often, on the same past periods.`)
   }
   for (const c of claims) if (c.difference.detectable) (c.difference.yearly > 0 ? forIt : against).push(c.says)
   if (!ideaSeries) against.push(`There is no record of ${name} to judge it by.`)
@@ -414,9 +424,207 @@ export async function investigate(ctx: Ctx, userId: string, text: unknown, answe
     v: 1, at: now, plan: { ...p, instrumentId: inst.id, amount, cadence }, instrument: { id: inst.id, name: inst.name, kind: inst.kind, category: fund || sec ? String(inst.meta.category ?? 'fund') : 'crypto' }, title,
     context: { bank: o.bank, free, mustStay: liq.need, mustStayBy: liq.binding?.date ?? null, setAside: o.setAside, card: o.card, loans: o.loans, personalLoan, holdings: o.holdingsValue, netWorth: o.netWorth, worst: w.gHat, floor: w.line, illustrative: w.illustrative, monthlySpare: spare, sameInForce: sameInForce.map(({ id, title: t }) => ({ id, title: t })) },
     judgements, effects, costs,
-    evidence: { basis, source: sourceText, horizonDays: HORIZON, windows: roll?.windows ?? 0, firstStart: roll?.firstStart ?? null, lastStart: roll?.lastStart ?? null, outcomes, claims, says, notes },
+    evidence: { basis, source: sourceText, sources: [...sources].sort(), horizonDays: HORIZON, windows: roll?.windows ?? 0, firstStart: roll?.firstStart ?? null, lastStart: roll?.lastStart ?? null, outcomes, claims, says, notes },
     stress: stressList, case: { for: forIt, against }, choices,
     schedule: cadence === 'monthly' ? `On the ${ordinal(runDay(profile))} of each month at 10:00 India time, 12 times; it asks you before each purchase.` : null,
+    ...(read.reading.intent ? { intent: read.reading.intent } : {}),
+  }
+}
+
+// ------------------------------------------------------------------------------------------------ an allocation (R15)
+/** The kinds a split takes one of before a second of any, in this order. */
+const KIND_ORDER = ['index', 'flexi', 'gold', 'international']
+const POLICY_RULE: Record<AllocationCandidate['id'], [string, string]> = {
+  equal: ['Equal shares', 'The same amount in each.'],
+  riskparity: ['Equal risk', 'Shares chosen so each fund adds the same risk, from the last year of recorded prices (risk parity, the Portfolio lab\'s rule).'],
+  minvar: ['Least movement', 'The shares whose combined value moved least over the last year of recorded prices (minimum variance, the Portfolio lab\'s rule).'],
+}
+/** Rupee amounts in whole rupees for these shares, by largest remainder; they add up to the total exactly. */
+function split(total: number, bps: number[]): number[] {
+  const rupees = Math.floor(total / 100)
+  const raw = bps.map((b) => (rupees * b) / 10_000), base = raw.map(Math.floor)
+  let left = rupees - base.reduce((x, y) => x + y, 0)
+  raw.map((x, i) => ({ i, f: x - Math.floor(x) })).sort((a, b) => b.f - a.f || a.i - b.i).forEach((o) => { if (left > 0) { base[o.i]!++; left-- } })
+  const out = base.map((r) => r * 100)
+  out[0]! += total - rupees * 100 // stray paise stay with the first
+  return out
+}
+
+/**
+ * A sum split across several securities, as asked: research only. The securities come from a stated universe by a stated
+ * rule (never from the risk appetite, never a digital asset unless named); each candidate weighting is a fixed rule the
+ * Portfolio lab already uses (equal shares; lab.ts optimiseMix for risk parity and minimum variance); each is checked by
+ * the same functions a single idea is (free money from liquidity, the floor from the worst case and each fund's limit,
+ * the smallest fund purchase), and judged on the same past windows. Nothing is placed or drafted: the only decisions
+ * offered are "not this" and "do nothing".
+ */
+function allocate(ctx: Ctx, userId: string, read: IdeaReadView, now: number, optimiseMix: typeof import('./lab.ts').optimiseMix): Investigation {
+  const { db } = ctx
+  const p = read.reading.plan, intent = read.reading.intent
+  const amount = p.amount!, count = p.count!, cadence = p.cadence!
+  if (amount > MAX_IDEA) throw bad(`QED tests ideas of up to ${inr(MAX_IDEA)}.`, { amount: `QED tests ideas of up to ${inr(MAX_IDEA)}.` })
+  const months = intent?.horizon?.value ?? null
+  const horizonDays = months === null || months === 12 ? HORIZON : Math.round((months * 365) / 12)
+  const total = cadence === 'once' ? amount : amount * 12
+  const o = overview(db, ctx.market, userId, now)
+  const w = o.worst, free = o.liquidity.free
+  const spare = Math.max(0, freeCashFlow(ctx, userId, now).free)
+  const today = ist(now).date
+  const stampTerm = term(db, 'mf.stamp'), stampRate = Number(stampTerm?.value.rate ?? '0.00005')
+  const cashRate = Number(term(db, 'rate.savings')?.value.apr ?? '0.0275')
+
+  // ---- the universe: growth funds QED lists, open, with a price now and a recorded history
+  const market = intent?.market?.value ?? null
+  const leftOut: string[] = []
+  const loaded = new Map<string, Series>(), sources = new Set<string>()
+  const eligible: { id: string; name: string; kind: string; start: string; order: number }[] = []
+  GROWTH.forEach((id, order) => {
+    const i = instrument(db, id)
+    if (!i) return
+    const name = short(i.name), kind = String(i.meta.category ?? '')
+    if (!i.tradable) { leftOut.push(`${name}: not open to new money here`); return }
+    if (market === 'India' && kind === 'international') { leftOut.push(`${name}: you asked for Indian investments`); return }
+    if (!ctx.market.get(id, 'nav')) { leftOut.push(`${name}: no price received yet`); return }
+    const x = seriesOf(db, id)
+    if (!x) { leftOut.push(`${name}: no recorded price history`); return }
+    loaded.set(id, x.s); x.sources.forEach((s) => sources.add(s))
+    eligible.push({ id, name, kind, start: x.s.dates[0]!, order })
+  })
+  const liquid = seriesOf(db, LIQUID)
+  // the person's own named funds first; then one of each kind before a second of any, the longest record first within a kind
+  const named = (intent?.named ?? []).filter((id) => eligible.some((e) => e.id === id))
+  const rank = (e: (typeof eligible)[number]) => [named.includes(e.id) ? 0 : 1, KIND_ORDER.indexOf(e.kind) < 0 ? 9 : KIND_ORDER.indexOf(e.kind), e.start, e.order] as const
+  const byKind = [...eligible].sort((a, b) => { const x = rank(a), y = rank(b); for (let k = 0; k < x.length; k++) if (x[k] !== y[k]) return x[k]! < y[k]! ? -1 : 1; return 0 })
+  const picked: typeof eligible = []
+  for (const e of byKind) if (named.includes(e.id) || !picked.some((q) => q.kind === e.kind)) { if (picked.length < count) picked.push(e) }
+  for (const e of byKind) if (picked.length < count && !picked.includes(e)) picked.push(e)
+  const ids = picked.map((e) => e.id)
+  const rule = 'From the growth funds QED lists that are open, have a price now and a recorded history: any you named first, then one of each kind before a second of any kind (an Indian index fund, a flexi cap fund, a gold fund, an international fund), the longest record first within a kind. Your risk appetite does not enter, and digital assets are not chosen unless you name them.'
+  for (const e of eligible) if (!ids.includes(e.id)) leftOut.push(`${e.name}: the rule took ${countWords(count)} before it`)
+  const nameOf = (id: string) => picked.find((e) => e.id === id)!.name
+  const words = (xs: string[]) => (xs.length > 1 ? `${xs.slice(0, -1).join(', ')} and ${xs[xs.length - 1]}` : xs[0] ?? '')
+
+  // ---- the candidates: three fixed weighting rules on the same securities
+  const leg = (id: string, weight: number) => ({ id, weight, taxClass: taxOf(instrument(db, id)!), buyCost: stampRate, sellCost: 0 })
+  const shaped = (pl: Plan): Plan => (cadence === 'monthly' ? { ...pl, kind: 'spread', spreadMonths: 12 } : pl)
+  const through = today.slice(0, 7)
+  const rCash = Math.pow(1 + cashRate, 1 / 12) - 1
+  const generated = sources.has('synthetic') || sources.has('synthetic-markets')
+  const candidates: AllocationCandidate[] = []
+  const enough = ids.length === count && count >= 2
+  for (const id of ['equal', 'riskparity', 'minvar'] as const) {
+    const [label, ruleText] = POLICY_RULE[id]
+    const blankC = (why: string): AllocationCandidate => ({ id, label, rule: ruleText, built: false, why, legs: [], costs: 0, atRisk: 0, checks: { free: { ok: false, says: '' }, floor: { ok: false, worstAfter: w.gHat, says: '' }, minimum: { ok: false, says: '' } }, record: null, recordSays: '' })
+    if (!enough) { candidates.push(blankC('There are not enough eligible securities to split across.')); continue }
+    let bps: number[]
+    if (id === 'equal') bps = ids.map((_, i) => Math.floor(10_000 / ids.length) + (i < 10_000 % ids.length ? 1 : 0))
+    else {
+      const opt = optimiseMix(db, ids, id)
+      if (!opt.ok) { candidates.push(blankC(opt.why)); continue }
+      const raw = opt.w.map((x) => x * 10_000), base = raw.map(Math.floor)
+      let left = 10_000 - base.reduce((a, b) => a + b, 0)
+      raw.map((x, i) => ({ i, f: x - Math.floor(x) })).sort((a, b) => b.f - a.f || a.i - b.i).forEach((q) => { if (left > 0) { base[q.i]!++; left-- } })
+      bps = base
+      const zero = ids.filter((_, i) => bps[i]! < 100)
+      if (zero.length) { candidates.push(blankC(`It puts (almost) nothing in ${words(zero.map(nameOf))}, so it is not a split across ${countWords(count)}.`)); continue }
+    }
+    const amounts = split(amount, bps)
+    // R15-FA-31, FA-34: each leg's figures in whole paise, as the engine works them out: the stamp duty on the amount net of the duty,
+    // as a purchase is told and charged (valuation.ts fundStamp, 'half', as the manual sheet shows it); the floor's figure below is the
+    // engine's bound, buyAtRisk itself (the stamp rounded up, unit rounding, the fund's limit)
+    const legs = ids.map((iid, i) => ({ instrumentId: iid, name: nameOf(iid), weightBps: bps[i]!, amount: amounts[i]!, stamp: Number(fundStamp(db, BigInt(amounts[i]!), 'half')) }))
+    const costs = legs.reduce((s, l) => s + l.stamp, 0) * (cadence === 'monthly' ? 12 : 1)
+    const smallest = Math.min(...amounts)
+    const minimum = smallest >= MIN_FUND
+      ? { ok: true, says: `Every part is at least ${inr(MIN_FUND)}, the smallest fund purchase QED places. Funds are bought in rupees, not whole units, so nothing is left over.` }
+      : { ok: false, says: `The smallest part is ${inr(smallest)}, below ${inr(MIN_FUND)}, the smallest fund purchase QED places.` }
+    const freeOk = cadence === 'once' ? amount <= free : amount <= free && amount <= spare
+    const freeSays = cadence === 'once'
+      ? (freeOk ? `${inr(amount)} of the ${inr(free)} that is free. What must stay in the bank and goal money are not counted.` : `It needs ${inr(amount)} and ${inr(free)} is free.`)
+      : (freeOk ? `About ${inr(spare)} a month is left over and ${inr(free)} is free now.` : amount > spare ? `About ${inr(spare)} a month is left over, and this needs ${inr(amount)} a month.` : `The first month needs ${inr(amount)} and ${inr(free)} is free.`)
+    const atRisk = legs.reduce((s, l) => s + Number(buyAtRisk(db, ctx.market, instrument(db, l.instrumentId)!, BigInt(l.amount)).atRisk), 0)
+    const worstAfter = w.gHat - atRisk
+    const floorOk = worstAfter >= w.line
+    // the record: past windows of the horizon, the same for the split and for doing nothing
+    const plan = shaped({ id: 'mix', label, kind: 'basket', legs: ids.map((iid, i) => leg(iid, bps[i]! / 10_000)) })
+    const roll = rolling([plan, { id: 'cash', label: 'Do nothing', kind: 'cash', legs: [] }], loaded, horizonDays, cashRate, { anchor: ids[0]! })
+    const mix = roll?.plans.find((x) => x.id === 'mix'), cash = roll?.plans.find((x) => x.id === 'cash')
+    const mm = mixMonthly(ids.map((iid, i) => ({ m: monthly(loaded.get(iid)!, through), w: bps[i]! / 10_000 })))
+    const d = mm && mm.r.length ? difference(mm.r, mm.r.map(() => rCash), { familyAlpha: 0.05 / 3, minMonths: 36 }) : null
+    const vsNothing = !d ? 'Cannot tell: there is no monthly record to compare.'
+      : d.tooShort ? `Cannot tell whether it beats keeping the money in the bank: ${d.months} months of record, and QED makes no such claim on fewer than 36.`
+        : d.detectable ? `${d.yearly >= 0 ? 'Ahead of' : 'Behind'} keeping the money in the bank by about ${pct(Math.abs(d.yearly))} a year over ${d.months} months, more than chance explains. One period of history, not a forecast.`
+          : 'Cannot tell it apart from keeping the money in the bank on this record.'
+    // past figures only from a real record long enough to say something (36 months, the claim rule): never from generated prices
+    const record = mix && roll && !generated && d && !d.tooShort ? { windows: roll.windows, from: roll.firstStart, to: roll.lastStart, horizonDays, median: mix.median, low: mix.p05, lostIn: mix.lostIn, medianValue: Math.round(total * mix.median), lowValue: Math.round(total * mix.p05), cashValue: cash ? Math.round(total * cash.median) : null, vsNothing } : null
+    const recordSays = generated ? 'No record to show: the prices on this installation are generated, not market data.'
+      : d && d.tooShort ? `Cannot tell: ${d.months} months of record, and QED shows no past figures on fewer than 36.`
+        : record ? vsNothing : `Cannot tell: the recorded prices are shorter than ${months === null ? 'a year' : horizonWords(months)} plus the time to start, so no past ${months === null ? 'year' : 'period'} of that length can be worked out.`
+    candidates.push({ id, label, rule: ruleText, built: true, why: null, legs, costs, record, recordSays, atRisk,
+      checks: { free: { ok: freeOk, says: freeSays }, minimum, floor: { ok: floorOk, worstAfter, says: floorOk ? `Your worst case would be ${inr(worstAfter)}, above your floor of ${inr(w.line)}.` : `Your worst case would be ${inr(worstAfter)}, below your floor of ${inr(w.line)}.` } } })
+  }
+
+  // ---- can QED build it: the exact reason when not, and one next action
+  const asked = `${inr(amount)} across ${countWords(count)} securities`
+  const again = (t: string) => `/holdings/idea?text=${encodeURIComponent(t)}`
+  const horizonText = months === null ? '' : ` for ${horizonWords(months)}`
+  const built = candidates.filter((c) => c.built)
+  const passing = built.filter((c) => c.checks.free.ok && c.checks.floor.ok && c.checks.minimum.ok)
+  let can: AllocationStudy['can']
+  if (market === 'United States' || market === 'China and Hong Kong') can = { yes: false, says: `An allocation here is worked out in rupees, from the funds QED lists in India; ${market === 'United States' ? 'US shares are priced in US dollars' : 'China and Hong Kong shares are priced in their own currency'} and are bought one at a time by hand.`, next: { label: market === 'United States' ? 'Buy a US share by hand' : 'Open China and Hong Kong', to: market === 'United States' ? '/holdings#ticket' : '/holdings?market=china-hk' } }
+  else if (!enough) can = { yes: false, says: `QED lists ${eligible.length === 0 ? 'no fund' : `${countWords(eligible.length)} fund${eligible.length === 1 ? '' : 's'}`} that can be part of a split now (open, with a price and a recorded history), and you asked for ${countWords(count)}.`, next: eligible.length >= 2 ? { label: `Split across ${countWords(eligible.length)} instead`, to: again(`${inr(amount)} across ${eligible.length} funds${horizonText}, ${cadence === 'once' ? 'once' : 'every month'}`) } : { label: 'Test a single fund instead', to: '/holdings/idea' } }
+  else if (amount < count * MIN_FUND) can = { yes: false, says: `${inr(amount)} is too little to split across ${countWords(count)} funds: each part must be at least ${inr(MIN_FUND)}, so at least ${inr(count * MIN_FUND)} in all.`, next: { label: `Test it with ${inr(count * MIN_FUND)}`, to: again(`${inr(count * MIN_FUND)} across ${count} securities${horizonText}, ${cadence === 'once' ? 'once' : 'every month'}`) } }
+  else if (!passing.length) {
+    const c = built[0]!
+    const big = Math.floor(Math.min(free, cadence === 'monthly' ? spare : free) / 100_000) * 100_000
+    can = !c.checks.free.ok
+      ? { yes: false, says: `Not from free money: ${c.checks.free.says}`, next: big >= count * MIN_FUND ? { label: `Test it with ${inr(big)}`, to: again(`${inr(big)} across ${count} securities${horizonText}, ${cadence === 'once' ? 'once' : 'every month'}`) } : { label: 'See what is free on Spend', to: '/spend' } }
+      : !c.checks.floor.ok ? { yes: false, says: `Not without breaking your floor: ${c.checks.floor.says}`, next: { label: 'Test a smaller amount', to: '/holdings/idea' } }
+        : { yes: false, says: c.checks.minimum.says, next: { label: 'Test a larger amount', to: '/holdings/idea' } }
+  } else can = { yes: true, says: `Yes, as research: ${countWords(passing.length)} way${passing.length === 1 ? '' : 's'} to split ${inr(amount)} across ${words(ids.map(nameOf))}${passing.length < 3 ? `; ${countWords(3 - passing.length)} other rule${3 - passing.length === 1 ? '' : 's'} could not be used (said below)` : ''}. Nothing is bought or drafted.`, next: null }
+
+  const risk = intent?.risk?.value ?? null
+  const riskNote = `${risk ? `Your ${risk} risk appetite` : 'A risk appetite'} changes nothing here: it does not choose the securities, add a digital asset, allow borrowing or lower your floor.`
+  const basis: AllocationStudy['basis'] = !ids.length ? 'none' : sources.has('synthetic') || sources.has('synthetic-markets') ? 'synthetic' : 'recorded'
+  const source = basis === 'synthetic' ? 'synthetic prices generated on this QED installation, not market data' : [...sources].some((s) => s.startsWith('mfapi') || s.startsWith('amfi')) ? 'published NAVs this app recorded (AMFI; earlier history back-filled from mfapi.in)' : sources.size ? `values this app recorded (${[...sources].join(', ')})` : 'no recorded prices'
+  void liquid
+  const study: AllocationStudy = {
+    asked: { amount, count, horizonMonths: months, risk, cadence, market },
+    can, universe: { rule, chosen: ids, leftOut }, riskNote, generated, falls: ids.map((iid) => ({ instrumentId: iid, name: nameOf(iid), fall: limitFor(db, instrument(db, iid)!).fall })), mustStay: o.liquidity.need, mustStayBy: o.liquidity.binding?.date ?? null, free, floor: w.line, worstBefore: w.gHat, candidates, basis, source, sources: [...sources].sort(),
+    notes: [...(generated ? ['The prices on this installation are generated, not market data: no past figure is shown from them.'] : [OVERLAP, NOT_FITTED, SURVIVORSHIP]), 'Tax as QED models it: not verified against the Income-tax Act 2025, and not tax advice.', ...(months === null ? ['You did not say for how long, so the record is read over one year.'] : [])],
+  }
+
+  // ---- the same record shape every idea keeps, so the history, the list and the decision read it as they do any idea
+  const best = passing[0] ?? built[0] ?? null
+  const v = (ok: boolean): Verdict => (ok ? 'yes' : 'no')
+  const judgements: Judgement[] = [
+    { key: 'implementable', title: 'Can QED do it?', verdict: v(can.yes), says: can.says },
+    { key: 'affordable', title: 'Can free money pay for it?', verdict: best ? v(best.checks.free.ok) : 'unknown', says: best?.checks.free.says ?? 'Not worked out: no split could be built.' },
+    { key: 'eligible', title: 'Is it open to you?', verdict: enough ? 'yes' : 'no', says: enough ? 'Yes: each fund is listed here and taking new money on paper.' : can.says },
+    { key: 'compatible', title: 'Does it keep your own rules?', verdict: best ? v(best.checks.floor.ok) : 'unknown', says: best?.checks.floor.says ?? 'Not worked out: no split could be built.' },
+    { key: 'supported', title: 'What does the record show?', verdict: best?.record && /^Ahead/.test(best.record.vsNothing) ? 'yes' : best?.record && /^Behind/.test(best.record.vsNothing) ? 'no' : 'unknown', says: best ? best.recordSays : 'Nothing: no split could be built.' },
+  ]
+  const title = `${asked}${horizonText}, ${cadence === 'once' ? 'once' : 'every month'}`
+  return {
+    v: 1, at: now, plan: { action: 'allocate', instrumentId: '', amount, cadence, count }, instrument: { id: '', name: asked, kind: 'allocation', category: 'allocation' }, title,
+    context: { bank: o.bank, free, mustStay: o.liquidity.need, mustStayBy: o.liquidity.binding?.date ?? null, setAside: o.setAside, card: o.card, loans: o.loans, personalLoan: Number(balance(db, userId, 'loan:personal')), holdings: o.holdingsValue, netWorth: o.netWorth, worst: w.gHat, floor: w.line, illustrative: w.illustrative, monthlySpare: spare, sameInForce: [] },
+    judgements,
+    effects: { worstBefore: w.gHat, worstAfter: best?.checks.floor.worstAfter ?? w.gHat, floor: w.line, freeBefore: free, freeAfter: free - amount, marketShareBefore: 0, marketShareAfter: 0, largest: null, concentration: null },
+    costs: [
+      { label: 'Stamp duty on each purchase', value: pct(stampRate, 3), status: stampTerm?.status ?? 'modelled' },
+      { label: 'Exit load after a year', value: 'None', status: term(db, 'mf.exitload.none')?.status ?? 'modelled' },
+      { label: 'Tax on a gain when you sell', value: 'By fund: 20% within a year and 12.5% after for equity funds; 30% within two years for gold and international funds', status: 'modelled, not tax advice' },
+    ],
+    evidence: { basis, source, sources: [...sources].sort(), horizonDays, windows: best?.record?.windows ?? 0, firstStart: best?.record?.from ?? null, lastStart: best?.record?.to ?? null, outcomes: [], claims: [], says: [], notes: study.notes },
+    stress: [], case: { for: [], against: can.yes ? [] : [can.says] },
+    // research: nothing to place or draft; the person can only close it
+    choices: [
+      { id: 'reject', label: 'Not this', allowed: true, why: 'Say why if you like; it is kept with the idea.' },
+      { id: 'nothing', label: 'Do nothing for now', allowed: true, why: 'The money stays where it is. Nothing is sent or signed.' },
+    ],
+    schedule: null,
+    ...(intent ? { intent } : {}),
+    allocation: study,
   }
 }
 function addDaysIso(iso: string, n: number): string { return new Date(Date.parse(`${iso}T00:00:00Z`) + n * DAY).toISOString().slice(0, 10) }
@@ -435,7 +643,7 @@ const SAID: Record<string, Partial<Record<Verdict, string>>> = {
 }
 const verdictWords = (inv: Investigation): string => inv.judgements.map((j) => SAID[j.key]?.[j.verdict] ?? `${j.title} ${j.verdict}`).join('; ')
 
-export async function createIdea(ctx: Ctx, userId: string, body: Row, now: number): Promise<{ id: string }> {
+export async function createIdea(ctx: Ctx, userId: string, body: Row, now: number): Promise<{ id: string; intent?: Investigation['intent'] }> {
   const { db } = ctx
   const inv = await investigate(ctx, userId, body.text, body.answers, now)
   const hash = sha256hex(canonical(inv))
@@ -447,7 +655,7 @@ export async function createIdea(ctx: Ctx, userId: string, body: Row, now: numbe
     event(db, id, userId, now, 'investigated', `Tested on your books and the recorded prices: ${verdictWords(inv)}.`)
     if (revises) event(db, revises, userId, now, 'revised', `Revised as a new idea: ${inv.title}.`)
   })
-  return { id }
+  return { id, ...(inv.intent ? { intent: inv.intent } : {}) }
 }
 
 export function listIdeas(db: Db, userId: string, limit = 20): IdeaSummary[] {
@@ -474,7 +682,7 @@ function monitorOf(ctx: Ctx, inv: Investigation, fills: { at: number; put: numbe
   const value = tick ? Number(notional(qty, inst.baseScale, parsePrice(tick.price), 2, 'down')) : null
   const rate = Number(term(ctx.db, 'rate.savings')?.value.apr ?? '0.0275')
   const doNothing = Math.round(fills.reduce((s, f) => s + f.put * (1 + rate * Math.max(0, now - f.at) / (365 * DAY)), 0))
-  const liquidRows = (iso: string) => ctx.db.get<{ value: string }>('SELECT value FROM daily_values WHERE instrument_id = ? AND value_date <= ? ORDER BY value_date DESC LIMIT 1', LIQUID, iso)
+  const liquidRows = (iso: string) => ctx.db.get<{ value: string }>('SELECT value FROM daily_values WHERE instrument_id = ? AND ' + allowedSql('source') + ' AND value_date <= ? ORDER BY value_date DESC LIMIT 1', LIQUID, iso)
   const lastLiquid = liquidRows(ist(now).date)
   const liquid = lastLiquid && fills.every((f) => liquidRows(ist(f.at).date)) ? Math.round(fills.reduce((s, f) => s + f.put * (Number(lastLiquid.value) / Number(liquidRows(ist(f.at).date)!.value)), 0)) : null
   const since = Math.min(...fills.map((f) => f.at)), days = Math.floor((now - since) / DAY)

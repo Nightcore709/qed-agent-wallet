@@ -88,7 +88,7 @@ test('keyboard only: holdings, a price chart and a buy ticket as far as its esti
   test.setTimeout(150_000)
   await addAuthenticator(page)
   const userId = userOf(await newOwner(page))
-  await page.goto('/holdings')
+  await page.goto('/holdings?tab=trade') // R15: Grow is four parts; the ticket, the fills and the price tables are under Trade
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await walkPage(page)
   // the chart's own buttons and the ticket, reached from the top
@@ -108,10 +108,10 @@ test('keyboard only: open a paper job in escrow on complete terms, read back and
   await addAuthenticator(page)
   const userId = userOf(await newOwner(page))
   await page.goto('/earn')
-  await expect(page.getByRole('region', { name: 'Work held in escrow on paper' }).getByRole('button', { name: 'Open a job' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Start a job' })).toBeVisible()
   await walkPage(page)
-  const paper = page.getByRole('region', { name: 'Work held in escrow on paper' })
-  await press(page, paper.getByRole('button', { name: 'Open a job' }))
+  const paper = page.getByRole('region', { name: 'Practice jobs' })
+  await press(page, page.getByRole('button', { name: 'Start a job' }))
   const form = paper.getByRole('form', { name: 'Open a job on paper' })
   const asEarner = form.getByLabel('As the earner, I accept these terms.')
   await expect(asEarner).toBeDisabled()

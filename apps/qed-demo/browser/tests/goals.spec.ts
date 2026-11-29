@@ -66,7 +66,8 @@ test('a goal: QED\'s monthly figure, signed with the passkey; behind when a cont
   await expect(goals.getByRole('heading', { name: 'Saving for goals' })).toBeVisible()
   await expect(goals.getByRole('heading', { name: 'No goal yet' })).toBeVisible()
   await goals.getByRole('link', { name: 'Save for a goal' }).click()
-  await expect(page).toHaveURL(/\/instructions\/new\?kind=goal$/)
+  // R15: Save names itself, so that signing leads back to it
+  await expect(page).toHaveURL(/\/instructions\/new\?kind=goal&from=\/save$/)
 
   // ---- what it is for, how much, by when: QED works out the monthly figure as it is typed
   const today = new Date(Date.now() + 19_800_000)

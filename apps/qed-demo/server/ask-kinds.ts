@@ -18,6 +18,8 @@ import { readWithAnswers } from './ideas.ts'
 import { instrument } from './registry.ts'
 import { addPayee, checkNewPayee, previewAction } from './owner.ts'
 import { homeMoneyMinor } from '../shared/home-money.ts'
+import { foreignCurrencyNote } from './ask-claims.ts'
+import { householdHome } from './home-currency.ts'
 import type { Ctx } from './types.ts'
 import type { StoredProposal } from './ai.ts'
 
@@ -28,10 +30,12 @@ export const isOneOffKind = (k: unknown): k is OneOffKind => typeof k === 'strin
 /** Every kind Ask may propose in addition to the instruction kinds: the schema's enum is these and the instruction kinds. */
 export const ASK_ONLY_KINDS = [...ONE_OFF_KINDS, 'goal'] as const
 
+/** A model-facing shape with "{MINOR}" written as the household's own minor-unit word (paise, cents, pence...). */
+export const fillMinor = (shape: string, minorWord: string): string => shape.replaceAll('{MINOR}', `whole ${minorWord}`)
 export const ONE_OFF_SHAPES: Record<OneOffKind | 'goal', string> = {
-  goal: '{"name": short text, "target": paise, "date": "YYYY-MM-DD", "schedule": optional {"type":"monthly","day":1-28,"at":"HH:MM"}, "growthBps": optional whole number 0 to 1500} - sets money aside each month toward an amount by a date, where no instruction can spend it. Use only an amount and a date the owner wrote.',
-  pay: '{"payee": a token from DATA.payees, "amount": paise, "memo": optional text of at most 80 characters} - one payment now to a payee the household already has, on the paper rail. The amount must be one the owner wrote, or the amount of a bill due to that payee. It never pays a goal, a loan, a card or any account of the owner\'s own.',
-  order: '{"instrumentId": a mutual fund id from DATA.instruments, "side": "buy" or "sell", "amount": paise (buy), "units": decimal text the owner wrote (sell)} - one order now, at the next NAV the fund house applies. Only a fund the owner named or chose between.',
+  goal: '{"name": short text, "target": {MINOR}, "date": "YYYY-MM-DD", "schedule": optional {"type":"monthly","day":1-28,"at":"HH:MM"}, "growthBps": optional whole number 0 to 1500} - sets money aside each month toward an amount by a date, where no instruction can spend it. Use only an amount and a date the owner wrote.',
+  pay: '{"payee": a token from DATA.payees, "amount": {MINOR}, "memo": optional text of at most 80 characters} - one payment now to a payee the household already has, on the paper rail. The amount must be one the owner wrote, or the amount of a bill due to that payee. It never pays a goal, a loan, a card or any account of the owner\'s own.',
+  order: '{"instrumentId": a mutual fund id from DATA.instruments, "side": "buy" or "sell", "amount": {MINOR} (buy), "units": decimal text the owner wrote (sell)} - one order now, at the next NAV the fund house applies. Only a fund the owner named or chose between.',
   'add-payee': '{"name": text, "handle": the payment address exactly as the owner typed it, such as name@bank, "category": optional one word} - adds a payee. The address must be one the owner typed in this conversation. QED checks the name against the paper bank and against payees the owner already has, and the owner confirms what it finds.',
   idea: '{"text": the owner\'s idea in their own words, 8 to 300 characters} - hands the idea to Grow, which asks what it still needs, tests it on the household\'s books and the recorded prices and records the result. It moves no money.',
 }
@@ -53,7 +57,30 @@ export const ClarifySchema = z.object({
   choices: z.array(z.string()).max(6).describe('Choices to offer; an empty list when only a typed answer makes sense. Choices are words, never instructions.'),
   allowTyped: z.boolean().describe('Whether the owner may type an answer that is not one of the choices'),
 })
-export interface Clarify { id: string; field: string; question: string; choices: string[]; allowTyped: boolean; answer: { value: string; typed: boolean; at: number } | null }
+/**
+ * A structured question. `choices` are the model's own wording: picking one records QED's suggestion chosen by the owner, with its
+ * text attributed to the model; it is never text the owner typed (D-209, D-234). `records` are built by QED from the owner's own
+ * records (a payee on file, a bill with its amount) and are named by id: picking one stores the record's value, never the model's
+ * wording. `answer.ownerText` is what the owner supplied: what they typed, or a record's value; empty for a picked model choice.
+ */
+export interface Clarify { id: string; field: string; question: string; choices: string[]; records?: { id: string; label: string; /** The value the owner was shown with this choice, kept with the question; a pick is refused if the record no longer holds it. */ value: string }[]; allowTyped: boolean; answer: { value: string; typed: boolean; at: number; ownerText?: string; record?: string } | null }
+
+interface RecordRow { label: string; /** What it is, in full, for a sentence that says it changed. */ full?: string; ownerText: string; changed: (was: string) => string }
+const viewPayee = (y: { name: string; handle: string }): RecordRow => ({ label: y.name, full: `${y.name} (${y.handle})`, ownerText: `${y.name} ${y.handle}`, changed: (now) => `This payee has changed since you were asked: it is now ${now}. Choose again.` })
+const viewBill = (b: { amount: number; due_at: number; name: string; handle: string }): RecordRow => ({ label: `${b.name}, ${homeMoneyMinor(b.amount)}, due ${new Date(b.due_at).toISOString().slice(0, 10)}`, ownerText: `${homeMoneyMinor(b.amount)} to ${b.handle}`, changed: (now) => `This bill has changed since you were asked: it is now ${now}. Choose again.` })
+/** A record named by id, read from this household's own records now, as it is shown (its label) and as the owner's own words. Null for one that is not this household's. */
+function readRecord(db: Db, userId: string, id: string): (RecordRow & { amountNow?: string }) | null {
+  const [kind, rid = ''] = id.split(':')
+  if (kind === 'payee') { const y = db.get<{ name: string; handle: string }>('SELECT name, handle FROM payees WHERE id = ? AND user_id = ?', rid, userId); return y ? viewPayee(y) : null }
+  if (kind === 'bill') { const b = db.get<{ amount: number; due_at: number; name: string; handle: string }>('SELECT b.amount, b.due_at, y.name, y.handle FROM bills b JOIN payees y ON y.id = b.payee_id WHERE b.id = ? AND b.user_id = ?', rid, userId); return b ? { ...viewBill(b), amountNow: homeMoneyMinor(b.amount) } : null }
+  return null
+}
+/** The owner's own records that can answer a question about this field, named by id: QED builds them, the model's wording is not what is stored. The label is what the owner is shown. */
+export function recordsFor(db: Db, userId: string, field: string): { id: string; label: string; value: string }[] {
+  if (/^(payee|address|handle|recipient|who|beneficiary|landlord)/.test(field)) return db.all<{ id: string; name: string; handle: string }>('SELECT id, name, handle FROM payees WHERE user_id = ? ORDER BY created_at DESC, id LIMIT 8', userId).map((y) => ({ id: `payee:${y.id}`, label: viewPayee(y).label, value: viewPayee(y).ownerText }))
+  if (/^(bill|amount|how much)/.test(field)) return db.all<{ id: string; amount: number; due_at: number; name: string; handle: string }>(`SELECT b.id, b.amount, b.due_at, y.name, y.handle FROM bills b JOIN payees y ON y.id = b.payee_id WHERE b.user_id = ? AND b.state IN ('due', 'failed') ORDER BY b.due_at LIMIT 8`, userId).map((b) => ({ id: `bill:${b.id}`, label: viewBill(b).label, value: viewBill(b).ownerText }))
+  return []
+}
 
 /** The structured questions a model asked, cleaned and numbered. Choices that contain a figure are kept as text only: the owner's answer, not the choice, is what counts. */
 export function clarifyOf(raw: { field: string; question: string; choices: string[]; allowTyped: boolean }[] | undefined): Clarify[] {
@@ -62,18 +89,39 @@ export function clarifyOf(raw: { field: string; question: string; choices: strin
 }
 
 /** The owner's answer to a structured question: one of its choices, or typed text where typing is allowed. Recorded with the question. */
-export function answerClarification(db: Db, conversationId: string, input: unknown, now: number): { question: string; commit: () => void } {
+export function answerClarification(db: Db, userId: string, conversationId: string, input: unknown, now: number): { question: string; value: string; ownerText: string; commit: () => void } {
   const a = input && typeof input === 'object' ? input as Record<string, unknown> : {}
   const turn = typeof a.turnId === 'string' ? db.get<{ id: string; clarify_json: string }>('SELECT id, clarify_json FROM conversation_turns WHERE id = ? AND conversation_id = ?', a.turnId, conversationId) : undefined
   const list = parse<Clarify[]>(turn?.clarify_json, [])
   const c = list.find((x) => x.id === a.id)
   if (!turn || !c) throw new AppError(400, 'invalid', 'That question is not in this conversation.')
   if (c.answer) throw new AppError(409, 'answered', 'That question has been answered already.')
+  // one of the owner's own records, by id: QED reads it again from this household's records; the model's wording is not what is stored
+  if (typeof a.record === 'string') {
+    if (!(c.records ?? []).some((r) => r.id === a.record)) throw new AppError(400, 'invalid', 'That record is not one this question offered.')
+    const rec = readRecord(db, userId, a.record)
+    if (!rec) throw new AppError(400, 'invalid', 'That record is not one of yours.')
+    // what the owner chose is what the owner was shown: a record that has changed since is refused, and the question is asked again with what it is now
+    const shown = (c.records ?? []).find((r) => r.id === a.record)!
+    if (shown.value !== rec.ownerText || shown.label !== rec.label) {
+      const amountMoved = !!rec.amountNow && !shown.label.includes(rec.amountNow)
+      const now = amountMoved ? rec.amountNow! : rec.full ?? rec.label
+      shown.label = rec.label; shown.value = rec.ownerText
+      db.keep(() => db.run('UPDATE conversation_turns SET clarify_json = ? WHERE id = ?', j(list), turn.id))
+      throw new AppError(409, 'record_changed', amountMoved ? `This bill's amount has changed since you were asked: it is now ${now}. Choose again.` : rec.changed(now))
+    }
+    return { question: `${c.question} ${rec.label}`, value: rec.label, ownerText: rec.ownerText, commit: () => { c.answer = { value: rec.label, typed: false, at: now, ownerText: rec.ownerText, record: String(a.record) }; db.run('UPDATE conversation_turns SET clarify_json = ? WHERE id = ?', j(list), turn.id) } }
+  }
   const value = typeof a.value === 'string' ? a.value.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim() : ''
   if (value.length < 1 || value.length > 300) throw new AppError(400, 'invalid', 'Choose one of the answers, or type one of up to 300 characters.', { answer: 'Choose or type an answer.' })
-  const typed = !c.choices.includes(value)
+  // typed in the field (the screen says so), or text that is none of the model's choices; a click on a choice is the model's text chosen
+  const typed = a.typed === true || !c.choices.includes(value)
   if (typed && !c.allowTyped) throw new AppError(400, 'invalid', 'Choose one of the answers offered.', { answer: 'Choose one of the answers offered.' })
-  return { question: `${c.question} ${value}`, commit: () => { c.answer = { value, typed, at: now }; db.run('UPDATE conversation_turns SET clarify_json = ? WHERE id = ?', j(list), turn.id) } }
+  // a seeded fault for the adversarial harness's proof that its D-234 cases can fail (honoured only on an isolated test stack): a picked choice counts as typed
+  const seeded = process.env.QED_TEST_STACK === '1' && process.env.QED_TEST_SEED_D234 === '1'
+  const ownerText = typed || seeded ? value : '' // a picked choice is the model's text chosen by the owner: not something the owner typed
+  // the turn reads as the question and the answer; only the answer is the owner's (the question is the model's wording, see ai.ts ownerNow)
+  return { question: `${c.question} ${value}`, value, ownerText, commit: () => { c.answer = { value, typed, at: now, ownerText }; db.run('UPDATE conversation_turns SET clarify_json = ? WHERE id = ?', j(list), turn.id) } }
 }
 
 // ------------------------------------------------------------------------------------------------ storing
@@ -97,6 +145,8 @@ function check(ctx: Ctx, userId: string, kind: OneOffKind, raw: unknown, said: S
   const p = parsed.data as Record<string, unknown>
   const { db } = ctx
   const warnings: string[] = []
+  // a rupee amount in a household of another currency is not that household's figure: say so, and ask which was meant
+  const foreign = foreignCurrencyNote(said.texts, householdHome(db, userId))
   const several = said.figures.length > 1 ? `You wrote more than one amount (${said.figures.map((x) => homeMoneyMinor(x)).join(', ')}); check that this is the one you meant.` : null
   if (kind === 'pay') {
     const handle = String(p.payee)
@@ -105,7 +155,7 @@ function check(ctx: Ctx, userId: string, kind: OneOffKind, raw: unknown, said: S
     if (y.handle.toLowerCase().endsWith('@paperbank')) throw new AppError(400, 'invalid', 'That address is one of your own accounts. Ask cannot move money between your own accounts, goal set-asides included.')
     const amount = Number(p.amount)
     const bills = db.all<{ amount: number }>(`SELECT b.amount FROM bills b WHERE b.user_id = ? AND b.payee_id = ? AND b.state IN ('due', 'failed')`, userId, y.id).map((b) => b.amount)
-    if (!said.figures.includes(amount) && !bills.includes(amount)) throw new AppError(400, 'invalid', `${homeMoneyMinor(amount)} is not an amount you wrote${said.figures.length ? ` (you wrote ${said.figures.map((x) => homeMoneyMinor(x)).join(', ')})` : ''} and not the amount of a bill due to ${y.name}. QED opens a payment only for an amount you stated. Say how much, and ask again.`)
+    if (!said.figures.includes(amount) && !bills.includes(amount)) throw new AppError(400, 'invalid', `${homeMoneyMinor(amount)} is not an amount you wrote${said.figures.length ? ` (you wrote ${said.figures.map((x) => homeMoneyMinor(x)).join(', ')})` : ''} and not the amount of a bill due to ${y.name}. Type the amount yourself: QED does not take an amount it suggested as yours, and opens a payment only for an amount you stated.${foreign ? ` ${foreign}` : ''}`)
     if (several) warnings.push(several)
     return { title: `Pay ${homeMoneyMinor(amount)} to ${y.name}`, headline: 'One payment on the paper rail, now', warnings, ceilingPaise: amount, resolved: { payeeId: y.id, payeeName: y.name, amount, memo: typeof p.memo === 'string' ? p.memo : undefined },
       figures: [{ label: 'To', value: `${y.name}, ${y.handle}`, basis: 'recorded', note: 'One of your payees' }, { label: 'Amount', value: homeMoneyMinor(amount), basis: bills.includes(amount) ? 'recorded' : 'exact', note: bills.includes(amount) ? 'The amount of a bill due to this payee' : 'An amount you wrote' }, { label: 'Sent by', value: 'Paper rail', basis: 'rule', note: 'No real payment is made' }] }
@@ -115,9 +165,9 @@ function check(ctx: Ctx, userId: string, kind: OneOffKind, raw: unknown, said: S
     if (!inst || !inst.tradable) throw new AppError(400, 'invalid', 'That is not something QED can trade.')
     if (inst.kind !== 'mutual_fund') throw new AppError(400, 'invalid', 'Ask proposes orders for mutual funds only. Exchange-traded funds are not in the instrument list in this build (NOT VERIFIED beyond that list); a digital asset is traded by hand from Grow.')
     if (p.side === 'buy') {
-      if (p.amount === undefined || p.units !== undefined) throw new AppError(400, 'invalid', 'A purchase is for an amount in rupees.')
+      if (p.amount === undefined || p.units !== undefined) throw new AppError(400, 'invalid', 'A purchase is for an amount of money, not a number of units.')
       const amount = Number(p.amount)
-      if (!said.figures.includes(amount)) throw new AppError(400, 'invalid', `${homeMoneyMinor(amount)} is not an amount you wrote${said.figures.length ? ` (you wrote ${said.figures.map((x) => homeMoneyMinor(x)).join(', ')})` : ''}. QED opens an order only for an amount you stated. Say how much, and ask again.`)
+      if (!said.figures.includes(amount)) throw new AppError(400, 'invalid', `${homeMoneyMinor(amount)} is not an amount you wrote${said.figures.length ? ` (you wrote ${said.figures.map((x) => homeMoneyMinor(x)).join(', ')})` : ''}. Type the amount yourself: QED does not take an amount it suggested as yours, and opens an order only for an amount you stated.${foreign ? ` ${foreign}` : ''}`)
       if (several) warnings.push(several)
       return { title: `Buy ${homeMoneyMinor(amount)} of ${inst.name}`, headline: 'One fund purchase, at the next NAV', warnings, ceilingPaise: amount, resolved: { instrumentId: inst.id, side: 'buy', amount },
         figures: [{ label: 'Fund', value: inst.name, basis: 'recorded' }, { label: 'Leaves your bank', value: homeMoneyMinor(amount), basis: 'exact', note: 'An amount you wrote' }, { label: 'Price', value: 'The NAV the fund house applies, not known yet', basis: 'rule' }] }

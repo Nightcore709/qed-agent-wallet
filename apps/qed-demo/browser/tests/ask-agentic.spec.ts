@@ -89,7 +89,9 @@ test('Ask proposes a goal and a payment, both approved; QED buys within a mandat
   const clar = page.getByRole('group', { name: 'Questions QED needs answered' })
   await expect(clar.getByText('How much should I pay?')).toBeVisible({ timeout: 30_000 })
   await expect(clar.getByLabel(/Type your own answer/)).toBeVisible()
-  await clar.getByRole('button', { name: '₹500' }).click()
+  // a picked chip is the model's text chosen (D-234): the amount must be typed by the owner (or come from a record of theirs)
+  await clar.getByLabel(/Type your own answer/).fill('₹500')
+  await clar.getByRole('button', { name: 'Answer' }).click()
   const payCard = page.getByRole('article', { name: /Pay ₹500(\.00)? to/ })
   await expect(payCard).toBeVisible({ timeout: 30_000 })
   await shot(page, 'ask-pay')
@@ -106,8 +108,8 @@ test('Ask proposes a goal and a payment, both approved; QED buys within a mandat
   await expect.poll(() => s.query<{ state: string; origin: string; params_json: string }>(`SELECT state, origin, params_json FROM actions WHERE user_id = ? AND kind = 'payment'`, me!.id).map((a) => `${a.origin} ${a.state} ${JSON.parse(a.params_json).amount}`), { timeout: 60_000 }).toEqual(['owner done 50000'])
 
   // ---- 3. the mandate: signed with the passkey, one service named
-  await page.goto(`${s.base}/pay`)
-  const commerce = page.getByRole('region', { name: 'Services QED can buy for you' })
+  await page.goto(`${s.base}/business/services`)
+  const commerce = page.getByRole('region', { name: 'Let QED shop for you' })
   await expect(commerce.getByText('No mandate is signed, so QED buys nothing.')).toBeVisible()
   await expect(commerce.getByText(/Simulated: two test services on this QED installation/)).toBeVisible()
   await commerce.getByRole('group', { name: 'Services QED may buy from' }).getByLabel(/Beta Briefs/).uncheck()
@@ -152,11 +154,11 @@ test('Ask proposes a goal and a payment, both approved; QED buys within a mandat
   expect(JSON.parse(acts[0]!.params_json)).toMatchObject({ payeeHandle: 'alpha-digest@simservice', amount: '3500', purpose: 'spend' })
 
   // ---- Spend lists it, and Activity shows the payment under the mandate
-  await page.reload()
+  await page.goto(`${s.base}/pay`) // the mandate panel lives at /business/services now; the payments list stays on Spend
   await expect(page.getByRole('region', { name: 'Payments so far' }).getByText('By QED, within your mandate')).toBeVisible({ timeout: 30_000 })
   await page.goto(`${s.base}/activity?view=list`)
   await expect(page.getByText('Alpha Digest (simulated)').first()).toBeVisible({ timeout: 30_000 })
-  const row = page.getByRole('row').filter({ hasText: 'Alpha Digest (simulated)' }).first() // R14: the day book's row, its details behind "Every detail and time"
+  const row = page.getByRole('row').filter({ hasText: 'Alpha Digest (simulated)' }).first() // R14: the ledger's row, its details behind "Every detail and time"
   await row.getByRole('button', { name: 'Every detail and time' }).click()
   await expect(page.getByText('Your commerce mandate').first()).toBeVisible()
   expect(errors).toEqual([])

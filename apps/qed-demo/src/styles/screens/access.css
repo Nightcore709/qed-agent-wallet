@@ -3,6 +3,11 @@
  * composition (shell.css .access, .access-act) is left as agreed. */
 
 .access-help { display: grid; gap: var(--s1); }
+/* R15: the two help links sit in a sentence; their hit area reaches 24 px and more without moving the lines (WCAG 2.5.8) */
+.access-help { gap: 0; }
+/* the two help links are each a 24 px line of their own, one under the other: their boxes touch and never overlap (the earlier padding with a negative margin made each 39 px tall over a 23 px line pitch) */
+.access-help > p { display: flex; flex-wrap: wrap; align-items: center; column-gap: .35em; min-height: 24px; margin: 0; }
+.access-help .linkish { padding: 0; margin: 0; min-height: 24px; display: inline-flex; align-items: center; }
 .access-solo { width: min(520px, 100%); }
 .access-solo .access-title { outline: none; }
 

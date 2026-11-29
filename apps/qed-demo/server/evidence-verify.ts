@@ -19,8 +19,17 @@
  */
 import { createHash, createPublicKey, verify as verifySignature } from 'node:crypto'
 import { canonical } from '../shared/sha256.ts'
+import { decodeLog, ownAbis, RECORDED } from './event-abis.ts'
+import { keccak_256 } from '@noble/hashes/sha3'
+import { bytesToHex as bytesToHexN, hexToBytes as hexToBytesN } from '@noble/hashes/utils'
 
-export const CASE_FORMAT = 'qed-evidence-case/v1'
+/**
+ * The case format. v2 (D-245, R15): a transaction may say which events its receipt recorded (`eventsRecorded`), and its
+ * events may name their contract; both are inside section 6, so the section's hash covers them. A v1 case has neither and
+ * verifies offline exactly as before; new cases are v2.
+ */
+export const CASE_FORMAT = 'qed-evidence-case/v2'
+export const CASE_FORMATS = ['qed-evidence-case/v1', 'qed-evidence-case/v2'] as const
 export const SECTION_TITLES = {
   1: 'The owner\'s objective and the bounded authority granted earlier',
   2: 'What the model selected, and what it was given',
@@ -36,7 +45,7 @@ export const SECTION_KEYS: SectionKey[] = ['1', '2', '3', '4', '5', '6', '7', '8
 
 type Json = Record<string, unknown>
 export interface EvidenceCase {
-  format: typeof CASE_FORMAT
+  format: (typeof CASE_FORMATS)[number]
   id: string
   kind: 'vault-job' | 'standing-run' | 'model-call'
   title: string
@@ -62,7 +71,12 @@ export interface MovedEntry { what: string; asset: string; decimals: number; amo
 export interface BalanceEntry { account: string; asset: string; decimals: number; before: string; after: string; delta: string; source: string }
 export interface EntryLine { account: string; asset: string; amount: string }
 export interface LedgerEntryView { seq: number; ref: string; kind: string; memo: string; lines: EntryLine[] }
-export interface TxEntry { hash: string; chain: 'vault' | 'ephemeral'; status: string; block: string; gasUsed: string; from: string | null; to: string | null; events: { name: string; address?: string; args?: Json }[] }
+/**
+ * `eventsRecorded` (v2): 'release-and-qed' when the receipt recorded the events of QED's own contracts too (D-245), so
+ * all of them are compared with the chain; absent or 'release' for a receipt stored before, whose QED-contract events
+ * are not in the record and stay "partly compared".
+ */
+export interface TxEntry { hash: string; chain: 'vault' | 'ephemeral'; status: string; block: string; gasUsed: string; from: string | null; to: string | null; events: { name: string; address?: string; args?: Json; contract?: string }[]; eventsRecorded?: 'release' | 'release-and-qed' }
 export interface SignatureEntry { type: 'webauthn-es256'; credential: string; publicKey: { x: string; y: string }; challenge: string; challengeIs: string; authenticatorData: string; clientDataJSON: string; signature: string; rpId: string }
 export interface AuthorityInstrument { kind: string; id: string; document?: { text: string; sha256: string }; terms?: unknown; termsHash?: string; approval?: { id: string; docHash: string } | null; signatures?: SignatureEntry[] }
 export interface ChainEntry { seq: number; id: string; kind: string; subject: string; ts: number; prevHash: string; hash: string; body?: unknown }
@@ -127,7 +141,24 @@ export function verifyAssertion(s: SignatureEntry): string | null {
 // ------------------------------------------------------------------------------------------------ verification
 
 export interface Finding { ok: boolean; check: string; detail: string }
-export interface VerifyResult { ok: boolean; failures: string[]; checks: Finding[] }
+/**
+ * A case's verdict against the chain (R15 F-11, F-13, F-14, F-15): verified (every log decoded and compared, and every
+ * approval the owner account recorded checked against the case's own signatures), approvers-unchecked (its events agree
+ * with the chain, but an Executed event's approvers were not checked: the case holds no signature for its digest), partly compared
+ * (no disagreement, but events of QED's own contracts were decoded and not compared), unverified (a transaction not found
+ * on this chain, or a log no ABI on file decodes), disagrees, or none (no transaction: no chain record to check).
+ */
+export type ChainClass = 'verified' | 'approvers-unchecked' | 'partly' | 'unverified' | 'disagrees' | 'none'
+export interface VerifyResult {
+  ok: boolean; failures: string[]; checks: Finding[]
+  /**
+   * verifyOnChain only (R15 review F-11): how many of the case's transactions the chain was asked about, how many it knew
+   * (each then compared field by field), and how many it did not know. `verified` is true only when every one was
+   * re-read and agreed: a transaction not found on this chain (an honest one from an ephemeral chain that no longer
+   * exists, or a false one) leaves the case NOT verified against the chain.
+   */
+  chain?: { transactions: number; reRead: number; notFound: number; notChecked: number; partly: number; notCompared: number; verified: boolean; verdict: ChainClass; approvalsChecked?: number; approversUnchecked?: number; signaturesWithoutExecution?: number; words: string }
+}
 
 const arr = <T>(v: unknown): T[] => (Array.isArray(v) ? (v as T[]) : [])
 const big = (v: unknown): bigint | null => { try { return typeof v === 'string' || typeof v === 'number' || typeof v === 'bigint' ? BigInt(v) : null } catch { return null } }
@@ -142,7 +173,7 @@ export function verifyCase(c: EvidenceCase, anchors: { root?: string; head?: str
   const name = (k: SectionKey): string => `section ${k} (${SECTION_TITLES[k]})`
 
   // ---- structure
-  if (c.format !== CASE_FORMAT) fail('format', `format is ${String(c.format)}, not ${CASE_FORMAT}`)
+  if (!(CASE_FORMATS as readonly string[]).includes(String(c.format))) fail('format', `format is ${String(c.format)}, not one of ${CASE_FORMATS.join(', ')}`)
   const missing = SECTION_KEYS.filter((k) => !c.sections || typeof c.sections[k] !== 'object' || c.sections[k] === null)
   const extra = Object.keys(c.sections ?? {}).filter((k) => !SECTION_KEYS.includes(k as SectionKey))
   if (missing.length || extra.length) fail('sections', `${missing.length ? `missing section${missing.length === 1 ? '' : 's'} ${missing.join(', ')}` : ''}${missing.length && extra.length ? '; ' : ''}${extra.length ? `unexpected section${extra.length === 1 ? '' : 's'} ${extra.join(', ')}` : ''}`)
@@ -343,22 +374,73 @@ function word(v: unknown): string | null {
   return null
 }
 
-/** Re-read every transaction of the vault's chain listed in section 6 and compare status, block, addresses, gas and each event's figures. */
+/** A decoded or recorded value as one comparable string: numbers in decimal, hex lower-case, arrays and structs element by element. */
+function norm(v: unknown): string {
+  if (v === undefined || v === null) return String(v)
+  if (typeof v === 'bigint') return v.toString()
+  if (typeof v === 'number') return Number.isInteger(v) ? BigInt(v).toString() : String(v)
+  if (typeof v === 'string') return /^-?\d+$/.test(v) ? BigInt(v).toString() : v.toLowerCase()
+  if (typeof v === 'boolean') return String(v)
+  if (Array.isArray(v)) return `[${v.map(norm).join(',')}]`
+  if (typeof v === 'object') return `{${Object.entries(v as Record<string, unknown>).map(([k, x]) => `${k}:${norm(x)}`).join(',')}}`
+  return String(v)
+}
+const hexNo0x = (v: unknown): string => String(v ?? '').toLowerCase().replace(/^0x/, '')
+/** Every owner-account passkey signature in a case (wherever its section puts it), with the signer id the account derives from its key. */
+function ownerSignatures(c: EvidenceCase): { digest: string; signerId: string }[] {
+  const out: { digest: string; signerId: string }[] = []
+  const walk = (v: unknown): void => {
+    if (Array.isArray(v)) { for (const x of v) walk(x); return }
+    if (!v || typeof v !== 'object') return
+    const o = v as Record<string, unknown>
+    if (o.type === 'webauthn-es256' && typeof o.challengeIs === 'string' && o.challengeIs.startsWith('owner-account') && o.publicKey && typeof o.challenge === 'string') {
+      const k = o.publicKey as { x: string; y: string }
+      out.push({ digest: hexNo0x(o.challenge), signerId: bytesToHexN(keccak_256(hexToBytesN(`${hexNo0x(k.x).padStart(64, '0')}${hexNo0x(k.y).padStart(64, '0')}`))) })
+      return
+    }
+    for (const x of Object.values(o)) walk(x)
+  }
+  walk(c.sections)
+  return out
+}
+/** What the chain contradicts (a different status, block, address, gas, event figure or chain id), as against a transaction it does not hold. */
+export const chainDisagreements = (r: VerifyResult): Finding[] => r.checks.filter((x) => !x.ok && !/not found on this chain|: not checked:/.test(x.detail))
+/** One line for a report: how much of a case the chain confirmed (verifyOnChain's own words). */
+export const chainWords = (r: VerifyResult | null): string => (r?.chain ? r.chain.words : 'no chain record to check')
+/** The three counts every report gives (D-244): verified, partly compared, and not found or not checked; plus disagreements and cases with no chain record. */
+export function chainCounts(rs: (VerifyResult | null | undefined)[]): { verified: number; approversUnchecked: number; partly: number; unverified: number; disagrees: number; none: number; words: string } {
+  const n = (k: ChainClass) => rs.filter((r) => (r?.chain?.verdict ?? 'none') === k).length
+  const c = { verified: n('verified'), approversUnchecked: n('approvers-unchecked'), partly: n('partly'), unverified: n('unverified'), disagrees: n('disagrees'), none: n('none') }
+  return { ...c, words: `verified against the chain ${c.verified}; events agree but who approved was not checked ${c.approversUnchecked}; partly compared (events of QED's own contracts not compared) ${c.partly}; not found or not checked ${c.unverified}; disagreeing ${c.disagrees}; no chain record to check ${c.none}` }
+}
+
+/**
+ * Re-read EVERY transaction listed in section 6 and compare status, block, addresses, gas and each event's figures
+ * (R15 review F-11). The case's own label ("vault" or "ephemeral") is the case's claim, not the verifier's licence: a
+ * transaction the chain knows is compared whatever its label, and one it does not know is reported as not found on this
+ * chain, which leaves the case not verified against the chain. Nothing is skipped.
+ */
 export async function verifyOnChain(c: EvidenceCase, rpc: string | Rpc): Promise<VerifyResult> {
   const call = typeof rpc === 'string' ? jsonRpc(rpc) : rpc
   const checks: Finding[] = []
   const add = (check: string, ok: boolean, detail: string): void => { checks.push({ ok, check, detail }) }
   const s6 = (c.sections?.['6'] ?? {}) as { chain?: { chainId?: number }; transactions?: TxEntry[] }
   const txs = arr<TxEntry>(s6.transactions)
-  if (!txs.length) { add('transactions', true, 'this case lists no transaction to re-read'); return done(checks) }
+  // a case with no transaction has no chain verdict: never "verified" (R15 re-review, the reviewer's Info item)
+  if (!txs.length) { add('transactions', true, 'no chain record to check'); return { ...done(checks), chain: { transactions: 0, reRead: 0, notFound: 0, notChecked: 0, partly: 0, notCompared: 0, verified: false, verdict: 'none', words: 'no chain record to check' } } }
   try {
     const chainId = Number(BigInt(String(await call('eth_chainId', []))))
     add('chain id', chainId === s6.chain?.chainId, chainId === s6.chain?.chainId ? `chain ${chainId}` : `the RPC endpoint serves chain ${chainId}; the case is for chain ${String(s6.chain?.chainId)}`)
   } catch (e) { add('chain id', false, `the RPC endpoint did not answer: ${(e as Error).message}`); return done(checks) }
+  let reRead = 0, notFound = 0, notChecked = 0, partly = 0, notCompared = 0
+  // R15 F-17: why each transaction was not checked, so the words give the reason that applies
+  const notCheckedWhy = new Set<string>()
+  // D-245 (3): the owner account's Executed events the chain recorded, for the approval check below
+  const executed: { digest: string; approvers: string[]; tx: string; emitter: string }[] = []
   for (const t of txs) {
-    if (t.chain !== 'vault') { add(`transaction ${short(t.hash)}`, true, 'on an ephemeral chain that no longer exists: not re-read; the vault service\'s record is all there is'); continue }
     const r = (await call('eth_getTransactionReceipt', [t.hash]).catch(() => null)) as { status?: string; blockNumber?: string; from?: string; to?: string; gasUsed?: string; logs?: { address: string; topics: string[]; data: string }[] } | null
-    if (!r) { add(`transaction ${short(t.hash)}`, false, `the chain has no receipt for transaction ${short(t.hash)}`); continue }
+    if (!r) { notFound++; add(`transaction ${short(t.hash)}`, false, `the chain has no receipt for transaction ${short(t.hash)}: not found on this chain${t.chain !== 'vault' ? ' (the case says it ran on an ephemeral chain; that cannot be checked here)' : ''}`); continue }
+    reRead++
     const diffs: string[] = []
     const status = r.status === '0x1' ? 'success' : 'reverted'
     if (status !== t.status) diffs.push(`status ${status}, recorded ${t.status}`)
@@ -366,15 +448,77 @@ export async function verifyOnChain(c: EvidenceCase, rpc: string | Rpc): Promise
     if (t.from && r.from?.toLowerCase() !== t.from.toLowerCase()) diffs.push(`from ${String(r.from)}, recorded ${t.from}`)
     if (t.to && r.to?.toLowerCase() !== t.to.toLowerCase()) diffs.push(`to ${String(r.to)}, recorded ${t.to}`)
     if (BigInt(r.gasUsed ?? '0x0').toString() !== t.gasUsed) diffs.push(`gas ${BigInt(r.gasUsed ?? '0x0')}, recorded ${t.gasUsed}`)
-    let compared = 0
-    for (const ev of t.events) {
-      const logs = (r.logs ?? []).filter((l) => !ev.address || l.address.toLowerCase() === ev.address.toLowerCase())
-      const values = Object.entries(ev.args ?? {}).map(([k, v]) => [k, word(v)] as const).filter((x): x is readonly [string, string] => x[1] !== null)
-      const found = logs.some((l) => { const words = [...l.topics.slice(1).map((x) => hex32(x)), ...(l.data.replace(/^0x/, '').match(/.{64}/g) ?? [])]; return values.every(([, w]) => words.includes(w)) })
-      if (!found) diffs.push(`no log of ${ev.address ? short(ev.address) : 'any contract'} carries the ${ev.name} figures (${values.map(([k]) => k).join(', ')})`)
-      compared += values.length
+    // R15 re-review F-13: every log decoded with the contract's own ABI and compared with the case's events by name, field
+    // for field, one for one and in order; a log no ABI on file decodes makes the transaction "not checked"
+    const rec: { contract: string; name: string; address: string; args: Record<string, unknown>; inputs: string[] }[] = []
+    const unknown: string[] = []
+    let ownLogs = 0
+    const ownNames: string[] = []
+    // D-245: a receipt that records QED's own contracts' events is compared on all of them, in log order
+    const full = t.eventsRecorded === 'release-and-qed'
+    for (const l of r.logs ?? []) {
+      const d = decodeLog(RECORDED, l)
+      if (d) { rec.push({ ...d, address: l.address }); continue }
+      const o = decodeLog(ownAbis(), l)
+      if (o && full) { rec.push({ ...o, address: l.address }); continue }
+      if (o) { ownLogs++; ownNames.push(`${o.contract}.${o.name}`); continue }
+      unknown.push(l.address)
     }
-    add(`transaction ${short(t.hash)}`, diffs.length === 0, diffs.length ? `transaction ${short(t.hash)} on chain: ${diffs.join('; ')}` : `${status} in block ${t.block}; from, to and gas agree; ${compared} event figures found in its logs`)
+    if (unknown.length) { notChecked++; notCheckedWhy.add('a log no ABI on file decodes'); add(`transaction ${short(t.hash)}`, false, `transaction ${short(t.hash)}: not checked: ${unknown.length} of its logs (from ${[...new Set(unknown.map(short))].join(', ')}) come from a contract whose ABI is not on file`); continue }
+    const listed = t.events ?? []
+    for (const x of rec) if (x.contract === 'QEDOwnerAccount' && x.name === 'Executed') executed.push({ digest: hexNo0x(x.args.digest), approvers: (x.args.approvers as unknown[] ?? []).map(hexNo0x), tx: t.hash, emitter: x.address.toLowerCase() })
+    if (listed.length !== rec.length) diffs.push(`its logs carry ${rec.length} event${rec.length === 1 ? '' : 's'} ${full ? '' : 'of the release\'s contracts '}(${rec.map((x) => x.name).join(', ') || 'none'}); the case lists ${listed.length} (${listed.map((x) => x.name).join(', ') || 'none'})`)
+    let compared = 0
+    for (let i = 0; i < Math.min(listed.length, rec.length); i++) {
+      const ev = listed[i]!, lg = rec[i]!
+      const where = `event ${i + 1} (${lg.contract}.${lg.name})`
+      if (ev.name !== lg.name) { diffs.push(`${where}: the case names it ${ev.name}`); continue }
+      if (full && ev.contract !== lg.contract) diffs.push(`${where}: decoded as ${lg.contract}'s, the case says ${ev.contract ?? 'no contract'}'s`)
+      if (!ev.address || ev.address.toLowerCase() !== lg.address.toLowerCase()) diffs.push(`${where}: emitted by ${short(lg.address)}, the case says ${ev.address ? short(ev.address) : 'no contract'}`)
+      const got = Object.keys(ev.args ?? {})
+      // the same field names (an object's key order means nothing: the recorder lists indexed fields first), each value by name
+      if ([...got].sort().join(',') !== [...lg.inputs].sort().join(',')) diffs.push(`${where}: its fields are ${lg.inputs.join(', ')}; the case lists ${got.join(', ') || 'none'}`)
+      for (const k of lg.inputs) {
+        if (norm(ev.args?.[k]) !== norm(lg.args[k])) diffs.push(`${where}.${k}: ${norm(lg.args[k])} on the chain, ${norm(ev.args?.[k])} in the case`)
+        compared++
+      }
+    }
+    if (diffs.length) { add(`transaction ${short(t.hash)}`, false, `transaction ${short(t.hash)} on chain: ${diffs.join('; ')}`); continue }
+    // R15 re-review F-14 (D-244): verified only when every log was decoded AND compared; events of QED's own contracts are
+    // decoded but are not in the case's record, so a transaction that has them is only partly compared
+    if (ownLogs) { partly++; notCompared += ownLogs; add(`transaction ${short(t.hash)}`, true, `transaction ${short(t.hash)}: re-read on this chain: ${rec.length} event${rec.length === 1 ? '' : 's'} of the release's contracts match field by field; ${ownLogs} event${ownLogs === 1 ? '' : 's'} of QED's own contracts (${[...new Set(ownNames)].join(', ')}) ${ownLogs === 1 ? 'was' : 'were'} not compared: partly compared (recorded before QED kept its own contracts' events)`); continue }
+    add(`transaction ${short(t.hash)}`, true, `${status} in block ${t.block}; from, to and gas agree; ${rec.length} event${rec.length === 1 ? '' : 's'} match their logs one for one, ${compared} field${compared === 1 ? '' : 's'} compared by name`)
   }
-  return done(checks)
+  // D-245 (3): the passkey that signed is a signer the chain recorded. Each owner-account signature in the case (its challenge
+  // is the account's digest) must belong to an approver of the Executed event for that digest, and each approver the chain
+  // recorded for a digest the case signed must be one of the case's passkeys. The signer id is keccak256(abi.encode(x, y)).
+  const sigs = ownerSignatures(c)
+  let approvalsChecked = 0, approversUnchecked = 0
+  // R15 F-16: an Executed event must come from the case's own owner account, checked here so the chain check does not rely
+  // on the offline one
+  const own = String(((c.sections?.['6'] ?? {}) as { ownerAccount?: { address?: string | null } }).ownerAccount?.address ?? '').toLowerCase()
+  for (const ex of executed) {
+    if (!own) { notChecked++; notCheckedWhy.add('the case does not name its owner account'); add(`approval on ${short(ex.tx)}`, false, `transaction ${short(ex.tx)}: not checked: the case does not name its owner account, so the Executed event of ${short(ex.emitter)} cannot be held to it`); continue }
+    if (ex.emitter !== own) { add(`approval on ${short(ex.tx)}`, false, `transaction ${short(ex.tx)} on chain: its Executed event comes from ${short(ex.emitter)}, not from this case's owner account ${short(own)}`); continue }
+    const mine = sigs.filter((g) => g.digest === ex.digest)
+    // R15 F-15: an execution whose approvers the case holds no signature for is never "verified": who approved was not checked
+    if (!mine.length) {
+      if (ex.approvers.length) { approversUnchecked++; add(`approval on ${short(ex.tx)}`, true, `transaction ${short(ex.tx)}: its events agree with the chain; who approved was not checked: the case holds no signature for digest ${short(`0x${ex.digest}`)}, which the owner account executed with ${ex.approvers.length} approver${ex.approvers.length === 1 ? '' : 's'}`) }
+      continue
+    }
+    const ids = mine.map((g) => g.signerId)
+    const stray = ex.approvers.filter((a) => !ids.includes(a)), missing = ids.filter((i) => !ex.approvers.includes(i))
+    approvalsChecked += mine.length
+    add(`approval on ${short(ex.tx)}`, !stray.length && !missing.length, !stray.length && !missing.length ? `the ${mine.length} passkey${mine.length === 1 ? '' : 's'} that signed digest ${short(`0x${ex.digest}`)} ${mine.length === 1 ? 'is' : 'are'} the approver${ex.approvers.length === 1 ? '' : 's'} the owner account recorded` : `transaction ${short(ex.tx)} on chain: the owner account recorded approvers ${ex.approvers.map((a) => short(`0x${a}`)).join(', ') || 'none'} for digest ${short(`0x${ex.digest}`)}; the case's passkeys are ${ids.map((a) => short(`0x${a}`)).join(', ')}`)
+  }
+  // R15 reviewer's reading: a signature for a digest no Executed event of this case carries is reported, never passed over
+  // (an ERC-1271 signature, a mandate's or a quote's, is checked by the contract that reads it, not executed)
+  const executedDigests = new Set(executed.map((x) => x.digest))
+  const unexecuted = sigs.filter((g) => !executedDigests.has(g.digest)).length
+  const out = done(checks)
+  const verified = out.ok && notFound === 0 && notChecked === 0 && partly === 0 && approversUnchecked === 0
+  const disagree = chainDisagreements(out).length > 0
+  const verdict: ChainClass = disagree ? 'disagrees' : notFound || notChecked ? 'unverified' : partly ? 'partly' : approversUnchecked ? 'approvers-unchecked' : 'verified'
+  const tail = verdict === 'verified' ? ': verified against the chain (every event decoded and compared field by field)' : verdict === 'disagrees' ? ': they disagree with the case' : verdict === 'approvers-unchecked' ? `: its events agree with the chain; who approved was not checked: the case holds no signature for ${approversUnchecked} execution${approversUnchecked === 1 ? '' : 's'} the owner account recorded with approvers, so NOT verified against the chain` : verdict === 'partly' ? `: partly compared (${notCompared} event${notCompared === 1 ? '' : 's'} of QED's own contracts ${notCompared === 1 ? 'was' : 'were'} not compared: recorded before QED kept its own contracts' events), so NOT verified against the chain` : ': NOT verified against the chain'
+  return { ...out, chain: { transactions: txs.length, reRead, notFound, notChecked, partly, notCompared, verified, verdict, approvalsChecked, approversUnchecked, signaturesWithoutExecution: unexecuted, words: `${reRead} of ${txs.length} transaction${txs.length === 1 ? '' : 's'} re-read on this chain${notFound ? `, ${notFound} not found on it` : ''}${approvalsChecked ? `; ${approvalsChecked} passkey signature${approvalsChecked === 1 ? '' : 's'} checked against the approvers the owner account recorded` : ''}${unexecuted ? `; ${unexecuted} owner-account signature${unexecuted === 1 ? '' : 's'} in the case for a digest the chain shows no execution for (an ERC-1271 signature is checked by the contract that reads it)` : ''}${notChecked ? `, ${notChecked} not checked (${[...notCheckedWhy].join('; ')})` : ''}${tail}` } }
 }

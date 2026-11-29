@@ -18,6 +18,6 @@ td a, .num a.small, p.small a, .row > a:not(.btn), .kv dd summary { padding-bloc
 /* the point a time chart is read at (ui/timechart.tsx): belongs in components.css, with the charts */
 .chart .dot.at { fill: var(--sheet); stroke: var(--brand); stroke-width: 2; }
 
-/* the on-chain wallet's signers and earning (Security, Vault): belongs in protect.css or vault.css */
+/* the blockchain wallet's signers and earning (Security, Vault): belongs in protect.css or vault.css */
 .wallet-code { white-space: normal; overflow-wrap: anywhere; }
 .wallet-signers h3 { margin-top: var(--s4); }

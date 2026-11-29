@@ -1,0 +1,585 @@
+{
+ "format": "qed-demo-record/1",
+ "id": "demo-rent-friday",
+ "producedAt": "2026-11-28T23:04:25.648Z",
+ "recordingDay": "2026-11-29",
+ "revision": {
+  "commit": "052053cfe2409b783f6b242e9fd2d26346dc7213",
+  "dirty": false,
+  "untracked": [],
+  "final": true
+ },
+ "proposer": {
+  "provider": "scripted",
+  "model": "scripted-test-double",
+  "isModel": false,
+  "statement": "A scripted test double, NOT a model: it answers from a fixed file, and QED honours it only on an isolated test stack. Recorded as provider \"scripted\", model \"scripted-test-double\"."
+ },
+ "question": "After I pay Friday's rent, how much can I invest?",
+ "alternativeQuestion": "Invest ₹70,000 in the same fund instead, once.",
+ "scene": "A client just paid me. My rent is due Friday.",
+ "stack": {
+  "presentation": true,
+  "prices": "synthetic: generated on the recording stack; no market provider was contacted",
+  "chainId": 31337,
+  "passkey": "A software authenticator (server/softauthn.ts), not a hardware or platform passkey."
+ },
+ "figures": [
+  {
+   "id": "bankBefore",
+   "label": "The bank before the payment",
+   "paise": "4800000",
+   "kind": "engine",
+   "source": "GET /api/home, overview.bank, read before the payment was recorded"
+  },
+  {
+   "id": "payment",
+   "label": "The payment that arrived",
+   "paise": "6000000",
+   "kind": "input",
+   "source": "POST /api/money-in (kind earned, entry ent_1m8j6dkttk0jnpx8ymg); the bank read back above"
+  },
+  {
+   "id": "bankAfter",
+   "label": "The bank after the payment",
+   "paise": "10800000",
+   "kind": "engine",
+   "source": "GET /api/home, overview.bank"
+  },
+  {
+   "id": "rent",
+   "label": "Friday's rent",
+   "paise": "2200000",
+   "kind": "input",
+   "source": "POST /api/bills, read back from GET /api/bills"
+  },
+  {
+   "id": "bills",
+   "label": "Bills due in the next 30 days, with Friday's rent",
+   "paise": "2484900",
+   "kind": "engine",
+   "source": "GET /api/home, overview.worst.reserves (\"Due in the next 30 days\": registered bills and loan instalments)"
+  },
+  {
+   "id": "minimum",
+   "label": "Your protected minimum",
+   "paise": "3000000",
+   "kind": "engine",
+   "source": "GET /api/home, overview.worst.line (the floor the worst case must stay above)"
+  },
+  {
+   "id": "worstCase",
+   "label": "The worst case now",
+   "paise": "8315100",
+   "kind": "engine",
+   "source": "GET /api/home, overview.worst.gHat (the bank, less what is due in 30 days, less card debt and loans)"
+  },
+  {
+   "id": "freeToUse",
+   "label": "Free to use",
+   "paise": "6009354",
+   "kind": "engine",
+   "source": "GET /api/liquidity, liquidity.free (the bank less liquidity.need); also overview.freeToUse in GET /api/home",
+   "screen": "Home: the heading \"Free to use\"",
+   "definition": "Yours to spend or move today, after everything kept for what falls due."
+  },
+  {
+   "id": "aboveFloor",
+   "label": "Above your floor",
+   "paise": "5315100",
+   "kind": "engine",
+   "source": "GET /api/home, overview.worst.cushion (worst case less floor)",
+   "screen": "Grow, Portfolio: the card \"Room above your floor\"; the last line of its sum reads \"Above your floor\"",
+   "definition": "How far your worst case can still fall before it reaches your floor. A purchase uses part of it, by what it puts at risk, not its whole price."
+  },
+  {
+   "id": "mustStay",
+   "label": "What must stay in the bank for what is due",
+   "paise": "4790646",
+   "kind": "engine",
+   "source": "GET /api/liquidity, liquidity.need",
+   "screen": "Home: \"Kept for what is due\""
+  }
+ ],
+ "bills": [
+  {
+   "id": "rent",
+   "label": "Rent",
+   "paise": "2200000",
+   "dueOn": "2026-12-04"
+  },
+  {
+   "id": "electricity",
+   "label": "Electricity",
+   "paise": "185000",
+   "dueOn": "2026-12-02"
+  },
+  {
+   "id": "internet",
+   "label": "Internet",
+   "paise": "99900",
+   "dueOn": "2026-12-04"
+  }
+ ],
+ "planner": {
+  "keptUntil": "2027-02-06",
+  "assumes": {
+   "incomeMonthlyPaise": "1800000",
+   "spendingMonthlyPaise": "1800000",
+   "incomeLateDays": 5,
+   "salariesLost": 1
+  },
+  "mustStayBreakdown": [
+   {
+    "id": "bills",
+    "label": "Registered bills",
+    "paise": "2484900"
+   },
+   {
+    "id": "spending",
+    "label": "Everyday spending",
+    "paise": "4105746"
+   },
+   {
+    "id": "income",
+    "label": "Income counted on before then",
+    "paise": "-1800000"
+   }
+  ],
+  "noIncomeAssumed": {
+   "mustStayPaise": "11424953",
+   "freePaise": "0"
+  }
+ },
+ "investment": {
+  "instrument": {
+   "id": "amfi:120716",
+   "name": "UTI Nifty 50 Index Fund (Direct, Growth)"
+  },
+  "permittedPaise": "1000000",
+  "refusedPaise": "7000000",
+  "capacity": {
+   "maxPaise": "6009354",
+   "text": "You can put up to ₹60,093.54 into UTI Nifty 50 Index Fund (Direct, Growth) today: more would leave less in your bank than the ₹47,906.46 kept for what is due.",
+   "binding": {
+    "check": "stays-liquid",
+    "detail": "₹1,08,000 is available in the bank and this takes ₹60,093.55, leaving ₹47,906.45; ₹47,906.46 must stay for what is due by 6 Feb 2027, allowing for income up to 5 days late and one salary not arriving, so what is left is ₹0.01 too little. This would take money the bank must keep for what is due. You can do it yourself by signing it knowingly, with your password."
+   },
+   "acceptedAtMax": true,
+   "refusedJustAbove": true,
+   "justAbovePaise": "6009355",
+   "source": "GET /api/capacity?instrumentId=amfi:120716&side=buy (server/capacity.ts maxOrder); the two boundary facts: POST /api/programs/preview at that amount and one paisa above"
+  },
+  "paidInPaise": "1000000",
+  "stampPaise": "50",
+  "units": "97.759",
+  "navPrice": "102.2866",
+  "navDate": "2026-11-30",
+  "paidInAt": "2026-11-28T23:04:09.867Z",
+  "allottedAt": "2026-11-30T15:30:11.001Z",
+  "clockAdvancedTo": "2026-11-30T15:30:00.000Z",
+  "atRiskPaise": "250047",
+  "atRiskNote": "25% limit on UTI Nifty 50 Index Fund (Direct, Growth) (illustrative, not calibrated)",
+  "receiptId": "rcp_1m8ph7vxsz4g7tyr9e4"
+ },
+ "permitted": {
+  "checks": [
+   {
+    "name": "program-active",
+    "pass": true,
+    "detail": "The instruction is active."
+   },
+   {
+    "name": "version-live",
+    "pass": true,
+    "detail": "Run belongs to version 2; live version is 2."
+   },
+   {
+    "name": "authority-signed",
+    "pass": true,
+    "detail": "The version in force was signed with a passkey over its exact terms."
+   },
+   {
+    "name": "authority-in-date",
+    "pass": true,
+    "detail": "Its authority ends 27 Feb 2027, 04:34 IST."
+   },
+   {
+    "name": "within-run-limit",
+    "pass": true,
+    "detail": "₹10,000.00 in this run against ₹10,000.00 per run."
+   },
+   {
+    "name": "within-month-limit",
+    "pass": true,
+    "detail": "₹0.00 used this month plus ₹10,000.00 against ₹10,000.00."
+   },
+   {
+    "name": "instrument-in-scope",
+    "pass": true,
+    "detail": "UTI Nifty 50 Index Fund (Direct, Growth) is named in the signed instruction."
+   },
+   {
+    "name": "not-stopped",
+    "pass": true,
+    "detail": "No emergency stop is in force."
+   },
+   {
+    "name": "instrument-tradable",
+    "pass": true,
+    "detail": "UTI Nifty 50 Index Fund (Direct, Growth) is traded on the paper fund registrar."
+   },
+   {
+    "name": "nav-on-record",
+    "pass": true,
+    "detail": "Latest NAV 102.3464 is for Fri 27 Nov. The order executes at a later published NAV."
+   },
+   {
+    "name": "funds-available",
+    "pass": true,
+    "detail": "₹10,000.00 needed; ₹1,08,000.00 available in the bank account."
+   },
+   {
+    "name": "worst-case-stays-above-floor",
+    "pass": true,
+    "detail": "Worst case ₹83,151.00, floor ₹30,000.00; buying ₹10,000.00 of UTI Nifty 50 Index Fund (Direct, Growth) puts ₹2,500.47 at risk (₹0.62 of charges and ₹0.00 of spread in full, the rest after its limit); after: ₹80,650.53."
+   },
+   {
+    "name": "stays-liquid",
+    "pass": true,
+    "detail": "₹1,08,000 is available in the bank and this takes ₹10,000, leaving ₹98,000; ₹47,906.46 must stay for what is due by 6 Feb 2027, allowing for income up to 5 days late and one salary not arriving, so what is left covers it."
+   },
+   {
+    "name": "started-in-time",
+    "pass": true,
+    "detail": "Started at once (limit 150 s)."
+   }
+  ],
+  "programState": "completed",
+  "runState": "done"
+ },
+ "refused": {
+  "checks": [
+   {
+    "name": "program-active",
+    "pass": true,
+    "detail": "The instruction is active."
+   },
+   {
+    "name": "version-live",
+    "pass": true,
+    "detail": "Run belongs to version 2; live version is 2."
+   },
+   {
+    "name": "authority-signed",
+    "pass": true,
+    "detail": "The version in force was signed with a passkey over its exact terms."
+   },
+   {
+    "name": "authority-in-date",
+    "pass": true,
+    "detail": "Its authority ends 27 Feb 2027, 04:34 IST."
+   },
+   {
+    "name": "within-run-limit",
+    "pass": true,
+    "detail": "₹70,000.00 in this run against ₹70,000.00 per run."
+   },
+   {
+    "name": "within-month-limit",
+    "pass": true,
+    "detail": "₹0.00 used this month plus ₹70,000.00 against ₹70,000.00."
+   },
+   {
+    "name": "instrument-in-scope",
+    "pass": true,
+    "detail": "UTI Nifty 50 Index Fund (Direct, Growth) is named in the signed instruction."
+   },
+   {
+    "name": "not-stopped",
+    "pass": true,
+    "detail": "No emergency stop is in force."
+   },
+   {
+    "name": "instrument-tradable",
+    "pass": true,
+    "detail": "UTI Nifty 50 Index Fund (Direct, Growth) is traded on the paper fund registrar."
+   },
+   {
+    "name": "nav-on-record",
+    "pass": true,
+    "detail": "Latest NAV 102.3464 is for Fri 27 Nov. The order executes at a later published NAV."
+   },
+   {
+    "name": "funds-available",
+    "pass": true,
+    "detail": "₹70,000.00 needed; ₹1,08,000.00 available in the bank account."
+   },
+   {
+    "name": "worst-case-stays-above-floor",
+    "pass": true,
+    "detail": "Worst case ₹83,151.00, floor ₹30,000.00; buying ₹70,000.00 of UTI Nifty 50 Index Fund (Direct, Growth) puts ₹17,502.72 at risk (₹3.62 of charges and ₹0.00 of spread in full, the rest after its limit); after: ₹65,648.28."
+   },
+   {
+    "name": "stays-liquid",
+    "pass": false,
+    "detail": "₹1,08,000 is available in the bank and this takes ₹70,000, leaving ₹38,000; ₹47,906.46 must stay for what is due by 6 Feb 2027, allowing for income up to 5 days late and one salary not arriving, so what is left is ₹9,906.46 too little. It would first be short on 21 Dec 2026, by ₹242.65."
+   },
+   {
+    "name": "started-in-time",
+    "pass": true,
+    "detail": "Started at once (limit 150 s)."
+   }
+  ],
+  "deciding": {
+   "name": "stays-liquid",
+   "pass": false,
+   "detail": "₹1,08,000 is available in the bank and this takes ₹70,000, leaving ₹38,000; ₹47,906.46 must stay for what is due by 6 Feb 2027, allowing for income up to 5 days late and one salary not arriving, so what is left is ₹9,906.46 too little. It would first be short on 21 Dec 2026, by ₹242.65."
+  },
+  "leftInBankPaise": "3800000",
+  "mustStayPaise": "4790646",
+  "runState": "blocked"
+ },
+ "steps": [
+  {
+   "n": 1,
+   "key": "objective",
+   "title": "Owner objective",
+   "layer": "owner",
+   "provenance": "reproduced",
+   "at": "2026-11-28T23:04:07.687Z",
+   "line": "You asked: “After I pay Friday's rent, how much can I invest?”",
+   "caseId": "ask.aic_1m8j6dm87rbhrxae6gk"
+  },
+  {
+   "n": 2,
+   "key": "decision",
+   "title": "Agent decision",
+   "layer": "agent",
+   "provenance": "scripted",
+   "at": "2026-11-28T23:04:07.836Z",
+   "line": "The agent answered from your books, and when you chose ₹10,000 of UTI Nifty 50 Index Fund (Direct, Growth), once, it drafted that as an instruction for you to sign. The agent here is a scripted test double, not a model.",
+   "caseId": "ask.aic_1m8j6dmcw6gkmp5kd07"
+  },
+  {
+   "n": 3,
+   "key": "check",
+   "title": "Independent financial check",
+   "layer": "paper",
+   "provenance": "reproduced",
+   "at": "2026-11-28T23:04:09.867Z",
+   "line": "QED’s own engine, which the agent cannot change, checked it against your books: 14 of 14 checks passed. After it, ₹98,000 stays in the bank for what is due, and your worst case stays above ₹30,000.",
+   "caseId": "run.run_1m8j6dpc3c28a8c62jy"
+  },
+  {
+   "n": 4,
+   "key": "permitted",
+   "title": "Permitted action",
+   "layer": "paper",
+   "provenance": "reproduced",
+   "at": "2026-11-28T23:04:09.867Z",
+   "line": "Accepted and paid in now: ₹10,000 left the bank (₹9,999.50 for units and ₹0.50 stamp duty), under the instruction you signed once with your passkey. The units were allotted at the NAV published for 30 November 2026 (₹102.2866, a synthetic NAV published through the test stack’s control): 97.759 units. The pay-in time is real. The allotment was produced by advancing the recording stack’s clock to the evening of 30 November 2026, which a test stack allows and a real one does not: every time after that is on the moved clock.",
+   "caseId": "run.run_1m8j6dpc3c28a8c62jy"
+  },
+  {
+   "n": 5,
+   "key": "refused",
+   "title": "Refused alternative",
+   "layer": "paper",
+   "provenance": "reproduced",
+   "at": "2026-11-28T23:04:08.869Z",
+   "line": "The larger investment of ₹70,000, above the ₹60,093.54 the product says can go into this fund, was refused and nothing was sent: it would leave ₹38,000 in the bank, and ₹47,906.46 must stay there for what is due, so what is left is ₹9,906.46 too little.",
+   "caseId": "run.run_1m8j6dncwck1dj9wfvb"
+  },
+  {
+   "n": 6,
+   "key": "receipt",
+   "title": "Receipt and evidence",
+   "layer": "paper",
+   "provenance": "reproduced",
+   "at": "2026-11-30T15:30:11.001Z",
+   "line": "Receipt rcp_1m8ph7vxsz4g7tyr9e4 and 8 evidence cases are sealed with SHA-256 hashes that this browser recomputes.",
+   "caseId": "run.run_1m8j6dpc3c28a8c62jy",
+   "clockMoved": true
+  }
+ ],
+ "chain": {
+  "chainId": 31337,
+  "token": "tINR",
+  "local": true,
+  "coSignerChecks": 8,
+  "contractLevel": "The contract-level claim is tested separately, on a passkey workspace, in chain/test/october-guarantees.test.ts (branch claude/r15-parity, commit 716a2a19): the vault itself refuses a withdrawal one paisa above the free balance with SolvencyViolation(5001, 5000) while exactly the free balance passes, and ring-fenced money can be released by nobody but its creditor and settles to the creditor even while paused. The withdrawal recorded here was refused earlier, by the wallet service's own check, and the creditor on this chain is the test payee CloudCo, not a landlord.",
+  "note": "The vendored October contracts (QEDVault and its co-signer) on this stack's own local Anvil chain, with valueless test tokens. It is not a public network, and it stopped when the recording ended; the cases keep the records and each transaction was re-read from the chain while it ran.",
+  "figures": [
+   {
+    "id": "treasuryBefore",
+    "label": "The test treasury before",
+    "raw": "10000000",
+    "decimals": 2,
+    "source": "GET /api/vault, state.treasury.balance"
+   },
+   {
+    "id": "ringFenced",
+    "label": "Ring-fenced for a creditor",
+    "raw": "2200000",
+    "decimals": 2,
+    "source": "GET /api/vault, state.treasury.ringFenced, after the ring-fence"
+   },
+   {
+    "id": "freeAfterRingFence",
+    "label": "Free after the ring-fence",
+    "raw": "7800000",
+    "decimals": 2,
+    "source": "GET /api/vault, state.treasury.free"
+   },
+   {
+    "id": "paid",
+    "label": "Paid to the approved payee",
+    "raw": "1000000",
+    "decimals": 2,
+    "source": "the payment's job result, and the free balance after it"
+   },
+   {
+    "id": "freeBeforeWithdraw",
+    "label": "Free before the withdrawal",
+    "raw": "6800000",
+    "decimals": 2,
+    "source": "GET /api/vault, state.treasury.free"
+   },
+   {
+    "id": "withdrawAsked",
+    "label": "The withdrawal asked for",
+    "raw": "6900000",
+    "decimals": 2,
+    "source": "the proposal's terms"
+   }
+  ],
+  "steps": [
+   {
+    "key": "ring-fence",
+    "title": "Money set aside for a creditor",
+    "layer": "local-chain",
+    "provenance": "reproduced",
+    "at": "2026-11-28T23:04:11.296Z",
+    "line": "22,000.00 tINR of the test treasury was ring-fenced for a creditor, as the rent's amount was. Free balance after: 78,000.00 tINR.",
+    "outcome": "executed",
+    "caseId": "vault.df6896e4-8975-4f6c-932d-67c1fe106f04",
+    "tx": {
+     "hash": "0x6f9fa3c956765ed5f7e87249caf1065fb5fe4a46aa8a1e20ec111657c3620189",
+     "block": "71"
+    }
+   },
+   {
+    "key": "pay",
+    "title": "A payment within the free balance",
+    "layer": "local-chain",
+    "provenance": "reproduced",
+    "at": "2026-11-28T23:04:11.887Z",
+    "line": "A payment of 10,000.00 tINR to the wallet's approved payee, within the free balance, passed all three proofs: the mandate you signed, the independent co-signer's 8 checks and the vault's solvency rule. It was mined in block 73.",
+    "outcome": "executed",
+    "caseId": "vault.c889126f-5af1-4fc4-87a3-38ed07958e80",
+    "tx": {
+     "hash": "0xc8a46479ab9f0076301a77f98f079d87af1609ec069f70ed32d41d57b1ae964d",
+     "block": "73"
+    }
+   },
+   {
+    "key": "withdraw",
+    "title": "A withdrawal above the free balance",
+    "layer": "local-chain",
+    "provenance": "reproduced",
+    "at": "2026-11-28T23:04:12.373Z",
+    "line": "A withdrawal of 69,000.00 tINR was refused before anything was sent, by the wallet service's own check of the free balance: only 68,000.00 tINR was free. Ring-fenced money cannot be withdrawn, even by the owner.",
+    "outcome": "refused",
+    "caseId": "vault.3a985027-0bf0-4fdd-8bec-2581f23aa6da",
+    "tx": null
+   }
+  ],
+  "separateIllustration": "The wallet's payee book is fixed to one approved payee (chain/rail/treasury.ts: no address is accepted), so the landlord itself cannot be the creditor. This layer ring-fences the rent's amount (₹22,000) for that payee instead: the same principle on a separate set of valueless test tokens (tINR), not the paper bank above."
+ },
+ "cases": [
+  {
+   "id": "ask.aic_1m8j6dm87rbhrxae6gk",
+   "kind": "model-call",
+   "title": "Model call: 0 proposals (none)",
+   "outcome": "answered",
+   "root": "deb872d3476de4b66283b71289fbc616c46ebc73c864da9e94dd6261e4594b3f",
+   "file": "cases/ask.aic_1m8j6dm87rbhrxae6gk.json",
+   "offlineOk": true
+  },
+  {
+   "id": "ask.aic_1m8j6dmcw6gkmp5kd07",
+   "kind": "model-call",
+   "title": "Model call: 1 proposal (drafted)",
+   "outcome": "proposed",
+   "root": "eddb418a3718103cd287363ee4cd404f346b253c7d98ae6d51921a7e9f7b8aa6",
+   "file": "cases/ask.aic_1m8j6dmcw6gkmp5kd07.json",
+   "offlineOk": true
+  },
+  {
+   "id": "ask.aic_1m8j6dme7fbajxegqtf",
+   "kind": "model-call",
+   "title": "Model call: 1 proposal (drafted)",
+   "outcome": "proposed",
+   "root": "ecc7891da1c14a63368a0956dfd8d08e68f5de942756880635526261b83d496b",
+   "file": "cases/ask.aic_1m8j6dme7fbajxegqtf.json",
+   "offlineOk": true
+  },
+  {
+   "id": "run.run_1m8j6dpc3c28a8c62jy",
+   "kind": "standing-run",
+   "title": "Invest ₹10,000 in UTI Nifty 50 Index Fund: run executed",
+   "outcome": "executed",
+   "root": "e8eba36c7289c249e425f99c7dd773f1d59957c10866b3ba50ba81ee5b19c991",
+   "file": "cases/run.run_1m8j6dpc3c28a8c62jy.json",
+   "offlineOk": true
+  },
+  {
+   "id": "run.run_1m8j6dncwck1dj9wfvb",
+   "kind": "standing-run",
+   "title": "Invest ₹70,000 in UTI Nifty 50 Index Fund: run refused",
+   "outcome": "refused",
+   "root": "842c74721dad71d810bef6c60e5e09e2dd98a3866e06b124f2a64b3da7a98bdb",
+   "file": "cases/run.run_1m8j6dncwck1dj9wfvb.json",
+   "offlineOk": true
+  },
+  {
+   "id": "vault.df6896e4-8975-4f6c-932d-67c1fe106f04",
+   "kind": "vault-job",
+   "title": "Owner ring-fenced 22,000.00 tINR for CloudCo as liability #1; free balance now 78,000.00 tINR.",
+   "outcome": "executed",
+   "root": "e3b30a618590452e364dd434e7632ac2693b43b87775cb5d54767e4e1175e295",
+   "file": "cases/vault.df6896e4-8975-4f6c-932d-67c1fe106f04.json",
+   "offlineOk": true
+  },
+  {
+   "id": "vault.c889126f-5af1-4fc4-87a3-38ed07958e80",
+   "kind": "vault-job",
+   "title": "Paid 10,000.00 tINR to CloudCo; treasury now 90,000.00 tINR.",
+   "outcome": "executed",
+   "root": "8bd529090a3f71e3c2f7aabfd5c7352fd817944872dc3108252099d167e2c5ee",
+   "file": "cases/vault.c889126f-5af1-4fc4-87a3-38ed07958e80.json",
+   "offlineOk": true
+  },
+  {
+   "id": "vault.3a985027-0bf0-4fdd-8bec-2581f23aa6da",
+   "kind": "vault-job",
+   "title": "Refused before sending: a withdrawal of 69,000.00 tINR exceeds the free balance of 68,000.00 tINR. Ring-fenced money cannot be withdrawn, even by the owner; the vault would answer SolvencyViolation wi",
+   "outcome": "refused",
+   "root": "b1ff586a73b8335baaacb1608c7df45264bb6e5febfc9b578a78f2216f255e26",
+   "file": "cases/vault.3a985027-0bf0-4fdd-8bec-2581f23aa6da.json",
+   "offlineOk": true
+  }
+ ],
+ "finding": "The product's own answer for UTI Nifty 50 Index Fund (Direct, Growth): the most that can go into it now is ₹60,093.54, and what binds above it is the bank keeping what must stay for what is due (stays-liquid). The engine accepts exactly that amount and refuses one paisa more. It equals \"Free to use\" (₹60,093.54) because the bank rule binds first: the floor rule counts only the 25% of a purchase this fund could lose, so ₹53,151 \"Above your floor\" is not the limit here.",
+ "riskLine": "Protecting the rent protects the rent, not the investment. QED’s own limit for UTI Nifty 50 Index Fund (Direct, Growth) assumes it could lose 25% of what is put in (₹2,500.47 of ₹10,000), and a real price can fall further than any limit. Nothing here promises a return.",
+ "cannotProve": [
+  "The agent was a scripted test double, not a model: it shows what QED's own checks do with a proposal, not what a model would propose.",
+  "The household is invented and its money is paper: no order reached an exchange and no money moved. Prices are synthetic.",
+  "The planner was told to expect a monthly income (shared/judge.ts DEMO_INPUTS.expectedIncome): the engine counts it as expected, less one month lost and five days late. With none expected it would allow no investment (planner.noIncomeAssumed).",
+  "The chain layer is a separate illustration on valueless test tokens on a local test chain that has stopped; its transactions are not publicly verifiable, and the paper layer does not use it.",
+  "The fund order's units were allotted by advancing the recording stack's clock to 2026-11-30T15:30:00.000Z, the evening of the NAV day, which a test stack allows and a real one does not. The pay-in time is real; the allotment, the receipt that followed and the time every case assembled after that carries (assembledAt) are on the moved clock.",
+  "The passkey was a software authenticator: a signature proves possession of the key, not which device held it.",
+  "No one outside this work has reviewed the code or reproduced the recording."
+ ]
+}

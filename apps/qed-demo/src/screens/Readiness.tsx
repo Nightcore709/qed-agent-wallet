@@ -13,7 +13,7 @@
 import { X } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { fmt, useData } from '../lib/core.ts'
-import { Link, Loading, Note, Problem, Stamp, useMasonry } from '../ui/kit.tsx'
+import { Crumb, Link, Loading, Note, Problem, Stamp, useMasonry } from '../ui/kit.tsx'
 import { LegalRoutes } from '../ui/legal-routes.tsx'
 
 type Severity = 'Critical' | 'High' | 'Medium' | 'Low' | 'Unknown'
@@ -21,6 +21,7 @@ interface Blocker { kind: 'standing' | 'risk' | 'evidence' | 'requirement'; id: 
 interface Reason { id: string; says: string; severity: Severity; standing: string }
 interface AreaView { id: string; title: string; reasons: Reason[] }
 interface View {
+  marketData?: { mode: 'local' | 'public'; why: string; allowed: string[] | 'all'; denied: string[] }
   ready: boolean; verdict: string; because: string
   build: { revision: string | null; dirty: boolean | null }
   release: { id: string | null; manifestDigest: string | null; files: number | null }
@@ -28,6 +29,8 @@ interface View {
   requirements: { total: number; met: number; partly: number; notMet: number; blocked: number; operations: number }
   evidence: { file: string; passed: number; failed: number; producedAt: string | null }[]
   blockers: Blocker[]
+  /** D-250: money written with no household's home currency in scope, by call site since the server started (none is the right number). */
+  homeContext?: { total: number; sites: { site: string; count: number; where: string }[] }
 }
 
 const tone = (s: Severity) => (s === 'Critical' || s === 'High' ? 'void' : 'plain')
@@ -100,7 +103,7 @@ function Part({ id, title, aside, note, col, children }: { id: string; title: st
 export function ReadinessScreen() {
   const r = useData<View>('/api/readiness')
   const board = useMasonry()
-  const head = <header className="page-head"><div><h1>Readiness</h1><p>What this build is, what it derives from, and every reason it is not ready for real money. Read from the project's own records each time this page opens.</p></div></header>
+  const head = <header className="page-head"><div><Crumb to="/about">About this version</Crumb><h1>Readiness</h1><p>What this build is, what it derives from, and every reason it is not ready for real money. Read from the project's own records each time this page opens.</p></div></header>
   if (!r.data) return <div className="pr pr-rd">{head}{r.error ? <Problem error={r.error} /> : <div className="page-wait"><Loading what="Reading the records" /></div>}</div>
   const v = r.data
   const of = (k: Blocker['kind']) => v.blockers.filter((b) => b.kind === k)
@@ -136,6 +139,8 @@ export function ReadinessScreen() {
           {figs.map(([k, n, note], i) => <div key={k} className="tile"><dt>{i ? <span className="pr-rd-op" aria-hidden="true">+</span> : null}{k}</dt><dd className="pr-rd-n">{n}</dd><dd className="pr-rd-fnote">{note}</dd></div>)}
           <div className="tile pr-rd-total"><dt><span className="pr-rd-op" aria-hidden="true">=</span>Blockers in all</dt><dd className="pr-rd-n">{total}</dd><dd className="pr-rd-fnote">each one listed below</dd></div>
         </dl>
+        {v.homeContext ? <p className="pr-rd-note" data-testid="home-context">Money written with no household's currency in scope since this server started: {v.homeContext.total}.{v.homeContext.total ? ` Call sites: ${v.homeContext.sites.map((x) => `${x.site} (${x.count})`).join(', ')}.` : ''}</p> : null}
+        {v.marketData ? <p className="pr-rd-note" data-testid="market-data-mode">Market data: this installation is {v.marketData.mode === 'public' ? 'a public address' : 'the owner\'s own local review'} ({v.marketData.why}). {v.marketData.mode === 'public' ? `Providers used: ${v.marketData.allowed === 'all' ? 'all' : v.marketData.allowed.join(', ') || 'none'}; not used, their markets are generated: ${v.marketData.denied.join(', ') || 'none'}.` : 'Every provider the existing gates allow is used.'}</p> : null}
         <p className="pr-rd-note">It cannot say "ready" while any blocker remains, and two of them are what this build is: a test build that has not been reviewed by anyone outside this work.</p>
       </section>
 

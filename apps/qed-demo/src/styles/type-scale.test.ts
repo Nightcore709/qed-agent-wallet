@@ -27,6 +27,7 @@ const EXCEPTIONS: [string, string, number][] = [
   // held to the width; every other text still grows
   ['screens/grow.css', 'min(var(--t-fig-hero-sm), 13vw)', 1],
   ['screens/grow.css', 'min(var(--t-fig-m), 9.5vw)', 1],
+  ['screens/grow.css', 'min(var(--t-fig-hero), 3.1vw)', 1], // R16: the first row's two big figures fit their cards at 1024 to 1440
   // at 200% text on a phone, what cannot wrap or grow (a fixed bar's labels, the chart's axis, a
   // display heading, a figure) is held to the width; every other text still grows
   ['horizon.css', 'min(var(--t-micro), 14px)', 1],

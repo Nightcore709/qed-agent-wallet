@@ -15,6 +15,7 @@
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { homeMoneyCompact } from '../../shared/home-money.ts'
 import { fmt } from '../lib/core.ts'
+import { waitingClause } from '../lib/waiting.ts'
 import type { Liquidity, PassbookView, ProgramSummary, Worst } from '../lib/types.ts'
 import type { Lane } from './score.tsx'
 
@@ -369,7 +370,7 @@ function runDays(p: ProgramSummary, today: string, days: number): { runs: string
 }
 const MODE: Record<string, string> = { auto: 'acts on its own', approve: 'asks you each time', notify: 'tells you first, then acts' }
 
-/** The on-chain wallet's grants, as the score draws them (raw token units as strings). */
+/** The blockchain wallet's grants, as the score draws them (raw token units as strings). */
 export interface WalletGrants {
   mandate: { status: string; usage: { lifetime: { limit: string; remaining: string }; validity: { validUntil: number } } } | null
   policy: { status: string; targetFree: string } | null
@@ -399,11 +400,11 @@ export function scoreLanes({ programs, expected, today, stopped, protectiveConti
       waiting: p.kind === 'bills' && bills.length === 1 ? unpaid.map((e) => ({ date: istDay(e.dueAt), label: e.label })) : [],
       until: p.authority ? istDay(p.authority.expiresAt) : null,
       left: l ? { ...l, per: 'this month' } : null,
-      note: protective ? (worst.valid && p.kind === 'floor' ? `${fmt.money(Math.abs(worst.cushion), true)} ${worst.cushion >= 0 ? 'above' : 'below'} your floor` : 'watching') : null,
+      note: protective ? (worst.valid && p.kind === 'floor' ? `${fmt.money(Math.abs(worst.cushion), true)} ${worst.cushion >= 0 ? 'above' : 'below'} your floor${waitingClause(worst, (m) => fmt.money(m, true)) ? `; the worst case ${waitingClause(worst, (m) => fmt.money(m, true))}` : ''}` : 'watching') : null,
     }
   })
   if (wallet?.mandate?.status === 'active') lanes.push({
-    id: 'wallet-mandate', title: 'Pay from your on-chain wallet', to: '/vault', mode: 'chain', modeText: "enforced by the wallet's contract", runs: [],
+    id: 'wallet-mandate', title: 'Pay from your blockchain wallet', to: '/vault', mode: 'chain', modeText: "enforced by the wallet's contract", runs: [],
     until: istDay(wallet.mandate.usage.validity.validUntil * 1000),
     left: { left: Number(wallet.mandate.usage.lifetime.remaining), of: Number(wallet.mandate.usage.lifetime.limit), per: 'in all' },
   })

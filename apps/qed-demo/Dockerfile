@@ -45,7 +45,12 @@ RUN npm run build && npm prune --omit=dev --ignore-scripts
 # ---- the runtime: Node, tini as process 1, the anvil binary, the built app; no compiler, no dev dependencies, no keys
 FROM ${NODE_IMAGE} AS runtime
 RUN apt-get update && apt-get install -y --no-install-recommends tini procps && rm -rf /var/lib/apt/lists/* && command -v setpriv \
- && useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin qedcosign
+ && useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin qedcosign \
+ && useradd --system --user-group --no-create-home --home-dir /nonexistent --shell /usr/sbin/nologin qedapp \
+ && usermod -a -G qedapp node
+# R15: the API and the engine run as a third user (qedapp), which holds no key: not the key-encryption key, no keyring, not
+# the wallet service's folder. The wallet service's user (node) is in qedapp's group, through which the two share the
+# database only (scripts/deploy/entrypoint.sh; docs/research/qed-systems-architect/20261128-r15-key-isolation.md).
 # R13 review fix F3: the co-signer runs as its own unprivileged user (qedcosign), which can read neither the service's key
 # folder, nor its data folder, nor its processes' /proc entries (scripts/deploy/entrypoint.sh; docs/LEAST-PRIVILEGE.md).
 COPY --from=accounts /usr/local/bin/anvil /usr/local/bin/anvil
@@ -84,7 +89,9 @@ ENV NODE_ENV=production \
     QED_RAIL_ANVIL=/usr/local/bin/anvil \
     QED_AI_PROVIDER=none \
     QED_DELIVERY=none \
-    TSX_DISABLE_CACHE=1
+    TSX_DISABLE_CACHE=1 \
+    QED_DB_SHARED_GROUP=1 \
+    QED_IN_IMAGE=1
 EXPOSE 8080
 # Liveness only (the API answers /api/live on loopback); no curl or shell needed. Docker, Compose and similar hosts use it;
 # Railway's documented check is its own, of /api/ready at deploy; its docs do not mention a Dockerfile HEALTHCHECK (read 24 Nov 2026), so do not rely on this there. Start period 90 s

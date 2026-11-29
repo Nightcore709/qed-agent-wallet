@@ -44,6 +44,7 @@ import { requestRunApproval, runTick, schedulerTick, triggerTick } from './runne
 import { toSchemaV6 } from './schema-fixture.ts'
 import type { Ctx } from './types.ts'
 import { buildVenues } from './venues.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 const folders: string[] = []
 const tempFolder = (prefix: string): string => { const d = mkdtempSync(join(tmpdir(), prefix)); folders.push(d); return d }
@@ -76,7 +77,7 @@ async function pass(ctx: Ctx & { clock: FakeClock }, n = 3): Promise<void> {
 }
 async function byHand(ctx: Ctx & { clock: FakeClock }, what: Record<string, unknown>): Promise<void> {
   const pv = await previewAction(ctx, USER, what)
-  confirmApproval(ctx.db, USER, pv.approvalId, { method: 'passkey', docHash: pv.docHash }, ctx.clock.now())
+  approveWithPasskey(ctx.db, USER, pv.approvalId, ctx.clock.now())
   submitApprovedAction(ctx, USER, pv.approvalId)
 }
 
@@ -98,7 +99,7 @@ async function v6Database(): Promise<{ path: string; slowRef: string; waitingRef
   // a goal that asks first, signed; money set aside for it by hand
   const g = saveDraft(ctx, USER, { kind: 'goal', params: { name: 'Holiday in Goa', target: 5_000_000, date: '2027-03-31' }, authority: {} })
   const req = requestProgramApproval(ctx, USER, g.programId)
-  confirmApproval(db, USER, req.approvalId, { method: 'passkey', docHash: sha256hex(req.draft.document) }, ctx.clock.now())
+  approveWithPasskey(db, USER, req.approvalId, ctx.clock.now())
   activateProgram(ctx, USER, g.programId, req.approvalId)
   await byHand(ctx, { kind: 'payment', purpose: 'goal', goalId: g.programId, amount: 300_000 })
   await pass(ctx)
@@ -210,7 +211,7 @@ describe('schema v6 to v8 on a household in use', () => {
       // it would have without one), it runs once and its contribution is set aside once
       ctx.clock.set(istInstant('2026-12-03', '09:00'))
       const req = requestRunApproval(ctx, USER, runId)
-      confirmApproval(db, USER, req.approvalId, { method: 'passkey', docHash: req.docHash }, ctx.clock.now())
+      approveWithPasskey(db, USER, req.approvalId, ctx.clock.now())
       await pass(ctx, 4)
       expect(db.get<{ state: string }>('SELECT state FROM runs WHERE id = ?', runId)!.state).toBe('done')
       expect(count(`SELECT COUNT(*) n FROM actions WHERE run_id = ?`, runId)).toBe(1)

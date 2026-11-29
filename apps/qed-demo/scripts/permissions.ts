@@ -20,7 +20,7 @@ export async function permissionsDocument(): Promise<string> {
     'How to read it (ASVS 5.0 V8.1.1, V8.2.1):',
     '',
     '- **Session**: `yes`, the route refuses a request without a live session (401); `no`, it is a sign-in, sign-up, recovery or',
-    '  public read, protected instead by the Origin and `X-QED-Client` checks, rate limits and a uniform answer.',
+    '  public read (marked "none: public": committed files only, no session), protected instead by the Origin and `X-QED-Client` checks, rate limits and a uniform answer.',
     '- **Least role**: the lowest role in the workspace the session acts in that may call it (owner > admin > approver > operator',
     '  > viewer); `the person` means it is about the signed-in person, whatever workspace they act in. Every object is then',
     '  loaded with the workspace\'s id in the query: no route takes a user id (object-level access).',
@@ -37,7 +37,7 @@ export async function permissionsDocument(): Promise<string> {
     '',
     '| Method | Path | Session | Least role | Further checks | Writes |',
     '|---|---|---|---|---|---|',
-    ...rows.map((r) => `| ${r.method} | \`${r.path}\` | ${r.session ? 'yes' : 'no'} | ${least(r.least)} | ${r.checks.join('; ') || 'none'} | ${r.transaction} |`),
+    ...rows.map((r) => `| ${r.method} | \`${r.path}\` | ${r.session ? 'yes' : 'no'} | ${r.public ? 'none: public' : least(r.least)} | ${r.checks.join('; ') || 'none'} | ${r.transaction} |`),
     '',
   ]
   return lines.join('\n')

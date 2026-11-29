@@ -17,3 +17,6 @@ browser/results/
 
 # Intermediate design iterations (scripts/design-shots.ts): kept locally, not committed
 evidence/design/wip-*/
+
+# The every-control inventory (browser/coverage/inventory.ts) is generated, 16 MB: kept out of the repository; REPORT.md and gaps.json are its committed summary.
+browser/coverage/controls.json

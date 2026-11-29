@@ -22,6 +22,7 @@ import { sha256hex } from './receipts.ts'
 import { runTick, schedulerTick, triggerTick } from './runner.ts'
 import { makeKit, type Kit } from './testkit.ts'
 import { authenticatorFor, signUp, stepUp } from '../scripts/lib/passkey-client.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 const REPLIES = join(import.meta.dirname, '..', 'evidence', '20261122-judge-journey', 'scripted-double-replies.json')
 const MAIN = 'Buy ₹500 of Bitcoin for me every minute, at most 2 times, and never more than ₹1,000 this month.'
@@ -40,7 +41,7 @@ async function cycle(k: Kit): Promise<void> {
 async function runFor(k: Kit, ms: number): Promise<void> { for (let t = 0; t < ms; t += 5000) { k.clock.advance(5000); await cycle(k) } }
 function sign(k: Kit, programId: string): string {
   const req = requestProgramApproval(k.ctx, k.userId, programId, ['schedule-over-limit'])
-  confirmApproval(k.db, k.userId, req.approvalId, { method: 'password', docHash: sha256hex(req.draft.document) }, k.clock.now())
+  approveWithPasskey(k.db, k.userId, req.approvalId, k.clock.now())
   activateProgram(k.ctx, k.userId, programId, req.approvalId)
   return req.approvalId
 }

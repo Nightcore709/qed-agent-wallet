@@ -6,6 +6,7 @@
  * effect on the worst case, and warnings. The owner approves that document; the action that executes is built from
  * the approved document itself, so what runs is what was shown.
  */
+import { basisFor, providerRecord } from '../shared/price-rights.ts'
 import { startPause } from './dispute-pause.ts'
 import { approvalLapsed, createApproval, getApproval, LAPSED_TEXT, PASSWORD_FREE_PAISE_PER_DAY, passwordFreeApproved } from './approvals.ts'
 import { actor, requiredSigners } from './workspaces.ts'
@@ -13,12 +14,12 @@ import type { Session } from './auth.ts'
 import { chainDeadline, chainDecisionRefusal, deliverChainMilestone, isChainMilestone, recordChainFailure, refundChainMilestone, releaseChainMilestone } from './earn-chain.ts'
 import { clientPaper, openJob, submitPaper } from './escrow.ts'
 import type { Asker, RailCfg } from './rail.ts'
-import { AppError, audit, bad, type Db, emit, j, newId, notFound, refused } from './core.ts'
+import { AppError, audit, bad, type Db, emit, ist, j, newId, notFound, refused } from './core.ts'
 import { createAction, notice } from './execute.ts'
 import { available, balance, post } from './ledger.ts'
 import { dateText, hardshipText, staysLiquid } from './liquidity.ts'
 import type { Book } from './market.ts'
-import { crossCheck } from './policy.ts'
+import { atRiskUnderLimit, crossCheck, decide } from './policy.ts'
 import { amountText, whenIst } from './programs.ts'
 import { exchangeCostsStatus, type Instrument, instrument, term } from './registry.ts'
 import { issueReceipt, sha256hex } from './receipts.ts'
@@ -29,17 +30,25 @@ import { DUPLICATE_RULE, repeatOf, repeatWords } from './duplicates.ts'
 import { firstPaymentCaution, holdFor, holdWarning } from './new-payee.ts'
 import { getProfile, jurisdictionOf, TZ_VERSION, zoneOf } from './household.ts'
 import { householdHome, requireRupeeHome, thresholdIn, withHome } from './home-currency.ts'
+import { marketAccessRefusal } from '../shared/currency.ts'
+import { homeUnits } from '../shared/home-money.ts'
 import { assertOffered, instrumentOffer } from './eligibility.ts'
 import { passwordWork, recordPrepared, tellPayeeAdded } from './prepared.ts'
-import { billCover, limitFor, worstCase } from './valuation.ts'
+import { billCover, buyAtRisk, fundStamp, limitFor, worstCase } from './valuation.ts'
 import { signedGoal } from './goals.ts'
 import { SETASIDE_HANDLE, setAside } from './setaside.ts'
-import { FUND_PAY_IN_MS, fundEntitlement, matchBook, navEntitlement, payoutInstant, type RailName, type Side, smallestMarketBuy } from './venues.ts'
+import { FUND_PAY_IN_MS, fundEntitlement, navEntitlement, payoutInstant, type RailName, type Side, smallestMarketBuy } from './venues.ts'
 import { dayText, istDay } from '../shared/day-text.ts'
 import { floorToStep, fraction, mulDiv, notional, parseDec, parsePrice, pow10, quantityFor } from '../shared/fixed.ts'
 import { canonical } from '../shared/sha256.ts'
 import { resolveValidity, standsUntilText } from './validity.ts'
-import { closedText, DATA_LABEL, isSecurity, securityCosts, sessionOf } from './securities.ts'
+import { closedText, DATA_LABEL, IN_PART_FILL_PAISE, isSecurity, HOLIDAY_LIST_WORDS, securityCosts, sessionEndOf, sessionOf, settlementBasis, settlementDate } from './securities.ts'
+import { isUsVenue } from './us-equities.ts'
+import { usOrder } from './us-order.ts'
+import { US_HOME_REASON, usHomeOk } from './us-money.ts'
+import { approvalProof } from './approval-proof.ts'
+/** The smallest fund purchase QED places, in paise (₹100): buildOrder refuses less; the idea tester sizes against the same figure. */
+export const MIN_FUND_PURCHASE = 10_000
 
 /** At or above this size, or when an action takes the worst case below the floor or dips into the bank reserve, the password is asked again. */
 export const STEP_UP_PAISE = 1_000_000
@@ -50,6 +59,8 @@ const clean = (v: unknown, max: number): string => (typeof v === 'string' ? v.re
 
 export interface ActionPreview {
   approvalId: string; document: string; docHash: string; expiresAt: number; requiresStepUp: boolean
+  /** Set when the order would be refused if sent now; the sheet disables approval and says why. */
+  refusal?: string
   summary: string; lines: { label: string; value: string; basis: string; note?: string }[]; warnings: string[]; worst: { before: number; after: number; line: number }
   /** Prices an estimate was worked out on, when they came from a live order book (R7-094). */
   quote: Quote | null
@@ -59,22 +70,28 @@ export interface Quote { at: number; validUntil: number | null; source: string; 
 /** How long an estimate priced on a live order book holds (shorter only on a test stack). The approval for it lapses with it. */
 export const QUOTE_TTL_MS = Number(process.env.QED_QUOTE_TTL_SEC) > 0 ? Number(process.env.QED_QUOTE_TTL_SEC) * 1000 : 60_000
 
-interface Built { kind: 'order' | 'payment'; venue: string; params: OrderParams | PaymentParams; summary: string; lines: ActionPreview['lines']; warnings: string[]; basis: string[]; sizePaise: number; worstDelta: number; quote?: { source: string; best: string } }
+/** `foreign`: an order paid for in another currency (a US share): the account that pays and the amount in that currency, in minor units. */
+export interface Built { kind: 'order' | 'payment'; venue: string; params: OrderParams | PaymentParams; summary: string; lines: ActionPreview['lines']; warnings: string[]; basis: string[]; sizePaise: number; worstDelta: number; quote?: { source: string; best: string }; foreign?: { currency: 'USD'; account: string; minor: string }; /** Why the order would be refused if sent now (a market order on a shut exchange): the sheet cannot be approved while this stands. */ refusal?: string; /** The market-data provider's required attribution, shown as a link on the sheet beside every observed price (shared/price-rights.ts). */ attribution?: { text: string; url: string } }
 
 /**
  * An order's sheet names who it goes to, what asset, by which route and what follows once approved, before and after its
  * figures (R12 section 4: the approval shows the recipient, amount, asset, network and consequences). The venues are
  * paper: no order leaves this computer, and the sheet says so.
  */
+/** Whether a price was generated on this installation: its provider's own record says so (synthetic is also the stand-in's id on a public installation). */
+const generatedHere = (provider: string | null | undefined): boolean => providerRecord(provider)?.class === 'synthetic'
+/** "presentation mode" is said only in presentation mode; elsewhere a generated market is named as generated on this installation. */
+const generatedWords = (): string => (process.env.QED_PRESENTATION === '1' ? 'generated on this QED installation (presentation mode)' : 'generated on this QED installation, as this address may not show the provider\'s prices')
 function framed(inst: Instrument, side: Side, type: 'nav' | 'market' | 'limit' | 'stop', b: Built, synthetic = false): Built {
   const fund = inst.kind === 'mutual_fund'
-  // in presentation mode the NAVs and the book are generated on this QED installation: the sheet says so, never AMFI or a live book
+  // a generated NAV or book is named as generated on this installation, never by the real venue as if it were asked; built from the price's own provider record and the installation's own statement
+  const why = generatedWords()
   const priced = fund
-    ? synthetic ? 'it is priced at a synthetic NAV generated on this QED installation (presentation mode).' : 'it is priced at the NAV the fund house publishes through AMFI.'
-    : synthetic ? 'it is priced against a synthetic order book generated on this QED installation (presentation mode).' : 'it is priced against the live prices on its book.'
+    ? synthetic ? `it is priced at a synthetic NAV ${why}.` : 'it is priced at the NAV the fund house publishes through AMFI.'
+    : synthetic ? `it is priced against a synthetic order book ${why}.` : 'it is priced against the live prices on its book.'
   const head: Built['lines'] = [
-    { label: 'Placed with', value: fund ? 'the fund house, on paper' : "CoinDCX's order book, on paper", basis: 'rule', note: `Practice money: no order reaches ${fund ? 'the fund house' : 'CoinDCX'}; ${priced}` },
-    { label: 'Asset', value: fund ? `Units of ${inst.name}` : `${inst.base_asset}, for Indian rupees`, basis: 'exact' },
+    { label: 'Placed with', value: synthetic ? (fund ? 'a generated NAV on this QED installation, on paper' : 'a generated order book on this QED installation, on paper') : fund ? 'the fund house, on paper' : "CoinDCX's order book, on paper", basis: 'rule', note: `Practice money: no order reaches ${synthetic ? 'any market' : fund ? 'the fund house' : 'CoinDCX'}; ${priced}` },
+    { label: 'Asset', value: fund ? `Units of ${inst.name}` : `${inst.base_asset}, for Indian rupees`, basis: 'exact' }, // rupee-ok: a rupee-quoted instrument
     { label: 'Route', value: 'A paper venue on this QED installation', basis: 'rule', note: 'No exchange, fund house, bank or blockchain is contacted.' },
   ]
   const tail: Built['lines'][number] = fund
@@ -103,16 +120,21 @@ export function midCost(side: Side, bid: number, ask: number, qty: number, amoun
   return { mid, total, halfSpread, impact: total - feePaise - halfSpread }
 }
 
-async function buildOrder(ctx: Ctx, userId: string, raw: Raw, now: number): Promise<Built> {
-  requireRupeeHome(householdHome(ctx.db, userId), 'Buying and selling funds, shares and coins')
+export async function buildOrder(ctx: Ctx, userId: string, raw: Raw, now: number): Promise<Built> {
   const { db } = ctx
+  // R15: a balance in CNY, CNH or HKD is not market access: an order that names one of them as its currency is refused with the reason.
+  const noAccess = typeof raw.currency === 'string' ? marketAccessRefusal(raw.currency.trim().toUpperCase()) : null
+  if (noAccess) throw new AppError(409, 'no_market_access', noAccess)
   const inst = typeof raw.instrumentId === 'string' ? instrument(db, raw.instrumentId) : undefined
+  // US shares are bought with US dollars, so a household whose home currency is the dollar may hold them natively; every other thing here is rupees only
+  if (inst && isUsVenue(inst)) { const h = householdHome(db, userId); if (!usHomeOk(h)) throw new AppError(409, 'us_home_currency', US_HOME_REASON(h)) }
+  else requireRupeeHome(householdHome(ctx.db, userId), 'Buying and selling funds, shares and coins')
   if (!inst || !inst.tradable) throw bad('Choose something QED can trade.', { instrumentId: 'Choose something QED can trade.' })
   // R7-057: refused where it is not offered, with the reason (server/eligibility.ts)
   assertOffered(instrumentOffer({ id: inst.id, kind: inst.kind, venue: inst.venue, name: inst.name, tradable: inst.tradable === 1 }), jurisdictionOf(getProfile(db, userId)))
   const side: Side = raw.side === 'sell' ? 'sell' : 'buy'
-  // a fund, a share, an ETF, a bill or a bond cannot rest: a time to stand until is refused here, as it is on a coin market order
-  if (inst.kind === 'mutual_fund' || isSecurity(inst)) resolveValidity(raw, 'market', now)
+  // a fund cannot rest: a time to stand until is refused here, as it is on a coin market order (a share, ETF, bill or bond may rest, below)
+  if (inst.kind === 'mutual_fund') resolveValidity(raw, 'market', now)
   const lines: Built['lines'] = [], warnings: string[] = [], basis: string[] = []
   const lim = limitFor(db, inst)
   const free = available(db, userId, `pos:${inst.id}`)
@@ -123,18 +145,18 @@ async function buildOrder(ctx: Ctx, userId: string, raw: Raw, now: number): Prom
     // the NAV day by when the money reaches the fund house (a purchase) or the request reaches the registrar, in words
     const ent = fundEntitlement(inst, side, now)
     const today = istDay(now)
-    const navSource = nav.provider === 'synthetic' ? 'generated on this QED installation (presentation mode)' : 'published by AMFI'
+    const navSource = generatedHere(nav.provider) ? generatedWords() : 'published by AMFI'
     basis.push(`Latest NAV ${nav.price} is for ${dayText(istDay(nav.sourceTs ?? 0), today)}, ${navSource} and received ${whenIst(nav.recvTs)}. It is not the price this order will get.`)
     const arrives = side === 'buy' ? `On paper the money reaches the fund house about ${Math.round(FUND_PAY_IN_MS / 1000)} seconds after you approve, ${ent.beforeCutoff ? 'before' : 'after'} the ${ent.cutoff} India time cut-off.` : `The request reaches the registrar when you approve, ${ent.beforeCutoff ? 'before' : 'after'} the ${ent.cutoff} India time cut-off.`
     lines.push({ label: 'Executes at', value: `the NAV for ${dayText(ent.minNavDate, today)}, or the next one published`, basis: 'rule', note: `${arrives} ${ent.rule}` })
     if (side === 'buy') {
-      if (!isPaise(raw.amount) || raw.amount < 10_000) throw bad('Enter an amount of at least ₹100.', { amount: 'Enter an amount of at least ₹100.' })
-      const stamp = Number(mulDiv(BigInt(raw.amount), parseDec(String(term(db, 'mf.stamp')?.value.rate ?? '0.00005'), 12), pow10(12) + parseDec(String(term(db, 'mf.stamp')?.value.rate ?? '0.00005'), 12), 'half'))
+      if (!isPaise(raw.amount) || raw.amount < MIN_FUND_PURCHASE) throw bad('Enter an amount of at least ₹100.', { amount: 'Enter an amount of at least ₹100.' })
+      const stamp = Number(fundStamp(db, BigInt(raw.amount), 'half'))
       const units = quantityFor(BigInt(raw.amount - stamp), 2, parsePrice(nav.price), inst.baseScale, 'down')
       lines.push({ label: 'Leaves your bank now', value: amountText(raw.amount, 2), basis: 'exact' })
       lines.push({ label: 'Stamp duty', value: amountText(stamp, 2), basis: 'exact', note: '0.005% of the purchase' })
       lines.push({ label: 'Units at the latest NAV', value: `about ${(Number(units) / 1000).toFixed(3)}`, basis: 'estimate', note: 'The real number depends on the NAV published for the applicable day' })
-      return framed(inst, side, 'nav', { kind: 'order', venue: inst.venue, params: { instrumentId: inst.id, side, type: 'nav', amount: String(raw.amount), purpose: 'manual' }, summary: `Buy ${amountText(raw.amount)} of ${inst.name}`, lines, warnings, basis, sizePaise: raw.amount, worstDelta: -Math.round(raw.amount * lim.fall) }, nav.provider === 'synthetic')
+      return framed(inst, side, 'nav', { kind: 'order', venue: inst.venue, params: { instrumentId: inst.id, side, type: 'nav', amount: String(raw.amount), purpose: 'manual' }, summary: `Buy ${amountText(raw.amount)} of ${inst.name}`, lines, warnings, basis, sizePaise: raw.amount, worstDelta: -Number(buyAtRisk(ctx.db, ctx.market, inst, BigInt(raw.amount)).atRisk) }, generatedHere(nav.provider))
     }
     const sellAll = raw.sellAll === true
     const qty = sellAll ? free : typeof raw.qty === 'string' && /^\d+(\.\d{1,3})?$/.test(raw.qty) ? parseDec(raw.qty, inst.baseScale, 'down') : 0n
@@ -145,9 +167,10 @@ async function buildOrder(ctx: Ctx, userId: string, raw: Raw, now: number): Prom
     lines.push({ label: 'Value at the latest NAV', value: `about ${amountText(gross, 2)}`, basis: 'estimate', note: 'Before any exit load; the executing NAV can differ' })
     lines.push({ label: 'Money reaches your bank', value: `${inst.meta.payoutDays ?? 2} working day${(inst.meta.payoutDays ?? 2) === 1 ? '' : 's'} after the NAV date`, basis: 'rule', note: `If it is the NAV for ${dayText(ent.minNavDate, today)}: ${whenIst(payoutInstant(ent.minNavDate, inst.meta.payoutDays ?? 2))}` })
     if (inst.meta.exitLoad === 'mf.exitload.liquid') warnings.push('Units bought in the last six days carry a small exit load.')
-    return framed(inst, side, 'nav', { kind: 'order', venue: inst.venue, params: { instrumentId: inst.id, side, type: 'nav', qty: qty.toString(), purpose: 'manual' }, summary: `Redeem ${(Number(qty) / 1000).toFixed(3)} units of ${inst.name}`, lines, warnings, basis, sizePaise: gross, worstDelta: 0 }, nav.provider === 'synthetic')
+    return framed(inst, side, 'nav', { kind: 'order', venue: inst.venue, params: { instrumentId: inst.id, side, type: 'nav', qty: qty.toString(), purpose: 'manual' }, summary: `Redeem ${(Number(qty) / 1000).toFixed(3)} units of ${inst.name}`, lines, warnings, basis, sizePaise: gross, worstDelta: 0 }, generatedHere(nav.provider))
   }
 
+  if (isUsVenue(inst)) return usOrder(ctx, userId, inst, side, raw, now, free, lim)
   if (isSecurity(inst)) return securityOrder(ctx, inst, side, raw, now, free, lim)
 
   // Traded on an order book: estimate against a book fetched now.
@@ -169,7 +192,7 @@ async function buildOrder(ctx: Ctx, userId: string, raw: Raw, now: number): Prom
   const cc = crossCheck(ctx, inst, now)
   if (inst.meta.crossCheck) { basis.push(`Independent price check: ${cc.detail}`); if (cc.available && !cc.ok) warnings.push('The venue price disagrees with the independent price by more than the limit. An order placed now is refused.') }
   const spread = (Number(book.asks[0]!.price) - Number(book.bids[0]!.price)) / Number(book.asks[0]!.price)
-  lines.push({ label: 'Buyers offer / sellers ask', value: `${Number(book.bids[0]!.price).toLocaleString('en-IN')} / ${Number(book.asks[0]!.price).toLocaleString('en-IN')}`, basis: 'live', note: `Gap ${(spread * 100).toFixed(2)}%` })
+  lines.push({ label: 'Buyers offer / sellers ask', value: `${Number(book.bids[0]!.price).toLocaleString('en-IN')} / ${Number(book.asks[0]!.price).toLocaleString('en-IN')}`, basis: basisFor(book.provider), note: `Gap ${(spread * 100).toFixed(2)}%` })
 
   let want: { qty?: bigint; amount?: bigint }
   let params: OrderParams
@@ -179,7 +202,7 @@ async function buildOrder(ctx: Ctx, userId: string, raw: Raw, now: number): Prom
       const budget = mulDiv(BigInt(raw.amount), pow10(12), pow10(12) + parseDec(rules.feeRate, 12), 'down')
       want = { amount: budget }
       params = { instrumentId: inst.id, side, type, amount: String(raw.amount), maxSlippageBps: slip, purpose: 'manual', ...(limitPrice ? { limitPrice } : {}), ...(validity ? { validity } : {}) }
-    } else throw bad('Enter the amount in rupees.', { amount: 'Enter the amount in rupees.' })
+    } else throw bad('Enter the amount in rupees.', { amount: 'Enter the amount in rupees.' }) // rupee-ok: an order for a rupee-quoted instrument (orders are closed to other currencies)
   } else {
     const sellAll = raw.sellAll === true
     let qty = sellAll ? free : typeof raw.qty === 'string' && /^\d+(\.\d+)?$/.test(raw.qty) ? parseDec(raw.qty, inst.baseScale, 'down') : 0n
@@ -189,15 +212,19 @@ async function buildOrder(ctx: Ctx, userId: string, raw: Raw, now: number): Prom
     want = { qty }
     params = { instrumentId: inst.id, side, type, qty: qty.toString(), maxSlippageBps: slip, purpose: 'manual', ...(limitPrice ? { limitPrice } : {}), ...(stopPrice ? { stopPrice } : {}), ...(validity ? { validity } : {}) }
   }
-  const m = matchBook(side, levels, want, type === 'stop' ? null : bound, inst.baseScale, inst.quoteScale, rules.step)
+  // what the desk itself would fill of this now, charged as a fill is (venues.ts fillOf): one computation for the sheet and the fill
+  const est = ctx.venues.crypto.fillOf(inst, book, { side, bound: type === 'stop' ? null : bound, qty: want.qty ?? null, budget: side === 'buy' ? BigInt(params.amount ?? '0') : null }, now)
+  const m = est.m
   // A purchase the venue would reject for being under its minimum is refused here, before the owner is asked to approve it.
   if (side === 'buy' && type === 'market' && m.filledAmount < rules.minNotional) {
     const least = Math.ceil(Number(smallestMarketBuy(rules, inst, levels[0]!.price)) / 100) * 100
     const msg = `At the current price ${amountText(Number(raw.amount))} buys less than the venue's smallest order of ₹${inst.meta.minNotional ?? '100'}, because it fills in steps of ${inst.meta.qtyStep ?? '0.00001'} ${inst.base_asset}. Enter at least ${amountText(least)}.`
     throw bad(msg, { amount: msg })
   }
-  const fee = Number(fraction(m.filledAmount, rules.feeRate, 'up'))
-  const tds = side === 'sell' ? Number(fraction(m.filledAmount, rules.tdsRate, 'up')) : 0
+  // the floor's figure for a purchase, once: the engine's own (valuation.ts buyAtRisk), on the book just fetched, which the desk has put on record
+  const risk = side === 'buy' ? buyAtRisk(ctx.db, ctx.market, inst, BigInt(params.amount ?? '0')) : null
+  const fee = Number(est.fees)
+  const tds = Number(est.taxes)
   const avg = m.filledQty > 0n ? Number(m.filledAmount) / 100 / (Number(m.filledQty) / 10 ** inst.baseScale) : 0
   const slipPct = avg && Number(levels[0]!.price) ? Math.abs(avg - Number(levels[0]!.price)) / Number(levels[0]!.price) : 0
   if (type === 'market') {
@@ -209,7 +236,9 @@ async function buildOrder(ctx: Ctx, userId: string, raw: Raw, now: number): Prom
     lines.push({ label: 'Worse than the best price by', value: `${(slipPct * 100).toFixed(3)}%`, basis: 'estimate', note: `It will not go beyond ${(slip / 100).toFixed(2)}%; what cannot fill inside that is cancelled` })
     const cost = midCost(side, Number(book.bids[0]!.price), Number(book.asks[0]!.price), Number(m.filledQty) / 10 ** inst.baseScale, Number(m.filledAmount), fee)
     if (cost) lines.push({ label: 'Cost against the mid price', value: amountText(cost.total, 2), basis: 'estimate', note: `Half the gap between buyers and sellers ${amountText(cost.halfSpread, 2)} + walking the book ${amountText(cost.impact, 2)} + venue fee ${amountText(fee, 2)}; the mid price is ${cost.mid.toLocaleString('en-IN')}` })
-    if (!m.complete) warnings.push(m.stoppedBy === 'price_limit' ? `Only part of this would fill inside your ${(slip / 100).toFixed(2)}% price tolerance right now.` : 'The book does not show enough size for all of this right now; it would fill in part.')
+    // a part fill is promised only where the engine will send the order: a purchase the book as it stands cannot fill at all is refused, in the
+    // engine's own words (previewAction's engineRefusal, the check book-can-fill), so the sheet does not say beside it that it would fill in part
+    if (!m.complete && !risk?.short) warnings.push(m.stoppedBy === 'price_limit' ? `Only part of this would fill inside your ${(slip / 100).toFixed(2)}% price tolerance right now.` : 'The book does not show enough size for all of this right now; it would fill in part.')
   } else if (type === 'limit') {
     lines.push({ label: 'Limit price', value: Number(limitPrice).toLocaleString('en-IN'), basis: 'exact', note: m.filledQty > 0n ? 'Part or all of it would fill immediately at current prices' : 'It rests until the market reaches it, or you cancel' })
     lines.push({ label: 'Stands until', value: standsUntilText(validity), basis: 'exact', note: validity && validity.kind !== 'gtc' ? 'When that time comes, what has not filled is cancelled and the money or holding set aside for it is free again. What filled stays.' : 'It stays on the book until it fills or you cancel it.' })
@@ -219,7 +248,7 @@ async function buildOrder(ctx: Ctx, userId: string, raw: Raw, now: number): Prom
   if (inst.base_asset !== 'USDT') warnings.push('Gains on digital assets are taxed at 30% in India; losses cannot be set off.')
   const size = side === 'buy' ? Number(BigInt((params as OrderParams).amount ?? '0')) : Number(m.filledAmount)
   const summary = side === 'buy' ? `Buy ${amountText(size)} of ${inst.name}` : `Sell ${Number(BigInt(params.qty!)) / 10 ** inst.baseScale} ${inst.base_asset}`
-  return framed(inst, side, type, { kind: 'order', venue: inst.venue, params, summary, lines, warnings, basis, sizePaise: size, worstDelta: side === 'buy' ? -Math.round(size * lim.fall) : 0, quote: { source: book.provider, best: String(levels[0]?.price ?? '') } }, book.provider === 'synthetic')
+  return framed(inst, side, type, { kind: 'order', venue: inst.venue, params, summary, lines, warnings, basis, sizePaise: size, worstDelta: risk ? -Number(risk.atRisk) : 0, quote: { source: book.provider, best: String(levels[0]?.price ?? '') } }, generatedHere(book.provider))
 }
 
 
@@ -231,6 +260,19 @@ function securityOrder(ctx: Ctx, inst: Instrument, side: Side, raw: Raw, now: nu
   const { db } = ctx
   const debt = inst.venue === 'paper-gsec'
   const desk = debt ? 'a paper government-securities desk' : 'a paper exchange'
+  // market or limit only: a stop order is not offered on these desks (docs/ORDERS-R15.md)
+  if (raw.type !== undefined && raw.type !== 'market' && raw.type !== 'limit') throw bad('This desk takes market and limit orders; stop orders are not offered.', { type: 'Choose a market or a limit order.' })
+  const type: 'market' | 'limit' = raw.type === 'limit' ? 'limit' : 'market'
+  const rests = type === 'limit'
+  const validity = resolveValidity(raw, type, now, { zone: 'Asia/Kolkata', sessionEnd: () => sessionEndOf(inst, now) })
+  let limitPrice: string | undefined
+  if (rests) {
+    const text = typeof raw.limitPrice === 'string' ? raw.limitPrice.trim() : ''
+    let ok = false
+    try { ok = /^\d+(\.\d{1,2})?$/.test(text) && parsePrice(text) > 0n } catch { ok = false }
+    if (!ok) throw bad('Enter your price in rupees, to the paisa.', { limitPrice: 'Enter your price in rupees, such as 187.50.' }) // rupee-ok: a limit price on an Indian exchange desk, which quotes in rupees
+    limitPrice = text
+  }
   const ask = ctx.market.get(inst.id, 'ask'), bid = ctx.market.get(inst.id, 'bid')
   if (!ask || !bid) throw refused('no_price', `No price has been received for ${inst.name} yet.`)
   const step = BigInt(inst.meta.qtyStep ?? '1')
@@ -239,16 +281,16 @@ function securityOrder(ctx: Ctx, inst: Instrument, side: Side, raw: Raw, now: nu
   const unit = inst.kind === 'equity' ? 'shares' : debt ? 'units of ₹100 face value' : 'units'
   const lines: Built['lines'] = [], warnings: string[] = [], basis: string[] = []
   basis.push(`${DATA_LABEL}. ${inst.name}: sellers ask ${ask.price}, buyers offer ${bid.price}, from ${ask.provider}, received ${new Date(ask.recvTs).toISOString()}. ${inst.meta.anchor ? `Where the series started: ${inst.meta.anchor.source}${inst.meta.anchor.date ? ` (${inst.meta.anchor.date})` : ''}.` : ''}`)
-  if (!session.open) warnings.push(`${closedText(inst, now)} An order placed now is refused; nothing is held until it opens.`)
+  if (!session.open) warnings.push(rests ? `${closedText(inst, now)} Your limit order is placed now and rests until the exchange opens.` : `${closedText(inst, now)} An order placed now is refused; nothing is held until it opens.`)
   lines.push({ label: 'Placed with', value: `${desk}, on paper`, basis: 'rule', note: `Practice money: no exchange, broker or bank is contacted. ${DATA_LABEL}.` })
   lines.push({ label: 'Asset', value: `${unit.replace(/^units/, 'Units')} of ${inst.name}`, basis: 'exact' })
-  lines.push({ label: 'Trading hours', value: `${session.opens} to ${session.closes} India time, Monday to Friday`, basis: 'rule', note: `${session.open ? 'Open now.' : 'Closed now.'} Market holidays are not modelled (${term(db, debt ? 'rule.gsec.hours' : 'rule.exchange.hours')?.status ?? 'unverified'}).` })
+  lines.push({ label: 'Trading hours', value: `${session.opens} to ${session.closes} India time, Monday to Friday`, basis: 'rule', note: `${session.open ? 'Open now.' : 'Closed now.'} ${debt ? 'This desk\'s holiday lists were not read (NOT VERIFIED): only weekends are counted.' : HOLIDAY_LIST_WORDS} Status of the hours: ${term(db, debt ? 'rule.gsec.hours' : 'rule.exchange.hours')?.status ?? 'unverified'}.` })
   lines.push({ label: 'Buyers offer / sellers ask', value: `${ask.price === bid.price ? ask.price : `${bid.price} / ${ask.price}`}`, basis: 'estimate', note: debt ? 'A price for ₹100 of face value, interest accrued so far included' : 'A price for one unit' })
   let params: OrderParams, size: number, summary: string
   if (side === 'buy') {
-    if (!isPaise(raw.amount)) throw bad('Enter the amount in rupees.', { amount: 'Enter the amount in rupees.' })
+    if (!isPaise(raw.amount)) throw bad('Enter the amount in rupees.', { amount: 'Enter the amount in rupees.' }) // rupee-ok: a buy of a rupee-quoted instrument
     const amt = BigInt(raw.amount)
-    const price = parsePrice(ask.price)
+    const price = parsePrice(limitPrice !== undefined && parsePrice(limitPrice) < parsePrice(ask.price) ? limitPrice : ask.price)
     let qty = floorToStep(quantityFor(amt, 2, price, 0, 'down'), step), gross = notional(qty, 0, price, 2, 'up')
     while (qty > 0n) { const c = securityCosts(db, inst, 'buy', gross); if (gross + c.fee + c.tax <= amt) break; qty -= step; gross = notional(qty, 0, price, 2, 'up') }
     if (qty <= 0n) {
@@ -262,13 +304,13 @@ function securityOrder(ctx: Ctx, inst: Instrument, side: Side, raw: Raw, now: nu
     for (const p of c.parts) lines.push({ label: p.label, value: amountText(Number(p.amount), 2), basis: 'estimate', note: p.kind === 'tax' ? `Applied at execution (${term(db, 'tax.stamp.exchange')?.status ?? 'unverified'})` : undefined })
     if (!debt) lines.push({ label: 'Costs in all', value: amountText(Number(c.fee + c.tax), 2), basis: 'estimate', note: `Rates are ${exchangeCostsStatus(db)} (the weakest of brokerage, charges, GST, tax, depository and stamp): see the terms` })
     else lines.push({ label: 'Costs', value: 'No brokerage or tax; the gap between the two prices', basis: 'rule', note: `The gap here is ${(((Number(ask.price) - Number(bid.price)) / Number(ask.price)) * 100).toFixed(3)}%` })
-    lines.push({ label: 'Leaves your bank now', value: amountText(Number(gross + c.fee + c.tax), 2), basis: 'estimate' })
+    lines.push({ label: rests ? 'Leaves your bank as it fills, at most' : 'Leaves your bank now', value: amountText(rests ? Number(amt) : Number(gross + c.fee + c.tax), 2), basis: rests ? 'exact' : 'estimate', note: rests ? 'The whole amount is set aside while it rests. Every fill takes its price and its own charges from it, and what is not used is free again when the order ends' : undefined })
     lines.push({ label: 'The units are', value: 'Yours at once on paper', basis: 'rule', note: `Settlement is T+${days}: a sale later pays out ${days} business day${days === 1 ? '' : 's'} after it, at 10:00` })
     if (inst.kind === 'tbill') warnings.push('A bill pays no interest. It is bought below ₹100 and pays ₹100 at maturity (19 Feb 2027). Selling earlier gets the price then. Redeeming at maturity is a sale at face value on paper.')
     if (inst.kind === 'gsec') warnings.push('A bond\'s price moves opposite to yields. Its coupon is paid twice a year, on 15 May and 15 Nov, to whoever held it at the start of that day.')
-    params = { instrumentId: inst.id, side, type: 'market', amount: String(raw.amount), purpose: 'manual' }
+    params = { instrumentId: inst.id, side, type, amount: String(raw.amount), purpose: 'manual', ...(limitPrice ? { limitPrice, validity } : {}) }
     size = raw.amount
-    summary = `Buy ${amountText(raw.amount)} of ${inst.name}`
+    summary = `Buy ${amountText(raw.amount)} of ${inst.name}${limitPrice ? ` at ₹${limitPrice} or better` : ''}`
   } else {
     const sellAll = raw.sellAll === true
     let qty = sellAll ? free : typeof raw.qty === 'string' && /^\d+$/.test(raw.qty) ? BigInt(raw.qty) : 0n
@@ -277,16 +319,20 @@ function securityOrder(ctx: Ctx, inst: Instrument, side: Side, raw: Raw, now: nu
     if (qty > free) throw refused('insufficient_holding', `You have ${free.toLocaleString('en-IN')} ${unit} free to sell.`)
     const gross = notional(qty, 0, parsePrice(bid.price), 2, 'down')
     const c = securityCosts(db, inst, 'sell', gross)
-    lines.push({ label: 'You would sell', value: `${qty.toLocaleString('en-IN')} ${unit}`, basis: 'exact' })
+    lines.push({ label: 'You would sell', value: `${qty.toLocaleString('en-IN')} ${unit}`, basis: 'exact', note: rests ? 'Set aside from the moment the order rests: not free to sell again until it ends' : undefined })
     lines.push({ label: 'Received for it', value: amountText(Number(gross), 2), basis: 'estimate' })
     for (const p of c.parts) lines.push({ label: p.label, value: amountText(Number(p.amount), 2), basis: 'estimate' })
-    lines.push({ label: 'Reaches your bank', value: `about ${amountText(Number(gross - c.fee), 2)}, ${days} business day${days === 1 ? '' : 's'} after the sale`, basis: 'estimate', note: 'Settlement is T+1, at 10:00 India time. Tax on the gain is not deducted here' })
-    params = { instrumentId: inst.id, side, type: 'market', qty: qty.toString(), purpose: 'manual' }
+    lines.push({ label: 'Reaches your bank', value: `about ${amountText(Number(gross - c.fee), 2)}, ${days} business day${days === 1 ? '' : 's'} after the sale`, basis: 'estimate', note: `Settlement is T+1, at 10:00 India time${rests ? ', counted from the day each part fills' : `, on ${settlementDate(ist(now).date, days, debt ? 'gsec' : 'exchange')} if it sells today`}. ${settlementBasis(ist(now).date, days, debt ? 'gsec' : 'exchange').text} Tax on the gain is not deducted here` })
+    params = { instrumentId: inst.id, side, type, qty: qty.toString(), purpose: 'manual', ...(limitPrice ? { limitPrice, validity } : {}) }
     size = Number(gross)
-    summary = `Sell ${qty.toLocaleString('en-IN')} ${unit} of ${inst.name}`
+    summary = `Sell ${qty.toLocaleString('en-IN')} ${unit} of ${inst.name}${limitPrice ? ` at ₹${limitPrice} or better` : ''}`
   }
-  lines.push({ label: 'Once you approve', value: session.open ? 'It fills at once at the price shown, or is refused' : 'It is refused: the market is closed', basis: 'rule', note: 'A fill cannot be undone. A price older than 15 seconds is never used.' })
-  return { kind: 'order', venue: inst.venue, params, summary, lines, warnings, basis, sizePaise: size, worstDelta: side === 'buy' ? -Math.round(size * lim.fall) : 0, quote: { source: ask.provider, best: ask.price } }
+  if (rests) {
+    lines.push({ label: 'Stands until', value: validity.kind === 'day' ? `The close of today's session, ${whenIst(validity.expiresAt)}` : standsUntilText(validity), basis: 'exact', note: validity.kind === 'gtc' ? 'Until you cancel it.' : 'When that time comes, what has not filled is cancelled and the money or holding set aside for it is free again. What filled stays. India time.' })
+    lines.push({ label: 'How it fills', value: `Only at your price or better, at the price shown at each attempt, in parts of up to ${amountText(Number(IN_PART_FILL_PAISE), 2)} of value`, basis: 'rule', note: 'A modelling choice of this paper desk, not an exchange rule: each part has its own charges and settles on its own day. Prices are synthetic. Stop orders are not offered here.' })
+  }
+  lines.push({ label: 'Once you approve', value: session.open ? (rests ? 'It fills at once if the price is at your limit or better, else it rests' : 'It fills at once at the price shown, or is refused') : (rests ? 'It rests until the exchange opens and the price reaches your limit' : 'It is refused: the market is closed'), basis: 'rule', note: 'A fill cannot be undone. A price older than 15 seconds is never used.' })
+  return { kind: 'order', venue: inst.venue, params, summary, lines, warnings, basis, sizePaise: size, worstDelta: side === 'buy' ? -Number(buyAtRisk(ctx.db, ctx.market, inst, BigInt(size)).atRisk) : 0, quote: { source: ask.provider, best: ask.price } }
 }
 
 /**
@@ -300,7 +346,7 @@ const UNDER_WAY = 'A payment for this bill is already on its way or made, so a s
 
 function buildPayment(ctx: Ctx, userId: string, raw: Raw, now: number): Built {
   const { db } = ctx
-  if (!isPaise(raw.amount)) throw bad('Enter an amount.', { amount: 'Enter an amount in rupees.' })
+  if (!isPaise(raw.amount)) throw bad('Enter an amount.', { amount: `Enter an amount in ${homeUnits()}.` })
   const amount: number = raw.amount
   const purpose = (['spend', 'card', 'loan:personal', 'loan:home', 'fd', 'goal'] as const).find((p) => p === raw.purpose) ?? 'spend'
   const lines: Built['lines'] = [], warnings: string[] = [], basis: string[] = []
@@ -324,7 +370,7 @@ function buildPayment(ctx: Ctx, userId: string, raw: Raw, now: number): Built {
     if (look) warnings.push(look)
     // what the paper bank's name check answered when the payee was added, and the first-payment caution, both signed
     // (R12 task comparison, gap 4: they were shown under the payee only, or not at all)
-    checked = nameCheckWords(isNameOutcome(payee.name_check) ? payee.name_check : null, payee.registered_name, payee.name)
+    checked = nameCheckWords(isNameOutcome(payee.name_check) ? payee.name_check : null, payee.registered_name, payee.name, householdHome(db, userId))
     const caution = firstPaymentCaution(db, userId, payee.handle, now)
     if (caution) warnings.push(caution)
     // A hand payment does not settle a bill of the same payee (walkthrough F20): the bill stays due, and an instruction
@@ -351,7 +397,7 @@ function buildPayment(ctx: Ctx, userId: string, raw: Raw, now: number): Built {
     if (purpose === 'loan:personal') { charge = Number(fraction(BigInt(amount), String(term(db, 'rate.loan.personal')?.value.prepayCharge ?? '0.03'), 'half')); lines.push({ label: 'Prepayment charge', value: amountText(charge, 2), basis: 'modelled', note: `${(Number(term(db, 'rate.loan.personal')?.value.prepayCharge ?? 0.03) * 100).toFixed(0)}% of the amount prepaid` }) }
     if (purpose === 'fd') warnings.push('If you break the deposit early, the broken amount earns the savings rate less one point, not the deposit rate. This is a modelling rule, not a bank\'s published term.')
   }
-  const choice = ctx.venues.rail.chooseRail(BigInt(amount + charge), handle, typeof raw.rail === 'string' ? (raw.rail as RailName) : undefined)
+  const choice = ctx.venues.rail.chooseRail(BigInt(amount + charge), handle, typeof raw.rail === 'string' ? (raw.rail as RailName) : undefined, householdHome(db, userId))
   if (choice.error) throw bad(choice.error, { rail: choice.error })
   const timing = choice.rail === 'neft' ? 'In the next half-hourly batch' : choice.rail === 'internal' ? 'At once, inside your bank' : 'Within seconds'
   // A payment to a payee in its first 24 hours waits, once what goes to it comes to more than the household's amount
@@ -372,7 +418,7 @@ function buildPayment(ctx: Ctx, userId: string, raw: Raw, now: number): Built {
     lines.push({ label: 'Repeat of an earlier payment', value: 'Held for your confirmation before it is sent', basis: 'rule', note: DUPLICATE_RULE })
   }
   if (billSeen) lines.push({ label: 'The bill', value: `${billSeen.memo || 'No reference given'}, due ${whenIst(billSeen.dueAt)}`, basis: 'exact', note: 'As you recorded it: no biller is asked on paper' })
-  lines.push({ label: 'Sent by', value: choice.rail === 'internal' ? 'Your bank (internal)' : choice.rail.toUpperCase(), basis: 'rule', note: `${timing}${hold ? ' once its wait is over' : ''}. Paper rail: no real payment is made.` })
+  lines.push({ label: 'Sent by', value: choice.rail === 'internal' ? 'Your bank (internal)' : choice.rail === 'transfer' ? 'Bank transfer' : choice.rail.toUpperCase(), basis: 'rule', note: `${timing}${hold ? ' once its wait is over' : ''}. Paper rail: no real payment is made.` })
   if (!charge) lines.push({ label: 'Fee', value: 'None', basis: 'rule', note: 'The paper rail charges no fee for this payment' })
   const settles = billId ? ', and the bill is marked paid when the payment settles' : ''
   lines.push(goalId
@@ -400,18 +446,21 @@ export async function previewAction(ctx: Ctx, userId: string, raw: unknown): Pro
   if (built.worstDelta < 0 && after < w.line) warnings.unshift(`This takes your worst case to ${amountText(after)}, below your floor of ${amountText(w.line)}. You may do it yourself; QED's instructions may not.`)
   let dipsIntoReserve = false
   if (built.kind === 'payment' || (built.params as OrderParams).side === 'buy') {
+    // an order paid for in US dollars is checked against that balance in dollars (us-order.ts says it plainly); it takes no rupees from the bank
     const free = available(ctx.db, userId, 'bank')
-    if (BigInt(built.sizePaise) > free) throw refused('insufficient_funds', `You have ${amountText(free, 2)} available in your bank account; this needs ${amountText(built.sizePaise, 2)}.`)
+    if (built.foreign) { if (BigInt(built.foreign.minor) > available(ctx.db, userId, built.foreign.account)) throw refused('insufficient_funds', 'The balance that pays for this order does not cover it.') }
+    else if (BigInt(built.sizePaise) > free) throw refused('insufficient_funds', `You have ${amountText(free, 2)} available in your bank account; this needs ${amountText(built.sizePaise, 2)}.`)
     // Money that something already due will need. The owner may use it; an instruction may not. Say so before they approve.
     const pay = built.kind === 'payment' ? (built.params as PaymentParams) : null
     const prepays = pay && (pay.purpose === 'loan:personal' || pay.purpose === 'loan:home') ? { code: pay.purpose, amount: Number(pay.amount) } : undefined
-    const l = staysLiquid(ctx.db, userId, now, built.sizePaise, { ...(pay?.billId ? { paysBillId: pay.billId } : {}), ...(prepays ? { prepays } : {}) })
-    if (!l.ok) {
+    // a US order paid for from the dollar balance takes no rupees from the bank, so the bank's reserve has nothing to protect from it
+    const l = built.foreign && householdHome(ctx.db, userId) === 'INR' ? null : staysLiquid(ctx.db, userId, now, built.sizePaise, { ...(pay?.billId ? { paysBillId: pay.billId } : {}), ...(prepays ? { prepays } : {}) })
+    if (l && !l.ok) {
       dipsIntoReserve = true
       const b = l.before.binding
       warnings.unshift(`This leaves ${amountText(l.leftAfter)} in your bank account, and ${amountText(l.needAfter)} is needed for what is due${b ? ` by ${dateText(b.date)}` : ''}${l.before.assumptions.lateDays > 0 || l.before.assumptions.lostSalaries > 0 ? `, allowing for ${hardshipText(l.before.assumptions)}` : ''}. You may do it yourself; QED's instructions may not.`)
     }
-    basis.push(`Bank reserve: ${l.detail}`)
+    if (l) basis.push(`Bank reserve: ${l.detail}`)
   }
   const economicId = newId('man', now)
   const belowFloor = built.worstDelta < 0 && after < w.line
@@ -428,12 +477,17 @@ export async function previewAction(ctx: Ctx, userId: string, raw: unknown): Pro
   // as rupees in India's zone, which is what it always meant (submitApprovedAction).
   const home = householdHome(ctx.db, userId)
   const stepUpAt = thresholdIn(home, STEP_UP_PAISE), passwordFreeAt = thresholdIn(home, PASSWORD_FREE_PAISE_PER_DAY)
+  // The currency the order itself is stated in: US dollars for a US share, whatever the household's home currency. The thresholds and
+  // sizePaise stay in the home currency (sizePaise is the order's worth there, at the reference rate, not a count of paise).
+  const stated = built.foreign?.currency ?? home
   const doc = canonical({
-    v: 2, kind: 'action', currency: home, instrumentId: `iso4217:${home}`, timeZone: zoneOf(getProfile(ctx.db, userId)), tzVersion: TZ_VERSION,
+    v: 2, kind: 'action', currency: stated, instrumentId: `iso4217:${stated}`, timeZone: zoneOf(getProfile(ctx.db, userId)), tzVersion: TZ_VERSION,
     thresholds: { currency: home, stepUp: stepUpAt, passwordFreeDaily: passwordFreeAt }, economicId, action: { kind: built.kind, venue: built.venue, params: built.params }, what: built.summary,
     // What the engine may assume the owner accepted. It refuses an action that would go below the floor or take what
     // must stay in the bank unless the document that was approved says so here.
     sizePaise: built.sizePaise, acknowledged: { belowFloor, intoReserve: dipsIntoReserve },
+    // an order paid for in another currency says so in what is signed: the currency, the account that pays and the amount in it (sizePaise is its worth in the home currency)
+    ...(built.foreign ? { foreign: built.foreign } : {}),
     estimate: built.lines, ...(quote ? { quote } : {}), warnings, basis: [...built.basis, ...basis, `Worst case now ${amountText(w.gHat)}; after this ${amountText(after)}; your floor ${amountText(w.line)}.${w.illustrative ? ' Limits are illustrative.' : ''}`],
     note: 'Approving lets QED carry out exactly this, once. It is checked again against prices and balances at the moment it is sent. Execution is on paper: no real money moves.',
     ...(prepared.length ? { prepared } : {}),
@@ -442,7 +496,27 @@ export async function previewAction(ctx: Ctx, userId: string, raw: unknown): Pro
   // ₹10,000, and for one that goes below the floor or takes what must stay.
   const requiresStepUp = built.sizePaise >= stepUpAt || passwordFreeApproved(ctx.db, userId, now) + built.sizePaise >= passwordFreeAt || belowFloor || dipsIntoReserve
   const a = createApproval(ctx.db, userId, { purpose: 'action', subject: `action:${economicId}`, document: doc, requiresStepUp, ...(quote?.validUntil ? { ttlMs: QUOTE_TTL_MS } : {}) }, now)
-  return { approvalId: a.id, document: a.document, docHash: a.doc_hash, expiresAt: a.expires_at, requiresStepUp, summary: built.summary, lines: built.lines, warnings, worst: { before: w.gHat, after, line: w.line }, quote }
+  // The engine's own checks, run on what is about to be signed (R15): the sheet and the engine are one implementation, never two copies of a rule.
+  // The only check left out is the one that cannot hold yet, that the owner has approved it. What the owner may accept knowingly (the floor, the
+  // bank's reserve) is read from the document just made, as at execution. A prices-moved-since refusal still happens at execution: this decides again then.
+  const engine = built.kind === 'order' && !built.refusal ? engineRefusal(ctx, userId, built, a.id, economicId, now) : undefined
+  const refusalText = built.refusal ?? engine
+  return { ...(refusalText ? { refusal: refusalText } : {}), ...(built.attribution ? { attribution: built.attribution } : {}), approvalId: a.id, document: a.document, docHash: a.doc_hash, expiresAt: a.expires_at, requiresStepUp, summary: built.summary, lines: built.lines, warnings, worst: { before: w.gHat, after, line: w.line }, quote }
+}
+
+/**
+ * Why the engine would refuse this order if it were sent now, or undefined: the engine's decide() on a copy of the order that is not stored,
+ * with the approval just prepared standing in for the approval to come. Checks that fail only because that approval is not confirmed are ignored.
+ */
+export function engineRefusal(ctx: Ctx, userId: string, built: Built, approvalId: string, economicId: string, now: number): string | undefined
+export function engineRefusal(ctx: Ctx, userId: string, built: Built, approvalId: string, economicId: string, now: number, named: true): { check: string; detail: string } | undefined
+export function engineRefusal(ctx: Ctx, userId: string, built: Built, approvalId: string, economicId: string, now: number, named?: true): string | { check: string; detail: string } | undefined {
+  const row: ActionRow = { id: `preview-${economicId}`, user_id: userId, run_id: null, program_id: null, origin: 'owner', kind: 'order', venue: built.venue, economic_id: economicId, state: 'planned', params: built.params, policy: {}, result: {}, times: {}, recon_state: 'open', receipt_id: null, approval_id: approvalId || null, attempt: 0, error: null, created_at: now, updated_at: now } as ActionRow
+  const d = decide(ctx, row, now)
+  const failing = d.checks.filter((c) => !c.ok && c.name !== 'owner-approved')
+  if (!failing.length) return undefined
+  if (named) return { check: failing[0]!.name, detail: failing[0]!.detail }
+  return `${failing[0]!.detail}${failing.length > 1 ? ` (${failing.length - 1} more check${failing.length > 2 ? 's' : ''} would also refuse it.)` : ''}`
 }
 
 /** Create the action from a confirmed approval. The parameters come from the approved document, not from the request. */
@@ -453,11 +527,18 @@ export function submitApprovedAction(ctx: Ctx, userId: string, approvalId: strin
   if (a.consumed_at) throw refused('approval_used', 'That approval has already been used.')
   if (approvalLapsed(a, ctx.clock.now())) throw refused('approval_expired', LAPSED_TEXT)
   if (sha256hex(a.document) !== a.doc_hash) throw new AppError(500, 'approval_corrupt', 'The stored document does not match its hash. Nothing was done.')
-  const doc = JSON.parse(a.document) as { v?: number; currency?: string; economicId: string; action: { kind: 'order' | 'payment'; venue: string; params: OrderParams | PaymentParams } }
+  // R15 re-review R-2: refused here, by the same proof the engine runs, rather than left to become a blocked action
+  const proof = approvalProof(ctx.db, a)
+  if (!proof.ok) throw refused('approval_unproven', proof.detail)
+  const doc = JSON.parse(a.document) as { v?: number; currency?: string; foreign?: { currency: string }; thresholds?: { currency?: string }; economicId: string; action: { kind: 'order' | 'payment'; venue: string; params: OrderParams | PaymentParams } }
   // A format 1 document states no currency and means rupees; a format 2 one states it. Either must be in the household's own, or the
   // figures in it would be read in a currency they were not written in.
+  // An order for a US share states US dollars at the top; its thresholds still state the home currency, which must be the household's.
+  const home = householdHome(ctx.db, userId)
   const stated = doc.v === 2 ? doc.currency : 'INR'
-  if (stated !== householdHome(ctx.db, userId)) throw refused('approval_mismatch', 'That approval states figures in a currency other than your home currency. Nothing was done.')
+  // (An approval signed before this change stated the home currency for a US order; it is still read as it was written.)
+  const okStated = stated === home || (doc.v === 2 && !!doc.foreign && stated === doc.foreign.currency)
+  if (!okStated || (doc.v === 2 && doc.thresholds?.currency !== undefined && doc.thresholds.currency !== home)) throw refused('approval_mismatch', 'That approval states figures in a currency other than your home currency. Nothing was done.')
   if (a.subject !== `action:${doc.economicId}`) throw refused('approval_mismatch', 'That approval was given for something else.')
   // checked again here, in the same transaction as the action is made: two sheets for one bill, each approved, pay it once
   const billId = doc.action.kind === 'payment' ? (doc.action.params as PaymentParams).billId : undefined
@@ -494,7 +575,7 @@ function offeredPayee(db: Db, userId: string, raw: Raw): { name: string; handle:
 function payeeAnswer(db: Db, userId: string, p: { name: string; handle: string }) {
   const look = addWarning(p, db.all<{ name: string; handle: string }>('SELECT name, handle FROM payees WHERE user_id = ?', userId))
   const check = checkPayeeName(p.name, p.handle)
-  return { look, check, said: nameCheckAddMessage(check, p.name, p.handle) }
+  return { look, check, said: nameCheckAddMessage(check, p.name, p.handle, householdHome(db, userId)) }
 }
 
 /**
@@ -565,7 +646,11 @@ export function cancelBill(db: Db, userId: string, id: string, now: number): voi
 
 /** Add paper money by hand. "topup" is not income; "earned" is, and income-splitting programs act on it. */
 export function recordMoneyIn(ctx: Ctx, userId: string, raw: Raw): { entryId: string } {
-  if (!isPaise(raw.amount) || (raw.amount as number) > 10_000_000_000) throw bad('Enter an amount up to ₹10 crore.', { amount: 'Enter an amount up to ₹10 crore.' })
+  if (!isPaise(raw.amount) || (raw.amount as number) > 10_000_000_000) {
+    // the limit is the same number of minor units for every household: it is said in the household's own currency (R15; a rupee household's sentence is what it was)
+    const upTo = householdHome(ctx.db, userId) === 'INR' ? 'Enter an amount up to ₹10 crore.' : `Enter an amount up to ${withHome(ctx.db, userId, () => amountText(10_000_000_000))}.`
+    throw bad(upTo, { amount: upTo })
+  }
   const kind = raw.kind === 'earned' ? 'earned' : 'topup'
   const now = ctx.clock.now()
   const amount = BigInt(raw.amount as number)

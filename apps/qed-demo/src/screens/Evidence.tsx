@@ -13,6 +13,7 @@
  * exact words are in the technical detail and the downloaded file. The browser recomputes each section's hash and the
  * root itself (shared/sha256.ts, the same canonical JSON the server and the offline verifier use).
  */
+import { tokenBySymbol } from '../../shared/chain-assets.ts'
 import { Check, Download, FileSearch, Route, Search, X } from 'lucide-react'
 import { Fragment, type ReactNode, useId, useState } from 'react'
 import { fmt, useData } from '../lib/core.ts'
@@ -20,7 +21,7 @@ import { canonical, sha256 } from '../../shared/sha256.ts'
 import { Btn, Crumb, Link, Note, Problem, Seal, Stamp } from '../ui/kit.tsx'
 import type { HistoricalEvidence } from '../../chain/types.ts'
 import { CASE_KIND, caseOutcome, type CaseSummary, executionOf, groupCases } from '../ui/records.ts'
-import { ActivityHead, checkLabel, readable, useMedia } from './Activity.tsx'
+import { ActivityHead, checkLabel, Fold, readable, useMedia } from './Activity.tsx'
 
 export { executionOf, groupCases, readable }
 
@@ -31,19 +32,19 @@ const proposer = (m: CaseSummary['model'] | J | null | undefined): [string, stri
 const short = (h: string | null | undefined): string => (h ? `${h.slice(0, 10)}…${h.slice(-6)}` : '')
 const when = (iso: string | null | undefined): string => (iso ? fmt.dayTime(Date.parse(iso)) : '')
 
-const UNIT_WORDS: Record<string, string> = { tINR: 'test rupees', tUSD: 'test dollars', tEUR: 'test euros', tETH: 'test ether' }
+const wordsOfUnit = (asset: string): string | undefined => tokenBySymbol(asset)?.many
 /** A raw token amount with its decimals, digits moved, never through a float; the unit named in words ("3.00 test rupees"). */
 export function units(raw: string | number | null | undefined, decimals: number, asset: string): string {
   if (raw === null || raw === undefined || raw === '') return ''
   const s = String(raw), neg = s.startsWith('-'), d = (neg ? s.slice(1) : s).padStart(decimals + 1, '0')
   const int = decimals ? d.slice(0, -decimals) : d, frac = decimals ? d.slice(-decimals).replace(/0+$/, '').padEnd(Math.min(2, decimals), '0') : ''
   const figure = `${neg ? '−' : ''}${Number(int).toLocaleString(asset.includes('INR') ? 'en-IN' : 'en-US')}${frac ? `.${frac}` : ''}`
-  return asset === 'INR' ? `${neg ? '−' : ''}₹${figure.replace(/^−/, '')}` : `${figure} ${UNIT_WORDS[asset] ?? asset}`
+  return asset === 'INR' ? `${neg ? '−' : ''}₹${figure.replace(/^−/, '')}` : `${figure} ${wordsOfUnit(asset) ?? asset}`
 }
 
 /** What a check of a proposal, the vault or a run establishes, in words (the record's own id is in the technical detail). */
 const CHECK_WORDS: Record<string, string> = {
-  'vault-available': 'The on-chain wallet answered', parameters: 'The terms have the form the wallet accepts', 'mandate-active': 'A signed mandate is in force',
+  'vault-available': 'The blockchain wallet answered', parameters: 'The terms have the form the wallet accepts', 'mandate-active': 'A signed mandate is in force',
   'reserve-target-range': 'The reserve target is within what the wallet accepts', 'free-funds': 'The wallet has the money free', 'payee-in-book': 'The payee is one the wallet already knows',
   'vault-limits': 'Within the wallet\'s limits', 'model-answered': 'The model answered', 'venue-accepted': 'The venue accepted it',
   'job-completed': 'The vault service finished it', 'job-refused': 'The vault service refused it', 'job-reverted': 'The chain reverted it',
@@ -57,7 +58,7 @@ const TRANCHE: Record<string, string> = { need: 'the shortfall', impact: 'its co
 /** A proposal's state, as the model-call case's section 2 lists it. */
 const PROPOSAL_STATE: Record<string, string> = { new: 'proposed, not signed', drafted: 'drafted, not yet signed', invalid: 'not valid', dismissed: 'dismissed', superseded: 'replaced by a later proposal' }
 const lowerFirst = (t: string): string => t.replace(/^([A-Z])(?=[a-z\s])/, (c) => c.toLowerCase())
-/** A check's name as a person would say what it checks: "Keep 10 test dollars in the dollar reserve: the on-chain wallet answered". */
+/** A check's name as a person would say what it checks: "Keep 10 test dollars in the dollar reserve: the blockchain wallet answered". */
 export function checkWords(name: string): string {
   if (CHECK_WORDS[name]) return CHECK_WORDS[name]!
   let m = /^proposal-valid: (.+)$/.exec(name)
@@ -185,7 +186,7 @@ function KindTiles({ cases, kind, onKind, hist }: { cases: CaseSummary[]; kind: 
           )
         })}
         <li>
-          <a className="tile ac-kind ac-kind-historical" href="#hist">
+          <a className="tile ac-kind ac-kind-historical" href="#hist" onClick={() => { const el = document.getElementById('hist'); if (el instanceof HTMLDetailsElement) el.open = true }}>
             <span className="ac-kind-word">Historical</span>
             <span className="ac-kind-n">{hist ? hist.counts.inManifests.transactions : '…'}<small>transactions</small></span>
             <span className="ac-kind-says">{HISTORICAL_SAYS}</span>
@@ -209,7 +210,7 @@ export function EvidenceListScreen() {
   const [ended, setEnded] = useState<Ended>('all')
   const searchId = useId()
   const toggle = (id: string) => setOpen((s) => { const x = new Set(s); if (x.has(id)) x.delete(id); else x.add(id); return x })
-  const head = <ActivityHead at="evidence" title="Evidence" actions={<Link to="/judge" className="btn"><Route aria-hidden="true" />Follow one decision, end to end</Link>}>Each case is one thing QED did or refused, assembled from its own records: what happened, who decided, what checked it, what executed and what reconciled, then the technical record behind each answer. Download any case and check it on your own computer.</ActivityHead>
+  const head = <ActivityHead at="evidence" title="Proof" actions={<Link to="/judge" className="btn"><Route aria-hidden="true" />Follow one decision, end to end</Link>}>Each case is one thing QED did or refused, with who decided and what checked it.</ActivityHead>
   if (!d.data) return <div className="ac">{head}{d.error ? <div className="ac-problem"><Problem error={d.error} /><Btn small onClick={d.reload}>Try again</Btn></div> : <div className="panel ac-cases" aria-busy="true"><p className="loading-line">Assembling the evidence…</p><span className="skel ac-cases-skel" /><span className="skel ac-cases-skel" /></div>}<Historical h={hist} /></div>
   const all = d.data.cases
   const terms = q.toLowerCase().split(/\s+/).filter(Boolean)
@@ -221,12 +222,12 @@ export function EvidenceListScreen() {
   return (
     <div className="ac">
       {head}
-      {!d.data.vault.available && !noWallet ? <Note tone="wait" title="The on-chain wallet service is not reachable">Cases of on-chain operations appear when it is running. {d.data.vault.reason ?? ''}</Note> : null}
+      {!d.data.vault.available && !noWallet ? <Note tone="wait" title="The blockchain wallet service is not reachable">Cases of on-chain operations appear when it is running. {d.data.vault.reason ?? ''}</Note> : null}
       {all.length === 0 ? (
         <div className="empty-state">
           <span className="glyph"><FileSearch aria-hidden="true" /></span>
           <h2>No case yet</h2>
-          <p>A case appears for each run of a standing instruction, each question to Ask, and each operation of the on-chain wallet.</p>
+          <p>A case appears for each run of a standing instruction, each question to Ask, and each operation of the blockchain wallet.</p>
         </div>
       ) : <>
         <KindTiles cases={all} kind={kind} onKind={setKind} hist={hist.data} />
@@ -301,8 +302,7 @@ function Historical({ h }: { h: { data: HistoricalEvidence | null; error: Parame
   const d = h.data
   const runs = [...new Set(d.transactions.map((t) => t.run))]
   return (
-    <section id="hist" className="panel ac-hist" aria-labelledby="hist-h">
-      <div className="panel-head"><h2 id="hist-h">Recorded before this build: 19 and 20 October</h2><p>Historical, on {d.network}</p></div>
+    <Fold id="hist" title="Recorded before this build: 19 and 20 October" hint={<>Historical, on {d.network}</>}>
       <div className="ac-hist-top">
         <Note tone="wait" title="Historical, not made by this build">{readable(d.note)}</Note>
         <dl className="ac-hist-figs">
@@ -327,7 +327,7 @@ function Historical({ h }: { h: { data: HistoricalEvidence | null; error: Parame
         })}
         {d.excluded.length ? <details className="ac-hist-run"><summary>The files left out, and why</summary><ul className="ac-list small">{d.excluded.map((x) => <li key={x}>{x}</li>)}</ul></details> : null}
       </div>
-    </section>
+    </Fold>
   )
 }
 
@@ -469,7 +469,6 @@ export function EvidenceCaseScreen({ id }: { id: string }) {
         <div className="ac-tags"><Stamp big tone={o[1]}>{o[0]}</Stamp><span className="chip">{x.word}</span><span className={`chip ${p[1]}`}>{p[0]}</span></div>
       </header>
 
-      <div className="ac-pair ac-case-top">
         <section className="panel ac-reading" aria-labelledby="brief-h">
           <div className="panel-head"><h2 id="brief-h">The case in one reading</h2><p>{x.says}</p></div>
           <dl className="ac-brief">
@@ -481,8 +480,7 @@ export function EvidenceCaseScreen({ id }: { id: string }) {
           </dl>
         </section>
 
-        <section className="panel ac-proof" aria-labelledby="proof-h">
-          <div className="panel-head"><h2 id="proof-h">Check it yourself</h2><p>The record, reproduced: here in this browser, or on your own computer</p></div>
+        <Fold className="ac-proof" title="Check it yourself" hint="Here in this browser, or on your own computer">
           <div className="ac-proof-here">
             <p className="ac-proof-k">Checked here, now</p>
             <div className="row"><Btn tone="fill" onClick={() => setCheck(checkHashes(c))}>Check its hashes here</Btn><a className="btn" href={`/api/evidence/cases/${encodeURIComponent(c.id)}/export`} download><Download aria-hidden="true" />Download this case</a></div>
@@ -501,16 +499,14 @@ export function EvidenceCaseScreen({ id }: { id: string }) {
           <details className="ac-offline"><summary>Verify it yourself, offline</summary>
             <p className="small">Download the case, then in <span className="code">apps/qed-demo</span>:</p>
             <pre className="doc">node scripts/verify-evidence.ts qed-evidence-{c.id}.json{c.venue === 'local-chain' ? ' --rpc http://127.0.0.1:8546' : ''}</pre>
-            <p className="small muted">It re-implements every hash, checks each passkey signature, the receipt chain and that figures agree across sections, and with <span className="code">--rpc</span> re-reads each transaction from the chain while it runs. Add <span className="code">--root</span> and a root, or <span className="code">--head</span> and a receipt-chain head, that you obtained another way, to compare the case with them. Root: <span className="code">{c.hashes.root}</span></p>
+            <p className="small muted">It re-implements every hash, checks each passkey signature, the receipt chain and that figures agree across sections, and with <span className="code">--rpc</span> re-reads each transaction from the chain while it runs and decodes each of its logs with its contract's own ABI, comparing the case's events with them one for one, field by field. A transaction the chain does not hold (a throwaway chain that no longer exists) is reported as not found, and one with a log whose contract's ABI is not on file is reported as not checked. Events of QED's own contracts (the owner account, the dispute escrow, the bounty board) are compared too, and the owner account's record of which passkeys approved is checked against the case's signatures. A transaction recorded before QED kept those events is partly compared: they are decoded but the record does not list them, so they are not compared. A case whose events agree with the chain but which holds no signature for an execution the owner account recorded with approvers says so: who approved was not checked. A passkey signature in the case for a digest the chain shows no execution for is reported too: a signature over a mandate or an offer is checked by the contract that reads it, not executed. Where two contracts declare the same event, its label is the first of them in the decoding order; the address that emitted it is the authority. In each of these cases the case is not verified against the chain. A case with no transaction has no chain record to check. Add <span className="code">--root</span> and a root, or <span className="code">--head</span> and a receipt-chain head, that you obtained another way, to compare the case with them. Root: <span className="code">{c.hashes.root}</span></p>
             <p className="small muted">The case's own title, exactly as recorded: {c.title}</p>
             <p className="small muted">What it cannot prove and what was left out, exactly as recorded, with the files, commands and register entries they cite:</p>
             <pre className="doc">{[...c.cannotProve, ...c.redactions.map((r) => `${r.what}: ${r.how}. ${r.why}`)].join('\n')}</pre>
           </details>
-        </section>
-      </div>
+        </Fold>
 
-      <section className="panel ac-record" aria-labelledby="steps-h">
-        <div className="panel-head"><h2 id="steps-h">The record, section by section</h2><p>Each as recorded when it happened, except where marked</p></div>
+      <Fold className="ac-record" title="The record, section by section" hint="Each as recorded when it happened, except where marked">
         <ol className="ac-steps">
           <Step n="1" s={s1} hash={c.hashes.sections['1'] ?? ''}>
             {objective ? (signedText
@@ -553,12 +549,10 @@ export function EvidenceCaseScreen({ id }: { id: string }) {
             {Array.isArray(s8.related) && s8.related.length ? <><p className="small muted">Related refusals, each its own case:</p><RelatedRefusals related={s8.related as J[]} /></> : null}
           </Step>
         </ol>
-      </section>
+      </Fold>
 
-      <div className="ac-pair even">
-        <section className="panel ac-limit" aria-labelledby="cp-h"><h2 id="cp-h">What this case cannot prove</h2><ul className="ac-list">{c.cannotProve.map((t, k) => <li key={k}>{readable(t)}</li>)}</ul></section>
-        <section className="panel ac-limit" aria-labelledby="rd-h"><h2 id="rd-h">What was left out, and why</h2><ul className="ac-list">{c.redactions.map((r, k) => <li key={k}><strong>{readable(r.what)}</strong>: {readable(r.how)}. <span className="muted">{readable(r.why)}</span></li>)}</ul></section>
-      </div>
+        <Fold className="ac-limits" title="What this case cannot prove"><ul className="ac-list">{c.cannotProve.map((t, k) => <li key={k}>{readable(t)}</li>)}</ul></Fold>
+        <Fold className="ac-limits" title="What was left out, and why"><ul className="ac-list">{c.redactions.map((r, k) => <li key={k}><strong>{readable(r.what)}</strong>: {readable(r.how)}. <span className="muted">{readable(r.why)}</span></li>)}</ul></Fold>
     </div>
   )
 }

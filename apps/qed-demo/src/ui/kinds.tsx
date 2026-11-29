@@ -5,7 +5,7 @@
  *  - watched   QED sees it and tells you. It stops nothing on its own.
  *  - set       a rule you chose. It is only as strong as whatever enforces it, which is named beside it.
  *  - enforced  something refuses what breaks the rule, whatever the model says: QED's server (fixed code), the
- *              co-signer (a second key in its own process) or the chain (the on-chain wallet's contract and its own
+ *              co-signer (a second key in its own process) or the chain (the blockchain wallet's contract and its own
  *              account). The model behind Ask enforces nothing: it only proposes.
  *
  * A tag always carries its icon and its words; its material (a dashed edge for what has no force, a solid one for a

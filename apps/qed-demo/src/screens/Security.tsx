@@ -4,24 +4,27 @@
  * them, what unlocks each where the platform says so, adding one with what the device will ask for, suspending and
  * removing); approving payments (what approves, what a password may do, how many must sign, what QED may do without
  * asking); recovery and signer changes (saved codes, recovery contacts, the people who trust you, and who can sign for
- * the on-chain wallet). What needs the owner comes first (a recovery under way, a code issued for them, a change waiting
+ * the blockchain wallet). What needs the owner comes first (a recovery under way, a code issued for them, a change waiting
  * to take effect); what happened comes last. Every change that reduces protection waits out a delay during which any
- * other passkey can cancel it; a suspected passkey is suspended at once. Also shown before the household is set up.
+ * other passkey can cancel it; a suspected passkey is suspended at once with a saved code. Also shown before the household is set up.
  * Design system "Meridian" (DESIGN.md M12): the account's state first, as four tiles that each open their part (signing
  * in, passkeys, recovery, changes waiting), then the parts as glass panels in two independent columns.
  */
-import { Clock, KeyRound, Laptop, LifeBuoy, LogIn, Mail, MessageSquare, MonitorSmartphone, Smartphone, TimerReset, Usb } from 'lucide-react'
+import { ChevronRight, Clock, Link2, Monitor, KeyRound, Laptop, LifeBuoy, LogIn, Mail, MessageSquare, MonitorSmartphone, Smartphone, TimerReset, Usb } from 'lucide-react'
 import { type ReactNode, useEffect, useRef, useState } from 'react'
+import { type Part, securityParts } from './security-parts.ts'
 import type { Job } from '../../chain/types.ts'
 import { api, ApiError, beginSignOut, endSignOut, fmt, navigate, useData, useNow } from '../lib/core.ts'
 import { addPasskey, beginGoogle, confirmWithPasskey, cosignRecovery, withdrawCosignature, deviceWords, newRecoveryCode, recoverWallet, recoveryKeyFrom, recoveryKeyRequest, requestAuthority } from '../lib/passkey.ts'
 import { Btn, Field, Link, Loading, Note, PasswordField, Problem, Sheet, Stamp, useAction, useMasonry, useSession } from '../ui/kit.tsx'
+import { useFeatures } from '../ui/closed.tsx'
 import { delayWords, durationWords as dur, listed, Mark, NORMAL_DELAY_MS, sessionDevice } from './Protect.tsx'
 import { useVaultApproval } from './Vault.tsx'
 import { profileChangeLines } from '../lib/words.ts'
 import { noDeliveryWords } from '../../shared/delivery-words.ts'
 import { OPERATIONS } from '../../shared/access-operations.ts'
 import { SavedCodes } from '../ui/SavedCodes.tsx'
+import { Fold, How } from '../ui/enforced.tsx'
 
 // Safeguards and the words test read these from here; they live with the other Protect pages' helpers.
 export { delayWords, sessionDevice }
@@ -35,6 +38,26 @@ interface Contact { id: string; handle: string; name: string; requestedAt: numbe
 interface Address { id: string; kind: 'email' | 'phone'; address: string; addedAt: number; confirmedAt: number | null; usableFrom: number | null; replaces: string | null; removalScheduledFor?: number | null; removalChangeId?: string | null }
 /** The changes that remove a way back in (8j (c)): any passkey of the person, or one of their saved codes, cancels one. */
 const FALLBACK_REMOVALS = new Set(['remove-contact', 'remove-address', 'remove-password'])
+/**
+ * SECURITY.md 8j (d), 8m (R15): what a person can and cannot do against a stolen passkey. Promises nothing a recovery contact
+ * would add: in R15 a contact does not change it.
+ */
+/**
+ * What suspending a passkey "at once" needs, said with its condition (it spends a saved code: server/passkeys.ts suspendPasskey),
+ * and what follows when the account has none. codesLeft/usable unknown (the page is loading): the condition only. With none
+ * left and one usable passkey the one action that helps is making codes (regenerateRecoveryCodes makes them at once only then:
+ * "You have no unused saved codes and more than one usable passkey, so new codes cannot be made at once").
+ */
+export function suspendWords(codesLeft?: number, usable?: number): string {
+  const base = 'a passkey you suspect is stolen can be suspended at once with one of your saved codes.'
+  if (codesLeft === undefined || codesLeft > 0) return base
+  return usable !== undefined && usable > 1
+    ? `${base} You have no unused saved code, so none can be suspended at once, a passkey you remove can cancel its own removal, and new codes cannot be made at once: a stolen passkey cannot be put out.`
+    : `${base} You have no unused saved code: make new ones under Recovery now, which is possible while only one passkey can sign for you.`
+}
+/** One thing that rested on a passkey's signature (server/authority-rests.ts Resting), as the suspend and remove answers give it. */
+interface RestingItem { kind: string; id: string; title: string; protective: boolean; href: string; action: string }
+export const EVICTION_LIMIT_WORDS = 'An unused saved code suspends a passkey at once. Without one, a passkey you remove can cancel its own removal, and any of your passkeys can cancel a recovery, so a stolen passkey cannot be put out. With two or more passkeys and no unused code, nobody can make new codes at once, whoever holds a passkey of yours included. Keep one saved code unused.'
 interface SecurityView {
   passkeys: { id: string; name: string; createdAt: number; lastUsedAt: number | null; synced: boolean; removedAt: number | null; suspendedAt: number | null; current: boolean; removalScheduledFor: number | null; unsuspendScheduledFor: number | null
     /** 'signin': added by a recovery or after a password reset; it approves nothing until its authority is restored (R12). */
@@ -47,6 +70,8 @@ interface SecurityView {
   recoveryCodesLeft: number
   /** R3: until when this session may ask for a fresh set of the codes it was shown, or null. */
   codesAgainUntil?: number | null
+  /** D-266: after a recovery, until answered: the passkeys the account had before it, with what rests on each. */
+  recoveryDevice?: { requestId: string; completedAt: number; passkeys: { id: string; name: string; addedAt: number; lastUsedAt: number | null; resting: RestingItem[] }[]; codesLeft: number; noCode: string | null } | null
   recoveries: { id: string; started_at: number; available_at: number; cancelled_at: number | null; completed_at: number | null; via?: string; method?: string }[]
   scheduled: { id: string; kind: string; subject: string; requested_at: number; effective_at: number; workspace_id?: string | null; workspace_name?: string | null; requested_by_handle?: string | null; detail?: { policy?: Record<string, unknown>; before?: Record<string, number>; after?: Record<string, number>; reserve?: { before: number; after: number }; contact?: string; address?: string; replacedBy?: string } }[]
   contacts: Contact[]
@@ -60,7 +85,7 @@ interface SecurityView {
   issuedForMe: { contact: string; issuedAt: number; expiresAt: number }[]
   events: { ts: number; kind: string; detail: Record<string, unknown> }[]
   delays: { recoveryMs: number; protectionMs: number; testMode: boolean }
-  /** Whether the workspace this session acts in has an on-chain wallet: its signers are asked for only if so (EV-071). */
+  /** Whether the workspace this session acts in has a blockchain wallet: its signers are asked for only if so (EV-071). */
   wallet: { setUp: boolean }
   /** R14: whether saved codes were ever made (none is at sign-up); the address the account was opened with; Google, where configured. */
   codesMade: boolean
@@ -89,9 +114,9 @@ const EVENT: Record<string, string> = {
   'contact-recovery-started': 'A recovery started for someone who trusts you', 'contact-recovery-cancelled': 'A recovery was cancelled for someone who trusts you',
   'contact-recovery-completed': 'A recovery completed for someone who trusts you',
   'policy-lowering-scheduled': 'A lowering of who must sign was scheduled in a workspace you belong to', 'added-to-workspace': 'You were added to a workspace',
-  'vault-recovery-started': 'On-chain wallet recovery started with its code, for the passkey',
-  'vault-recovery-refused': 'On-chain wallet recovery refused: it was not confirmed by the passkey it adds',
-  'vault-signer-frozen': 'Suspended passkey frozen on the on-chain wallet',
+  'vault-recovery-started': 'Blockchain wallet recovery started with its code, for the passkey',
+  'vault-recovery-refused': 'Blockchain wallet recovery refused: it was not confirmed by the passkey it adds',
+  'vault-signer-frozen': 'Suspended passkey frozen on the blockchain wallet',
   'password-changed': 'Password changed; every other session was signed out', 'password-removed': 'Password removed; the account signs in only with passkeys',
   'payee-added-in-password-session': 'A payee was added in a session opened with a password, not with a passkey',
   'payee-added-in-signin-session': 'A payee was added in a session opened with a passkey that signs in only',
@@ -124,8 +149,17 @@ export function eventWords(e: { kind: string; detail: Record<string, unknown> })
   if (e.kind === 'account-created' && e.detail.method === 'password') return 'Account created with a password'
   if (e.kind === 'account-created' && e.detail.method === 'google') return 'Account created with Google'
   if (e.kind === 'signed-in' && e.detail.method === 'google') return 'Signed in with Google'
-  if (e.kind === 'recovery-codes-made' && (e.detail.reason === 'first-device' || e.detail.reason === 'second-device')) return 'Saved recovery codes made, with your first device'
+  if (e.kind === 'recovery-codes-made' && e.detail.reason === 'first-device') return 'Saved recovery codes made, with your first device'
+  if (e.kind === 'recovery-codes-made' && e.detail.reason === 'second-device') return 'Saved recovery codes made, with your second device (none were left)'
+  // D-225: what rested on a passkey that can no longer approve, as the history says it
+  if (e.kind === 'signatures-stopped') {
+    const items = Array.isArray(e.detail.items) ? (e.detail.items as { title?: string }[]).map((x) => x.title).filter(Boolean) : []
+    const head = e.detail.when === 'member-removed' || e.detail.when === 'member-lowered' ? `Stopped because @${String(e.detail.member)} can no longer approve in that workspace, until a member who may sign signs again` : e.detail.when === 'removal-asked' ? 'Will stop when the removal takes effect, until signed again' : `Stopped because the passkey that signed ${items.length === 1 ? 'it' : 'them'} was ${e.detail.when === 'removed' ? 'removed' : 'suspended'}, until signed again`
+    return `${head}: ${items.join('; ')}`
+  }
   if (e.kind === 'recovery-codes-made' && e.detail.reason === 'recovery') return 'Saved recovery codes made, with the recovery'
+  // D-266: the answer to the question after a recovery
+  if (e.kind === 'recovery-device-answer') return e.detail.answer === 'still-have' ? 'After the recovery: you said you still have the device you recovered from' : `After the recovery: you said the device you recovered from was ${e.detail.answer === 'stolen' ? 'stolen' : 'lost'}`
   // R2: the codes made with a request for approval authority come into force when it is given
   if (e.kind === 'recovery-codes-made' && e.detail.reason === 'authority-restored') return 'The saved recovery codes made with the request for approval authority now work'
   if (e.kind === 'recovery-codes-replaced' && e.detail.reason === 'authority-restored') return 'The saved recovery codes made with the request for approval authority now work; earlier codes no longer do'
@@ -174,12 +208,38 @@ function DeviceGlyph({ name }: { name: string }) {
 async function withPasskey<T>(fresh: boolean | undefined, fn: () => Promise<T>): Promise<T> { if (!fresh) await confirmWithPasskey(); return fn() }
 
 /** The head of one part of the page: its name, a figure on the right, and one sentence on what it is for. */
-function PartHead({ id, level = 2, title, aside, children }: { id: string; level?: 2 | 3; title: string; aside?: ReactNode; children?: ReactNode }) {
+/** A fold that arrives open when the link that brought the person here points into it, and opens when the hash changes to it. */
+function HashFold({ id, summary, children }: { id: string; summary: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(() => location.hash.slice(1) === id)
+  useEffect(() => {
+    const on = () => { if (location.hash.slice(1) === id) { setOpen(true); setTimeout(() => document.getElementById(id)?.scrollIntoView({ block: 'start' }), 80) } }
+    window.addEventListener('hashchange', on)
+    return () => window.removeEventListener('hashchange', on)
+  }, [id])
+  return <Fold className="how" open={open} onOpen={setOpen} summary={summary}>{children}</Fold>
+}
+/** The wallet's signers behind one line; nothing where the wallet is not offered. */
+function WalletFold({ children }: { children: ReactNode }) {
+  const closed = useFeatures().closed.includes('vault')
+  return closed ? null : <HashFold id="wallet-signers" summary="Who can sign for your blockchain wallet, and its protection options">{children}</HashFold>
+}
+/** A long explanation as its first sentence, with the whole of it behind "How this works". */
+function Brief({ text }: { text: string }) {
+  const first = text.split(/(?<=\.)\s/)[0] ?? text
+  return first.length >= text.length ? <p className="sy-d">{text}</p> : <><p className="sy-d">{first}</p><How><p>{text}</p></How></>
+}
+
+/**
+ * A part's head: its name, its state beside it, at most one line in the open (`lead`: what bears on the controls below),
+ * and the explanation behind "How this works" (R16). `keep` leaves the words in the open: a warning beside its step.
+ */
+function PartHead({ id, level = 2, title, aside, lead, keep, children }: { id: string; level?: 2 | 3; title: string; aside?: ReactNode; lead?: ReactNode; keep?: boolean; children?: ReactNode }) {
   const H = level === 2 ? 'h2' : 'h3'
   return (
     <div className={level === 2 ? 'pg-sec-head' : 'sy-part-head'}>
       <div className="pg-sec-t"><H id={id}>{title}</H>{aside ? <span className="pg-aside">{aside}</span> : null}</div>
-      {children ? <p className="pg-note">{children}</p> : null}
+      {lead ? <p className="pg-note">{lead}</p> : null}
+      {children ? (keep ? <p className="pg-note">{children}</p> : <How><p>{children}</p></How>) : null}
     </div>
   )
 }
@@ -227,8 +287,15 @@ export function SecurityScreen() {
   const linkGoogle = useAction(async () => { await strongly(); await beginGoogle('link', '/security#sign-in') })
   const unlinkGoogle = useAction(async (id: string) => { await strongly(); await api('POST', `/api/security/google/${id}/remove`); v.reload() })
   const resend = useAction(async () => { await api('POST', '/api/security/email/resend'); await reload(); v.reload() })
-  const remove = useAction(async (id: string) => { await withPasskey(fresh(), () => api('POST', `/api/security/passkeys/${id}/remove`, { code: savedCode.trim() || undefined })); setSavedCode(''); v.reload() })
-  const suspend = useAction(async (id: string) => { await withPasskey(fresh(), () => api('POST', `/api/security/passkeys/${id}/suspend`, { code: savedCode.trim() || undefined })); setSavedCode(''); v.reload() })
+  // D-225 (R15): what rested on the passkey suspended, or whose removal was asked, said at once with the one action for each
+  const [stopped, setStopped] = useState<{ when: 'suspended' | 'removal'; items: RestingItem[] } | null>(null)
+  // R3A-5 (a): before a suspension or a removal is confirmed, what rests on that passkey and will stop is shown first
+  const [first, setFirst] = useState<{ id: string; name: string; mode: 'suspend' | 'remove'; items: RestingItem[]; unchecked: string[] } | null>(null)
+  // D-266: the answer just given to the question after a recovery, said where the question was
+  const [afterRecovery, setAfterRecovery] = useState<{ answer: string } | null>(null)
+  const askFirst = useAction(async (x: { id: string; name: string; mode: 'suspend' | 'remove' }) => { const r = await api<{ resting: RestingItem[]; unchecked?: string[] }>('GET', `/api/security/passkeys/${x.id}/resting`); setStopped(null); setFirst({ ...x, items: r.resting, unchecked: r.unchecked ?? [] }) })
+  const remove = useAction(async (id: string) => { const r = await withPasskey(fresh(), () => api<{ resting?: RestingItem[]; removed?: boolean }>('POST', `/api/security/passkeys/${id}/remove`, { code: savedCode.trim() || undefined })); setStopped(r.resting?.length ? { when: r.removed ? 'suspended' : 'removal', items: r.resting } : null); setSavedCode(''); v.reload() })
+  const suspend = useAction(async (id: string) => { const r = await withPasskey(fresh(), () => api<{ resting?: RestingItem[] }>('POST', `/api/security/passkeys/${id}/suspend`, { code: savedCode.trim() || undefined })); setStopped(r.resting?.length ? { when: 'suspended', items: r.resting } : null); setSavedCode(''); v.reload() })
   const unsuspend = useAction(async (id: string) => { await withPasskey(fresh(), () => api('POST', `/api/security/passkeys/${id}/unsuspend`)); v.reload() })
   // A removal of a way back in (8j (c)) is cancelled with the account's strongest confirmation (a passkey; with none, the
   // password), or with one of the saved codes, typed below it; every other change with a passkey, as before.
@@ -284,23 +351,23 @@ export function SecurityScreen() {
   const activeContact = issuer ?? s.contacts.find((c) => c.active)
   const noSecond = !issuer && !s.secondMethod.password
   const wait = delayWords(s.delays.protectionMs)
-  const needs = open.length + s.issuedForMe.length + s.scheduled.length
+  const needs = open.length + s.issuedForMe.length + s.scheduled.length + (s.recoveryDevice ? 1 : 0) + (afterRecovery ? 1 : 0)
   const signinOnly = s.passkeys.filter((p) => !p.removedAt && !p.suspendedAt && p.authority === 'signin')
   const usableEmail = s.addresses.some((a) => a.kind === 'email' && a.confirmedAt !== null && a.usableFrom !== null && a.usableFrom <= now)
   const byPassword = s.sessions.filter((x) => x.method === 'password').length
   const pol = session.workspace?.policy as { signers: number; makerChecker: boolean; largePaise?: number | null; largeSigners?: number | null } | undefined
   return (
     <div className="security">
-      <SecurityHead wait={wait} />
-      {s.delays.testMode ? <p className="sy-test"><Clock aria-hidden="true" /><span><b>Test mode: shortened delays.</b> Recovery waits {dur(s.delays.recoveryMs)} and protection-reducing changes {dur(s.delays.protectionMs)} on this installation, for testing; the on-chain wallet's own delays are said where they apply. The normal delay is {dur(NORMAL_DELAY_MS)}.</span></p> : null}
+      <SecurityHead wait={wait} codesLeft={s.recoveryCodesLeft} usable={usable.length} />
+      {s.delays.testMode ? <p className="sy-test"><Clock aria-hidden="true" /><span><b>Test mode: shortened delays.</b> Recovery waits {dur(s.delays.recoveryMs)} and protection-reducing changes {dur(s.delays.protectionMs)} on this installation, for testing; the blockchain wallet's own delays are said where they apply. The normal delay is {dur(NORMAL_DELAY_MS)}.</span></p> : null}
 
-      <SecuritySummary sessions={s.sessions.length} password={s.password.set} usable={usable.length} hasPasskey={!!session.hasPasskey}
-        recoveryReady={(usableEmail && (s.recoveryCodesLeft > 0 || !noSecond)) || (!noSecond && s.recoveryCodesLeft > 0)} codesLeft={s.recoveryCodesLeft} codesMade={s.codesMade} contact={activeContact ? `@${activeContact.handle}` : null} email={usableEmail} waiting={needs} />
 
       {needs ? (
         <section className="sy-needs" aria-labelledby="sy-needs-h">
-          <PartHead id="sy-needs-h" title="Needs you" aside={<><span className="count" aria-hidden="true">{needs}</span><span className="sr">{needs} item{needs === 1 ? '' : 's'}</span></>}>{s.scheduled.length ? `Each change below weakens a protection, so it waits. Until the time shown, any of your passkeys can cancel it; after that it applies by itself.${s.scheduled.some((c) => FALLBACK_REMOVALS.has(c.kind)) ? ' Removing a way back in (a recovery contact, an email address, your password) can also be cancelled with one of your saved recovery codes.' : ''}` : null}</PartHead>
+          <PartHead id="sy-needs-h" title="Needs you" keep aside={<><span className="count" aria-hidden="true">{needs}</span><span className="sr">{needs} item{needs === 1 ? '' : 's'}</span></>}>{s.scheduled.length ? `Each change below weakens a protection, so it waits. Until the time shown, any of your passkeys can cancel it; after that it applies by itself.${s.scheduled.some((c) => FALLBACK_REMOVALS.has(c.kind)) ? ' Removing a way back in (a recovery contact, an email address, your password) can also be cancelled with one of your saved recovery codes.' : ''}` : null}</PartHead>
           <ul className="sy-need-list">
+            {s.recoveryDevice ? <RecoveryDevice prompt={s.recoveryDevice} onAnswered={(a) => { setAfterRecovery({ answer: a }); v.reload() }} onSuspend={(p) => void askFirst.run({ id: p.id, name: p.name, mode: 'suspend' })} onRemove={(p) => void askFirst.run({ id: p.id, name: p.name, mode: 'remove' })} /> : null}
+            {afterRecovery ? <li className="sy-need" role="status"><div><h3>{afterRecovery.answer === 'still-have' ? 'Recorded: you still have it' : `Recorded: ${afterRecovery.answer === 'lost' ? 'lost' : 'stolen'}`}</h3><p>{afterRecovery.answer === 'still-have' ? 'Its passkey keeps working, and what it signed stays in force. The answer is in What happened below.' : 'The answer is in What happened below. Suspend each passkey of that device under Passkeys; what it signed stops at once and is listed for you to sign again with a passkey you hold.'}</p></div></li> : null}
             {open.map((r) => (
               <li key={r.id} className="sy-need urgent">
                 <div role="alert"><h3>Someone started a recovery of this account</h3><p>With {METHOD_WORDS[r.method ?? ''] ?? 'recovery codes'}, {fmt.dayTime(r.started_at)}. If it was not you, cancel it now: otherwise a new passkey can be added from {fmt.full(r.available_at)}. It would sign in only, and could approve nothing until it asked for authority and waited again.</p></div>
@@ -355,74 +422,8 @@ export function SecurityScreen() {
       ) : null}
 
       <div className="sy-board board" ref={board}>
-      <section data-col="1" className="pg-sec" id="sign-in" aria-labelledby="sy-in-h">
-        <PartHead id="sy-in-h" title="Signing in" aside={`With ${[session.hasPasskey ? 'your device' : null, s.password.set ? 'your password' : null, s.google.identities.length ? 'Google' : null].filter(Boolean).join(', ') || 'nothing yet'}`}>How you get in, and every place you are signed in now. Signing in lets you look and prepare; approving anything takes your device.</PartHead>
-        <div className="pg-sheet">
-          <section id="ways" className="sy-part" aria-labelledby="ops-h">
-            <PartHead id="ops-h" level={3} title="Five separate things">Getting into your account is not the same as approving money, and neither is the same as getting back in. QED keeps them apart, so that a stolen password, a Google account or an email inbox can never move your money.</PartHead>
-            <ol className="sy-ops">{OPERATIONS.map((o, i) => <li key={o.id}><span className="n" aria-hidden="true">{i + 1}</span><div><p className="sy-t">{o.title}</p><p className="sy-d">{o.plain}</p></div></li>)}</ol>
-          </section>
-          {s.email.address || s.google.enabled ? (
-            <section id="ordinary" className="sy-part" aria-labelledby="ord-h">
-              <PartHead id="ord-h" level={3} title="Email and Google">The ordinary ways in. They open your account; they approve nothing.</PartHead>
-              <ul className="sy-rows">
-                {s.email.address ? (
-                  <li>
-                    <span className="sy-glyph" aria-hidden="true"><Mail /></span>
-                    <div className="sy-main">
-                      <p className="sy-t"><span>{s.email.address}</span><span className="sy-tag">{s.email.verified ? 'verified' : 'not verified'}</span></p>
-                      <p className="sy-d">The address this account was opened with. {s.password.set ? 'With your password, it signs you in.' : 'It is shown here; this account has no password for it to sign in with.'}</p>
-                      {s.email.verified ? null : !s.email.canVerify
-                        ? <p className="sy-s wait">Not verified. This build of QED cannot send email, so verifying is unavailable here; nothing was sent to this address. Your account works without it.</p>
-                        : s.email.pending
-                          ? <p className="sy-s wait">Not verified yet. {s.email.simulated ? <>Its confirmation is kept in the <a href="/dev/outbox" target="_blank" rel="noopener">simulated outbox</a> on this QED installation; nothing was sent.</> : 'Open the link in the message QED sent to it.'}</p>
-                          : <p className="sy-s wait">Not verified. Its confirmation expired or was replaced.</p>}
-                    </div>
-                    {!s.email.verified && s.email.canVerify ? <span className="sy-acts"><Btn small busy={resend.busy} onClick={() => void resend.run()}>{s.email.pending ? 'Send it again' : 'Send a confirmation'}</Btn></span> : null}
-                  </li>
-                ) : null}
-                {s.google.identities.map((g) => (
-                  <li key={g.id}>
-                    <span className="sy-glyph" aria-hidden="true"><LogIn /></span>
-                    <div className="sy-main">
-                      <p className="sy-t"><span>Google{s.google.standIn ? ' (test stand-in)' : ''}</span>{g.email ? <span className="sy-d">{g.email}</span> : null}</p>
-                      <p className="sy-d">Signs you in. Added {fmt.dayTime(g.addedAt)}{g.lastUsedAt ? `; last used ${fmt.dayTime(g.lastUsedAt)}` : ''}.</p>
-                    </div>
-                    <span className="sy-acts"><Btn small busy={unlinkGoogle.busy} onClick={() => void unlinkGoogle.run(g.id)}>Remove<span className="sr"> Google sign-in{g.email ? ` (${g.email})` : ''}</span></Btn></span>
-                  </li>
-                ))}
-              </ul>
-              {s.google.enabled && !s.google.identities.length ? <div><Btn small busy={linkGoogle.busy} onClick={() => void linkGoogle.run()}>Add Google sign-in{s.google.standIn ? ' (test stand-in)' : ''}</Btn><p className="sy-hint">QED never adds a Google account because its address matches yours: you add it here, after confirming it is you.</p></div> : null}
-              <Problem error={resend.error ?? linkGoogle.error ?? unlinkGoogle.error} />
-            </section>
-          ) : null}
-          <section id="sessions" className="sy-part" aria-labelledby="ss-h">
-            <PartHead id="ss-h" level={3} title="Where you are signed in" aside={`${s.sessions.length} session${s.sessions.length === 1 ? '' : 's'}${byPassword ? `, ${byPassword} with a password` : ''}`}>Every browser, or program, signed in to this account. Ending one signs it out at once. Signing out does not pause QED: instructions in force keep running.</PartHead>
-            <ul className="sy-rows">{s.sessions.map((x) => (
-              <li key={x.id}>
-                <span className="sy-glyph" aria-hidden="true"><MonitorSmartphone /></span>
-                <div className="sy-main"><p className="sy-t">{sessionDevice(x.device)}{x.current ? <span className="sy-tag">this one</span> : null}</p><p className="sy-d">Opened {fmt.dayTime(x.createdAt)} with {x.method === 'passkey' ? 'a passkey' : x.method === 'google' ? 'Google' : 'a password'}; last used {fmt.dayTime(x.lastSeenAt)}</p></div>
-                {!x.current ? <span className="sy-acts"><Btn small busy={end.busy} onClick={() => void end.run(x.id)}>End it<span className="sr"> ({sessionDevice(x.device)}, opened {fmt.dayTime(x.createdAt)})</span></Btn></span> : null}
-              </li>
-            ))}</ul>
-            {endingAll ? (
-              <div className="sy-confirm">
-                <p>Every session of this account ends, this one too{session.stepUpFresh ? '' : '; your passkey confirms it'}. You then sign in again with a passkey.</p>
-                <div className="row"><Btn tone="void" busy={endAll.busy} onClick={() => void endAll.run()}>End every session, this one too</Btn><Btn onClick={() => setEndingAll(false)}>Keep them</Btn></div>
-                <Problem error={endAll.error} />
-              </div>
-            ) : <div><Btn small onClick={() => setEndingAll(true)}>End every session</Btn></div>}
-            <Problem error={end.error} />
-          </section>
-          <PasswordPanel view={s} onChanged={() => { v.reload(); void reload() }} />
-        </div>
-      </section>
-
-      {/* R13, the passkey group: one plain sentence on what a passkey is; the keys as rows; what to do if a device is lost
-          and why removing one waits, as two labelled lines beside the list rather than inside one long paragraph; then adding
-          one, named for what it does (a second passkey when there is one), with the browser's own choice of where it is kept */}
       <section data-col="1" className="pg-sec sy-pk" id="passkeys" aria-labelledby="pk-h">
-        <PartHead id="pk-h" title="Passkeys" aside={`${usable.length} can sign for you`}>A passkey is your device's own check, your fingerprint, Face ID or device PIN, kept for QED. It signs you in and approves what you pay; QED receives only its signatures, never your face, fingerprint or PIN.</PartHead>
+        <PartHead id="pk-h" title="Passkeys" aside={`${usable.length} can sign for you`}>A passkey is your device's own check, your fingerprint, face or device PIN, kept for QED. It signs you in and approves what you pay; QED receives only its signatures, never your face, fingerprint or PIN.</PartHead>
         <div className="pg-sheet">
           {!session.hasPasskey ? <div className="sy-part">{session.hasPassword === false
             ? <Note tone="wait" title="This account has no passkey">It signs in with Google and no device is set up yet. Until one is, it can look at everything but approve nothing. Setting one up needs Google confirmed again, a moment before; your browser then asks where to keep the passkey, and for {deviceWords()}.<div className="stack" style={{ marginTop: 8 }}><div className="row"><Btn tone="fill" busy={add.busy} onClick={() => void add.run()}>Create a passkey</Btn><Btn busy={confirmGoogle.busy} onClick={() => void confirmGoogle.run()}>Confirm with Google again</Btn></div><p className="small">Until a device is set up, a change on this page (saved codes, an address) also asks for Google confirmed again in the last five minutes.</p></div></Note>
@@ -433,9 +434,9 @@ export function SecurityScreen() {
             <ul className="sy-rows sy-part sy-keys">
               {s.passkeys.map((p) => {
                 const acts = [
-                  !p.removedAt && !p.suspendedAt && !p.current && usable.length > 1 ? <Btn key="suspend" small tone="void" busy={suspend.busy} onClick={() => void suspend.run(p.id)}>Suspend now<span className="sr"> “{p.name}”</span></Btn> : null,
+                  !p.removedAt && !p.suspendedAt && !p.current && usable.length > 1 ? <Btn key="suspend" small tone="void" busy={suspend.busy} onClick={() => void askFirst.run({ id: p.id, name: p.name, mode: 'suspend' })}>Suspend now<span className="sr"> “{p.name}”</span></Btn> : null,
                   !p.removedAt && p.suspendedAt && !p.unsuspendScheduledFor ? <Btn key="allow" small busy={unsuspend.busy} onClick={() => void unsuspend.run(p.id)}>Allow it again<span className="sr"> “{p.name}”</span></Btn> : null,
-                  !p.removedAt && !p.removalScheduledFor && usable.filter((u) => u.id !== p.id).length > 0 ? <Btn key="remove" small busy={remove.busy} onClick={() => void remove.run(p.id)}>{p.coolOffUntil && !p.current ? 'Remove now' : 'Remove'}<span className="sr"> “{p.name}”</span></Btn> : null,
+                  !p.removedAt && !p.removalScheduledFor && usable.filter((u) => u.id !== p.id).length > 0 ? <Btn key="remove" small busy={remove.busy || askFirst.busy} onClick={() => void askFirst.run({ id: p.id, name: p.name, mode: 'remove' })}>{p.coolOffUntil && !p.current ? 'Remove now' : 'Remove'}<span className="sr"> “{p.name}”</span></Btn> : null,
                 ].filter(Boolean)
                 return (
                   <li key={p.id} data-state={p.removedAt ? 'removed' : p.suspendedAt ? 'suspended' : 'ok'}>
@@ -457,14 +458,28 @@ export function SecurityScreen() {
               })}
             </ul>
           ) : null}
+          {first ? <div className="sy-part" role="alert"><Note tone="wait" title={first.mode === 'suspend' ? `Suspend “${first.name}” now?` : `Remove “${first.name}”?`}>
+            <p>{first.mode === 'suspend' ? 'It stops at once, with the sessions it opened, and this uses one of your saved codes.' : 'It is removed when the protection delay ends, and it keeps working until then.'} {first.items.length ? `What it signed stops ${first.mode === 'suspend' ? 'at once' : 'when the removal takes effect'}, until you sign it again with the passkey you use now:` : first.unchecked.length ? 'Nothing QED holds that is in force or waiting rests on its signature.' : 'Nothing that is in force or waiting rests on its signature.'}</p>
+            {first.items.length ? <ul>{first.items.map((x) => <li key={`${x.kind}-${x.id}`}>{x.title}{x.protective ? ' (it protects you, and stops too)' : ''}</li>)}</ul> : null}
+            {first.unchecked.map((u, i) => <p key={i}>{u}</p>)}
+            <div className="row"><Btn tone="void" busy={first.mode === 'suspend' ? suspend.busy : remove.busy} onClick={() => { const id = first.id; const mode = first.mode; setFirst(null); void (mode === 'suspend' ? suspend.run(id) : remove.run(id)) }}>{first.mode === 'suspend' ? 'Suspend it' : 'Ask to remove it'}</Btn><Btn onClick={() => setFirst(null)}>Keep it</Btn></div>
+          </Note></div> : null}
+          {stopped ? <div className="sy-part" role="status"><Note tone="wait" title={stopped.when === 'removal' ? 'These will stop when the removal takes effect' : 'These have stopped'}>
+            <p>{stopped.when === 'removal' ? 'They rest on the signature of the passkey being removed.' : 'They rested on the signature of that passkey, which can no longer approve.'} Each starts again only when you sign it again with the passkey you use now.</p>
+            <ul>{stopped.items.map((x) => <li key={x.id}><Link to={x.href}>{x.title}</Link>{x.protective ? ' (it protects you, and stops too)' : ''}: {x.action}</li>)}</ul>
+          </Note></div> : null}
+          {/* SECURITY.md 8j (d), 8m (R15): the limit on putting out a stolen passkey, said where passkeys are managed */}
+          {usable.length > 1 ? <div className="sy-pk-how">{s.recoveryCodesLeft === 0
+            ? <Note tone="wait" title="You have no unused saved code">{EVICTION_LIMIT_WORDS}</Note>
+            : <><p className="small muted">Keep one saved code unused: it is what suspends a stolen passkey at once.</p><How title="Why a saved code matters"><p>{EVICTION_LIMIT_WORDS}</p></How></>}</div> : null}
           {usable.length > 1 && s.passkeys.some((p) => !p.removedAt && !p.suspendedAt && !p.current) ? (
-            <Field label="A saved recovery code, to suspend" hint="Suspending a passkey, or removing a new one at once, needs one of your saved codes: someone holding just one of your devices does not have them. The code is used up. Without one, a removal waits the protection delay.">{(p) => <input {...p} className="input" autoComplete="off" spellCheck={false} value={savedCode} onChange={(e) => setSavedCode(e.target.value)} />}</Field>
+            <Field label="A saved recovery code, to suspend" hint="Needed to suspend a passkey at once. The code is used up.">{(p) => <input {...p} className="input" autoComplete="off" spellCheck={false} value={savedCode} onChange={(e) => setSavedCode(e.target.value)} />}</Field>
           ) : null}
           {s.passkeys.length ? (
-            <dl className="sy-part sy-pk-rules">
-              <div><dt>If a device is lost</dt><dd>{usable.length > 1 ? 'Suspend its passkey here, from another of your devices: it stops at once, with the sessions it opened.' : 'With one passkey, losing this device means a recovery. A second passkey on another device can still sign, and can suspend this one.'}</dd></div>
+            <div className="sy-pk-how"><How title="If a device is lost, or you remove a passkey"><dl className="sy-pk-rules">
+              <div><dt>If a device is lost</dt><dd>{usable.length > 1 ? (s.recoveryCodesLeft > 0 ? 'Suspend its passkey here, from another of your devices, with one of your saved codes: it stops at once, with the sessions it opened, and what it signed (protective instructions included) stops until you sign it again; you see the list before you confirm.' : 'Suspending its passkey at once needs one of your saved codes, and you have none left: you can ask to remove it, which waits, and the passkey being removed can cancel that.') : 'With one passkey, losing this device means a recovery. A second passkey on another device can still sign, and can suspend this one.'}</dd></div>
               <div><dt>Removing a passkey</dt><dd>Removing one, or allowing a suspended one again, waits {wait}, so someone who gets in cannot take your other passkeys away before you can stop them.</dd></div>
-            </dl>
+            </dl></How></div>
           ) : null}
           {/* R2: outside the section below, which goes once the passkey can approve, so codes not yet saved stay on screen */}
           {authorityCodes ? (
@@ -475,7 +490,7 @@ export function SecurityScreen() {
           ) : null}
           {signinOnly.length ? (
             <section id="authority" className="sy-part" aria-labelledby="au-h">
-              <PartHead id="au-h" level={3} title="Approving payments again" aside={signinOnly.some((p) => p.restoreScheduledFor) ? 'Asked' : 'Not asked yet'}>A passkey added by a recovery, or after a password reset, signs you in but approves nothing: not a payment, an instruction, a change to your protections, or your on-chain wallet. Asking gives it approval authority after {wait}; every device, email address and recovery contact of yours is told, and any other passkey of yours or a recovery contact can stop it. A passkey added after a password reset also gets your saved recovery codes with its request, shown once: they work from the end of the wait.</PartHead>
+              <PartHead id="au-h" level={3} title="Approving payments again" aside={signinOnly.some((p) => p.restoreScheduledFor) ? 'Asked' : 'Not asked yet'}>A passkey added by a recovery, or after a password reset, signs you in but approves nothing: not a payment, an instruction, a change to your protections, or your blockchain wallet. Asking gives it approval authority after {wait}; every device, email address and recovery contact of yours is told, and any other passkey of yours or a recovery contact can stop it. A passkey added after a password reset also gets your saved recovery codes with its request, shown once: they work from the end of the wait.</PartHead>
               <ul className="sy-rows">{signinOnly.map((p) => (
                 <li key={p.id}>
                   <DeviceGlyph name={p.name} />
@@ -486,48 +501,28 @@ export function SecurityScreen() {
                     : <Btn small tone="fill" busy={askAuthority.busy} onClick={() => void askAuthority.run()}>Ask for approval authority</Btn>}</span>
                 </li>
               ))}</ul>
-              <p className="sy-hint">Your on-chain wallet accepts a passkey only under its own rules after that: its recovery key and its delay, or its other signers, under "Who can sign for your on-chain wallet".</p>
+              <p className="sy-hint">Your blockchain wallet accepts a passkey only under its own rules after that: its recovery key and its delay, or its other signers, under "Who can sign for your blockchain wallet".</p>
               <Problem error={askAuthority.error ?? stopAuthority.error} />
             </section>
           ) : null}
           {session.hasPasskey && s.authority === 'full' ? (
             <form className="sy-part sy-add" aria-labelledby="pk-add-h" onSubmit={(e) => { e.preventDefault(); void add.run() }}>
               <h3 id="pk-add-h" className="sy-add-h">{usable.length === 1 ? 'Add a second passkey' : 'Add a passkey'}</h3>
-              <Field label="Name it, if you like" hint="Say which device it is on. Without a name it is named after the kind of device.">{(p) => <input {...p} className="input" maxLength={60} autoComplete="off" placeholder="Work laptop" value={keyName} onChange={(e) => setKeyName(e.target.value)} />}</Field>
+              <Field label="Name it, if you like">{(p) => <input {...p} className="input" maxLength={60} autoComplete="off" placeholder="Work laptop" value={keyName} onChange={(e) => setKeyName(e.target.value)} />}</Field>
               <Btn type="submit" busy={add.busy}>Add a passkey</Btn>
-              <p className="sy-hint">Your browser asks where to keep it, on this device or another, and then for {deviceWords()}. QED receives only the passkey's public key.</p>
+              <How title="What your browser will ask"><p>Your browser asks where to keep it, on this device or another, and then for {deviceWords()}. QED receives only the passkey's public key.</p></How>
             </form>
           ) : null}
-          {add.error ?? remove.error ?? suspend.error ?? unsuspend.error ? <div className="sy-part"><Problem error={add.error ?? remove.error ?? suspend.error ?? unsuspend.error} /></div> : null}
+          {askFirst.error ?? add.error ?? remove.error ?? suspend.error ?? unsuspend.error ? <div className="sy-part"><Problem error={askFirst.error ?? add.error ?? remove.error ?? suspend.error ?? unsuspend.error} /></div> : null}
         </div>
       </section>
 
-      <section data-col="2" className="pg-sec" id="approving" aria-labelledby="ap-h">
-        <PartHead id="ap-h" title="Approving payments">What turns a request into a payment, and what QED may do without asking you each time. Signing in alone approves nothing.</PartHead>
-        <dl className="pg-sheet sy-terms">
-          <div><dt>What approves</dt><dd>One of your passkeys, signing the exact terms you are shown. QED checks that signature before anything moves; on your on-chain wallet the chain checks it again.</dd></div>
-          <div><dt>What a password can do</dt><dd>{s.password.set || byPassword ? 'Sign in, look and prepare, such as adding a payee or drafting a payment. It approves nothing, and work prepared with it says so where your passkey signs.' : 'No password is set on this account, so only a passkey signs in.'}</dd></div>
-          {session.setup ? <div><dt>How many must sign</dt><dd>{session.workspace?.kind === 'business' && pol ? <>{pol.signers === 1 ? 'One signature' : `${pol.signers} signatures, each from a different member,`} for every request in {session.workspace.name}{pol.makerChecker ? ', never from whoever prepared it' : ''}. <Link to="/workspace">Workspace and members</Link></> : <>You alone, in your personal workspace. <Link to="/workspace">Workspace and members</Link></>}</dd></div> : null}
-          {session.setup ? <div><dt>What QED may do without asking</dt><dd>Only what a standing instruction you signed allows, within its limits and until it ends. <Link to="/protect">What QED may do</Link></dd></div> : null}
-        </dl>
-      </section>
-
-      <section data-col="2" className="pg-sec" id="if-wrong" aria-labelledby="iw-h">
-        <PartHead id="iw-h" title="If something is wrong">What to do, in order, for the usual troubles. Stopping something works at once; anything that weakens a protection waits.</PartHead>
-        <dl className="pg-sheet sy-terms">
-          <div><dt>A device is lost or stolen</dt><dd>From another device signed in with a passkey, <a href="#passkeys">suspend that device's passkey</a>: it stops at once and the sessions it opened end; where your on-chain wallet allows it, it is frozen there at once too (see "Who can sign for your on-chain wallet"). Removing it later waits {wait}. With no other device, recover the account from the sign-in page.</dd></div>
-          <div><dt>Your passkey does not work here</dt><dd>Use a device that has it, or a phone nearby when your browser offers one. With a password, sign in with it and add a passkey on this device. Otherwise recover the account.</dd></div>
-          <div><dt>You think someone else is in</dt><dd>End every session, suspend any passkey you do not recognise, stop any recovery or request for approval authority you did not start, and change your password if you have one.<div className="row" style={{ marginTop: 8 }}><Btn small tone="void" onClick={() => { setEndingAll(true); document.getElementById('sessions')?.scrollIntoView({ block: 'start' }) }}>End every session</Btn><a className="btn sm" href="#passkeys">Your passkeys</a></div></dd></div>
-          <div><dt>A recovery you did not start</dt><dd>It is listed first on this page, under Needs you: stop it there. Your recovery contacts can stop it too, and every confirmed email address has been told.</dd></div>
-          <div><dt>A link that expired or failed</dt><dd>Ask for a new one from the sign-in page: links work once, for 30 minutes (an hour for a recovery). A recovery that failed or was stopped grants nothing; start again when you are ready.</dd></div>
-        </dl>
-      </section>
-
       <section data-col="2" className="pg-sec" id="recovery-and-signers" aria-labelledby="rs-h">
-        <PartHead id="rs-h" title="Recovery and signer changes">How you would get back in without your devices, who trusts you to help them, and who can sign for your on-chain wallet. A change that weakens a protection waits {wait}; any other passkey can cancel it in that time.</PartHead>
+        <PartHead id="rs-h" title="Ways back in" lead={<>A change that weakens a protection waits {wait}; any other passkey can cancel it in that time.</>} />
         <div className="pg-sheet">
           <section id="recovery" className="sy-part" aria-labelledby="rv-h">
             <PartHead id="rv-h" level={3} title="If you lose every passkey">A link to your confirmed email address and one more proof obtained another way start a recovery, which then waits. Without email, two codes obtained differently do. So someone who gets into your email, or steals your codes, cannot take the account quietly.</PartHead>
+            <Fold className="how" summary="How a recovery goes, step by step">
             <ol className="sy-path" aria-label="What a recovery takes">
               <li data-tone={usableEmail ? 'ok' : 'wait'}><span className="node" aria-hidden="true" /><div><p className="sy-t">A link to your email</p><p className="sy-d">{usableEmail ? 'Your confirmed address can start one.' : s.addresses.some((a) => a.kind === 'email' && a.confirmedAt) ? 'Your address is confirmed; it can start one when its protection delay ends.' : 'No confirmed email address yet: add one below. Until then, the backup way is a saved code with a code from your recovery contact.'}</p></div></li>
               <li data-tone={s.recoveryCodesLeft > 0 || !noSecond ? 'ok' : 'void'}><span className="node" aria-hidden="true" /><div><p className="sy-t">One more proof</p><p className="sy-d">One of your saved codes ({s.recoveryCodesLeft} of 10 unused){activeContact?.hasPasskey ? `, a code from @${activeContact.handle}` : ''}{s.secondMethod.password ? ', or your password' : ''}.{!activeContact && !s.contacts.length ? ' A recovery contact, named below, can be one too.' : activeContact && !activeContact.hasPasskey ? ` @${activeContact.handle} cannot issue a code until they add a passkey.` : ''}</p></div></li>
@@ -535,23 +530,24 @@ export function SecurityScreen() {
               <li data-tone="plain"><span className="node" aria-hidden="true" /><div><p className="sy-t">A new passkey that signs in only</p><p className="sy-d">If the recovery spent a saved code, a new set is shown once.</p></div></li>
               <li data-tone="end"><span className="node" aria-hidden="true" /><div><p className="sy-t">Approving again, after {delayWords(s.delays.protectionMs)}</p><p className="sy-d">Asked with the new passkey; told everywhere, and stoppable by your other passkeys and contacts.</p></div></li>
             </ol>
+            </Fold>
             {noSecond && !(usableEmail && s.recoveryCodesLeft > 0) ? (activeContact
               ? <Note tone="wait" title="Your recovery contact cannot issue a code yet">@{activeContact.handle} has no passkey yet, and a contact issues a recovery code only after confirming with one. Until they add one, a saved code alone cannot recover this account.</Note>
               : s.contacts.length
               ? <Note tone="wait" title="Your recovery contact is not active yet">Until {s.contacts.map((c) => `@${c.handle}`).join(' or ')} has accepted and the delay has ended, a saved code alone cannot recover this account.</Note>
               : <Note tone="wait" title="No recovery contact yet">A saved code alone cannot recover this account. Name a person you trust who has their own account here, or add a passkey on a second device, so that losing one device does not lose the account.</Note>) : null}
 
-            <AddressesPanel addresses={s.addresses} legacyPw={legacyPw} onChanged={() => v.reload()} />
+            <HashFold id="addresses" summary="Email and phone for notices"><AddressesPanel addresses={s.addresses} legacyPw={legacyPw} onChanged={() => v.reload()} /></HashFold>
 
             <div className="sy-sub">
               <h4>Saved recovery codes</h4>
               {s.codesMade || codes
-                ? <p className="sy-d">{s.recoveryCodesLeft} of 10 unused. Each is half of a recovery and works once; a code alone gets no one in. New codes replace every earlier one and are shown only once.</p>
+                ? <p className="sy-d">{s.recoveryCodesLeft} of 10 unused. New codes replace every earlier one and are shown only once.</p>
                 : <p className="sy-d">None yet: QED makes them with your first device, and this account has no device. Each is half of a recovery and works once; a code alone gets no one in.{s.email.canVerify ? '' : ' On this installation, which cannot send email, they are the way back in if you lose your device.'}</p>}
               {s.codesFrom ? <p className="sy-s wait">A new set was made with your request for approval authority and shown once then. It works from {fmt.full(s.codesFrom)}, and then replaces any codes made before.</p> : null}
-              {!codes && s.codesMade && s.recoveryCodesLeft <= 2 ? <Note tone="wait" title={s.recoveryCodesLeft === 0 ? 'No saved codes left' : 'Few saved codes left'}>Saved codes decide between your own passkeys: suspending one, removing a new one at once and making new codes each need one, and someone holding only one of your devices does not have them.{s.recoveryCodesLeft === 0 && usable.length > 1 ? ' With none left and more than one passkey, new codes cannot be made at once: remove the passkeys you no longer hold first (each waits the protection delay).' : ' Make new codes while you still have one.'}</Note> : null}
+              {!codes && s.codesMade && s.recoveryCodesLeft <= 2 ? <Note tone="wait" title={s.recoveryCodesLeft === 0 ? 'No saved codes left' : 'Few saved codes left'}>Saved codes decide between your own passkeys: suspending one, removing a new one at once and making new codes each need one, and someone holding only one of your devices does not have them.{s.recoveryCodesLeft === 0 && usable.length > 1 ? ' With none left and more than one passkey, new codes cannot be made at once: remove the passkeys you no longer hold first (each waits the protection delay, and a passkey someone else holds can cancel its own removal).' : ' Make new codes while you still have one.'}</Note> : null}
               {codeSpent && !codes ? <Note tone="wait" title="One of your saved codes was used">The recovery you cancelled had used one of your saved codes, so it no longer works. Make new codes now: that needs one of the codes you still have.</Note> : null}
-              {!codes && s.recoveryCodesLeft > 0 ? <Field label="A saved recovery code, for new codes" hint="New codes need one of the codes you have now, so that someone holding one of your devices cannot replace yours.">{(p) => <input {...p} className="input" autoComplete="off" spellCheck={false} value={savedCode} onChange={(e) => setSavedCode(e.target.value)} />}</Field> : null}
+              {!codes && s.recoveryCodesLeft > 0 ? <Field label="A saved recovery code, for new codes" hint="Needs one of the codes you have now.">{(p) => <input {...p} className="input" autoComplete="off" spellCheck={false} value={savedCode} onChange={(e) => setSavedCode(e.target.value)} />}</Field> : null}
               {codes ? <><ol className="codes" aria-label="New recovery codes">{codes.map((c) => <li key={c} className="code">{c}</li>)}</ol><p className="small wait">{codesFirst ? 'Your codes, shown once: store them somewhere other than this device.' : 'New codes, shown once: store them somewhere other than this device. The earlier codes no longer work.'}</p></> : <div><Btn small busy={regen.busy} onClick={() => void regen.run()}>{s.codesMade ? 'Make new codes' : 'Save recovery codes'}</Btn></div>}
               <Problem error={regen.error} />
             </div>
@@ -571,14 +567,15 @@ export function SecurityScreen() {
                 <Field label="Their handle" error={nominate.error?.fields.handle}>{(p) => <input {...p} className="input" autoCapitalize="none" value={contactHandle} onChange={(e) => setContactHandle(e.target.value)} />}</Field>
                 <Btn type="submit" busy={nominate.busy} disabled={!contactHandle.trim()}>Name as recovery contact</Btn>
               </form>
-              <p className="sy-hint">A contact makes recovering this account easier, so a new one becomes active only after {wait} and once they accept; any passkey can withdraw it meanwhile. Ending a contact who has accepted waits {wait} too: they are told at once and stay your contact until then, and any of your passkeys, or one of your saved codes, can cancel it. That way someone who gets into one of your devices cannot quietly take your way back in.</p>
+              <p className="sy-hint">A new contact becomes active after {wait}, once they accept.</p>
+              <How><p>A contact makes recovering this account easier, so a new one becomes active only after {wait} and once they accept; any passkey can withdraw it meanwhile. Ending a contact who has accepted waits {wait} too: they are told at once and stay your contact until then, and any of your passkeys, or one of your saved codes, can cancel it. That way someone who gets into one of your devices cannot quietly take your way back in.</p></How>
               {nominate.error && !nominate.error.fields.handle ? <Problem error={nominate.error} /> : <Problem error={endContact.error} />}
             </div>
           </section>
 
           {s.trustedBy.length ? (
             <section className="sy-part" aria-labelledby="tb-h">
-              <PartHead id="tb-h" level={3} title="People who trust you to help them recover">If they lose every passkey, they will ask you for a code. Issue one only when they ask you directly.</PartHead>
+              <PartHead id="tb-h" level={3} title="People who trust you to help them recover" keep>If they lose every passkey, they will ask you for a code. Issue one only when they ask you directly.</PartHead>
               <ul className="sy-rows">{s.trustedBy.map((c) => (
                 <li key={c.id} className="sy-trust">
                   <div className="sy-main">
@@ -600,13 +597,105 @@ export function SecurityScreen() {
           ) : null}
 
           <GuardianRequests />
-          <WalletSigners setUp={s.wallet.setUp} current={s.passkeys.find((p) => p.current)?.id ?? null} passkeys={s.passkeys.map((p) => `${p.id}:${p.suspendedAt ?? ''}:${p.removedAt ?? ''}`).join(',')} onChanged={() => { v.reload(); void reload() }} />
+          <WalletFold><WalletSigners setUp={s.wallet.setUp} current={s.passkeys.find((p) => p.current)?.id ?? null} passkeys={s.passkeys.map((p) => `${p.id}:${p.suspendedAt ?? ''}:${p.removedAt ?? ''}`).join(',')} onChanged={() => { v.reload(); void reload() }} /></WalletFold>
         </div>
       </section>
 
-      <section data-col="1" className="pg-sec" aria-labelledby="ev-h">
+      <section data-col="1" className="pg-sec" id="sign-in" aria-labelledby="sy-in-h">
+        <PartHead id="sy-in-h" title="Signing in" aside={`With ${[session.hasPasskey ? 'your device' : null, s.password.set ? 'your password' : null, s.google.identities.length ? 'Google' : null].filter(Boolean).join(', ') || 'nothing yet'}`} />
+        <div className="pg-sheet">
+          <div id="ways"><How title="Signing in is not approving: the five separate things"><p>Getting into your account is not the same as approving money, and neither is the same as getting back in. QED keeps them apart.</p><ol className="sy-ops">{OPERATIONS.map((o, i) => <li key={o.id}><span className="n" aria-hidden="true">{i + 1}</span><div><p className="sy-t">{o.title}</p><p className="sy-d">{o.plain}</p></div></li>)}</ol></How></div>
+          {s.email.address || s.google.enabled ? (
+            <section id="ordinary" className="sy-part" aria-labelledby="ord-h">
+              <PartHead id="ord-h" level={3} title="Email and Google" keep>The ordinary ways in. They open your account; they approve nothing.</PartHead>
+              <ul className="sy-rows">
+                {s.email.address ? (
+                  <li>
+                    <span className="sy-glyph" aria-hidden="true"><Mail /></span>
+                    <div className="sy-main">
+                      <p className="sy-t"><span>{s.email.address}</span><span className="sy-tag">{s.email.verified ? 'verified' : 'not verified'}</span></p>
+                      <p className="sy-d">The address this account was opened with. {s.password.set ? 'With your password, it signs you in.' : 'It is shown here; this account has no password for it to sign in with.'}</p>
+                    </div>
+                    {!s.email.verified && s.email.canVerify ? <span className="sy-acts"><Btn small busy={resend.busy} onClick={() => void resend.run()}>{s.email.pending ? 'Send it again' : 'Send a confirmation'}</Btn></span> : null}
+                    {/* the status line, with its link, is drawn under the title and the action: it follows them in the markup too (tab order) */}
+                    <div className="sy-more">
+                      {s.email.verified ? null : !s.email.canVerify
+                        ? <p className="sy-s wait">Not verified. This installation of QED cannot send email, so verifying is unavailable here; nothing was sent to this address. Your account works without it.</p>
+                        : s.email.pending
+                          ? <p className="sy-s wait">Not verified yet. {s.email.simulated ? <>Its confirmation is kept in the <a href="/dev/outbox" target="_blank" rel="noopener">simulated outbox</a> on this QED installation; nothing was sent.</> : 'Open the link in the message QED sent to it.'}</p>
+                          : <p className="sy-s wait">Not verified. Its confirmation expired or was replaced.</p>}
+                    </div>
+                  </li>
+                ) : null}
+                {s.google.identities.map((g) => (
+                  <li key={g.id}>
+                    <span className="sy-glyph" aria-hidden="true"><LogIn /></span>
+                    <div className="sy-main">
+                      <p className="sy-t"><span>Google{s.google.standIn ? ' (test stand-in)' : ''}</span>{g.email ? <span className="sy-d">{g.email}</span> : null}</p>
+                      <p className="sy-d">Signs you in. Added {fmt.dayTime(g.addedAt)}{g.lastUsedAt ? `; last used ${fmt.dayTime(g.lastUsedAt)}` : ''}.</p>
+                    </div>
+                    <span className="sy-acts"><Btn small busy={unlinkGoogle.busy} onClick={() => void unlinkGoogle.run(g.id)}>Remove<span className="sr"> Google sign-in{g.email ? ` (${g.email})` : ''}</span></Btn></span>
+                  </li>
+                ))}
+              </ul>
+              {s.google.enabled && !s.google.identities.length ? <div><Btn small busy={linkGoogle.busy} onClick={() => void linkGoogle.run()}>Add Google sign-in{s.google.standIn ? ' (test stand-in)' : ''}</Btn><p className="sy-hint">QED never adds a Google account because its address matches yours: you add it here, after confirming it is you.</p></div> : null}
+              <Problem error={resend.error ?? linkGoogle.error ?? unlinkGoogle.error} />
+            </section>
+          ) : null}
+          <section id="sessions" className="sy-part" aria-labelledby="ss-h">
+            <PartHead id="ss-h" level={3} title="Where you are signed in" aside={`${s.sessions.length} session${s.sessions.length === 1 ? '' : 's'}${byPassword ? `, ${byPassword} with a password` : ''}`} lead="Ending one signs it out at once. Signing out does not pause QED." />
+            {(() => { const row = (x: (typeof s.sessions)[number]) => (
+              <li key={x.id}>
+                <span className="sy-glyph" aria-hidden="true"><MonitorSmartphone /></span>
+                <div className="sy-main"><p className="sy-t">{sessionDevice(x.device)}{x.current ? <span className="sy-tag">this one</span> : null}</p><p className="sy-d">Opened {fmt.dayTime(x.createdAt)} with {x.method === 'passkey' ? 'a passkey' : x.method === 'google' ? 'Google' : 'a password'}; last used {fmt.dayTime(x.lastSeenAt)}</p></div>
+                {!x.current ? <span className="sy-acts"><Btn small busy={end.busy} onClick={() => void end.run(x.id)}>End it<span className="sr"> ({sessionDevice(x.device)}, opened {fmt.dayTime(x.createdAt)})</span></Btn></span> : null}
+              </li>
+            ); return <><ul className="sy-rows">{s.sessions.slice(0, 3).map(row)}</ul>{s.sessions.length > 3 ? <Fold className="how" summary={`All sessions (${s.sessions.length})`}><ul className="sy-rows">{s.sessions.slice(3).map(row)}</ul></Fold> : null}</> })()}
+            {endingAll ? (
+              <div className="sy-confirm">
+                <p>Every session of this account ends, this one too{session.stepUpFresh ? '' : '; your passkey confirms it'}. You then sign in again with a passkey.</p>
+                <div className="row"><Btn tone="void" busy={endAll.busy} onClick={() => void endAll.run()}>End every session, this one too</Btn><Btn onClick={() => setEndingAll(false)}>Keep them</Btn></div>
+                <Problem error={endAll.error} />
+              </div>
+            ) : <div><Btn small onClick={() => setEndingAll(true)}>End every session</Btn></div>}
+            <Problem error={end.error} />
+          </section>
+          <PasswordPanel view={s} onChanged={() => { v.reload(); void reload() }} />
+        </div>
+      </section>
+
+      {/* R13, the passkey group: one plain sentence on what a passkey is; the keys as rows; what to do if a device is lost
+          and why removing one waits, as two labelled lines beside the list rather than inside one long paragraph; then adding
+          one, named for what it does (a second passkey when there is one), with the browser's own choice of where it is kept */}
+      <section data-col="2" className="pg-sec" id="if-wrong" aria-labelledby="iw-h">
+        <PartHead id="iw-h" title="If something is wrong" lead="Stopping something works at once; anything that weakens a protection waits." />
+        <ul className="sy-wrong">
+          <li><Btn small tone="void" onClick={() => { setEndingAll(true); document.getElementById('sessions')?.scrollIntoView({ block: 'start' }) }}>End every session</Btn><span>Signs out every device. It asks first.</span></li>
+          <li><a className="btn sm" href="#passkeys">Suspend a passkey</a><span>Stops a lost or stolen device at once, with a saved code.</span></li>
+          <li><a className="btn sm" href="#sign-in">Change your password</a><span>If someone else may know it.</span></li>
+        </ul>
+        <How title="What to do, case by case"><dl className="pg-sheet sy-terms">
+          <div><dt>A device is lost or stolen</dt><dd>From another device signed in with a passkey, <a href="#passkeys">suspend that device's passkey</a> with one of your saved codes: it stops at once and the sessions it opened end; where your blockchain wallet allows it, it is frozen there at once too (see "Who can sign for your blockchain wallet"). Removing it later waits {wait}. With no other device, recover the account from the sign-in page. With no saved code left, it cannot be suspended at once, and a removal you ask for can be cancelled by the passkey being removed.</dd></div>
+          <div><dt>Your passkey does not work here</dt><dd>Use a device that has it, or a phone nearby when your browser offers one. With a password, sign in with it and add a passkey on this device. Otherwise recover the account.</dd></div>
+          <div><dt>You think someone else is in</dt><dd>End every session, suspend any passkey you do not recognise, stop any recovery or request for approval authority you did not start, and change your password if you have one.</dd></div>
+          <div><dt>A recovery you did not start</dt><dd>It is listed first on this page, under Needs you: stop it there. Your recovery contacts can stop it too, and every confirmed email address has been told.</dd></div>
+          <div><dt>A link that expired or failed</dt><dd>Ask for a new one from the sign-in page: links work once, for 30 minutes (an hour for a recovery). A recovery that failed or was stopped grants nothing; start again when you are ready.</dd></div>
+        </dl></How>
+      </section>
+
+      <section data-col="2" className="pg-sec" id="approving" aria-labelledby="ap-h">
+        <PartHead id="ap-h" title="Approving payments" lead="One of your passkeys approves, signing the exact terms you are shown. Signing in alone approves nothing." />
+        <How title="What approves, and what does not"><dl className="pg-sheet sy-terms">
+          <div><dt>What approves</dt><dd>One of your passkeys, signing the exact terms you are shown. QED checks that signature before anything moves; on your blockchain wallet the chain checks it again.</dd></div>
+          <div><dt>What a password can do</dt><dd>{s.password.set || byPassword ? 'Sign in, look and prepare, such as adding a payee or drafting a payment. It approves nothing, and work prepared with it says so where your passkey signs.' : 'No password is set on this account, so only a passkey signs in.'}</dd></div>
+          {session.setup ? <div><dt>How many must sign</dt><dd>{session.workspace?.kind === 'business' && pol ? <>{pol.signers === 1 ? 'One signature' : `${pol.signers} signatures, each from a different member,`} for every request in {session.workspace.name}{pol.makerChecker ? ', never from whoever prepared it' : ''}. <Link to="/workspace">Workspace and members</Link></> : <>You alone, in your personal workspace. <Link to="/workspace">Workspace and members</Link></>}</dd></div> : null}
+          {session.setup ? <div><dt>What QED may do without asking</dt><dd>Only what a standing instruction you signed allows, within its limits and until it ends. <Link to="/protect">What QED may do</Link></dd></div> : null}
+        </dl></How>
+      </section>
+
+      <section data-col="2" className="pg-sec" id="history" aria-labelledby="ev-h">
         <PartHead id="ev-h" title="What happened" aside="Newest first" />
-        {s.events.length ? <ul className="pg-sheet sy-history">{s.events.map((e, i) => <li key={i}><span className="sy-main">{eventWords(e)}{typeof e.detail.payee === 'string' ? `: ${e.detail.payee}${typeof e.detail.workspace === 'string' ? `, in ${e.detail.workspace}` : ''}` : typeof e.detail.address === 'string' ? `: ${e.detail.address}` : typeof e.detail.method === 'string' && METHOD_WORDS[e.detail.method] ? `, with ${METHOD_WORDS[e.detail.method]}` : typeof e.detail.passkey === 'string' ? `: ${e.detail.passkey}` : typeof e.detail.contact === 'string' ? `: @${e.detail.contact}` : typeof e.detail.for === 'string' ? `: @${e.detail.for}` : typeof e.detail.by === 'string' && e.kind === 'named-as-recovery-contact' ? `: @${e.detail.by}` : ''}</span><time>{fmt.dayTime(e.ts)}</time></li>)}</ul> : <p className="pg-sheet sy-empty">Nothing yet.</p>}
+        {s.events.length ? <><ul className="pg-sheet sy-history">{s.events.slice(0, 5).map((e, i) => <li key={i}><span className="sy-main">{eventWords(e)}{typeof e.detail.payee === 'string' ? `: ${e.detail.payee}${typeof e.detail.workspace === 'string' ? `, in ${e.detail.workspace}` : ''}` : typeof e.detail.address === 'string' ? `: ${e.detail.address}` : typeof e.detail.method === 'string' && METHOD_WORDS[e.detail.method] ? `, with ${METHOD_WORDS[e.detail.method]}` : typeof e.detail.passkey === 'string' ? `: ${e.detail.passkey}` : typeof e.detail.contact === 'string' ? `: @${e.detail.contact}` : typeof e.detail.for === 'string' ? `: @${e.detail.for}` : typeof e.detail.by === 'string' && e.kind === 'named-as-recovery-contact' ? `: @${e.detail.by}` : ''}</span><time>{fmt.dayTime(e.ts)}</time></li>)}</ul>{s.events.length > 5 ? <Fold className="how" summary={`All events (${s.events.length})`}><ul className="pg-sheet sy-history">{s.events.slice(5).map((e, i) => <li key={i}><span className="sy-main">{eventWords(e)}{typeof e.detail.payee === 'string' ? `: ${e.detail.payee}${typeof e.detail.workspace === 'string' ? `, in ${e.detail.workspace}` : ''}` : typeof e.detail.address === 'string' ? `: ${e.detail.address}` : typeof e.detail.method === 'string' && METHOD_WORDS[e.detail.method] ? `, with ${METHOD_WORDS[e.detail.method]}` : typeof e.detail.passkey === 'string' ? `: ${e.detail.passkey}` : typeof e.detail.contact === 'string' ? `: @${e.detail.contact}` : typeof e.detail.for === 'string' ? `: @${e.detail.for}` : typeof e.detail.by === 'string' && e.kind === 'named-as-recovery-contact' ? `: @${e.detail.by}` : ''}</span><time>{fmt.dayTime(e.ts)}</time></li>)}</ul></Fold> : null}</> : <p className="pg-sheet sy-empty">Nothing yet.</p>}
       </section>
       </div>
     </div>
@@ -656,7 +745,8 @@ function AddressesPanel({ addresses, legacyPw, onChanged }: { addresses: Address
   return (
     <section id="addresses" className="sy-sub" aria-labelledby="ad-h">
       <h4 id="ad-h">Email and text messages</h4>
-      <p className="sy-d">Where QED tells you, outside QED, about every change to who can act for you. A new email address waits {delayWords(session.delays?.protectionMs ?? NORMAL_DELAY_MS)} before it can start a reset or a recovery, so that someone who adds theirs cannot use it at once. Removing a confirmed one, or changing it, waits as long before the old address goes: it is told at once, and any of your passkeys, or one of your saved codes, can cancel it.{session.delivery === 'outbox' ? <> In this build nothing is sent: messages go to the <a href="/dev/outbox" target="_blank" rel="noopener">simulated outbox</a>.</> : null}</p>
+      <p className="sy-d">A new address waits {delayWords(session.delays?.protectionMs ?? NORMAL_DELAY_MS)} before it can start a reset or a recovery; removing one waits as long.{session.delivery === 'outbox' ? <> Nothing is sent from here: messages go to the <a href="/dev/outbox" target="_blank" rel="noopener">simulated outbox</a>.</> : null}</p>
+      <How><p>Where QED tells you, outside QED, about every change to who can act for you. A new email address waits {delayWords(session.delays?.protectionMs ?? NORMAL_DELAY_MS)} before it can start a reset or a recovery, so that someone who adds theirs cannot use it at once. Removing a confirmed one, or changing it, waits as long before the old address goes: it is told at once, and any of your passkeys, or one of your saved codes, can cancel it.</p></How>
       {session.delivery === 'none' ? <Note tone="wait" title="Email is not available here">{noDeliveryWords('address')}</Note> : null}
       {addresses.length ? <ul className="sy-rows">{addresses.map((a) => (
         <li key={a.id}>
@@ -664,15 +754,17 @@ function AddressesPanel({ addresses, legacyPw, onChanged }: { addresses: Address
           <div className="sy-main">
             <p className="sy-t">{a.address}{a.kind === 'phone' ? <span className="sy-tag">notices only</span> : null}</p>
             <p className="sy-d">{state(a)}</p>
-            {a.confirmedAt === null ? <form className="sy-inline" onSubmit={(e) => { e.preventDefault(); void confirm.run(a.id) }}>
-              <Field label={`Code sent to ${a.address}`} error={confirm.error?.fields.code}>{(p) => <input {...p} className="input code" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={code[a.id] ?? ''} onChange={(e) => setCode((c) => ({ ...c, [a.id]: e.target.value }))} />}</Field>
-              <Btn type="submit" small busy={confirm.busy} disabled={!(code[a.id] ?? '').trim()}>Confirm</Btn>
-            </form> : null}
           </div>
           {a.removalScheduledFor ? null : <span className="sy-acts">
             {a.confirmedAt !== null ? <Btn small tone="quiet" onClick={() => { setReplacing({ id: a.id, kind: a.kind }); add.clear() }}>Change<span className="sr"> {a.address}</span></Btn> : null}
             <Btn small tone="quiet" busy={remove.busy} onClick={() => void remove.run(a.id)}>{a.confirmedAt === null ? 'Withdraw' : 'Remove'}<span className="sr"> {a.address}</span></Btn>
           </span>}
+          {a.confirmedAt === null ? <div className="sy-more">
+            <form className="sy-inline" onSubmit={(e) => { e.preventDefault(); void confirm.run(a.id) }}>
+              <Field label={`Code sent to ${a.address}`} error={confirm.error?.fields.code}>{(p) => <input {...p} className="input code" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={code[a.id] ?? ''} onChange={(e) => setCode((c) => ({ ...c, [a.id]: e.target.value }))} />}</Field>
+              <Btn type="submit" small busy={confirm.busy} disabled={!(code[a.id] ?? '').trim()}>Confirm</Btn>
+            </form>
+          </div> : null}
         </li>
       ))}</ul> : <p className="sy-d">None yet.</p>}
       {replacing ? <Note tone="wait" title={`Changing ${addresses.find((a) => a.id === replacing.id)?.address ?? 'an address'}`}>Enter the new one below.{replacing.kind === 'email' ? ` The old one keeps working until the new one is confirmed and for ${delayWords(session.delays?.protectionMs ?? NORMAL_DELAY_MS)} after that; it is told at once, and any of your passkeys, or one of your saved codes, can cancel its removal.` : ' The old one keeps working until the new one is confirmed, and is then told of the change and removed.'}<div style={{ marginTop: 8 }}><Btn small tone="quiet" onClick={() => setReplacing(null)}>Keep it as it is</Btn></div></Note> : null}
@@ -681,7 +773,7 @@ function AddressesPanel({ addresses, legacyPw, onChanged }: { addresses: Address
         <Btn type="submit" busy={add.busy} disabled={!email.trim()}>Send a confirmation</Btn>
       </form> : null}
       {session.delivery !== 'none' && session.delivery !== 'postmark' && (!confirmedPhone || replacing?.kind === 'phone') ? <form className="sy-contact" onSubmit={(e) => { e.preventDefault(); void add.run('phone') }}>
-        <Field label={replacing?.kind === 'phone' ? 'New phone number' : 'Add a phone number for security notices'} hint="With its country code, such as +91 98765 43210. It receives short notices only: a text message is easier to intercept than email, so it is never a way back in." error={add.error?.fields.address && phone && !email ? add.error.fields.address : undefined}>{(p) => <input {...p} className="input" type="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />}</Field>
+        <Field label={replacing?.kind === 'phone' ? 'New phone number' : 'Add a phone number for security notices'} hint="With its country code, such as +91 98765 43210. It receives notices only; it is never a way back in." error={add.error?.fields.address && phone && !email ? add.error.fields.address : undefined}>{(p) => <input {...p} className="input" type="tel" autoComplete="tel" value={phone} onChange={(e) => setPhone(e.target.value)} />}</Field>
         <Btn type="submit" busy={add.busy} disabled={!phone.trim()}>Send a code</Btn>
       </form> : null}
       {needPw ? <PasswordField label="Your password, to confirm" value={pw} onChange={setPw} show={false} onShow={() => {}} autoComplete="current-password" /> : null}
@@ -742,7 +834,7 @@ function PasswordPanel({ view, onChanged }: { view: SecurityView; onChanged: () 
     <section className="sy-part" aria-labelledby="pw-h">
       <div className="sy-part-head"><div className="pg-sec-t"><h3 id="pw-h" ref={head} tabIndex={-1}>Password</h3><span className="pg-aside">{pending ? 'Removal waiting' : view.password.changedAt ? `Changed ${fmt.dayTime(view.password.changedAt)}` : 'As set when the account was made'}</span></div>
         <p className="pg-note">{passkey
-          ? `This account can also sign in with its password. A page that imitates this one can steal a password but never a passkey, so here a password signs in and sets things up, and approving anything needs a passkey. Changing it signs out every other session at once; removing it waits ${wait}.`
+          ? `It signs in; it approves nothing. Changing it signs out every other session at once; removing it waits ${wait}.`
           : 'This account signs in with its password, and until it has a passkey that password is its only key. Changing it signs out every other session.'}</p></div>
       {!passkey && view.password.heldUntil ? <Note tone="wait" title={`Reset recently: limited until ${fmt.full(view.password.heldUntil)}`}>Until then the password cannot make new recovery codes, add or remove an email address or phone number, or cancel a recovery: every address of the account was told of the reset, and this wait lets its owner act if someone else reset it.</Note> : null}
       <div role="status">
@@ -783,37 +875,40 @@ function PasswordPanel({ view, onChanged }: { view: SecurityView; onChanged: () 
  * The account's state in four tiles, each a link to its part: where it is signed in, how many passkeys can approve, whether
  * a lost device could be recovered, and what waits to take effect. A tile that needs the owner says why in its line.
  */
-function SecuritySummary({ sessions, password, usable, hasPasskey, recoveryReady, codesLeft, codesMade, contact, email, waiting }: {
-  sessions: number; password: boolean; usable: number; hasPasskey: boolean; recoveryReady: boolean; codesLeft: number; codesMade: boolean; contact: string | null; email: boolean; waiting: number
-}) {
-  const tiles: { to: string; icon: typeof LogIn; k: string; v: string; s: string; tone: 'ok' | 'wait' | 'void' }[] = [
-    { to: '#sign-in', icon: LogIn, k: 'Signing in', v: `${sessions} session${sessions === 1 ? '' : 's'}`, s: password ? 'With a passkey or the password; a password approves nothing' : 'With a passkey only', tone: 'ok' },
-    { to: '#passkeys', icon: KeyRound, k: 'Passkeys that approve', v: String(usable), s: !hasPasskey || usable === 0 ? 'None: nothing can be approved until you add one' : usable === 1 ? 'Add one on a second device, so losing this one does not lock you out' : 'On more than one device', tone: !hasPasskey || usable === 0 ? 'void' : usable === 1 ? 'wait' : 'ok' },
-    { to: '#recovery', icon: LifeBuoy, k: 'If you lose every device', v: recoveryReady ? 'Recoverable' : 'Not recoverable yet', s: recoveryReady ? `${email ? 'Your email and' : 'A saved code and'} ${email ? (codesLeft ? `a saved code (${codesLeft} left)` : contact ?? 'your second proof') : contact ?? 'your second proof'}, then a wait` : !email && codesLeft > 0 ? 'Add an email address, or name a recovery contact who has a passkey' : codesLeft === 0 && !contact ? (codesMade ? 'No saved codes left: make new ones' : 'Save recovery codes, and name a recovery contact') : 'Name a recovery contact who has a passkey', tone: recoveryReady ? 'ok' : 'wait' },
-    { to: waiting ? '#sy-needs-h' : '#recovery-and-signers', icon: TimerReset, k: 'Changes waiting', v: String(waiting), s: waiting ? 'A change that weakens a protection waits; any passkey can cancel it' : 'Nothing is waiting to take effect', tone: waiting ? 'wait' : 'ok' },
-  ]
+/**
+ * The account's security as five named parts, each with its state in one line and its action one step away (R15): the
+ * lines are computed in security-parts.ts from the account's real state and unit-tested over its combinations.
+ * `deviceActions` is room for one more action in the devices part; it stays empty (D-214).
+ */
+function SecuritySummary({ parts, waiting, deviceActions }: { parts: Part[]; waiting: number; deviceActions?: ReactNode }) {
+  const ICON = { 'sign-in': LogIn, devices: KeyRound, recovery: LifeBuoy, sessions: Monitor, wallet: Link2 } as const
   return (
-    <nav className="sy-summary" aria-label="The account's state">
-      {tiles.map((t) => {
-        const I = t.icon
+    <nav className="sy-summary" aria-label="Your security, in five parts">
+      {parts.map((t) => {
+        const I = ICON[t.id]
         return (
-          <a key={t.k} href={t.to} className={`sy-tile ${t.tone}`} onClick={(e) => { e.preventDefault(); const el = document.querySelector<HTMLElement>(t.to); if (el) { el.scrollIntoView({ block: 'start' }); if (!el.hasAttribute('tabindex')) el.tabIndex = -1; el.focus({ preventScroll: true }) } }}>
+          <div key={t.k} className={`sy-tile ${t.tone}`}>
             <span className="sy-tile-k"><I aria-hidden="true" />{t.k}</span>
             <span className="sy-tile-v">{t.v}</span>
             <span className="sy-tile-s">{t.s}</span>
-          </a>
+            <span className="sy-tile-acts">
+              <a href={t.to} className="sy-tile-go" onClick={(e) => { e.preventDefault(); const el = document.querySelector<HTMLElement>(t.to); if (el) { el.scrollIntoView({ block: 'start' }); if (!el.hasAttribute('tabindex')) el.tabIndex = -1; el.focus({ preventScroll: true }) } }}>{t.act}<ChevronRight aria-hidden="true" /></a>
+              {t.id === 'devices' ? deviceActions : null}
+            </span>
+          </div>
         )
       })}
+      {waiting ? <a href="#sy-needs-h" className="sy-tile wait sy-tile-wide" onClick={(e) => { e.preventDefault(); const el = document.querySelector<HTMLElement>('#sy-needs-h'); if (el) { el.scrollIntoView({ block: 'start' }); el.tabIndex = -1; el.focus({ preventScroll: true }) } }}><span className="sy-tile-k"><TimerReset aria-hidden="true" />Changes waiting</span><span className="sy-tile-s">{waiting} change{waiting === 1 ? '' : 's'} that weaken a protection wait; any passkey can cancel them. Open them</span></a> : null}
     </nav>
   )
 }
 
 /** The page's head; shown while the page loads too, so the heading is there from the start. */
-function SecurityHead({ wait }: { wait?: string }) {
+function SecurityHead({ wait, codesLeft, usable }: { wait?: string; codesLeft?: number; usable?: number }) {
   return (
     <header className="page-head sy-head">
       <h1>Security and recovery</h1>
-      <p>How you sign in, the passkeys that approve for you, and how you would get back in without them.{wait ? ` A change that weakens a protection waits ${wait}, and any other passkey can cancel it in that time; a passkey you suspect is stolen can be suspended at once.` : ''}</p>
+      <p>Passkeys, signing in and getting back in.{codesLeft === 0 && wait ? ` Note: ${suspendWords(codesLeft, usable)}` : ''}</p>
     </header>
   )
 }
@@ -850,7 +945,7 @@ function GuardianRequests() {
   if (!list.length && !given.length && !Object.keys(done).length) return null
   return (
     <section id="guardian-requests" className="sy-part guardian-requests" aria-labelledby="gr-h">
-      <PartHead id="gr-h" level={3} title="Recoveries waiting for you">{q.data?.words}</PartHead>
+      <PartHead id="gr-h" level={3} title="Recoveries waiting for you" keep>{q.data?.words}</PartHead>
       <ul className="sy-rows">{list.map((r) => (
         <li key={r.requestId}><span className="sy-glyph" aria-hidden="true"><LifeBuoy /></span><div className="sy-main"><p className="sy-t">{r.from.name}<span className="sy-d"> @{r.from.handle}</span></p>
           <p className="sy-d">Asked {fmt.dayTime(r.since)}; open until {fmt.dayTime(r.until)}. Their wallet's recovery adds one new passkey of theirs as a signer after the wallet's recovery delay.</p></div>
@@ -867,7 +962,7 @@ function GuardianRequests() {
   )
 }
 
-// ------------------------------------------------------------------------------------------------ who signs for the on-chain wallet
+// ------------------------------------------------------------------------------------------------ who signs for the blockchain wallet
 
 interface SignerPasskey { credentialId: string; name: string; person: { name: string; handle: string }; you: boolean; state: 'active' | 'suspended' | 'removed'; registeredAt: number; formerMember?: boolean }
 type WalletSigner = { signerId: string; role: 'member'; frozen?: boolean; passkey: SignerPasskey | null; unknown: boolean; pendingRemoval: string | null } | { signerId: string; role: 'recovery'; recoveryKey: { registeredBy: string; registeredAt: number } | null; pendingRecovery: string | null }
@@ -889,7 +984,7 @@ interface WalletSignersView {
   containment?: { freezes: boolean; protect: boolean }
   options?: WalletOptions
 }
-/** The on-chain wallet's delays, which it states in seconds. */
+/** The blockchain wallet's delays, which it states in seconds. */
 const span = (seconds: number): string => delayWords(seconds * 1000)
 /** The vault service's sentence, without the identifiers it carries (they are under "Technical details"). */
 const said = (t: string | undefined): string => (t ?? '').replace(/\s*\(?0x[0-9a-fA-F]{6,}…?\)?/g, '').replace(/\s+([.,;:])/g, '$1').replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/g, (x) => fmt.dayTime(Date.parse(x)))
@@ -935,13 +1030,14 @@ function inPlainWords(a: Asked, outcome: string, readyAt: number | null, delays:
 }
 
 /**
- * Who can sign for this workspace's on-chain wallet (RISK-053). The wallet's own account on the chain decides: adding
+ * Who can sign for this workspace's blockchain wallet (RISK-053). The wallet's own account on the chain decides: adding
  * a passkey applies at once once the current signers sign it; removing one, or needing fewer signatures, waits the
  * wallet's delay and any other signer can cancel it. A recovery key is made on this device from a code shown once.
  * Its signers are asked for only when the wallet exists (EV-071: the vault service answers 409 otherwise).
  */
 function WalletSigners({ setUp, passkeys, current, onChanged }: { setUp: boolean; passkeys: string; current: string | null; onChanged: () => void }) {
   const { session } = useSession()
+  const walletClosed = useFeatures().closed.includes('vault')
   const now = useNow(30_000)
   const shared = session.workspace?.kind === 'business'
   const w = useData<WalletSignersView>(setUp ? '/api/vault/signers' : null, ['vault'])
@@ -1000,9 +1096,11 @@ function WalletSigners({ setUp, passkeys, current, onChanged }: { setUp: boolean
   })
   // R13: a recovery that waits for the guardian's co-signature (nothing was sent yet)
   const [waitingFor, setWaitingFor] = useState<{ person: string; until: number } | null>(null)
-  const title = shared ? 'Who can sign for this workspace\'s on-chain wallet' : 'Who can sign for your on-chain wallet'
+  const title = shared ? 'Who can sign for this workspace\'s blockchain wallet' : 'Who can sign for your blockchain wallet'
+  // R15: a household the blockchain wallet is closed to (another home currency) is not offered one here either
+  if (!setUp && walletClosed) return null
   if (!setUp || w.error) {
-    if (!setUp || w.error?.code === 'vault_not_set_up') return <section id="wallet-signers" className="sy-part wallet-signers" aria-labelledby="ws-h"><PartHead id="ws-h" level={3} title={title}>Your on-chain wallet is not set up yet. Once it is, the passkeys that can sign for it, and its recovery key, are managed here.</PartHead><div><Link className="btn sm" to="/vault">Set it up</Link></div></section>
+    if (!setUp || w.error?.code === 'vault_not_set_up') return <section id="wallet-signers" className="sy-part wallet-signers" aria-labelledby="ws-h"><PartHead id="ws-h" level={3} title={title} keep>Your blockchain wallet is not set up yet. Once it is, the passkeys that can sign for it, and its recovery key, are managed here.</PartHead><div><Link className="btn sm" to="/vault">Set it up</Link></div></section>
     return <section id="wallet-signers" className="sy-part wallet-signers" aria-labelledby="ws-h"><PartHead id="ws-h" level={3} title={title} /><Problem error={w.error} /></section>
   }
   if (!w.data) return <section id="wallet-signers" className="sy-part wallet-signers" aria-labelledby="ws-h" aria-busy="true"><PartHead id="ws-h" level={3} title={title} /><Loading what="Reading the wallet's signers from the chain" /></section>
@@ -1069,7 +1167,7 @@ function WalletSigners({ setUp, passkeys, current, onChanged }: { setUp: boolean
         {!o.supported ? <Note tone="wait" title="Not on this wallet">{o.why}</Note> : null}
         {o.twoDevices.offered ? <div className="stack" style={{ ['--gap' as string]: '6px' }}>
           <p className="sy-t">Require two of your devices <Stamp tone={o.twoDevices.on ? 'ok' : 'plain'}>{o.twoDevices.on ? 'On' : 'Off'}</Stamp></p>
-          <p className="sy-d">{o.twoDevices.tradeOff}</p>
+          <Brief text={o.twoDevices.tradeOff} />
           {o.twoDevices.on
             ? (o.twoDevices.lowering ? <p className="sy-d">Going back to one device is waiting to take effect (above).</p> : <div className="row"><Btn small tone="quiet" busy={ask.busy} onClick={() => void ask.run('/api/vault/signers/thresholds', { threshold: 1, adminThreshold: 1 }, 'Approve: go back to one device', { kind: 'set-thresholds', t: 1, a: 1 })}>Go back to one device</Btn><span className="small muted">waits {span(d.delaySeconds)}</span></div>)
             : o.twoDevices.possible
@@ -1078,7 +1176,7 @@ function WalletSigners({ setUp, passkeys, current, onChanged }: { setUp: boolean
         </div> : null}
         {o.guardian.offered ? <div className="stack" style={{ ['--gap' as string]: '6px' }}>
           <p className="sy-t">Guardian <Stamp tone={o.guardian.set ? 'ok' : 'plain'}>{o.guardian.set ? o.guardian.set.person : 'None'}</Stamp></p>
-          <p className="sy-d">{o.guardian.words}</p>
+          <Brief text={o.guardian.words} />
           {o.guardian.pending ? <p className="sy-d">A change of the guardian is waiting to take effect (above).</p>
             : o.guardian.set ? <div className="row"><Btn small tone="quiet" busy={ask.busy} onClick={() => void ask.run('/api/vault/signers/guardian', { remove: true }, 'Approve: remove the wallet\'s guardian', { kind: 'set-guardian', name: null })}>Remove the guardian</Btn><span className="small muted">waits {span(d.delaySeconds)}</span></div>
             : o.guardian.contacts.length ? <ul className="sy-rows">{o.guardian.contacts.map((c) => (
@@ -1089,7 +1187,7 @@ function WalletSigners({ setUp, passkeys, current, onChanged }: { setUp: boolean
         </div> : null}
         {o.timeLock.offered ? <div className="stack" style={{ ['--gap' as string]: '6px' }}>
           <p className="sy-t">Time-lock on withdrawals and resuming <Stamp tone={o.timeLock.on ? 'ok' : 'plain'}>{o.timeLock.on ? 'On' : 'Off'}</Stamp></p>
-          <p className="sy-d">{o.timeLock.on ? `Withdrawing, setting money aside for a creditor, resuming the vault after a pause and replacing the vault's guardian each wait ${span(d.delaySeconds)}, and any signer can cancel them meanwhile. Pausing, revoking mandates and payments under a signed mandate are not affected. Funding an earning job from the vault is not possible while it is on.` : `Withdrawing, setting money aside for a creditor, resuming the vault and replacing its guardian run at once at your wallet's threshold. With the time-lock on, each waits ${span(d.delaySeconds)} and any signer can cancel it, so one stolen passkey cannot empty the free balance at once.`}</p>
+          <Brief text={o.timeLock.on ? `Withdrawing, setting money aside for a creditor, resuming the vault after a pause and replacing the vault's guardian each wait ${span(d.delaySeconds)}, and any signer can cancel them meanwhile. Pausing, revoking mandates and payments under a signed mandate are not affected. Funding an earning job from the vault is not possible while it is on.` : `Withdrawing, setting money aside for a creditor, resuming the vault and replacing its guardian run at once at your wallet's threshold. With the time-lock on, each waits ${span(d.delaySeconds)} and any signer can cancel it, so one stolen passkey cannot empty the free balance at once.`} />
           {o.timeLock.pending ? <p className="sy-d">Turning it off is waiting to take effect (above).</p>
             : o.timeLock.on ? <div className="row"><Btn small tone="quiet" busy={ask.busy} onClick={() => void ask.run('/api/vault/signers/time-lock', { on: false }, 'Approve: turn the time-lock off', { kind: 'set-time-lock', on: false })}>Turn it off</Btn><span className="small muted">waits {span(d.delaySeconds)}</span></div>
             : <div className="row"><Btn small busy={ask.busy} onClick={() => void ask.run('/api/vault/signers/time-lock', { on: true }, 'Approve: turn the time-lock on', { kind: 'set-time-lock', on: true })}>Turn the time-lock on</Btn><span className="small muted">applies at once</span></div>}
@@ -1108,7 +1206,8 @@ function WalletSigners({ setUp, passkeys, current, onChanged }: { setUp: boolean
             <Problem error={keyUp.error} />
           </div>
         ) : <>
-          <p className="sy-d">{free ? `The wallet has ${free === 1 ? 'a recovery key' : `${free} recovery keys`} that can start a recovery. ` : keys.length ? 'The wallet\'s recovery key was used by the recovery under way. ' : 'No recovery key yet. '}A recovery key is made on this device from a code shown once; QED never sees the code. It can only start a recovery that adds one of your passkeys as a signer after {span(d.recoveryDelaySeconds)}; any signer can stop it, and starting one uses the code up either way.</p>
+          <p className="sy-d">{free ? `The wallet has ${free === 1 ? 'a recovery key' : `${free} recovery keys`} that can start a recovery. ` : keys.length ? 'The wallet\'s recovery key was used by the recovery under way. ' : 'No recovery key yet. '}Made on this device from a code shown once; QED never sees it.</p>
+          <How><p>A recovery key can only start a recovery that adds one of your passkeys as a signer after {span(d.recoveryDelaySeconds)}; any signer can stop it, and starting one uses the code up either way.</p></How>
           <div><Btn small onClick={() => { va.clear(); setCode(newRecoveryCode()); setStored(false) }}>{keys.length ? 'Make another recovery key' : 'Set up a recovery key'}</Btn></div>
         </>}
         {free && mine.length ? (recovering ? (
@@ -1128,20 +1227,56 @@ function WalletSigners({ setUp, passkeys, current, onChanged }: { setUp: boolean
       {stoppedNote ? <Note tone="ok">{stoppedNote}</Note> : null}
       <Problem error={ask.error ?? va.error ?? apply.error ?? stopRecovery.error} />
       <div className="sy-disclose">
-        <details>
-          <summary>How changes take effect</summary>
+        <Fold summary={<>How changes take effect</>}>
           <ul className="sy-bullets">{d.rules.map((r) => <li key={r}>{r}</li>)}</ul>
-        </details>
-        <details>
-          <summary>Technical details</summary>
+        </Fold>
+        <Fold summary={<>Technical details</>}>
           <dl className="kv sy-kv">
             <dt>Wallet account</dt><dd className="code">{d.account}</dd>
             <dt>Signatures from</dt><dd className="code">{d.origin}</dd>
             {d.signers.map((x) => <div key={x.signerId} style={{ display: 'contents' }}><dt>{x.role === 'recovery' ? 'Recovery key' : x.role === 'guardian' ? 'Guardian' : x.passkey?.name ?? 'Unrecognised key'}</dt><dd className="code">{x.signerId}</dd></div>)}
           </dl>
-        </details>
+        </Fold>
       </div>
       {va.sheet}
     </section>
+  )
+}
+
+/**
+ * D-266: a completed recovery stops nothing the account's other passkeys signed, and they keep working. So, until answered, the
+ * person is asked in plain words whether the device they recovered from is lost or stolen, shown what rests on each passkey the
+ * account had before, and offered its suspension there (confirmed, with a saved code, as under Passkeys). "I still have it" is an
+ * answer. The answer is recorded in the history; nothing is suspended for them.
+ */
+function RecoveryDevice({ prompt, onAnswered, onSuspend, onRemove }: { prompt: NonNullable<SecurityView['recoveryDevice']>; onAnswered: (a: 'lost' | 'stolen' | 'still-have') => void; onSuspend: (p: { id: string; name: string }) => void; onRemove: (p: { id: string; name: string }) => void }) {
+  const answer = useAction(async (a: 'lost' | 'stolen' | 'still-have') => { await api('POST', '/api/security/recovery-prompt', { requestId: prompt.requestId, answer: a }); setAnswered(a); onAnswered(a) })
+  const [answered, setAnswered] = useState<string | null>(null)
+  const { session } = useSession()
+  // a passkey a recovery added signs in only: it confirms nothing, so it cannot suspend another (that would let whoever completed a
+  // recovery, holding the new codes it made, shut the owner's own passkeys out); it can pause QED, and ask for approval authority
+  const signinOnly = session.passkeyAuthority === 'signin' || session.authority === 'restricted'
+  const pause = useAction(async () => { await api('POST', '/api/stop', { keepProtective: true }); setPaused(true) })
+  const [paused, setPaused] = useState(false)
+  const one = prompt.passkeys.length === 1
+  return (
+    <li className="sy-need urgent" id="recovery-device">
+      <div role="alert">
+        <h3>Is the device you recovered from lost or stolen?</h3>
+        <p>Your account was recovered {fmt.dayTime(prompt.completedAt)}. A recovery adds a passkey that signs in only; it does not stop the passkey{one ? '' : 's'} the account had before. {one ? 'It still works' : 'They still work'}, for whoever holds {one ? 'it' : 'them'}, and what {one ? 'it' : 'they'} signed stays in force:</p>
+        <ul>{prompt.passkeys.map((p) => <li key={p.id}><b>{p.name}</b>, added {fmt.dayTime(p.addedAt)}{p.lastUsedAt ? `, last used ${fmt.dayTime(p.lastUsedAt)}` : ''}: {p.resting.length ? <>{p.resting.length === 1 ? 'this rests' : 'these rest'} on it: {p.resting.map((x) => x.title).join('; ')}.</> : 'nothing in force or waiting rests on it.'}
+          {signinOnly ? null : <>{' '}{prompt.noCode ? <Btn small onClick={() => onRemove(p)}>Ask to remove it<span className="sr"> “{p.name}”</span></Btn> : <Btn small tone="void" onClick={() => onSuspend(p)}>Suspend it<span className="sr"> “{p.name}”</span></Btn>}</>}</li>)}</ul>
+        {signinOnly ? <p>This session's passkey was added by the recovery and signs in only, so it cannot suspend another yet: a passkey a recovery adds confirms nothing until its approval authority is given, after a wait your other passkeys can stop. Now, you can pause QED, which stops everything it does on its own except protective selling; ask for approval authority under Passkeys; or suspend {one ? 'it' : 'them'} from another device of yours that can approve.</p>
+          : prompt.noCode ? <p>{prompt.noCode}</p> : <p>Suspending one stops it at once, with what it signed, and uses one of your saved codes ({prompt.codesLeft} left). You can sign each thing again with a passkey you hold.</p>}
+        {signinOnly ? <p>{paused ? <b>QED is paused, except protective selling.</b> : <Btn small tone="void" busy={pause.busy} onClick={() => void pause.run()}>Pause QED now</Btn>}</p> : null}
+        <Problem error={pause.error} />
+      </div>
+      <div className="sy-need-acts">
+        <Btn tone="void" busy={answer.busy} onClick={() => void answer.run('lost')}>It is lost</Btn>
+        <Btn tone="void" busy={answer.busy} onClick={() => void answer.run('stolen')}>It was stolen</Btn>
+        <Btn busy={answer.busy} onClick={() => void answer.run('still-have')}>I still have it</Btn>
+        {answered ? null : <Problem error={answer.error} />}
+      </div>
+    </li>
   )
 }

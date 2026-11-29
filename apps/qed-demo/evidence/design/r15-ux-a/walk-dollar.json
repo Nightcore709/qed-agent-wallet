@@ -1,0 +1,374 @@
+{
+ "1440 /": {
+  "order": [
+   "W:(page)",
+   "W:Good afternoon, Dylan. Here is you",
+   "L:Your bank balance, at worst",
+   "L:Coming up and what happened",
+   "R:Metro Electric: USD 84.50 is due",
+   "R:Harbor Properties: USD 1,200 is du",
+   "R:One lost device would lose this ac",
+   "R:A passkey was added to your accoun",
+   "R:Finish setting up 2 of 4 done",
+   "R:What QED may do",
+   "R:Where your money is",
+   "W:Ways to do better"
+  ],
+  "stops": 29,
+  "orderBreaks": []
+ },
+ "1440 /pay": {
+  "order": [
+   "W:(page)",
+   "W:Spend",
+   "W:What you have spent",
+   "W:Pay someone",
+   "W:How much",
+   "W:Bills on record",
+   "W:Subscriptions",
+   "W:Payments so far",
+   "W:(page)",
+   "W:Spend",
+   "W:What you have spent",
+   "W:Pay someone",
+   "W:How much",
+   "W:Bills on record",
+   "W:Subscriptions",
+   "W:Payments so far"
+  ],
+  "stops": 60,
+  "orderBreaks": []
+ },
+ "1440 /save": {
+  "order": [
+   "W:(page)",
+   "W:Save",
+   "W:What it allows for",
+   "W:What it pays for",
+   "W:Saving for goals",
+   "W:Emergency fund",
+   "W:Your bank balance, day by day, at ",
+   "W:What if",
+   "W:Your bank balance, day by day, at ",
+   "W:The most your instructions could t",
+   "W:Your floor",
+   "W:Saving automatically",
+   "W:Set aside on the chain",
+   "W:(page)",
+   "W:Save",
+   "W:What it allows for",
+   "W:What it pays for",
+   "W:Saving for goals",
+   "W:Emergency fund",
+   "W:Your bank balance, day by day, at ",
+   "W:What if",
+   "W:Your bank balance, day by day, at ",
+   "W:The most your instructions could t",
+   "W:Your floor",
+   "W:Saving automatically",
+   "W:Set aside on the chain"
+  ],
+  "stops": 72,
+  "orderBreaks": []
+ },
+ "1440 /holdings": {
+  "order": [
+   "W:(page)",
+   "W:Grow. What you own, and how far it",
+   "W:Your investments, worth now",
+   "W:Above your floor",
+   "W:What you hold",
+   "W:(page)",
+   "W:Against a benchmark",
+   "W:(page)",
+   "W:Your fills",
+   "W:Prices",
+   "W:Deposits and debts",
+   "W:Dollar reserve on the chain",
+   "W:(page)",
+   "W:Grow. What you own, and how far it",
+   "W:Your investments, worth now",
+   "W:Above your floor",
+   "W:What you hold",
+   "W:(page)",
+   "W:Against a benchmark",
+   "W:(page)",
+   "W:Your fills",
+   "W:Prices",
+   "W:Deposits and debts",
+   "W:Dollar reserve on the chain"
+  ],
+  "stops": 126,
+  "orderBreaks": []
+ },
+ "1024 /": {
+  "order": [
+   "W:(page)",
+   "W:Good afternoon, Dylan. Here is you",
+   "W:Metro Electric: USD 84.50 is due",
+   "W:Harbor Properties: USD 1,200 is du",
+   "W:One lost device would lose this ac",
+   "W:A passkey was added to your accoun",
+   "W:Finish setting up 2 of 4 done",
+   "W:Your bank balance, at worst",
+   "W:What QED may do",
+   "W:Coming up and what happened",
+   "W:Where your money is",
+   "W:Ways to do better"
+  ],
+  "stops": 29,
+  "orderBreaks": []
+ },
+ "1024 /pay": {
+  "order": [
+   "W:(page)",
+   "W:Spend",
+   "W:What you have spent",
+   "W:Pay someone",
+   "W:How much",
+   "W:Bills on record",
+   "W:Subscriptions",
+   "W:Payments so far",
+   "W:(page)",
+   "W:Spend",
+   "W:What you have spent",
+   "W:Pay someone",
+   "W:How much",
+   "W:Bills on record",
+   "W:Subscriptions",
+   "W:Payments so far"
+  ],
+  "stops": 60,
+  "orderBreaks": []
+ },
+ "1024 /save": {
+  "order": [
+   "W:(page)",
+   "W:Save",
+   "W:What it allows for",
+   "W:What it pays for",
+   "W:Saving for goals",
+   "W:Emergency fund",
+   "W:Your bank balance, day by day, at ",
+   "W:What if",
+   "W:Your bank balance, day by day, at ",
+   "W:The most your instructions could t",
+   "W:Your floor",
+   "W:Saving automatically",
+   "W:Set aside on the chain",
+   "W:(page)",
+   "W:Save",
+   "W:What it allows for",
+   "W:What it pays for",
+   "W:Saving for goals",
+   "W:Emergency fund",
+   "W:Your bank balance, day by day, at ",
+   "W:What if",
+   "W:Your bank balance, day by day, at ",
+   "W:The most your instructions could t",
+   "W:Your floor",
+   "W:Saving automatically",
+   "W:Set aside on the chain"
+  ],
+  "stops": 72,
+  "orderBreaks": []
+ },
+ "1024 /holdings": {
+  "order": [
+   "W:(page)",
+   "W:Grow. What you own, and how far it",
+   "W:Your investments, worth now",
+   "W:Above your floor",
+   "W:What you hold",
+   "W:(page)",
+   "W:Against a benchmark",
+   "W:(page)",
+   "W:Your fills",
+   "W:Prices",
+   "W:Deposits and debts",
+   "W:Dollar reserve on the chain",
+   "W:(page)",
+   "W:Grow. What you own, and how far it",
+   "W:Your investments, worth now",
+   "W:Above your floor",
+   "W:What you hold",
+   "W:(page)",
+   "W:Against a benchmark",
+   "W:(page)",
+   "W:Your fills",
+   "W:Prices",
+   "W:Deposits and debts",
+   "W:Dollar reserve on the chain"
+  ],
+  "stops": 126,
+  "orderBreaks": []
+ },
+ "390 /": {
+  "order": [
+   "W:(page)",
+   "W:Good afternoon, Dylan. Here is you",
+   "W:Metro Electric: USD 84.50 is due",
+   "W:Harbor Properties: USD 1,200 is du",
+   "W:One lost device would lose this ac",
+   "W:A passkey was added to your accoun",
+   "W:Finish setting up 2 of 4 done",
+   "W:Your bank balance, at worst",
+   "W:What QED may do",
+   "W:Coming up and what happened",
+   "W:Where your money is",
+   "W:Ways to do better"
+  ],
+  "stops": 29,
+  "orderBreaks": [],
+  "small": [],
+  "inline": [],
+  "edges": []
+ },
+ "390 /pay": {
+  "order": [
+   "W:(page)",
+   "W:Spend",
+   "W:What you have spent",
+   "W:Pay someone",
+   "W:How much",
+   "W:Bills on record",
+   "W:Subscriptions",
+   "W:Payments so far",
+   "W:(page)",
+   "W:Spend",
+   "W:What you have spent",
+   "W:Pay someone",
+   "W:How much",
+   "W:Bills on record",
+   "W:Subscriptions",
+   "W:Payments so far"
+  ],
+  "stops": 60,
+  "orderBreaks": [],
+  "small": [],
+  "inline": [],
+  "edges": []
+ },
+ "390 /save": {
+  "order": [
+   "W:(page)",
+   "W:Save",
+   "W:What it pays for",
+   "W:What it allows for",
+   "W:Saving for goals",
+   "W:Emergency fund",
+   "W:Your bank balance, day by day, at ",
+   "W:What if",
+   "W:Your bank balance, day by day, at ",
+   "W:The most your instructions could t",
+   "W:Your floor",
+   "W:Saving automatically",
+   "W:Set aside on the chain",
+   "W:(page)",
+   "W:Save",
+   "W:What it pays for",
+   "W:What it allows for",
+   "W:Saving for goals",
+   "W:Emergency fund",
+   "W:Your bank balance, day by day, at ",
+   "W:What if",
+   "W:Your bank balance, day by day, at ",
+   "W:The most your instructions could t",
+   "W:Your floor",
+   "W:Saving automatically",
+   "W:Set aside on the chain"
+  ],
+  "stops": 70,
+  "orderBreaks": [],
+  "small": [],
+  "inline": [
+   "a. \"Safeguards\" 63x16"
+  ],
+  "edges": []
+ },
+ "390 /holdings": {
+  "order": [
+   "W:(page)",
+   "W:Grow. What you own, and how far it",
+   "W:Your investments, worth now",
+   "W:Above your floor",
+   "W:What you hold",
+   "W:(page)",
+   "W:Against a benchmark",
+   "W:(page)",
+   "W:Your fills",
+   "W:Prices",
+   "W:Deposits and debts",
+   "W:Dollar reserve on the chain",
+   "W:(page)",
+   "W:Grow. What you own, and how far it",
+   "W:Your investments, worth now",
+   "W:Above your floor",
+   "W:What you hold",
+   "W:(page)",
+   "W:Against a benchmark",
+   "W:(page)",
+   "W:Your fills",
+   "W:Prices",
+   "W:Deposits and debts",
+   "W:Dollar reserve on the chain"
+  ],
+  "stops": 126,
+  "orderBreaks": [],
+  "small": [],
+  "inline": [
+   "a. \"Set it up\" 47x16"
+  ],
+  "edges": []
+ },
+ "360 /": {
+  "small": [],
+  "inline": [],
+  "edges": []
+ },
+ "360 /pay": {
+  "small": [],
+  "inline": [],
+  "edges": []
+ },
+ "360 /save": {
+  "small": [],
+  "inline": [
+   "a. \"Safeguards\" 63x16",
+   "a. \"Set it up\" 47x16"
+  ],
+  "edges": []
+ },
+ "360 /holdings": {
+  "small": [],
+  "inline": [
+   "a. \"Set it up\" 47x16"
+  ],
+  "edges": []
+ },
+ "320 /": {
+  "small": [],
+  "inline": [],
+  "edges": []
+ },
+ "320 /pay": {
+  "small": [],
+  "inline": [],
+  "edges": []
+ },
+ "320 /save": {
+  "small": [],
+  "inline": [
+   "a. \"Safeguards\" 63x16",
+   "a. \"Set it up\" 47x16"
+  ],
+  "edges": []
+ },
+ "320 /holdings": {
+  "small": [],
+  "inline": [
+   "a. \"Set it up\" 47x16"
+  ],
+  "edges": []
+ }
+}

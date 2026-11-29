@@ -740,6 +740,74 @@ ul.ac-detail { list-style: none; margin: 6px 0 0; padding: var(--s2) var(--s3); 
 ul.ac-detail[hidden] { display: none; }
 ul.ac-detail > li { margin: 0; }
 @media (max-width: 759px) {
-  .ac-bar .ac-search { flex-basis: 100%; order: 3; }
+  /* R15: the search is drawn where it comes in the markup (after the view switch, before Done by and Filters): `order: 3` drew it last, so Tab went from Search back up to the chips and Filters */
+  .ac-bar .ac-search { flex-basis: 100%; }
   .ac-filters { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+}
+
+/* ------------------------------------------------------------------------------------------------ R15 (lane UX-B)
+   One Export menu in the head; "Done by" as three chips in the bar, beside the search. */
+.ac-export { position: relative; }
+.ac-export > .btn svg:last-child { width: 16px; height: 16px; }
+.ac-export > .btn[aria-expanded="true"] svg:last-child { transform: rotate(180deg); }
+.ac-export-list { position: absolute; z-index: 20; inset-inline-start: 0; top: calc(100% + var(--s2)); display: grid; gap: 2px; min-width: min(320px, calc(100vw - 2 * var(--s4))); margin: 0; padding: var(--s2); list-style: none; border-radius: var(--r-md); border: 1px solid var(--edge); background: var(--sheet, var(--pane-3)); box-shadow: var(--lift-3, var(--lift-2)); }
+.ac-export-list[hidden] { display: none; }
+.ac-export-list :is(button, a) { display: flex; align-items: center; gap: var(--s2); width: 100%; min-height: 44px; padding: 0 var(--s3); border: 0; border-radius: var(--r-sm, 8px); background: none; color: var(--ink); font: inherit; font-size: var(--t-small); font-weight: 560; text-align: start; text-decoration: none; cursor: pointer; }
+.ac-export-list :is(button, a):hover:not(:disabled) { background: var(--pane-2); }
+.ac-export-list button:disabled { color: var(--ink-3); cursor: default; }
+.ac-export-list svg { flex: none; width: 16px; height: 16px; color: var(--ink-3); }
+.ac-doneby { display: inline-flex; flex: none; flex-wrap: nowrap; align-items: center; gap: var(--s2); min-height: 44px; }
+.ac-doneby-k { font-size: var(--t-small); font-weight: 600; color: var(--ink-2); white-space: nowrap; }
+.ac-chip { white-space: nowrap; overflow-wrap: normal; word-break: keep-all; min-height: 44px; min-width: 44px; padding: 0 var(--s4); border-radius: var(--r-pill); border: 1px solid var(--rule-2); background: var(--pane); color: var(--ink-2); font: inherit; font-size: var(--t-small); font-weight: 580; cursor: pointer; }
+.ac-chip:hover { color: var(--ink); border-color: var(--edge); }
+.ac-chip[aria-pressed="true"] { background: var(--act); border-color: transparent; color: var(--on-act); font-weight: 650; }
+@media (prefers-reduced-motion: no-preference) { .ac-export > .btn svg:last-child { transition: transform var(--d2, .2s) var(--ease-out, ease); } }
+@media (max-width: 759px) {
+  .ac-doneby { flex: 1 1 100%; flex-wrap: wrap; }
+  .ac-chip { padding: 0 var(--s3); }
+}
+
+/* R15 (UX-B): the folder button is `all: unset`, which removes the browser's own outline; the drawn ring (the rim and the stage's
+   outer ring above) depends on :has(). A plain outline on the button itself is the ring where :has() or the SVG path is not
+   drawn (an engine without it, a forced-colours page), kept inside the card so no ancestor can clip it (WCAG 2.4.7). */
+.fold-hit:focus-visible { outline: 3px solid var(--focus); outline-offset: -8px; border-radius: 22px; }
+
+/* R16: the history as compact rows, one per entry, each a button that opens its detail in place; twenty, then "Show more". */
+.ac-book:has(.ac-entries) { padding: 0; overflow: hidden; }
+.ac-day-h { display: flex; align-items: baseline; gap: var(--s3); padding: var(--s2) var(--s5); font-size: var(--t-small); font-weight: 650; color: var(--ink-2); }
+.ac-day-h span { font-weight: 450; color: var(--ink-3); }
+.ac-entries { display: grid; margin: 0; padding: 0; list-style: none; }
+.ac-entry { border-top: 1px solid var(--rule); }
+.ac-entry.trouble { box-shadow: inset 2px 0 0 var(--void); }
+.ac-entry-btn { display: grid; grid-template-columns: 48px minmax(0, 1fr) auto 190px 18px; align-items: center; gap: var(--s4); width: 100%; min-height: 50px; padding: 5px var(--s5); border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.ac-entry-btn:hover { background: color-mix(in oklab, var(--pane-2) 60%, transparent); }
+.ac-entry-btn:focus-visible { outline: 2px solid var(--focus, var(--brand)); outline-offset: -2px; }
+.ac-e-when { font-size: var(--t-small); color: var(--ink-3); font-variant-numeric: tabular-nums; }
+.ac-e-main { display: grid; min-width: 0; }
+.ac-e-title { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-weight: 640; letter-spacing: -.008em; line-height: 1.3; }
+.ac-e-title .ac-times { margin-left: var(--s2); font-size: var(--t-micro); font-weight: 500; color: var(--ink-3); }
+.ac-e-by { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; font-size: var(--t-micro); line-height: 1.35; color: var(--ink-3); }
+.ac-e-amt { text-align: right; white-space: nowrap; font-weight: 650; font-variant-numeric: tabular-nums lining-nums; }
+.ac-e-amt.unmoved { color: var(--ink-3); font-weight: 500; }
+.ac-e-amt.in { color: var(--gain); }
+.ac-e-state { display: flex; min-width: 0; }
+.ac-e-chev { width: 18px; height: 18px; color: var(--ink-3); transition: rotate .18s ease; }
+.ac-entry-btn[aria-expanded="true"] .ac-e-chev { rotate: 180deg; }
+.ac-e-detail { display: grid; gap: var(--s3); padding: var(--s1) var(--s5) var(--s4) calc(var(--s5) + 48px + var(--s4)); }
+.ac-e-links { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); }
+.ac-showmore { display: flex; align-items: center; gap: var(--s4); padding: var(--s2) var(--s5); border-top: 1px solid var(--rule); }
+.ac-bar .ac-view { margin-left: auto; }
+@media (max-width: 759px) {
+  .ac-entry-btn { grid-template-columns: auto minmax(0, auto) minmax(min-content, 1fr) 18px; grid-template-areas: "main main main chev" "when state amt amt"; gap: 6px var(--s3); padding: var(--s2) var(--s4); }
+  .ac-e-amt { white-space: normal; }
+  .ac-e-main { grid-area: main; } .ac-e-amt { grid-area: amt; } .ac-e-chev { grid-area: chev; } .ac-e-when { grid-area: when; } .ac-e-state { grid-area: state; justify-content: flex-start; }
+  .ac-e-title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+  .ac-e-detail { padding: var(--s1) var(--s4) var(--s4); }
+  .ac-day-h, .ac-showmore { padding-inline: var(--s4); }
+  .ac-bar .ac-view { margin-left: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .ac-e-chev { transition: none; } }
+@media (min-width: 760px) {
+  .ac-head > .ac-head-acts { flex-basis: auto; margin-left: auto; justify-content: flex-end; }
+  .ac-find .ac-find-foot { padding-top: 0; border-top: 0; }
 }

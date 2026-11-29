@@ -1,8 +1,10 @@
 /**
- * R14 Activity (owner, 26 Nov 2026): the page opens on its folders and stays there (no older layout that switches to the
- * filter-first one once the rows arrive, even on a slow connection), the filters sit on one baseline and no label or
- * field overlaps another, the amount and dates are behind "More filters", and the folders and the day book each take
- * keyboard focus with a visible ring. A hold-to-confirm or any button here is presentation only; it never authorises.
+ * Activity: the page opens on ONE layout and stays there (no other layout drawn first and switched once the rows arrive,
+ * even on a slow connection: the owner's R14 point), the filters sit on one baseline and no label or field overlaps
+ * another, the amount and dates are behind "More filters", and the folders and the ledger each take keyboard focus with a
+ * visible ring. R15 (the walk): what it opens on is the HISTORY, the ledger; the folders, which R14 opened on, are one
+ * press away under "Records" (or the address's view=folders). A hold-to-confirm or any button here is presentation only;
+ * it never authorises.
  */
 import { expect, type Page, test } from '../support/test.ts'
 import { addAuthenticator } from '../support/passkey.ts'
@@ -26,26 +28,29 @@ async function newOwner(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: 'Open the household' })).toHaveCount(0)
 }
 
-test('Activity opens on its folders without a flash, and its filters do not overlap', async ({ page }) => {
+test('Activity opens on its history without a flash, the folders are one press away, and its filters do not overlap', async ({ page }) => {
   test.setTimeout(180_000)
   await addAuthenticator(page)
   await newOwner(page)
 
-  // a slow connection: the rows arrive 2.5 s late; at no frame before then, or after, is the day book's layout drawn
+  // a slow connection: the rows arrive 2.5 s late; at no frame before then, or after, is the OTHER layout (the folders) drawn
   await page.route('**/api/activity*', async (route) => { await new Promise((r) => setTimeout(r, 2500)); await route.continue() })
   await page.addInitScript(() => {
     ;(window as unknown as { __seen: string[] }).__seen = []
-    const look = () => { const w = window as unknown as { __seen: string[] }; if (document.querySelector('.ac-book, .ac-skel, .ac-none, .ac-count')) w.__seen.push('list-layout'); requestAnimationFrame(look) }
+    const look = () => { const w = window as unknown as { __seen: string[] }; if (document.querySelector('.fold-shelf, [aria-label="Your records, filed"]')) w.__seen.push('folders-layout'); requestAnimationFrame(look) }
     requestAnimationFrame(look)
   })
   for (const how of ['direct', 'reload'] as const) {
     if (how === 'direct') await page.goto(`${s.base}/activity`); else await page.reload()
-    await expect(page.getByRole('heading', { name: 'Your records, filed' })).toBeVisible()
-    await page.waitForTimeout(3500)
-    expect(await page.evaluate(() => (window as unknown as { __seen: string[] }).__seen), `${how}: the list's layout was drawn`).toEqual([])
-    // the folders are the first thing under the heading: nothing but the one-line bar comes before them
-    const order = await page.evaluate(() => { const y = (sel: string) => document.querySelector(sel)?.getBoundingClientRect().top ?? 1e9; return { find: y('.ac-find'), shelf: y('.fold-shelf, [aria-label="Your records, filed"]') } })
-    expect(order.shelf).toBeGreaterThan(order.find)
+    // the history is what the page opens on: while the rows are read the ledger's own skeleton, then (a new household) that nothing has happened yet
+    await expect(page.locator('.ac-skel, .ac-book, .ac-empty').first()).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Nothing has happened yet' })).toBeVisible()
+    await page.waitForTimeout(1500)
+    expect(await page.evaluate(() => (window as unknown as { __seen: string[] }).__seen), `${how}: the folders' layout was drawn`).toEqual([])
+    // the history is the first thing under the heading: nothing but the one-line bar comes before it
+    const order = await page.evaluate(() => { const y = (sel: string) => document.querySelector(sel)?.getBoundingClientRect().top ?? 1e9; return { find: y('.ac-find'), history: y('.ac-empty, .ac-book') } })
+    expect(order.history).toBeGreaterThan(order.find)
+    expect(order.history).toBeLessThan(1e9)
   }
   await page.unroute('**/api/activity*')
 
@@ -53,15 +58,25 @@ test('Activity opens on its folders without a flash, and its filters do not over
   await page.goto(`${s.base}/`)
   await page.evaluate(() => { (window as unknown as { __seen: string[] }).__seen = [] })
   await page.getByRole('link', { name: 'Activity', exact: true }).first().click()
-  await expect(page.getByRole('heading', { name: 'Your records, filed' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Nothing has happened yet' })).toBeVisible()
   await page.waitForTimeout(1500)
-  expect(await page.evaluate(() => (window as unknown as { __seen: string[] }).__seen), 'client-side navigation: the list layout was drawn').toEqual([])
+  expect(await page.evaluate(() => (window as unknown as { __seen: string[] }).__seen), 'client-side navigation: the folders\' layout was drawn').toEqual([])
+
+  // the folders are one press away, and by their address; the ledger is one press back
+  await page.getByRole('button', { name: 'Records', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Your records, filed' })).toBeVisible()
+  await expect(page).toHaveURL(/[?&]view=folders/)
+  await page.goto(`${s.base}/activity?view=folders`)
+  await expect(page.getByRole('heading', { name: 'Your records, filed' })).toBeVisible()
+  await page.getByRole('button', { name: 'Ledger', exact: true }).click()
+  await expect(page.getByRole('heading', { name: 'Nothing has happened yet' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Your records, filed' })).toHaveCount(0)
 
   for (const w of [1440, 1024, 768, 390]) {
     await page.setViewportSize({ width: w, height: 900 })
     await page.goto(`${s.base}/activity?view=list`)
     await page.getByRole('button', { name: /^Filters/ }).click()
-    await expect(page.getByRole('group', { name: 'Filter the day book' })).toBeVisible()
+    await expect(page.getByRole('group', { name: 'Filter the ledger' })).toBeVisible()
     // the amount and the dates are behind "More filters"
     await expect(page.getByRole('group', { name: 'Narrow by amount and dates' })).toBeHidden()
     await page.getByRole('button', { name: 'More filters' }).click()
@@ -83,10 +98,10 @@ test('Activity opens on its folders without a flash, and its filters do not over
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${w}px: no sideways scroll`).toBe(true)
   }
 
-  // keyboard: the toggle takes focus with a visible ring, and the search opens the day book
+  // keyboard: the toggle takes focus with a visible ring, and the search opens the ledger
   await page.setViewportSize({ width: 1440, height: 900 })
   await page.goto(`${s.base}/activity`)
-  await page.getByRole('button', { name: 'Day book', exact: true }).focus()
+  await page.getByRole('button', { name: 'Ledger', exact: true }).focus()
   const ring = await page.evaluate(() => { const c = getComputedStyle(document.activeElement!); return `${c.outlineStyle} ${c.outlineWidth} ${c.boxShadow}` })
   expect(ring).not.toMatch(/^none 0px none$/)
   await page.getByLabel('Search', { exact: true }).fill('zzz')

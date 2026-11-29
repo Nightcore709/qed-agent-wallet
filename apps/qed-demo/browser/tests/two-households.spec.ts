@@ -11,6 +11,7 @@
  */
 import { expect, type Page, test } from '../support/test.ts'
 import { extraPort, startExtraStack } from '../support/stack.ts'
+import { openFolds } from '../support/folds.ts'
 import { approve, household, type RailAt, railGet, treasury } from '../support/vault.ts'
 
 const PORT = Number(process.env.QED_TWO_HOUSEHOLDS_PORT ?? extraPort(16))
@@ -106,10 +107,11 @@ async function signInPlace(page: Page, signs: RegExp): Promise<void> {
 }
 /** Earning between the two: p offers c a job, c funds it from its wallet, p delivers certified work the chain verifies. */
 async function earn(p: Page, c: Page, clientHandle: string): Promise<void> {
-  const job = (x: Page) => x.getByRole('region', { name: 'Work paid through escrow on the chain' }).getByRole('article', { name: 'Side by side sleeve' })
+  const job = (x: Page) => x.getByRole('region', { name: 'Jobs with another QED user' }).getByRole('article', { name: 'Side by side sleeve' })
   await p.goto(`${s.base}/earn`)
-  const work = p.getByRole('region', { name: 'Work paid through escrow on the chain' })
-  await work.getByRole('button', { name: 'Prepare a job for another account' }).click()
+  const work = p.getByRole('region', { name: 'Jobs with another QED user' })
+  await p.getByRole('radio', { name: /With another QED user/ }).check()
+  await p.getByRole('button', { name: 'Start a job' }).click()
   const form = work.getByRole('form', { name: 'Prepare a job paid through the escrow' })
   await form.getByLabel('The work', { exact: true }).fill('Side by side sleeve')
   await form.getByLabel('The client\'s handle').fill(clientHandle)
@@ -132,7 +134,8 @@ async function earn(p: Page, c: Page, clientHandle: string): Promise<void> {
   await expect(job(p).getByText('In escrow', { exact: true })).toBeVisible({ timeout: 30_000 })
   await job(p).getByRole('button', { name: 'Deliver the work' }).click()
   await signInPlace(p, /deliver/)
-  await expect(job(p).getByText('Paid, verified', { exact: true })).toBeVisible({ timeout: 60_000 })
+  // the finished job is folded to one line (R15): a person opens it, so the journey does
+  await expect(async () => { await openFolds(p); await expect(job(p).getByText('Paid, verified', { exact: true })).toBeVisible({ timeout: 3000 }) }).toPass({ timeout: 60_000 })
 }
 
 test('two households side by side: each pays, converts, sets money aside and signs a policy; one earns from the other through the escrow; one paused, one drained, a scenario; neither reaches the other; after a restart of every service the screens equal the chain and the passkey still signs', async ({ browser }) => {

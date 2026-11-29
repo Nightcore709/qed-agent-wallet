@@ -81,7 +81,7 @@ describe('the vault-signer and earning routes', () => {
   // EV-071, item 1: Security asked for the signers of a wallet that did not exist, and the browser logged each 409 as an
   // error. The view Security already loads now says whether the session's workspace has a wallet, from the same record
   // the signers view checks, so the page asks only when there is one. The signers view answers exactly as before.
-  it('GET /api/security says whether the session\'s workspace has an on-chain wallet; GET /api/vault/signers is unchanged', async () => {
+  it('GET /api/security says whether the session\'s workspace has a blockchain wallet; GET /api/vault/signers is unchanged', async () => {
     const a = client(), ka = authenticatorFor(PORT)
     await signUp(a.ok, ka, 'signers-n', 'Owner N')
     expect((await a.ok('GET', '/api/security')).wallet).toEqual({ setUp: false })

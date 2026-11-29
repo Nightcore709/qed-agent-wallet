@@ -91,7 +91,8 @@ describe('reference data', () => {
   })
 
   it('makes every currency with a minor unit an instrument, and refuses an amount of one without', () => {
-    expect(STANDARD.instruments.filter((i) => i.kind === 'fiat')).toHaveLength(165)
+    expect(STANDARD.instruments.filter((i) => i.kind === 'fiat')).toHaveLength(166) // 165 ISO 4217 currencies with a minor unit, and the CNH convention (R15)
+    expect(STANDARD.instruments.filter((i) => i.kind === 'fiat' && i.id.startsWith('iso4217:'))).toHaveLength(165)
     expect(jpy.exponent).toBe(0)
     expect(kwd.exponent).toBe(3)
     expect(code(() => STANDARD.instrument('iso4217:XAU'))).toBe('no-minor-unit')

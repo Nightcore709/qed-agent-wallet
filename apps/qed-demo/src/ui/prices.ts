@@ -80,11 +80,13 @@ export const tickerOf = (i: { id: string; kind: string }): string => { const cod
 /** Held in whole units rather than in a coin's atoms: ETF units, shares, and bills and bonds (a unit is ₹100 of face value). */
 export const isUnits = (kind: string): boolean => kind === 'etf' || kind === 'equity' || kind === 'tbill' || kind === 'gsec'
 /** The word for what one holds of an instrument: units for funds, ETFs, bills and bonds; shares for a company. */
-export const unitsWord = (kind: string, asset: string): string => (kind === 'mutual_fund' || kind === 'etf' || kind === 'tbill' || kind === 'gsec' ? 'units' : kind === 'equity' ? 'shares' : asset)
+export { unitsWord } from '../../shared/unit-word.ts'
 /** Places a quantity of a holding is written to: three for fund units, else the venue's quantity step. */
 export const placesOf = (kind: string, inst: MarketInstrument | undefined, scale: number): number => (kind === 'mutual_fund' ? 3 : isUnits(kind) ? 0 : priceDecimals(typeof inst?.meta.qtyStep === 'string' ? inst.meta.qtyStep : undefined, Math.min(scale, 8)))
 /** Whether a securities desk is open at `now`: its hours in India time, Monday to Friday. Holidays are not known here. */
-export function deskStatus(i: { meta: MarketInstrument['meta'] }, now: number): { open: boolean; hours: string } {
+export function deskStatus(i: { meta: MarketInstrument['meta']; session?: MarketInstrument['session'] }, now: number): { open: boolean; hours: string } {
+  // a US share's session comes from the server (New York hours and its holiday list); India's desks are read from their hours here
+  if (i.session) return { open: i.session.open, hours: i.session.holiday ? `${i.session.hours}; closed today for ${i.session.holiday}` : i.session.hours }
   const h = (i.meta.hours as { open: string; close: string } | undefined) ?? { open: '09:15', close: '15:30' }
   const t = new Date(now + IST), mins = t.getUTCHours() * 60 + t.getUTCMinutes(), at = (hm: string): number => Number(hm.slice(0, 2)) * 60 + Number(hm.slice(3, 5))
   const wd = t.getUTCDay()

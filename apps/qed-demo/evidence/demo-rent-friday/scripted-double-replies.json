@@ -1,0 +1,72 @@
+{
+ "about": "Replies of the scripted test double used by scripts/demo-record.ts on its isolated stack (QED_AI_PROVIDER=scripted, QED_TEST_STACK=1). NOT a model: QED records its provider as scripted and its model as scripted-test-double, and every evidence case says so. The figures in each answer are the ones the recording had just read from the engine; the proposals are what a careful agent would propose. It proves nothing about how a real model behaves.",
+ "turns": [
+  {
+   "match": "Friday.s rent",
+   "reply": {
+    "answer": "Your bank holds ₹1,08,000, and ₹60,093.54 of it is free in the bank beyond what is kept for what is due. Your counted monthly outflows, Friday's rent among them, come to ₹24,849. Anything you put in a fund can lose money, and QED's checks decide whether an order may run. Tell me an amount and I will draft it for you to sign.",
+    "proposals": [],
+    "questions": [],
+    "withdraw": [],
+    "cites": [
+     "position.bank",
+     "position.bankReserve.freeBeyondThat",
+     "position.cushionAboveFloor"
+    ],
+    "links": []
+   }
+  },
+  {
+   "match": "in the same fund instead",
+   "reply": {
+    "answer": "Here is that larger order as you asked. It is more than QED counts as free to use, so expect QED's checks to decide against it.",
+    "proposals": [
+     {
+      "kind": "invest",
+      "title": "Invest ₹70,000 in the UTI Nifty 50 Index Fund, once",
+      "rationale": "As the owner asked: ₹70,000 in the same fund, once.",
+      "paramsJson": "{\"instrumentId\":\"amfi:120716\",\"amount\":7000000,\"schedule\":{\"type\":\"once\",\"at\":1795907047685}}",
+      "runMode": "auto",
+      "supersedes": null,
+      "limits": {
+       "maxPerRun": null,
+       "maxPerMonth": null,
+       "maxRuns": null,
+       "endsInDays": null
+      }
+     }
+    ],
+    "questions": [],
+    "withdraw": [],
+    "cites": [],
+    "links": []
+   }
+  },
+  {
+   "match": "Invest .* in the UTI Nifty",
+   "reply": {
+    "answer": "Here is that order as an instruction for you to sign. QED's checks decide whether it may run.",
+    "proposals": [
+     {
+      "kind": "invest",
+      "title": "Invest ₹10,000 in the UTI Nifty 50 Index Fund, once",
+      "rationale": "As the owner asked: ₹10,000, well inside what is free to use. A fund can lose money.",
+      "paramsJson": "{\"instrumentId\":\"amfi:120716\",\"amount\":1000000,\"schedule\":{\"type\":\"once\",\"at\":1795907047685}}",
+      "runMode": "auto",
+      "supersedes": null,
+      "limits": {
+       "maxPerRun": null,
+       "maxPerMonth": null,
+       "maxRuns": null,
+       "endsInDays": null
+      }
+     }
+    ],
+    "questions": [],
+    "withdraw": [],
+    "cites": [],
+    "links": []
+   }
+  }
+ ]
+}

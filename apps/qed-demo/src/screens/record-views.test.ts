@@ -7,7 +7,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import type { ActionView, Dispute, PassbookLine, RunView } from '../lib/types.ts'
-import { amountText, byDay, closeSpellings, DAY_BOOK_ORDER, findFrom, findQuery, dayBookCsv, detailText, directionOf, type Filters, foldRepeats, inForce, inRanges, matches, matchesQuery, netRows, NO_FILTER, NO_RANGES, partsLine, periodStart, queryTerms, type Ranges, rangesFrom, signed, summarise, toEvents, tokenFigure, walletEvents, type DayEvent, type WalletJobLine } from './Activity.tsx'
+import { amountText, byDay, closeSpellings, DAY_BOOK_ORDER, findFrom, findQuery, railName, dayBookCsv, detailText, directionOf, type Filters, foldRepeats, inForce, inRanges, matches, matchesQuery, netRows, NO_FILTER, NO_RANGES, partsLine, periodStart, queryTerms, type Ranges, rangesFrom, signed, summarise, toEvents, tokenFigure, walletEvents, type DayEvent, type WalletJobLine } from './Activity.tsx'
 import { chainPlace as earnChainPlace, moveTone, paperPlace, stageName } from './Earn.tsx'
 import { authorityLine, caseText, checkWords, executedWords, executionOf, groupCases, groupRelated, nothingMovedLine, orderChecks, plainBy, readable, reconciledWords, units, whatHappened } from './Evidence.tsx'
 import { boundsOf, chainPlace, plainReason, rupeesIn, slippageWords, standing } from './Record.tsx'
@@ -112,20 +112,20 @@ describe('Activity: each row says what happened, who acted, under what, and what
   })
 })
 
-// the on-chain wallet's jobs, as its records page lists them (chain/types.ts Job, the parts a row reads)
+// the blockchain wallet's jobs, as its records page lists them (chain/types.ts Job, the parts a row reads)
 const UNITS = { asset: { symbol: 'tINR', decimals: 2 }, reserve: { symbol: 'tUSD', decimals: 6 } }
 const job = (p: Partial<WalletJobLine> & { evidence?: Record<string, unknown>; outcome?: string; summary?: string }): WalletJobLine => ({
   id: p.id ?? 'j1', kind: p.kind ?? 'pay', status: p.status ?? 'done', createdAt: p.createdAt ?? new Date(at('2026-11-22 23:00')).toISOString(), proposalId: p.proposalId === undefined ? 'prop_1' : p.proposalId, error: null,
   result: p.result === null ? null : { outcome: p.outcome ?? 'executed', summary: p.summary ?? 'Paid 3.00 tINR to CloudCo; treasury now 99,997.00 tINR.', tx: { block: '59' }, evidence: p.evidence ?? { payeeLabel: 'CloudCo', amount: '300', dueInDays: 0, dueAt: '0', liabilityId: null } },
 })
 
-describe('Activity: the on-chain wallet\'s records are rows of the same day book, in their own unit', () => {
+describe('Activity: the blockchain wallet\'s records are rows of the same ledger, in their own unit', () => {
   it('a payment you signed left the wallet, in test rupees named in words, with the job page as its record', () => {
     const e = walletEvents([job({})], UNITS)[0]!
     expect([e.account, e.who, e.what, e.under, e.kind]).toEqual(['wallet', 'you', 'Paid CloudCo', 'Your signature on these terms', 'payment'])
     expect([e.amount, e.moved, e.after, e.to]).toEqual([-300, true, 'Left the wallet', '/vault/job/j1'])
     expect(amountText(e.amount!, e.unit, e.moved)).toBe('−3.00 test rupees')
-    // the block it was mined in is a reference, on the job's own page, not a word of the day book
+    // the block it was mined in is a reference, on the job's own page, not a word of the ledger
     expect(e.detail).toEqual(['Paid 3.00 test rupees to CloudCo; treasury now 99,997.00 test rupees'])
   })
 
@@ -318,7 +318,7 @@ describe('Evidence: a case reads plainly, and identical cases fold into one row'
   })
 
   it('says what each check does, and who checked, in words', () => {
-    expect(checkWords('Keep 10 test dollars in the dollar reserve: vault-available')).toBe('Keep 10 test dollars in the dollar reserve: the on-chain wallet answered')
+    expect(checkWords('Keep 10 test dollars in the dollar reserve: vault-available')).toBe('Keep 10 test dollars in the dollar reserve: the blockchain wallet answered')
     expect(checkWords('Keep 10 test dollars in the dollar reserve: reserve-target-range')).toBe('Keep 10 test dollars in the dollar reserve: the reserve target is within what the wallet accepts')
     expect(checkWords('mandate-active')).toBe('A signed mandate is in force')
     expect(checkWords('within-run-limit')).toBe('Within the limit for one run')
@@ -443,7 +443,7 @@ describe('Activity: finding a row, and taking the rows away', () => {
     expect(lines[0]).toBe('"Asked for, due or raised (IST)",Account,Who acted,What,Details,Under,Out,In,"Asked, nothing moved",Unit,Came back,Came back unit,After,State,Record,Receipt')
     expect(lines).toHaveLength(4)
     // the wallet's payment (23:00) first, then Meera (23:12), then City Power (23:20)
-    expect(lines[1]).toMatch(/^2026-11-22T23:00:00\.000\+05:30,On-chain wallet,You,Paid CloudCo,/)
+    expect(lines[1]).toMatch(/^2026-11-22T23:00:00\.000\+05:30,Blockchain wallet,You,Paid CloudCo,/)
     expect(lines[1]).toContain(',3.00,,,tINR (test rupees of no value),')
     expect(lines[2]).toMatch(/^2026-11-22T23:12:00\.000\+05:30,Bank account,You,Paid Meera Nair,/)
     expect(lines[2]).toContain(',25000.00,,,INR,,,"₹8,75,000.00 after",Completed,/record/act_pay,/receipts/rcp_1')
@@ -455,7 +455,7 @@ describe('Activity: finding a row, and taking the rows away', () => {
 describe('Evidence, the receipt: the words a search reads, the reference, and a receipt that needs attention', () => {
   it('searches a case by its title as read, its kind, how it ended and where it ran', () => {
     const t = caseText({ id: 'vault.1', kind: 'vault-job', title: 'Paid 3.00 tINR to CloudCo', outcome: 'executed', at: null, venue: 'local-chain', model: null, standingAuthority: false })
-    for (const w of ['3.00 test rupees', 'on-chain wallet', 'completed', 'local test chain', 'no model']) expect(t, w).toContain(w)
+    for (const w of ['3.00 test rupees', 'blockchain wallet', 'completed', 'local test chain', 'no model']) expect(t, w).toContain(w)
   })
 
   it('says how the average price sat against its reference, and exactly at it when it did', () => {
@@ -533,7 +533,7 @@ describe('Activity: a row\'s details read as sentences, every template, with no 
     expect(detailText(only(events, 'o-fund-buy').detail)).toBe('Order with the registrar. 5 of 5 checks passed.')
   })
 
-  it('neither the day book nor its CSV file says ".." or ". ." or ",." anywhere', () => {
+  it('neither the ledger nor its CSV file says ".." or ". ." or ",." anywhere', () => {
     const events = everyDetail()
     const doubled = /\.\.|\.\s+\.|[,;:]\s*\.|\.\s*[,;]|\s\.(?!\d)/
     for (const e of events) expect(detailText(e.detail), e.key).not.toMatch(doubled)
@@ -644,13 +644,13 @@ describe('Activity: three more filters, by date, by amount and by direction', ()
   })
 })
 
-describe('Activity: the day book file says which days it covers and what was chosen', () => {
+describe('Activity: the ledger file says which days it covers and what was chosen', () => {
   it('opens with the period, the rows chosen and when it was read, then the table', () => {
     const events = toEvents({ actions: [payment()], runs: [] }, [line({})])
     const csv = dayBookCsv(events, { period: '2 November 2026 to 8 November 2026', rows: 'Search: “meera”; Direction: Money out', readAt: '24 Nov 2026, 16:31 IST' })
     const lines = csv.trimEnd().split('\r\n')
     // and the order of its rows, stated, not left to be guessed (R13)
-    expect(lines.slice(0, 5)).toEqual(['Day book,2 November 2026 to 8 November 2026 (India Standard Time)', 'Rows,Search: “meera”; Direction: Money out', 'Read at,"24 Nov 2026, 16:31 IST"', `Order,"${DAY_BOOK_ORDER}"`, ''])
+    expect(lines.slice(0, 5)).toEqual(['Ledger,2 November 2026 to 8 November 2026 (India Standard Time)', 'Rows,Search: “meera”; Direction: Money out', 'Read at,"24 Nov 2026, 16:31 IST"', `Order,"${DAY_BOOK_ORDER}"`, ''])
     expect(DAY_BOOK_ORDER).toMatch(/^Oldest first, by when each was asked for, fell due or was raised/)
     expect(lines[5]).toMatch(/^"Asked for, due or raised \(IST\)",Account,/)
     expect(lines).toHaveLength(7)
@@ -670,5 +670,13 @@ describe('Activity: the search and filters in the address, so a link, a reload a
     expect(findQuery(s)).toBe('q=bitcon&who=qed&direction=in&max=5000&last=2026-11-08')
     expect(read(findQuery(s))).toEqual(s)
     expect(findQuery({ q: '', f: NO_FILTER, rt: { min: '', max: '', first: '', last: '' } })).toBe('')
+  })
+})
+
+describe('a rail, as a person reads it (R15)', () => {
+  it('names the rupee rails by their own names and the stored `transfer` of a household outside the rupee as a bank transfer', () => {
+    expect(['upi', 'imps', 'neft', 'rtgs'].map(railName)).toEqual(['UPI', 'IMPS', 'NEFT', 'RTGS'])
+    expect(railName('transfer')).toBe('bank transfer')
+    expect(railName('')).toBe('')
   })
 })

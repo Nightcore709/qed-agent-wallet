@@ -1,31 +1,36 @@
 /**
- * The Portfolio lab (/holdings/lab, R12): the household's own books beside the evidence about what to do with them.
- * Five things, in the order they matter: the mix and how far it has drifted (with what rebalancing would cost in tax
- * and fees, lot by lot, and the instruction it would take); what can honestly be promised about the money
- * (guarantee-or-abstain certificates for Save and Grow); how competent baselines did on the prices this app recorded
- * (a walk-forward simulation, recomputed now); the 54-year study it rests on (research, recorded, with its file hashes);
- * and a payment due in dollars, unhedged and hedged. Every figure says which of those it is.
+ * The Portfolio lab (/holdings/lab, R12; reworked R15): the household's own books beside the evidence about what to do with them.
+ * First, three plain facts: the comparisons are past results after stated costs, QED does not forecast returns (the forecasting
+ * decision record of 29 Nov 2026), and nothing shown is an order or advice. Then the mix and what watches it; one comparison of
+ * strategies with two selectable views that never merge (the household's kind of funds on prices this app recorded; the 54-year
+ * study on US data), each strategy's plain sentence before its technical name; the promises; a payment due in dollars; the terms.
+ * How it all works is one report of its own, at /holdings/lab?view=method.
  *
  * Nothing here trades. The one action, "Propose this mix as an instruction", opens a draft of the existing rebalance
  * instruction, which the owner reads and signs with a passkey on the instruction's own page; it then asks before every
  * run. Design system "Meridian" (DESIGN.md); the layout is in src/styles/screens/lab.css.
  */
-import { ArrowLeft, Download, FileSignature, FlaskConical, Scale } from 'lucide-react'
-import { useMemo, useState } from 'react'
-import type { LabCertificates, LabEvaluation, LabHedge, LabStrategy, LabView } from '../../shared/labTypes.ts'
-import { api, fmt, navigate, useData } from '../lib/core.ts'
+import { ArrowLeft, BookOpen, Download, FileSignature, Scale } from 'lucide-react'
+import { type ReactNode, useMemo, useState } from 'react'
+import type { LabCertificates, LabEvaluation, LabHedge, LabStrategy, LabView, StrategyAbout } from '../../shared/labTypes.ts'
+import { api, fmt, navigate, useData, useLocation } from '../lib/core.ts'
 import { CertificateCard, minor } from '../ui/certificate.tsx'
 import { useWidth } from '../ui/charts.tsx'
-import { Btn, Field, Link, Note, Problem, useAction } from '../ui/kit.tsx'
+import { Btn, Crumb, Field, Link, Note, Problem, SectionNav, useAction } from '../ui/kit.tsx'
 import '../styles/screens/lab.css'
 import { fromRupees, inrCompact } from '../../shared/money.ts'
 
-interface StudyStrategy { id: string; label: string; kind: string; cagr: number; vol: number; sharpe: number; maxDD: number; cvar95: number; turnover: number; costDrag: number; vsEW: { diff: number; pFwer: number; early: { diff: number; pFwer: number } | null; late: { diff: number; pFwer: number } | null } | null; sharpeAtCost: Record<string, number> | null }
+/** The sentence a person reads where they might expect a forecast; the same words as server/lab-catalogue.ts NO_FORECAST (a test holds them equal). */
+export const NO_FORECAST = 'This is how it did in the past, after costs; QED does not forecast returns, because no forecast we tested was reliably better than the past average.'
+
+interface StudyWeight { asset: string; name: string; weight: number }
+interface StudyStrategy { id: string; label: string; kind: string; run?: string; cagr: number; vol: number; sharpe: number; maxDD: number; cvar95: number; turnover: number; costDrag: number; vsEW: { diff: number; pFwer: number; early?: { diff: number; pFwer: number } | null; late?: { diff: number; pFwer: number } | null } | null; sharpeAtCost?: Record<string, number> | null; weightsLast?: StudyWeight[]; about?: StrategyAbout; defect?: string }
 interface Research {
   label: string; caveat: string
   source: { note: string; experiment: string; preregistration: string; seed: number; window: number; start: string; end: string; costs: { equity: number; treasury: number }; files: { path: string; sha256: string }[] }
   data: { key: string; publisher: string; url: string; accessed: string; sha256: string; usedInRun: boolean }[]
   core: { months: number; from: string; to: string; strategies: StudyStrategy[] }
+  r13?: { note: string; experiment: string; preregistration: string; family: string; strategies: StudyStrategy[] }
   net: { months: string[]; series: Record<string, number[]> }
   household: { run: string; liquidation: number; tax: number; trading: number; sharpe: number; maxDD: number; missed: number }[]
   rebalancing: { EW: { policy: string; sharpe: number; turnover: number; events: number; maxDD: number }[] }
@@ -43,57 +48,67 @@ const Chip = ({ kind, children }: { kind: keyof typeof BASIS_TEXT; children?: st
 
 // ------------------------------------------------------------------------------------------------ the page
 export function LabScreen() {
+  const { query } = useLocation()
+  return query.get('view') === 'method' ? <Method /> : <Workspace />
+}
+
+/** Grow's own row of parts (the same component, labels and addresses as src/screens/Holdings.tsx), with Research current. */
+const GROW_PARTS = [{ to: '/holdings', label: 'Portfolio' }, { to: '/holdings?tab=trade', label: 'Trade' }, { to: '/holdings?tab=research', label: 'Research' }, { to: '/holdings?tab=automate', label: 'Invest regularly' }]
+const GrowParts = () => <SectionNav label="Parts of Grow" path="research" items={GROW_PARTS.map((t) => ({ to: t.to, label: t.label, on: () => t.label === 'Research' }))} />
+/** A disclosure whose body is drawn only once it is opened: the page carries its figures, the detail waits. */
+function More({ summary, children }: { summary: ReactNode; children: () => ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return <details className="disclose lb-more-d" onToggle={(e) => setOpen(e.currentTarget.open)}><summary>{summary}</summary>{open ? <div className="lb-more-b">{children()}</div> : null}</details>
+}
+
+function Workspace() {
+  const { query } = useLocation()
+  const study = query.get('view') === 'study'
   // How the mix is chosen (R13, the allocator): equal shares by default; risk parity or minimum variance when asked for.
   const [policy, setPolicy] = useState<LabView['allocation']['policy']>('equal')
   const lab = useData<LabView>(`/api/lab${policy === 'equal' ? '' : `?policy=${policy}`}`, ['action', 'nav', 'profile'])
-  const [declared, setDeclared] = useState(false)
-  const certs = useData<LabCertificates>(`/api/lab/certificates${declared ? '?declared=1' : ''}`, ['action', 'profile'])
-  const research = useData<Research>('/api/lab/research')
-  const download = () => {
-    const report = { kind: 'QED Portfolio lab report', generatedAt: new Date().toISOString(), note: 'Research, simulations and your own books are labelled apart; nothing here is advice or a promise of returns. Money is in paise (INR) unless a field says otherwise.', lab: lab.data, certificates: certs.data, research: research.data ? { label: research.data.label, caveat: research.data.caveat, source: research.data.source, data: research.data.data, strategies: research.data.core.strategies, household: research.data.household } : null }
-    const url = URL.createObjectURL(new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' }))
+  const research = useData<Research>(study ? '/api/lab/research' : null)
+  const report = useAction(async () => {
+    const [certs, r] = await Promise.all([api<LabCertificates>('GET', '/api/lab/certificates'), api<Research>('GET', '/api/lab/research')])
+    const doc = { kind: 'QED Portfolio lab report', generatedAt: new Date().toISOString(), note: `Past results after the stated costs, your own books and modelled figures, labelled apart. ${NO_FORECAST} Nothing here is advice. Money is in paise (INR) unless a field says otherwise.`, lab: lab.data, certificates: certs, research: { label: r.label, caveat: r.caveat, source: r.source, data: r.data, strategies: r.core.strategies, more: r.r13 ?? null, household: r.household } }
+    const url = URL.createObjectURL(new Blob([JSON.stringify(doc, null, 2)], { type: 'application/json' }))
     const a = document.createElement('a'); a.href = url; a.download = `qed-portfolio-report-${new Date().toISOString().slice(0, 10)}.json`; a.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
-  }
-  // the head is drawn before any data arrives (DESIGN.md M11)
-  const head = (
-    <header className="page-head lb-head">
-      <div>
-        <h1>Portfolio lab.<span className="dim"> Evidence before allocation.</span></h1>
-        <p>Your investments, how they would be kept in balance and what that would cost, what can honestly be promised about your money, and the evidence behind each step. Your books, simulations and research are labelled apart. Nothing here trades: a change becomes an instruction you sign.</p>
-      </div>
-      <nav className="lb-acts" aria-label="Lab actions">
-        <Btn onClick={download} disabled={!lab.data}><Download aria-hidden="true" />Download the report</Btn>
-        <Link to="/holdings" className="btn quiet"><ArrowLeft aria-hidden="true" />Back to Grow</Link>
-      </nav>
-    </header>
-  )
+  })
+  // the head and the three plain facts are drawn before any data arrives (DESIGN.md M11)
   return (
     <div className="lb-page">
-      {head}
-      <p className="lb-disclaimer"><FlaskConical aria-hidden="true" />Not investment advice. QED is not a registered investment adviser or portfolio manager; this build moves no real money{lab.data?.presentation ? ', and every price here is synthetic (presentation mode)' : ''}.</p>
-      {!lab.data ? (lab.error ? <Problem error={lab.error} /> : <p className="loading-line" aria-busy="true">Reading your books and the recorded prices…</p>) : (<>
-        <div className="lb-top">
-          <Mix v={lab.data} policy={policy} setPolicy={setPolicy} />
-          <Watch v={lab.data} />
+      <header className="page-head lb-head">
+        <div>
+          <Crumb to="/holdings?tab=research">Research</Crumb>
+          <h1>Portfolio lab.<span className="dim"> Past results, not predictions.</span></h1>
+          <p>Ways to choose shares, compared on the same past prices, after costs.</p>
         </div>
-        <section className="panel lb-certs" aria-labelledby="h-certs">
-          <div className="panel-head"><h2 id="h-certs">What QED can promise about your money</h2><p>Guarantee or abstain: each promise is checked, and a model is never called a guarantee</p></div>
-          <label className="lb-declare"><input type="checkbox" checked={declared} onChange={(e) => setDeclared(e.target.checked)} /><span>Every fee and tax I owe in the next 30 days is among my bills. <span className="muted">Your books do not record taxes; without this statement no reserve can be certified.</span></span></label>
-          {certs.error ? <Problem error={certs.error} /> : null}
-          {certs.data ? <>
-            {certs.data.notes.length ? <ul className="lb-notes">{certs.data.notes.map((n, i) => <li key={i}>{n}</li>)}</ul> : null}
-            {(['save', 'grow'] as const).map((pillar) => { const list = certs.data!.cases.filter((c) => c.pillar === pillar); return list.length ? (
-              <div key={pillar} className="lb-cert-group">
-                <h3 className="lb-group-h">{pillar === 'save' ? 'Save: what is due in the next 30 days' : 'Grow: your investments'}</h3>
-                {list.map((c) => <CertificateCard key={c.id} title={c.title} plain={c.plain} basis={c.basis} assumptions={c.assumptions} request={c.request} outcome={c.outcome} />)}
-              </div>) : null })}
-          </> : <p className="loading-line" aria-busy="true">Checking each promise…</p>}
+      </header>
+      <GrowParts />
+      <ul className="lb-plain" aria-label="Read this first">
+        <li><b>Past results.</b> What happened on recorded prices, after the costs stated.</li>
+        <li><b>No forecasts.</b> {NO_FORECAST}</li>
+        <li><b>Not an order, not advice.</b> Nothing changes until you sign it. QED is not a registered investment adviser.</li>
+      </ul>
+      {!lab.data ? (lab.error ? <Problem error={lab.error} /> : <p className="loading-line" aria-busy="true">Reading your books and the recorded prices…</p>) : (<>
+        <section className="panel lb-compare" aria-labelledby="h-compare">
+          <div className="panel-head lb-compare-head">
+            <h2 id="h-compare">Strategies, compared</h2>
+            <div className="seg lb-views" role="group" aria-label="Which record">
+              <button type="button" aria-pressed={!study} onClick={() => navigate('/holdings/lab', true)}>Your funds</button>
+              <button type="button" aria-pressed={study} onClick={() => navigate('/holdings/lab?view=study', true)}>54-year US study</button>
+            </div>
+          </div>
+          {study ? <StudyView r={research.data} error={research.error} /> : <Recorded e={lab.data.evaluation} />}
         </section>
-        <Evaluation e={lab.data.evaluation} />
-        <Study r={research.data} error={research.error} />
-        <Hedge />
-        <Terms v={lab.data} />
+        <Mix v={lab.data} policy={policy} setPolicy={setPolicy} />
+        <nav className="lb-acts" aria-label="More in the lab">
+          <Link to="/holdings/lab/stress" className="btn">What if this happened?</Link>
+          <Link to="/holdings/lab?view=method" className="btn quiet"><BookOpen aria-hidden="true" />How this lab works</Link>
+          <Btn tone="quiet" busy={report.busy} onClick={() => void report.run()}><Download aria-hidden="true" />Download the report</Btn>
+        </nav>
+        {report.error ? <Problem error={report.error} /> : null}
       </>)}
     </div>
   )
@@ -104,47 +119,54 @@ function Mix({ v, policy, setPolicy }: { v: LabView; policy: LabView['allocation
   const a = v.allocation
   const propose = useAction(async () => { const r = await api<{ programId: string }>('POST', '/api/lab/proposals/rebalance', { policy }); navigate(`/instructions/${r.programId}`) })
   const band = a.bandBps / 100
+  const few = a.legs.length < 2
   return (
     <section className="panel lb-mix" aria-labelledby="h-mix">
       <div className="panel-head"><h2 id="h-mix"><Scale aria-hidden="true" />Your mix</h2><Chip kind="books" /></div>
-      <div className="lb-policy">
-        <Field label="How the shares are chosen" hint="Equal shares are the baseline. The other two are calculated from the last year of values this app recorded; they never trade by themselves.">
-          {(p) => <select {...p} className="input" value={policy} onChange={(e) => setPolicy(e.target.value as typeof policy)}>
-            <option value="equal">Equal shares (1/N)</option>
-            <option value="riskparity">Risk parity: each investment adds the same risk</option>
-            <option value="minvar">Minimum variance, long only</option>
-          </select>}
-        </Field>
+      <div className="lb-mix-grid">
+        <div className="lb-mix-now">
+          {few ? <>
+            <p className="lb-lead">{policy === 'equal' ? 'Nothing to balance yet' : `No ${policy === 'minvar' ? 'minimum-variance' : 'risk-parity'} mix to propose`}</p>
+            <p className="lb-sub">{a.why}</p>
+            <Link to="/holdings?tab=trade#ticket" className="btn">Buy or sell</Link>
+          </> : <>
+            <p className={`lb-lead ${a.outside ? 'out' : ''}`}>{a.outside ? `${(a.drift * 100).toFixed(1)} points out of balance` : `Within the ${band}-point band`}</p>
+            <ul className="lb-legs">
+              {a.legs.map((l) => (
+                <li key={l.instrumentId}>
+                  <div className="lb-leg-row"><span className="lb-leg-name">{l.name}</span><span className="lb-leg-fig">{pct(l.weight)} <span className="muted">of {pct(l.target, 0)}</span></span></div>
+                  <div className="lb-bar" role="img" aria-label={`${l.name}: ${pct(l.weight)} now, ${pct(l.target, 0)} target, band ${pct(Math.max(0, l.target - band / 100), 0)} to ${pct(l.target + band / 100, 0)}`}>
+                    <span className="lb-band" style={{ left: `${Math.max(0, l.target - band / 100) * 100}%`, width: `${(Math.min(1, l.target + band / 100) - Math.max(0, l.target - band / 100)) * 100}%` }} />
+                    <span className={`lb-fill ${Math.abs(l.drift) > band / 100 ? 'out' : ''}`} style={{ width: `${l.weight * 100}%` }} />
+                    <span className="lb-target" style={{ left: `${l.target * 100}%` }} />
+                  </div>
+                  <p className="lb-leg-sub">{fmt.inr(l.value)}{l.trade !== 0 && a.outside ? `; ${l.trade > 0 ? 'buy' : 'sell'} about ${fmt.inr(Math.abs(l.trade))}` : ''}</p>
+                </li>
+              ))}
+            </ul>
+            <p className="lb-key"><span className="lb-key-fill" aria-hidden="true" />share now <span className="lb-key-band" aria-hidden="true" />the band <span className="lb-key-target" aria-hidden="true" />the target share</p>
+          </>}
+        </div>
+        <div className="lb-mix-do">
+          <div className="lb-policy">
+            <Field label="How the shares are chosen">
+              {(p) => <select {...p} className="input" value={policy} onChange={(e) => setPolicy(e.target.value as typeof policy)}>
+                <option value="equal">Equal shares (1/N)</option>
+                <option value="riskparity">Risk parity: each investment adds the same risk</option>
+                <option value="minvar">Minimum variance, long only</option>
+              </select>}
+            </Field>
+          </div>
+          {few ? null : <div className="lb-propose">
+            <Btn tone="fill" busy={propose.busy} disabled={!a.proposable} onClick={() => void propose.run()}><FileSignature aria-hidden="true" />Propose this mix as an instruction</Btn>
+            <p className="lb-note">{a.proposable ? 'A draft you read and sign with your passkey. Nothing trades until you sign, and it asks before every run.' : a.why}</p>
+            {a.existing.length ? <p className="lb-note">{a.existing.map((e) => <Link key={e.id} to={`/instructions/${e.id}`}>{e.title} ({e.state})</Link>)}</p> : null}
+            <Problem error={propose.error} />
+          </div>}
+        </div>
       </div>
-      {a.legs.length < 2 && policy !== 'equal' ? <>
-        <p className="lb-lead">No {policy === 'minvar' ? 'minimum-variance' : 'risk-parity'} mix to propose</p>
-        <p className="lb-sub">{a.why}</p>
-      </> : a.legs.length < 2 ? <>
-        <p className="lb-lead">Nothing to balance yet</p>
-        <p className="lb-sub">{a.why} With two or more, this panel shows each share against equal shares, how far it has drifted, what trading back would cost in tax lot by lot and in fees, and the instruction that would keep it within a {band}-point band, for you to sign.</p>
-        <ul className="lb-facts" aria-label="What the 54-year study found (research)">
-          <li><b>Equal weight</b><span>was not beaten by any of eleven strategies, net of costs, 1972 to 2026</span></li>
-          <li><b>A 5-point band</b><span>cut trading by about two thirds against monthly rebalancing, at the same return for risk</span></li>
-          <li><b>About 12% more</b><span>after tax for the taxed household, from the band alone</span></li>
-        </ul>
-        <p className="lb-note">Research, recorded: the study is described below, with every file it came from.</p>
-        <Link to="/holdings#ticket" className="btn">Buy or sell on Grow</Link>
-      </> : <>
-        <p className={`lb-lead ${a.outside ? 'out' : ''}`}>{a.outside ? `${(a.drift * 100).toFixed(1)} points out of balance` : `Within the ${band}-point band`}</p>
-        <p className="lb-sub">{a.policyText}, kept within {band} percentage points of each share. In the 54-year study a band like this cut trading by about two thirds without lowering the return for its risk, and saved the taxed household about 12% against monthly rebalancing (research, below).</p>
-        <ul className="lb-legs">
-          {a.legs.map((l) => (
-            <li key={l.instrumentId}>
-              <div className="lb-leg-row"><span className="lb-leg-name">{l.name}</span><span className="lb-leg-fig">{pct(l.weight)} <span className="muted">of {pct(l.target, 0)}</span></span></div>
-              <div className="lb-bar" role="img" aria-label={`${l.name}: ${pct(l.weight)} now, ${pct(l.target, 0)} target, band ${pct(Math.max(0, l.target - band / 100), 0)} to ${pct(l.target + band / 100, 0)}`}>
-                <span className="lb-band" style={{ left: `${Math.max(0, l.target - band / 100) * 100}%`, width: `${(Math.min(1, l.target + band / 100) - Math.max(0, l.target - band / 100)) * 100}%` }} />
-                <span className={`lb-fill ${Math.abs(l.drift) > band / 100 ? 'out' : ''}`} style={{ width: `${l.weight * 100}%` }} />
-                <span className="lb-target" style={{ left: `${l.target * 100}%` }} />
-              </div>
-              <p className="lb-leg-sub">{fmt.inr(l.value)}{l.trade !== 0 && a.outside ? `; ${l.trade > 0 ? 'buy' : 'sell'} about ${fmt.inr(Math.abs(l.trade))}` : ''}</p>
-            </li>
-          ))}
-        </ul>
+      {few ? null : <More summary={a.outside ? 'What rebalancing would do, and the evidence' : 'The rule and its evidence'}>{() => <>
+        <p className="lb-note">{a.policyText}, traded back only when a share drifts more than {band} percentage points. In the 54-year study such a band cut trading by about two thirds at the same return for risk.{a.evidence ? ' A calculation by QED, not advice.' : ''}</p>
         {a.evidence ? (
           <div className="lb-evidence" aria-label="The evidence for this mix">
             <h3>The evidence for this mix <Chip kind="simulation">Calculated now, from recorded values</Chip></h3>
@@ -156,7 +178,6 @@ function Mix({ v, policy, setPolicy }: { v: LabView; policy: LabView['allocation
             </ul>
           </div>
         ) : null}
-        <p className="lb-key"><span className="lb-key-fill" aria-hidden="true" />share now <span className="lb-key-band" aria-hidden="true" />the band <span className="lb-key-target" aria-hidden="true" />the target share</p>
         {a.outside ? (
           <div className="lb-trades">
             <h3>What rebalancing today would do</h3>
@@ -171,41 +192,28 @@ function Mix({ v, policy, setPolicy }: { v: LabView; policy: LabView['allocation
             {a.newMoney ? <p className="lb-note">{a.newMoney.months !== null ? `Your instruction${a.newMoney.programs.length === 1 ? '' : 's'} (${a.newMoney.programs.join(', ')}) invest about ${fmt.inr(a.newMoney.monthly)} a month. Pointed at what is under its share, that money would close the ${fmt.inr(a.newMoney.gap)} gap in about ${a.newMoney.months} month${a.newMoney.months === 1 ? '' : 's'} without selling anything, and so without tax.` : 'Your investing instructions put nothing in each month, so only selling would close the gap.'}</p> : null}
           </div>
         ) : null}
-        <div className="lb-propose">
-          <Btn tone="fill" busy={propose.busy} disabled={!a.proposable} onClick={() => void propose.run()}><FileSignature aria-hidden="true" />Propose this mix as an instruction</Btn>
-          <p className="lb-note">{a.proposable ? `Opens a draft you read and sign with your passkey. It trades back to these shares only when one leaves the band, and asks you before every run. Nothing trades until you sign.${a.evidence ? ' A calculation by QED, not advice.' : ''}` : a.why}</p>
-          {a.existing.length ? <p className="lb-note">{a.existing.map((e) => <Link key={e.id} to={`/instructions/${e.id}`}>{e.title} ({e.state})</Link>)}</p> : null}
-          <Problem error={propose.error} />
-        </div>
-      </>}
+      </>}</More>}
     </section>
   )
 }
 
-// ------------------------------------------------------------------------------------------------ monitoring
-function Watch({ v }: { v: LabView }) {
-  const m = v.monitor, b = v.books
-  const ladder = m.liquidity.steps
+/** What QED can promise (the certificates), on the report page: each promise is checked; a model is never called a guarantee. */
+function Promises() {
+  const [declared, setDeclared] = useState(false)
+  const certs = useData<LabCertificates>(`/api/lab/certificates${declared ? '?declared=1' : ''}`, ['action', 'profile'])
   return (
-    <section className="panel lb-watch" aria-labelledby="h-watch">
-      <div className="panel-head"><h2 id="h-watch">Watching it</h2><Chip kind="books" /></div>
-      <ul className="lb-tiles">
-        <li className="tile"><p className="k">Largest holding</p><p className="v">{m.concentration.largest ? pct(m.concentration.largest.weight, 0) : '—'}</p><p className="s">{m.concentration.largest ? `${m.concentration.largest.name}, of what can grow` : 'Nothing held that can grow'}</p></li>
-        <li className="tile"><p className="k">Effective holdings</p><p className="v">{m.concentration.effectiveN ? num(m.concentration.effectiveN, 1) : '—'}</p><p className="s">As diversified as this many equal holdings (1 ÷ the sum of squared shares)</p></li>
-        <li className="tile"><p className="k">Moves with the dollar</p><p className="v">{pct(m.dollar.weight, 0)}</p><p className="s">{m.dollar.names.length ? m.dollar.names.join(', ') : 'Nothing dollar-linked'}</p></li>
-        <li className={`tile ${m.liquidity.short30 ? 'lb-warn' : ''}`}><p className="k">Due in the next 30 days</p><p className="v">{fmt.inr(m.liquidity.due30)}</p><p className="s">{m.liquidity.short30 ? 'More than your bank and three days of sales can raise' : `Covered by your bank${m.liquidity.due30 > b.bankAvailable ? ' and three days of sales' : ' alone'}`}</p></li>
-      </ul>
-      <h3 className="lb-h3">What you owe</h3>
-      <ol className="lb-ladder">
-        <li><span>Due in the next 30 days ({b.dues.filter((d) => d.certain).length} bills and instalments)</span><b>{fmt.inr(b.due30)}</b></li>
-        <li><span>Credit card</span><b>{fmt.inr(b.card)}</b></li>
-        <li><span>Loans</span><b>{fmt.inr(b.loans)}</b></li>
-      </ol>
-      <h3 className="lb-h3">Cash you could raise</h3>
-      <ol className="lb-ladder">{ladder.map((s) => <li key={s.label}><span>{s.label}</span><b>{fmt.inr(s.amount)}</b></li>)}</ol>
-      <p className="lb-note">Funds pay out on their own schedules (liquid funds the next business day, equity funds in two, international in three); a sale on the paper exchange settles at once. Your worst case after each holding's limit is {fmt.inr(b.worst.gHat)} against your floor of {fmt.inr(b.worst.line)}{b.worst.illustrative ? ' (some limits are illustrative, not calibrated)' : ''}.</p>
-      {m.concentration.byFundHouse.length > 1 ? <p className="lb-note">By who runs it: {m.concentration.byFundHouse.map((h) => `${h.house} ${pct(h.weight, 0)}`).join(', ')}.</p> : null}
-      {m.stale.length ? <Note tone="wait">Stale prices: {m.stale.join(', ')}. Their values and limits are not current.</Note> : null}
+    <section className="panel lb-certs" aria-labelledby="h-certs">
+      <div className="panel-head"><h2 id="h-certs">What QED can promise about your money</h2><p>Each promise is checked; a model is never called a guarantee</p></div>
+      <label className="lb-declare"><input type="checkbox" checked={declared} onChange={(e) => setDeclared(e.target.checked)} /><span>Every fee and tax I owe in the next 30 days is among my bills. <span className="muted">Your books do not record taxes; without this statement no reserve can be certified.</span></span></label>
+      {certs.error ? <Problem error={certs.error} /> : null}
+      {certs.data ? <>
+        {certs.data.notes.length ? <ul className="lb-notes">{certs.data.notes.map((n, i) => <li key={i}>{n}</li>)}</ul> : null}
+        {(['save', 'grow'] as const).map((pillar) => { const list = certs.data!.cases.filter((c) => c.pillar === pillar); return list.length ? (
+          <div key={pillar} className="lb-cert-group">
+            <h3 className="lb-group-h">{pillar === 'save' ? 'Save: what is due in the next 30 days' : 'Grow: your investments'}</h3>
+            {list.map((c) => <CertificateCard key={c.id} title={c.title} plain={c.plain} basis={c.basis} assumptions={c.assumptions} request={c.request} outcome={c.outcome} />)}
+          </div>) : null })}
+      </> : <p className="loading-line" aria-busy="true">Checking each promise…</p>}
     </section>
   )
 }
@@ -238,33 +246,82 @@ function Growth({ series, labels, title, unit }: { series: { id: string; label: 
   )
 }
 
-function Evaluation({ e }: { e: LabEvaluation | { error: string; source: string } }) {
-  if ('error' in e) return (
-    <section className="panel lb-eval" aria-labelledby="h-eval">
-      <div className="panel-head"><h2 id="h-eval">Strategies on the prices this app recorded</h2><Chip kind="simulation" /></div>
-      <p className="lb-sub">Not enough recorded prices to compare strategies: {e.error}</p><p className="lb-note">Source: {e.source}.</p>
-    </section>
-  )
-  const cert = (s: LabStrategy) => s.cert.kktResidual !== undefined ? `KKT residual at most ${s.cert.kktResidual.toExponential(1)}, duality gap at most ${(s.cert.dualityGap ?? 0).toExponential(1)}` : s.cert.maxRiskContributionDeviation !== undefined ? `risk contributions equal to within ${s.cert.maxRiskContributionDeviation.toExponential(1)}` : 'fixed weights'
+// ------------------------------------------------------------------------------------------------ the comparison
+/** One strategy's plain sentence, then its technical name. */
+const Named = ({ a, fallback }: { a: StrategyAbout | undefined; fallback: string }) => a ? <span className="lb-sum"><span className="lb-plain-s">{a.plain}</span><span className="lb-tech">{a.technical}</span></span> : <>{fallback}</>
+
+function AboutList({ items, h }: { items: { id: string; about: StrategyAbout | undefined; holds: { name: string; weight: number }[]; defect?: string | undefined }[]; h: string }) {
   return (
-    <section className="panel lb-eval" aria-labelledby="h-eval">
-      <div className="panel-head"><h2 id="h-eval">Strategies on the prices this app recorded</h2><Chip kind="simulation" /></div>
-      <p className="lb-lead-s">{e.verdict}</p>
-      <p className="lb-note">Recomputed now from {e.source}: {e.months.length} months out of sample ({fmt.isoDay(`${e.months[0]}-01`).replace(/^1 /, '')} to {fmt.isoDay(`${e.months[e.months.length - 1]}-01`).replace(/^1 /, '')}), each month's weights decided from the {e.lookbackDays} days before it. {e.costs.note} Return for risk is measured over {e.rf}.</p>
-      <Growth series={e.strategies.map((s) => ({ id: s.id, label: s.label, path: s.path }))} labels={[e.months[0]!, e.months[e.months.length - 1]!]} title="Growth of 1 rupee, net of costs" unit="Growth of 1 rupee, net of costs" />
-      <div className="lb-scroll" tabIndex={0} role="region" aria-label="Strategy results, net of costs">
-        <table className="ledger lb-table">
-          <thead><tr><th scope="col">Strategy</th><th scope="col" className="num">Growth a year</th><th scope="col" className="num">Volatility</th><th scope="col" className="num">Sharpe</th><th scope="col" className="num">Worst fall</th><th scope="col" className="num">Worst month</th><th scope="col" className="num">Traded a month</th><th scope="col" className="num">Against 1/N (95% interval)</th></tr></thead>
-          <tbody>{e.strategies.map((s) => <tr key={s.id}><th scope="row">{s.label}<span className="sub">{cert(s)}</span></th><td className="num">{pct(s.metrics.cagr)}</td><td className="num">{pct(s.metrics.vol)}</td><td className="num">{num(s.metrics.sharpe)}</td><td className="num">{pct(s.metrics.maxDD)}</td><td className="num">{pct(s.metrics.worstMonth)}</td><td className="num">{pct(s.turnover)}</td><td className="num">{s.vsEW ? <>{signed(s.vsEW.diff)} <span className="muted">[{signed(s.vsEW.lo)}, {signed(s.vsEW.hi)}]</span><span className="sub">{s.vsEW.tooShort ? 'too few months to tell' : s.vsEW.detectable ? 'detectably different, comparisons counted' : `not detectable; could detect about ${s.vsEW.mde.toFixed(2)}`}</span></> : 'the benchmark'}</td></tr>)}</tbody>
-        </table>
-      </div>
-      <p className="lb-note">A simulation on {e.synthetic ? 'synthetic prices: it shows the method works, and says nothing about markets' : 'one short record of real published NAVs: it is not a forecast'}. The intervals come from a block bootstrap of the paired months (block 3, 1,000 draws, seed 20261124); a difference is called detectable only with 36 months or more and when it survives all the comparisons together (Bonferroni).</p>
-    </section>
+    <div className="lb-about">
+      <h4 className="lb-h3">{h}</h4>
+      <ul className="lb-about-list">{items.filter((x) => x.about).map((x) => (
+        <li key={x.id}><details className="disclose">
+          <summary><span className="lb-sum"><span className="lb-plain-s">{x.about!.plain}</span><span className="lb-tech">{x.about!.technical}</span></span></summary>
+          <dl className="lb-dl">
+            <div><dt>Holds now</dt><dd>{x.holds.length ? x.holds.map((w) => `${w.name} ${pct(w.weight, 1)}`).join('; ') : 'n/a'}</dd></div>
+            <div><dt>What it aims for</dt><dd>{x.about!.optimises}</dd></div>
+            <div><dt>Risks</dt><dd>{x.about!.risks}</dd></div>
+            <div><dt>Costs</dt><dd>{x.about!.costs}</dd></div>
+            <div><dt>Why it is here</dt><dd>{x.about!.why}</dd></div>
+            {x.defect ? <div><dt>A known fault</dt><dd>{x.defect}</dd></div> : null}
+          </dl>
+        </details></li>))}</ul>
+    </div>
   )
 }
 
-// ------------------------------------------------------------------------------------------------ the study
-function Study({ r, error }: { r: Research | null; error: { message: string } | null }) {
+/** The strategies on the prices this app recorded: one chart, then one card each (its idea, what it holds, the same four past figures). */
+function Recorded({ e }: { e: LabEvaluation | { error: string; source: string } }) {
+  if ('error' in e) return (
+    <div className="lb-view">
+      <p className="lb-sub">Not enough recorded prices to compare strategies: {e.error}</p><p className="lb-note">Source: {e.source}.</p>
+    </div>
+  )
+  const short = (id: string) => (e.assets.find((a) => a.id === id)?.name ?? id).replace(/ \(.*\)$/, '')
+  const hue = (id: string) => `var(--c${(Math.max(0, e.assets.findIndex((a) => a.id === id)) % 5) + 1})`
+  const from = fmt.isoDay(`${e.months[0]}-01`).replace(/^1 /, ''), to = fmt.isoDay(`${e.months[e.months.length - 1]}-01`).replace(/^1 /, '')
+  const L = (k: number) => LINES[k % LINES.length]!
+  return (
+    <div className="lb-view">
+      <p className="lb-meta"><Chip kind="simulation">{e.synthetic ? 'Generated prices' : 'Past, after costs'}</Chip> {e.assets.length} funds, in rupees, {from} to {to}.</p>
+      <p className="lb-lead-s">{e.verdict}</p>
+      <Growth series={e.strategies.map((s) => ({ id: s.id, label: s.about?.technical ?? s.label, path: s.path }))} labels={[e.months[0]!, e.months[e.months.length - 1]!]} title="Growth of 1 rupee, after costs" unit="Growth of 1 rupee, after costs" />
+      <ol className="lb-cards" aria-label="Each strategy">{e.strategies.map((s: LabStrategy, k) => {
+        const holds = Object.entries(s.weightsLast).filter(([, w]) => w > 5e-4).sort((x, y) => y[1] - x[1])
+        return (
+          <li key={s.id} className="lb-card">
+            <h3><svg className="lb-swatch" viewBox="0 0 22 6" aria-hidden="true"><line x1="0" x2="22" y1="3" y2="3" stroke={L(k).color} strokeWidth={L(k).width + 0.6} strokeDasharray={L(k).dash || undefined} /></svg>{s.about?.technical ?? s.label}</h3>
+            <p className="lb-card-p">{s.about?.plain ?? ''}</p>
+            <div className="lb-alloc" role="img" aria-label={`Holds now: ${holds.map(([id, w]) => `${short(id)} ${pct(w, 0)}`).join('; ') || 'nothing'}`}>{holds.map(([id, w]) => <i key={id} style={{ width: `${(w * 100).toFixed(2)}%`, background: hue(id) }} />)}</div>
+            <ul className="lb-alloc-l">{holds.map(([id, w]) => <li key={id}><i style={{ background: hue(id) }} aria-hidden="true" /><span>{short(id)}</span><b>{pct(w, 0)}</b></li>)}</ul>
+            <dl className="lb-card-f">
+              <div><dt>Growth a year</dt><dd>{pct(s.metrics.cagr)}</dd></div>
+              <div><dt>Worst fall</dt><dd>{pct(s.metrics.maxDD)}</dd></div>
+              <div><dt>Worst month</dt><dd>{pct(s.metrics.worstMonth)}</dd></div>
+              <div><dt>Return for risk</dt><dd>{num(s.metrics.sharpe)}</dd></div>
+            </dl>
+            <p className="lb-card-vs">{!s.vsEW ? 'The benchmark' : s.vsEW.tooShort ? '' : `${signed(s.vsEW.diff)} against equal shares: ${s.vsEW.detectable ? 'a difference beyond chance' : 'no detectable difference'}`}</p>
+          </li>
+        )
+      })}</ol>
+      <div className="lb-more">
+        {e.leftOut?.length ? <More summary={`${e.leftOut.length} strategies left out, and why`}>{() => <ul className="lb-notes">{e.leftOut!.map((x) => <li key={x.id}><b>{x.plain}</b> ({x.technical}). {x.why}</li>)}</ul>}</More> : null}
+        <More summary="How they were tested">{() => <>
+          <p className="lb-note">Each month's shares were decided only from the {e.lookbackDays} days before it. Source: {e.source}. Return for risk is the Sharpe ratio.</p>
+          <AboutList h="Each strategy: what it aims for, and why it is here" items={e.strategies.map((s: LabStrategy) => ({ id: s.id, about: s.about, holds: Object.entries(s.weightsLast).filter(([, w]) => w > 5e-4).map(([id, weight]) => ({ name: short(id), weight })) }))} />
+          <p className="lb-note"><Link to="/holdings/lab?view=method">The full method, and where every figure comes from</Link></p>
+        </>}</More>
+        <More summary="Costs">{() => <p className="lb-note">{e.costs.note}</p>}</More>
+        <More summary="Caveats">{() => <ul className="lb-notes">
+          <li>{e.historical ?? (e.synthetic ? 'Generated prices: this shows the method, not markets.' : 'Historical, after costs.')}</li>
+          {e.strategies.filter((s) => s.about).map((s) => <li key={s.id}><b>{s.about!.technical}:</b> {s.about!.risks}</li>)}
+        </ul>}</More>
+      </div>
+    </div>
+  )
+}
+
+function StudyView({ r, error }: { r: Research | null; error: { message: string } | null }) {
   const recomputed = useMemo(() => {
     if (!r) return null
     const keep = ['EW', 'B6040', 'RP_LW', 'MINV_LW', 'VW_MKT']
@@ -273,48 +330,40 @@ function Study({ r, error }: { r: Research | null; error: { message: string } | 
       for (const x of r.net.series[id] ?? []) { v *= 1 + x; path.push(v) }
       const cagr = Math.pow(v, 12 / path.length) - 1
       const table = r.core.strategies.find((s) => s.id === id)!
-      return { id, label: table.label, path, cagr, tableCagr: table.cagr }
+      return { id, label: table.about?.technical ?? table.label, path, cagr, tableCagr: table.cagr }
     })
   }, [r])
-  if (!r) return <section className="panel lb-study" aria-labelledby="h-study"><div className="panel-head"><h2 id="h-study">The 54-year study</h2><Chip kind="research" /></div>{error ? <Note tone="void">{error.message}</Note> : <p className="loading-line" aria-busy="true">Reading the recorded study…</p>}</section>
+  if (!r) return <section className="lb-view lb-study" aria-labelledby="h-study"><div className="lb-view-head"><h3 id="h-study" className="lb-view-h">The 54-year study</h3><Chip kind="research" /></div>{error ? <Note tone="void">{error.message}</Note> : <p className="loading-line" aria-busy="true">Reading the recorded study…</p>}</section>
+  const all = [...r.core.strategies, ...(r.r13?.strategies ?? [])]
   const ew = r.core.strategies.find((s) => s.id === 'EW')!
-  const best = [...r.core.strategies].filter((s) => s.vsEW).sort((a, b) => b.vsEW!.diff - a.vsEW!.diff)[0]!
-  const minP = Math.min(...r.core.strategies.filter((s) => s.vsEW).map((s) => s.vsEW!.pFwer))
+  const better = all.filter((s) => s.vsEW && s.vsEW.pFwer < 0.05 && s.vsEW.diff > 0), worse = all.filter((s) => s.vsEW && s.vsEW.pFwer < 0.05 && s.vsEW.diff < 0)
   const agree = recomputed!.every((x) => Math.abs(x.cagr - x.tableCagr) < 5e-5)
   const hh = (run: string) => r.household.find((h) => h.run === run)
   return (
-    <section className="panel lb-study" aria-labelledby="h-study">
-      <div className="panel-head"><h2 id="h-study">The 54-year study: nothing beat equal weight net of costs</h2><Chip kind="research" /></div>
-      <p className="lb-lead-s">Over {r.core.months} months out of sample ({r.core.from} to {r.core.to}), with trading costs of {(r.source.costs.equity * 1e4).toFixed(0)} basis points on equities and {(r.source.costs.treasury * 1e4).toFixed(0)} on Treasuries, no optimiser's Sharpe ratio differed detectably from equal weight's {num(ew.sharpe, 3)}. The best, {best.label.toLowerCase()}, was {signed(best.vsEW!.diff, 3)} a year (every family-wise p-value at least {minP.toFixed(2)}).</p>
-      <p className="lb-note">{r.caveat} Eleven US assets (ten industry portfolios and a 10-year Treasury proxy), in dollars; 1972 to 2026 is one path of history.</p>
-      <Growth series={recomputed!.map((x) => ({ id: x.id, label: x.label, path: x.path }))} labels={[r.core.from, r.core.to]} title="Growth of 1 dollar in the study, net of costs" unit="Growth of 1 dollar, net of costs, recomputed here from the study's monthly returns" />
-      <p className="lb-note">{agree ? 'Recomputed in your browser from the recorded monthly returns, each baseline\'s growth a year agrees with the study\'s own table.' : 'Recomputed in your browser, a baseline\'s growth a year differs from the study\'s table: the recorded series and the table disagree.'}</p>
-      <div className="lb-scroll" tabIndex={0} role="region" aria-label="The study's strategies against equal weight">
+    <section className="lb-view lb-study" aria-labelledby="h-study">
+      <div className="lb-view-head"><h3 id="h-study" className="lb-view-h">The 54-year study: nothing beat equal shares after costs</h3><Chip kind="research" /></div>
+      <p className="lb-meta">Eleven US investments (ten industry groups and a 10-year Treasury), in dollars, {r.core.from} to {r.core.to}; public data from the Kenneth French library, the Federal Reserve and the BIS. Not your funds or your currency.</p>
+      <p className="lb-lead-s">Over {r.core.months} months, after trading costs, {better.length ? `${better.map((s) => s.about?.technical ?? s.label).join(' and ')} had a return for risk detectably better than equal shares'` : `none of the ${all.length - 1} strategies tried had a return for risk detectably better than equal shares'`} {num(ew.sharpe, 2)}.{worse.length ? ` ${worse.length === 1 ? 'One' : worse.length} did detectably worse: ${worse.map((s) => s.about?.technical ?? s.label).join(', ')}.` : ''}</p>
+      <Growth series={recomputed!.map((x) => ({ id: x.id, label: x.label, path: x.path }))} labels={[r.core.from, r.core.to]} title="Growth of 1 dollar in the study, after costs" unit="Growth of 1 dollar, after costs, recomputed here from the study's monthly returns" />
+      <p className="lb-note">{agree ? 'Recomputed in your browser from the recorded monthly returns, each line agrees with the study\'s own table.' : 'Recomputed in your browser, a line differs from the study\'s table: the recorded series and the table disagree.'} Historical, after costs. {NO_FORECAST}</p>
+      <div className="lb-scroll" tabIndex={0} role="region" aria-label="The study's strategies against equal shares">
         <table className="ledger lb-table">
-          <thead><tr><th scope="col">Strategy</th><th scope="col" className="num">Growth a year</th><th scope="col" className="num">Sharpe</th><th scope="col" className="num">Worst fall</th><th scope="col" className="num">Against 1/N</th><th scope="col" className="num">Family-wise p</th><th scope="col" className="num">Cost a year</th></tr></thead>
-          <tbody>{r.core.strategies.map((s) => <tr key={s.id}><th scope="row">{s.label}<span className="sub">{s.kind === 'baseline' ? 'a baseline' : 'an optimiser'}</span></th><td className="num">{pct(s.cagr)}</td><td className="num">{num(s.sharpe, 3)}</td><td className="num">{pct(s.maxDD)}</td><td className="num">{s.vsEW ? signed(s.vsEW.diff, 3) : 'the benchmark'}</td><td className="num">{s.vsEW ? num(s.vsEW.pFwer, 2) : '—'}</td><td className="num">{pct(s.costDrag, 2)}</td></tr>)}</tbody>
+          <thead><tr><th scope="col">Strategy</th><th scope="col" className="num">Growth a year</th><th scope="col" className="num">Worst fall</th><th scope="col" className="num">Return for risk (Sharpe)</th><th scope="col" className="num">Against equal shares</th><th scope="col" className="num">Cost a year</th></tr></thead>
+          <tbody>{all.map((s) => <tr key={`${s.run ?? 'R11'}-${s.id}`}><th scope="row"><Named a={s.about} fallback={s.label} />{s.defect ? <span className="sub">Known fault in this run: see below.</span> : null}</th><td className="num">{pct(s.cagr)}</td><td className="num">{pct(s.maxDD)}</td><td className="num">{num(s.sharpe, 2)}</td><td className="num">{s.vsEW ? <>{signed(s.vsEW.diff)}<span className="sub">{s.vsEW.pFwer < 0.05 ? 'a difference beyond chance' : 'no detectable difference'}</span></> : 'the benchmark'}</td><td className="num">{pct(s.costDrag, 2)}</td></tr>)}</tbody>
         </table>
       </div>
-      <div className="lb-twin">
-        <div>
-          <h3 className="lb-h3">For a taxed rupee household, tax mattered more than the optimiser</h3>
-          <p className="lb-note">A synthetic household, 2001 to 2026, with dated rupee and dollar obligations (every one met), 20% capital-gains tax and fund fees.</p>
-          <table className="ledger lb-table compact">
-            <thead><tr><th scope="col">How the growth part was run</th><th scope="col" className="num">Worth at the end</th><th scope="col" className="num">Tax paid</th></tr></thead>
-            <tbody>{([['EW', 'Equal weight, rebalanced monthly'], ['EW_BAND5', 'Equal weight, 5-point band'], ['VW_MKT', 'Market, held'], ['RP_LW', 'Risk parity, monthly']] as const).map(([run, label]) => { const h = hh(run); return h ? <tr key={run}><th scope="row">{label}</th><td className="num">{crore(h.liquidation)}</td><td className="num">{crore(h.tax)}</td></tr> : null })}</tbody>
-          </table>
-        </div>
-        <div>
-          <h3 className="lb-h3">Model limits are not guarantees</h3>
-          <p className="lb-note">The model's 95% CVaR was breached in clusters, and the worst months lost {r.risk.worst.map((w) => `${pct(w.loss, 0)} (${w.month}, ${num(w.multiple, 1)} times the forecast)`).join(', ')}. That is why a model bound is labelled an estimate here, never a guarantee.</p>
-        </div>
+      <div className="lb-more">
+        <More summary="Each strategy: what it held at the end, aims for, risks and costs">{() => <AboutList h="Each strategy" items={all.map((s) => ({ id: `${s.run ?? 'R11'}-${s.id}`, about: s.about, holds: s.weightsLast ?? [], defect: s.defect }))} />}</More>
+        <More summary="For a taxed rupee household, tax mattered more than the method">{() => <>
+          <p className="lb-note">A made-up household, 2001 to 2026, with rupee and dollar bills (every one paid), 20% capital-gains tax and fund fees.</p>
+      <div className="lb-scroll" tabIndex={0} role="region" aria-label="The taxed household">
+        <table className="ledger lb-table compact">
+          <thead><tr><th scope="col">How the growth part was run</th><th scope="col" className="num">Worth at the end</th><th scope="col" className="num">Tax paid</th></tr></thead>
+          <tbody>{([['EW', 'Equal shares, rebalanced monthly'], ['EW_BAND5', 'Equal shares, only past a 5-point drift'], ['VW_MKT', 'The market, held'], ['RP_LW', 'Risk parity, monthly']] as const).map(([run, label]) => { const h = hh(run); return h ? <tr key={run}><th scope="row">{label}</th><td className="num">{crore(h.liquidation)}</td><td className="num">{crore(h.tax)}</td></tr> : null })}</tbody>
+        </table>
       </div>
-      <details className="lb-prov">
-        <summary>Where every research figure comes from ({r.source.files.length} files, {r.data.length} data sources)</summary>
-        <p className="lb-note">{r.source.note}; code and outputs in {r.source.experiment}. Design frozen before the first full run: {r.source.preregistration}. Seed {r.source.seed}; {r.source.window}-month estimation window.</p>
-        <ul className="lb-files">{r.source.files.map((f) => <li key={f.path}><code>{f.path}</code><span className="muted"> SHA-256 {f.sha256.slice(0, 16)}…</span></li>)}</ul>
-        <ul className="lb-files">{r.data.map((d) => <li key={d.key}>{d.publisher}<span className="muted">, read {d.accessed.slice(0, 10)}, SHA-256 {d.sha256.slice(0, 16)}…{d.usedInRun ? '' : ' (not this run\'s copy)'}</span></li>)}</ul>
-      </details>
+        </>}</More>
+      </div>
     </section>
   )
 }
@@ -349,7 +398,7 @@ function Hedge() {
             <div className="tile">
               <p className="k">Hedged by construction: US Treasury bills</p>
               <p className="v">${(h.hedged.costUsd / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</p>
-              <p className="s">{h.hedged.lots} bills of $100 face maturing {fmt.isoDay(h.hedged.maturity)}, at most ${(h.hedged.limitPerLot / 100).toFixed(2)} each{h.hedged.costInr !== null ? `; about ${fmt.inr(h.hedged.costInr)} today at the reference rate plus a 0.25% spread` : ''}. Priced from {h.hedged.rate ? `${h.hedged.rate.source} (${pct(h.hedged.rate.value, 2)}, ${fmt.isoDay(h.hedged.rate.date)})` : 'the R11 study\'s 3-month Treasury yield of 4.32%'}: indicative, not a quote.</p>
+              <p className="s">{h.hedged.lots} bills of $100 face maturing {fmt.isoDay(h.hedged.maturity)}, at most ${(h.hedged.limitPerLot / 100).toFixed(2)} each{h.hedged.costInr !== null ? `; about ${fmt.inr(h.hedged.costInr)} at the reference rate of ${fmt.isoDay(h.fx!.latestDate)} plus a 0.25% spread, an illustration` : ''}. Priced from {h.hedged.rate ? `${h.hedged.rate.source} (${pct(h.hedged.rate.value, 2)}, ${fmt.isoDay(h.hedged.rate.date)})` : 'the R11 study\'s 3-month Treasury yield of 4.32%'}: indicative, not a quote.</p>
             </div>
           </div>
           <CertificateCard title={`USD ${h.usd.toLocaleString('en-US')} due ${fmt.isoDay(h.due)}, from Treasury bills`} basis="illustration" plain="What a hedge by construction would rest on. This app cannot buy Treasury bills or hold dollars at a custodian." outcome={h.certificate} />
@@ -366,10 +415,10 @@ function HedgeStudy() {
   return (
     <div className="lb-hedge-study">
       <h3 className="lb-h3">In the study: USD 25,000 owed by a rupee household, 2001 to 2026 <Chip kind="research" /></h3>
-      <table className="ledger lb-table compact">
+      <div className="lb-scroll" tabIndex={0} role="region" aria-label="The study: a dollar payment owed by a rupee household"><table className="ledger lb-table compact">
         <thead><tr><th scope="col">Owed in</th><th scope="col" className="num">Start months</th><th scope="col" className="num">Short in</th><th scope="col" className="num">On average</th><th scope="col" className="num">Worst 5%</th><th scope="col" className="num">Worst</th></tr></thead>
         <tbody>{r.data.hedging.liability.map((x) => <tr key={x.horizon}><th scope="row">{x.horizon} months</th><td className="num">{x.starts}</td><td className="num">{pct(x.pShort, 0)}</td><td className="num">{x.mean < 0 ? `ahead ${pct(-x.mean)}` : `short ${pct(x.mean)}`}</td><td className="num">short {pct(x.cvar95)}</td><td className="num">short {pct(x.worst)}</td></tr>)}</tbody>
-      </table>
+      </table></div>
       <p className="lb-note">Not hedging left a surplus on average (rupee interest outran the rupee's fall) but was short in a quarter to over a third of start months, by up to 18%. Hedging buys certainty at the price of that carry.</p>
     </div>
   )
@@ -381,14 +430,92 @@ function Terms({ v }: { v: LabView }) {
     <section className="panel lb-terms" aria-labelledby="h-terms">
       <div className="panel-head"><h2 id="h-terms">Terms and assumptions</h2><p>Each with its status</p></div>
       <ul className="lb-term-list">{v.terms.map((t) => <li key={t.id}><span className={`lb-status ${t.status}`}>{t.status}</span><span>{t.name}<span className="sub">{t.source}</span></span></li>)}</ul>
-      <h3 className="lb-h3">What this lab does not do</h3>
-      <ul className="lb-notes">
-        <li>It does not advise: it shows evidence and computes what a choice would do. QED holds no investment adviser or portfolio manager registration.</li>
-        <li>It does not trade. A mix becomes a draft instruction you sign; each run then asks you first.</li>
-        <li>It cannot buy government securities, Treasury bills or hold dollars at a custodian; those appear only as illustrations.</li>
-        <li>Tax figures are modelled, not verified against the Income-tax Act 2025 this session, and are not tax advice.</li>
-        <li>The study is recorded, not re-run here; the walk-forward is recomputed from this app's own records each time you open the page.</li>
-      </ul>
     </section>
+  )
+}
+
+// ------------------------------------------------------------------------------------------------ the methodology report
+/** How the lab works, in one place (/holdings/lab?view=method): what each label means, the two records, how a strategy is tested,
+ *  why there is no forecast, the limits, and where every research figure comes from. */
+function Method() {
+  const lab = useData<LabView>('/api/lab', ['nav', 'profile'])
+  const research = useData<Research>('/api/lab/research')
+  const e = lab.data && !('error' in lab.data.evaluation) ? lab.data.evaluation : null
+  const r = research.data
+  const defects = r ? [...r.core.strategies, ...(r.r13?.strategies ?? [])].filter((s) => s.defect) : []
+  return (
+    <div className="lb-page lb-method">
+      <header className="page-head lb-head">
+        <div>
+          <h1>How the Portfolio lab works.<span className="dim"> The method behind every figure.</span></h1>
+          <p>What each label means, where the prices come from, how a strategy is tested, and why QED shows no forecast.</p>
+        </div>
+        <nav className="lb-acts" aria-label="Report actions"><Link to="/holdings/lab" className="btn quiet"><ArrowLeft aria-hidden="true" />Back to the Portfolio lab</Link></nav>
+      </header>
+      <GrowParts />
+      <section className="panel" aria-labelledby="h-m-labels">
+        <div className="panel-head"><h2 id="h-m-labels">What the labels mean</h2></div>
+        <dl className="lb-dl">
+          <div><dt><Chip kind="books" /></dt><dd>Your own records: what you hold, owe and have due.</dd></div>
+          <div><dt><Chip kind="simulation" /></dt><dd>Worked out now from prices this app recorded, as if a strategy had been followed in the past.</dd></div>
+          <div><dt><Chip kind="research" /></dt><dd>A study run once on public data, stored with the fingerprint of every file it came from; not re-run here.</dd></div>
+          <div><dt><Chip kind="modelled" /></dt><dd>A figure from rules QED models, such as tax; not verified against the law this session, and not tax advice.</dd></div>
+          <div><dt><Chip kind="illustration" /></dt><dd>What something would take, such as buying government bills, which this app cannot do.</dd></div>
+        </dl>
+      </section>
+      <section className="panel" aria-labelledby="h-m-records">
+        <div className="panel-head"><h2 id="h-m-records">The two records</h2><p>Never merged into one table</p></div>
+        <div className="lb-scroll" tabIndex={0} role="region" aria-label="The two records">
+          <table className="ledger lb-table">
+            <thead><tr><th scope="col">Record</th><th scope="col">Investments</th><th scope="col">Currency</th><th scope="col">Period</th><th scope="col">Source</th></tr></thead>
+            <tbody>
+              <tr><th scope="row">Your kind of funds</th><td>{e ? e.assets.map((a) => a.name).join('; ') : 'The growth funds this app lists, and a liquid fund'}</td><td>Rupees</td><td>{e ? `${e.months[0]} to ${e.months[e.months.length - 1]}` : 'As recorded'}</td><td>{e ? e.source : 'Prices this app recorded'}</td></tr>
+              <tr><th scope="row">The 54-year study</th><td>Ten US industry groups and a 10-year Treasury</td><td>Dollars</td><td>{r ? `${r.core.from} to ${r.core.to}` : '1972 to 2026'}</td><td>{r ? [...new Set(r.data.map((d) => d.publisher))].join('; ') : 'Public data'}</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <section className="panel" aria-labelledby="h-m-test">
+        <div className="panel-head"><h2 id="h-m-test">How a strategy is tested</h2></div>
+        <ul className="lb-notes">
+          <li><b>No hindsight.</b> Each month's shares are decided only from prices before that month (a walk-forward). {e ? `Your record: the ${e.lookbackDays} days before each month end.` : ''} The study: the 120 months before.</li>
+          <li><b>After costs.</b> {e ? e.costs.note : 'Your record: stamp duty on purchases.'} The study: {r ? `${(r.source.costs.equity * 1e4).toFixed(0)} basis points on shares and ${(r.source.costs.treasury * 1e4).toFixed(0)} on Treasuries for every unit traded` : 'its stated trading costs'}.</li>
+          <li><b>Return for risk.</b> The Sharpe ratio: the yearly return above cash for each unit of ups and downs. Cash is {e ? e.rf : 'the liquid fund'} in your record, US bills in the study.</li>
+          <li><b>Chance counted.</b> A difference from equal shares is called real only with 36 months or more, and only if it survives every comparison made together (Bonferroni in your record; a family-wise bootstrap in the study). Intervals come from a block bootstrap of paired months (block 3, 1,000 draws, seed 20261124).</li>
+          <li><b>Fixed in advance.</b> The study's design was frozen before its first full run{r ? ` (${r.source.preregistration.split(' ')[0]})` : ''}; every later change is recorded beside it.</li>
+        </ul>
+      </section>
+      <section className="panel" aria-labelledby="h-m-forecast">
+        <div className="panel-head"><h2 id="h-m-forecast">Why there is no forecast</h2></div>
+        <p className="lb-lead-s">{NO_FORECAST}</p>
+        <ul className="lb-notes">
+          <li>On a century of US market data (1926 to 2026), two US portfolios from 1972 and the US market in rupees, forecasting methods (an economic regression, with and without a floor on its forecast, a volatility model and a machine-learning model) were tested against simple rules, the plain past average among them, one and five years ahead, on years they had never seen.</li>
+          <li>None beat the past average in both test periods. At five years, no range was right as often as it claimed: in one period far too narrow, in the next far too wide.</li>
+          <li>The funds in a QED household have under 14 years of published prices: too few independent years to check any forecast of them.</li>
+          <li>The full record: docs/research/qed-quant-finance/20261129-forecasting-go-no-go.md, with the code and every forecast in experiments/r15-forecast.</li>
+        </ul>
+      </section>
+      <section className="panel" aria-labelledby="h-m-limits">
+        <div className="panel-head"><h2 id="h-m-limits">Limits</h2></div>
+        <ul className="lb-notes">
+          <li>Not advice: the lab shows evidence and works out what a choice would do. QED holds no investment adviser or portfolio manager registration.</li>
+          <li>It trades nothing. A mix becomes a draft instruction you sign, and each run asks you first.</li>
+          <li>It cannot buy government securities or Treasury bills, or hold dollars at a custodian; those appear only as illustrations.</li>
+          {r?.risk.worst.length ? <li>A risk model's limit is an estimate, never a guarantee: in the study the worst months lost {r.risk.worst.map((w) => `${pct(w.loss, 0)} (${w.month}, ${num(w.multiple, 1)} times the model's estimate)`).join(', ')}.</li> : null}
+          {defects.map((s) => <li key={s.id}><b>{s.about?.technical ?? s.label}:</b> {s.defect}</li>)}
+        </ul>
+      </section>
+      <section className="panel" aria-labelledby="h-m-files">
+        <div className="panel-head"><h2 id="h-m-files">Where every research figure comes from</h2>{r ? <p>{r.source.files.length} files, {r.data.length} data sources</p> : null}</div>
+        {research.error ? <Note tone="void">{research.error.message}</Note> : !r ? <p className="loading-line" aria-busy="true">Reading the recorded study…</p> : <>
+          <p className="lb-note">{r.source.note}; code and outputs in {r.source.experiment}{r.r13 ? ` and ${r.r13.experiment} (${r.r13.note})` : ''}. Seed {r.source.seed}; {r.source.window}-month estimation window.</p>
+          <ul className="lb-files">{r.source.files.map((f) => <li key={f.path}><code>{f.path}</code><span className="muted"> SHA-256 {f.sha256.slice(0, 16)}…</span></li>)}</ul>
+          <ul className="lb-files">{r.data.map((d) => <li key={d.key}>{d.publisher}<span className="muted">, read {d.accessed.slice(0, 10)}, SHA-256 {d.sha256.slice(0, 16)}…{d.usedInRun ? '' : ' (not this run\'s copy)'}</span></li>)}</ul>
+        </>}
+      </section>
+      <Promises />
+      <Hedge />
+      {lab.data ? <Terms v={lab.data} /> : null}
+    </div>
   )
 }

@@ -13,17 +13,21 @@
  * watch levels and the model's drift), outcomes (gain, costs, price returns on recorded values). Every figure carries its
  * source; none is a forecast.
  */
+import { instrumentsPricedByDenied, notShownLines } from './fill-provenance.ts'
 import { AppError, audit, bad, type Config, type Db, j, newId, notFound, parse } from './core.ts'
 import { storeProposal, draftProposals } from './ai.ts'
 import { labBooks } from './lab.ts'
 import { verifyLedger } from './ledger.ts'
 import { notice } from './execute.ts'
 import { instrument } from './registry.ts'
+import { NOT_US_SQL, US_NOT_IN_STATEMENT } from './us-equities.ts'
+import { CNHK_NOT_IN_STATEMENT } from './cn-hk-holdings.ts'
 import { sha256hex } from './receipts.ts'
 import type { Ctx } from './types.ts'
 import { canAdminister, canSign, listWorkspaces, type Role } from './workspaces.ts'
 import { inrExact } from '../shared/money.ts'
 import { canonical } from '../shared/sha256.ts'
+import { allowedSql } from './deployment.ts'
 
 export const SCOPE_NOTE = 'QED\'s own reporting capability. Not a regulated portfolio-management service: QED holds no portfolio-manager, investment-adviser or fund-manager registration, runs no mandate on anyone\'s behalf and does not judge whether a model suits a client. Figures come from this workspace\'s own books and the values this app recorded; none is a forecast.'
 const DAY = 86_400_000
@@ -162,15 +166,16 @@ export function clientReport(ctx: Ctx, ws: string, days: number, now: number) {
   const from = now - days * DAY
   const { books, holdings } = labBooks(ctx, ws, now)
   const total = holdings.reduce((s, h) => s + (h.value ?? 0), 0)
-  const realised = db.all<{ instrument_id: string; proceeds: number; cost: number }>('SELECT instrument_id, proceeds, cost FROM realised WHERE user_id = ? AND ts >= ? AND ts <= ?', ws, from, now)
+  const realised = db.all<{ instrument_id: string; proceeds: number; cost: number }>('SELECT instrument_id, proceeds, cost FROM realised WHERE user_id = ? AND ts >= ? AND ts <= ? AND ' + NOT_US_SQL, ws, from, now)
   const realisedBy = new Map<string, number>()
-  for (const r of realised) realisedBy.set(r.instrument_id, (realisedBy.get(r.instrument_id) ?? 0) + r.proceeds - r.cost)
+  const hiddenFills = instrumentsPricedByDenied(db, ws) // realised gains that need a fill priced by a source this installation may not display are not shown or summed
+  for (const r of realised.filter((x) => !hiddenFills.has(x.instrument_id))) realisedBy.set(r.instrument_id, (realisedBy.get(r.instrument_id) ?? 0) + r.proceeds - r.cost)
   // each expense account on its own: a sum over the ledger names the one account it adds (test-tokens.test.ts)
   const spent = (code: string): number => Number(db.get<{ s: string | null }>(`SELECT COALESCE(amount_sum(p.amount_text), '0') s FROM postings p JOIN accounts a ON a.id = p.account_id JOIN entries e ON e.id = p.entry_id WHERE a.user_id = ? AND a.code = ? AND e.ts >= ? AND e.ts <= ?`, ws, code, from, now)?.s ?? 0)
   const fees = spent('exp:fees') + spent('exp:stamp')
   const price = (id: string): number | null => {
-    const a = db.get<{ value: string }>('SELECT value FROM daily_values WHERE instrument_id = ? AND value_date <= ? ORDER BY value_date DESC LIMIT 1', id, new Date(from).toISOString().slice(0, 10))
-    const b = db.get<{ value: string }>('SELECT value FROM daily_values WHERE instrument_id = ? AND value_date <= ? ORDER BY value_date DESC LIMIT 1', id, new Date(now).toISOString().slice(0, 10))
+    const a = db.get<{ value: string }>('SELECT value FROM daily_values WHERE instrument_id = ? AND ' + allowedSql('source') + ' AND value_date <= ? ORDER BY value_date DESC LIMIT 1', id, new Date(from).toISOString().slice(0, 10))
+    const b = db.get<{ value: string }>('SELECT value FROM daily_values WHERE instrument_id = ? AND ' + allowedSql('source') + ' AND value_date <= ? ORDER BY value_date DESC LIMIT 1', id, new Date(now).toISOString().slice(0, 10))
     return a && b && Number(a.value) > 0 ? Number(b.value) / Number(a.value) - 1 : null
   }
   const gains = holdings.map((h) => ({ h, realised: realisedBy.get(h.instrumentId) ?? 0, unrealised: h.gain ?? 0 }))
@@ -199,8 +204,9 @@ export function clientReport(ctx: Ctx, ws: string, days: number, now: number) {
     accounting: { ok: breaks.length === 0, breaks: breaks.length, note: 'Books: double-entry ledger, append-only; value as this app priced each holding.' },
     holdings: holdings.map((h) => ({ instrumentId: h.instrumentId, name: h.name, value: h.value, cost: h.cost, gain: h.gain, shareBps: total > 0 && h.value !== null ? Math.round((h.value / total) * 10_000) : null, priceReturn: price(h.instrumentId), stale: h.stale })),
     totals: { value: total, bank: books.bank, netWorth: books.netWorth },
+    ...(hiddenFills.size ? { notShown: notShownLines(db, hiddenFills) } : {}),
     attribution: {
-      method: 'Gain by holding on the books\' cost basis: realised in the period plus unrealised now. Not a time-weighted return.',
+      method: 'Gain by holding on the books\' cost basis: realised in the period plus unrealised now. Not a time-weighted return. ' + US_NOT_IN_STATEMENT + ' ' + CNHK_NOT_IN_STATEMENT,
       rows: gains.map((g) => ({ instrumentId: g.h.instrumentId, name: g.h.name, realised: g.realised, unrealised: g.unrealised, total: g.realised + g.unrealised, shareOfGainBps: gainTotal !== 0 ? Math.round(((g.realised + g.unrealised) / gainTotal) * 10_000) : null })),
       gain: gainTotal, costs: Math.abs(fees), costsNote: 'Fees and stamp duty booked in the period.', model: model ? { name: model.name, version: model.version, owner: nameOf(db, model.owner_ws), active } : null,
     },

@@ -3,6 +3,7 @@
  * The terms are the order's own signed validity (server/validity.ts); the end is the engine's recorded result (server/execute.ts).
  * Money goes through fmt.money, never a typed currency sign.
  */
+import { orderCurrency, orderMoney } from './order-money.ts'
 import { fmt } from './core.ts'
 import type { ActionView } from './types.ts'
 
@@ -20,7 +21,11 @@ export function standsUntilLine(a: Pick<ActionView, 'kind' | 'state' | 'params'>
   if (a.kind !== 'order' || a.params.type !== 'limit') return null
   if (!['planned', 'submitting', 'working', 'awaiting_approval'].includes(a.state)) return null
   const v = validityOf(a)
-  if (v && v.kind === 'day') return `Stands until the end of ${fmt.dayYear(v.expiresAt - 1)} (midnight ${fmt.at(v.expiresAt).split(' ').pop()})`
+  // a resting order on a coin market ends at midnight; on a securities desk "today" ends with its session (the instant is the signed term)
+  if (v && v.kind === 'day') {
+    const midnight = (v.expiresAt + 19_800_000) % 86_400_000 === 0
+    return midnight ? `Stands until the end of ${fmt.dayYear(v.expiresAt - 1)} (midnight ${fmt.at(v.expiresAt).split(' ').pop()})` : `Stands until the close of the session, ${atText(v.expiresAt)}`
+  }
   return v && v.kind !== 'gtc' ? `Stands until ${atText(v.expiresAt)}` : 'Stands until you cancel it'
 }
 
@@ -32,9 +37,10 @@ export function expiredLine(a: Pick<ActionView, 'state' | 'result' | 'params' | 
   if (a.result.expired !== true || (a.state !== 'expired' && a.state !== 'partial')) return null
   const at = num(a.result.expiredAt)
   const sale = a.result.releasedPaise === undefined || a.result.releasedPaise === null
-  const money = fmt.money(num(a.result.filledQty) > 0 ? num(a.result.movedPaise) : 0, true)
+  const cur = orderCurrency(a)
+  const money = orderMoney(cur, num(a.result.filledQty) > 0 ? num(cur ? a.result.movedMinor : a.result.movedPaise) : 0)
   const released = !sale
-    ? fmt.money(num(a.result.releasedPaise), true)
+    ? orderMoney(cur, num(a.result.releasedPaise))
     : `${(num(a.result.releasedQty) / 10 ** (a.instrument?.baseScale ?? 0)).toLocaleString('en-IN', { maximumFractionDigits: a.instrument?.baseScale ?? 0 })} ${a.instrument?.baseAsset ?? ''}`.trim()
   return `Expired at ${atText(at)}, ${money} ${sale ? 'brought in' : 'filled'} before, ${released} released`
 }

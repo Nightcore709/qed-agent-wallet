@@ -13,7 +13,7 @@
  * only places them. Paper only: no real money moves.
  */
 import { Globe, Plus, Target } from 'lucide-react'
-import { type FormEvent, type ReactNode, useState } from 'react'
+import { type FormEvent, type ReactNode, useEffect, useState } from 'react'
 import { api, ApiError, fmt, useData } from '../lib/core.ts'
 import { entryFormat } from '../lib/money-entry.ts'
 import { ActionDoc, ApprovalSheet } from '../ui/instrument.tsx'
@@ -30,8 +30,8 @@ interface FxGoal { id: string; name: string; currency: string; currencyName: str
   leftInRupees: { text: string; rate: string; source: string; label: string; observedText: string } | null; perMonthInRupees: { text: string } | null }
 export interface MoneyView {
   zone: string; zoneLabel: string; jurisdiction: string; atText: string
-  currencies: { code: string; name: string; minorUnit: number }[]
-  balances: { currency: string; name: string; minorUnit: number; minor: string; text: string; availableText: string }[]
+  currencies: { code: string; name: string; minorUnit: number; precisionSource?: string; rateUnavailable?: string | null; rateUnavailableShort?: string | null }[]
+  balances: { currency: string; name: string; minorUnit: number; precisionSource?: string; minor: string; text: string; availableText: string }[]
   total: { text: string | null; why: string | null; rule: string; lines: PricedLine[] }
   desk: { name: string; feeText: string; spreadBps: Record<string, number>; words: string; ttlSeconds: number; rounding: string }
   lrs: { usedText: string; leftText: string; ceilingText: string; fyStartText: string; source: string; url: string; label: string; heldNote: string }
@@ -88,14 +88,14 @@ export function ByCurrency({ variant, money }: { variant: 'home' | 'save'; money
           return (
             <li key={b.currency} className="ccy-row" data-currency={b.currency}>
               <span className="ccy-code">{b.currency}</span>
-              <span className="ccy-name">{b.name}<small>{b.minorUnit === 0 ? 'No decimal places' : `${b.minorUnit} decimal places`} (ISO 4217)</small></span>
+              <span className="ccy-name">{b.name}<small>{b.minorUnit === 0 ? 'No decimal places' : `${b.minorUnit} decimal places`} ({b.precisionSource ?? 'ISO 4217'})</small></span>
               <span className="ccy-bal">{b.text}</span>
-              {b.currency !== 'INR' ? <span className="ccy-val">{line?.rate ? <>{line.valueText} at ₹{line.rate} per {b.currency}<small>{kindWords(line.label)}, observed {line.observedText}</small></> : <small>No usable rate: not counted in a total</small>}</span> : null}
+              {b.currency !== 'INR' ? <span className="ccy-val">{line?.rate ? <>{line.valueText} at ₹{line.rate} per {b.currency}<small>{kindWords(line.label)}, observed {line.observedText}</small></> : <small>{m.currencies.find((c) => c.code === b.currency)?.rateUnavailableShort ?? 'No usable rate: not counted in a total'}</small>}</span> : null}
             </li>
           )
         })}
       </ul>
-      {foreign.length ? <p className="small muted ccy-rule">{m.total.rule}</p> : <p className="small muted ccy-rule">You hold rupees only. Change some into another currency under Save, or pay someone abroad under Spend.</p>}
+      {foreign.length ? <p className="small muted ccy-rule">{m.total.rule}</p> : <p className="small muted ccy-rule">You hold rupees only. Change some into another currency here, or pay someone abroad under Spend.</p>}
       {foreign.length ? <details className="disclose ccy-src"><summary>Where each rate comes from</summary><ul>{m.total.lines.filter((l) => l.source).map((l) => <li key={l.currency}><b>{l.currency}</b>: {l.source}</li>)}</ul></details> : null}
       </div></div>
     </section>
@@ -110,9 +110,9 @@ function FillCard({ f }: { f: Fill }) {
     <article className="fx-fill" aria-label="The conversion">
       <div className="fx-fill-head"><StateStamp state="done" /><span>{f.sellText} changed into <b>{f.buyText}</b></span></div>
       <dl className="fx-facts">
-        <div><dt>Filled at</dt><dd>₹{f.rate} per {f.reference.base.slice(8)}<small>The quote's executable rate, as approved</small></dd></div>
+        <div><dt>Filled at</dt><dd>₹{f.rate} per {f.reference.base.replace(/^[a-z0-9]+:/, '')}<small>The quote's executable rate, as approved</small></dd></div>
         <div><dt>Reference</dt><dd>₹{f.reference.midText}<small>{kindWords(f.reference.label)}: {f.reference.source}. Nobody can trade at it.</small></dd></div>
-        <div><dt>Spread</dt><dd>{(f.spreadBps / 100).toFixed(2)}%<small>Cost {f.spreadText} against the reference</small></dd></div>
+        <div><dt>Spread</dt><dd>{(f.spreadBps / 100).toFixed(2)}%<small>The paper desk's own modelled spread: cost {f.spreadText} against the reference</small></dd></div>
         <div><dt>Fee</dt><dd>{f.feeText}<small>Charged apart from the rate</small></dd></div>
       </dl>
     </article>
@@ -142,16 +142,17 @@ function Convert({ m, onDone }: { m: MoneyView; onDone: () => void }) {
           <option value="INR">Rupees (INR)</option>{held.map((c) => <option key={c} value={c}>{m.currencies.find((x) => x.code === c)?.name} ({c})</option>)}
         </select>}</Field>
         <Field label="Into">{(p) => <select {...p} className="input" value={target} onChange={(e) => setBuy(e.target.value)}>{buyChoices.map((c) => <option key={c.code} value={c.code}>{c.name} ({c.code})</option>)}</select>}</Field>
+        {m.currencies.find((c) => c.code === (sell === 'INR' ? target : sell))?.rateUnavailable ? <p className="small muted fx-norate" role="note" data-testid="fx-no-rate">{m.currencies.find((c) => c.code === (sell === 'INR' ? target : sell))?.rateUnavailable}</p> : null}
         <div className="field"><span className="legend" id="fx-fixed-l">The amount is what you</span>
           <div className="seg fill" role="group" aria-labelledby="fx-fixed-l">
             <button type="button" aria-pressed={fixed === 'buy'} onClick={() => setFixed('buy')}>Receive</button>
             <button type="button" aria-pressed={fixed === 'sell'} onClick={() => setFixed('sell')}>Pay</button>
           </div>
         </div>
-        <Field label={`Amount in ${amountIn}`} hint={`${amountIn} has ${unit === 0 ? 'no decimal places' : `${unit} decimal places`} (ISO 4217)`} error={quote.error?.fields.amount}>{(p) => <Amount currency={amountIn}><input {...p} className="input" inputMode="decimal" autoComplete="off" value={amount} onChange={(e) => setAmount(e.target.value)} /></Amount>}</Field>
+        <Field label={`Amount in ${amountIn}`} hint={`${amountIn} has ${unit === 0 ? 'no decimal places' : `${unit} decimal places`} (${m.currencies.find((c) => c.code === amountIn)?.precisionSource ?? 'ISO 4217'})`} error={quote.error?.fields.amount}>{(p) => <Amount currency={amountIn}><input {...p} className="input" inputMode="decimal" autoComplete="off" value={amount} onChange={(e) => setAmount(e.target.value)} /></Amount>}</Field>
         </div>
         <div className="fx-go"><Btn tone="fill" type="submit" busy={quote.busy} disabled={!amount.trim()}>Get a quote</Btn>
-          <p className="small muted" id="fx-rule">Spread {(m.desk.spreadBps[target === 'INR' ? sell : target] ?? 0) / 100}% over the reference, fee {m.desk.feeText}, each shown apart.{sell === 'INR' ? ' Rupees changed count towards the Liberalised Remittance Scheme at once.' : ''}</p></div>
+          <p className="small muted" id="fx-rule">Spread {(m.desk.spreadBps[target === 'INR' ? sell : target] ?? 0) / 100}% over the reference (the paper desk's own modelled spread), fee {m.desk.feeText}, each shown apart.{sell === 'INR' ? ' Rupees changed count towards the Liberalised Remittance Scheme at once.' : ''}</p></div>
       </form>
       {quote.error && !quote.error.fields.amount ? <Problem error={quote.error} /> : null}
       {done ? <FillCard f={done} /> : null}
@@ -219,16 +220,24 @@ function FxGoals({ m, onChanged }: { m: MoneyView; onChanged: () => void }) {
   )
 }
 
-/** Save's part: balances by currency, the paper desk, and a goal in another currency. */
-export function SaveInCurrencies() {
+/** My accounts' part (Accounts.tsx): balances by currency and the paper desk that changes money between them. A goal in another currency stays on Save. */
+export function AccountsCurrencies() {
   const m = useData<MoneyView>('/api/money')
   if (!m.data) return <section className="panel ccy" aria-busy={!m.error}>{m.error ? <Problem error={m.error} /> : <p className="loading-line">Reading your balances in each currency…</p>}</section>
   return (
-    <div className="ccy-save">
-      {/* R14: three parts, each the whole width and composed in columns inside, so none stands beside a hole whatever
-          the household holds: the balances, the desk's form on one line, the goal in another currency */}
+    <div className="ccy-save" id="currencies">
       <ByCurrency variant="save" money={m.data} />
       <Convert m={m.data} onDone={() => m.reload()} />
+    </div>
+  )
+}
+
+/** Save's part (R15 final): a goal in another currency. The balances by currency and the paper desk are on My accounts. */
+export function SaveInCurrencies() {
+  const m = useData<MoneyView>('/api/money')
+  if (!m.data) return <section className="panel ccy" aria-busy={!m.error}>{m.error ? <Problem error={m.error} /> : <p className="loading-line">Reading your goals in other currencies…</p>}</section>
+  return (
+    <div className="ccy-save" id="currencies">
       <FxGoals m={m.data} onChanged={() => m.reload()} />
     </div>
   )
@@ -250,7 +259,7 @@ function AddAbroadPayee({ v, onAdded, onClose }: { v: AbroadView; onAdded: (id: 
       <div className="form-grid cols-2 fields ab-add-fields">
       <Field label="Payee's name" error={E('name')}>{(p) => <input {...p} className="input" autoComplete="off" value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} />}</Field>
       <Field label="Country" error={E('country')}>{(p) => <select {...p} className="input" value={f.country} onChange={(e) => setF({ ...f, country: e.target.value })}>{v.countries.map((c) => <option key={c.code} value={c.code}>{c.name.replace(/^the /, '').replace(/^./, (x) => x.toUpperCase())}</option>)}</select>}</Field>
-      <Field label="Currency they receive" error={E('currency')}>{(p) => <select {...p} className="input" value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value })}>{['USD', 'EUR', 'GBP', 'AED', 'SGD', 'JPY', 'BHD'].map((c) => <option key={c} value={c}>{c}</option>)}</select>}</Field>
+      <Field label="Currency they receive" error={E('currency')}>{(p) => <select {...p} className="input" value={f.currency} onChange={(e) => setF({ ...f, currency: e.target.value })}>{[...new Set(v.routes.map((r) => r.currency))].map((c) => <option key={c} value={c}>{c}</option>)}</select>}</Field>
       {scheme === 'aba' ? <Field label="Routing number" hint="Nine digits; its checksum is checked" error={E('routing')}>{(p) => <input {...p} className="input" inputMode="numeric" autoComplete="off" value={f.routing} onChange={(e) => setF({ ...f, routing: e.target.value })} />}</Field> : null}
       {scheme === 'bic-account' ? <Field label="Bank's BIC" hint="8 or 11 characters; its country is checked" error={E('bank')}>{(p) => <input {...p} className="input" autoComplete="off" value={f.bank} onChange={(e) => setF({ ...f, bank: e.target.value })} />}</Field> : null}
       <Field label={scheme === 'iban' ? 'IBAN' : 'Account number'} hint={scheme === 'iban' ? `Its check digits, country, length and layout are checked. ${v.countries.find((c) => c.code === f.country)?.ibanNote ?? ''}` : undefined} error={E('account')}>{(p) => <input {...p} className="input" autoComplete="off" value={f.account} onChange={(e) => setF({ ...f, account: e.target.value })} />}</Field>
@@ -283,11 +292,19 @@ function PaymentCard({ p }: { p: Payment }) {
 }
 
 /** Spend's part: a payee abroad, and a payment on a paper route with its quote. */
-export function PayAbroad() {
+/**
+ * `inline`: drawn inside Spend's pay flow, as the Abroad side of choosing a payee (no card and no heading of its own).
+ * `add`: the person was adding a payee when they chose Abroad, so the form to add one abroad is open; with no payee abroad
+ * yet it opens by itself (one form to add a payee, with the switch above it).
+ */
+export function PayAbroad({ inline = false, add = false }: { inline?: boolean; add?: boolean } = {}) {
   const v = useData<AbroadView>('/api/abroad')
   const m = useData<MoneyView>('/api/money')
   const [payeeId, setPayeeId] = useState<string | null>(null)
-  const [adding, setAdding] = useState(false)
+  const [adding, setAdding] = useState(add)
+  useEffect(() => { if (inline && v.data && v.data.payees.length === 0) setAdding(true) }, [inline, v.data])
+  // "Add a payee abroad" on the pay journey above opens this form (one place to add a payee, in India or abroad)
+  useEffect(() => { const open = () => { setAdding(true); requestAnimationFrame(() => document.querySelector<HTMLElement>('#abroad form.ab-add input')?.focus({ preventScroll: true })) }; window.addEventListener('qed-add-abroad-payee', open); return () => window.removeEventListener('qed-add-abroad-payee', open) }, [])
   const [amount, setAmount] = useState('')
   const [purpose, setPurpose] = useState('family')
   const [from, setFrom] = useState('INR')
@@ -305,11 +322,11 @@ export function PayAbroad() {
       throw e
     }
   })
-  if (!v.data) return <section className="panel ab" aria-busy={!v.error}>{v.error ? <Problem error={v.error} /> : <p className="loading-line">Reading payees abroad…</p>}</section>
+  if (!v.data) return <section className={inline ? 'ab ab-inline' : 'panel ab'} aria-busy={!v.error}>{v.error ? <Problem error={v.error} /> : <p className="loading-line">Reading payees abroad…</p>}</section>
   const d = v.data
   return (
-    <section className="panel ab" aria-labelledby="ab-h" id="abroad">
-      <div className="panel-head"><h2 id="ab-h">Pay someone abroad</h2><p>On a paper route: the payee receives nothing real</p></div>
+    <section className={inline ? 'ab ab-inline' : 'panel ab'} aria-labelledby={inline ? undefined : 'ab-h'} aria-label={inline ? 'A payee abroad' : undefined} id="abroad">
+      {inline ? <p className="ab-paper">On a paper route: the payee receives nothing real.</p> : <div className="panel-head"><h2 id="ab-h">Pay someone abroad</h2><p>On a paper route: the payee receives nothing real</p></div>}
       <div className={`ab-grid ${adding ? 'adding' : ''}`}>
         <div className="ab-form">
           <fieldset className="ab-payees">
@@ -325,8 +342,8 @@ export function PayAbroad() {
           {adding ? <AddAbroadPayee v={d} onAdded={(id) => { setAdding(false); setPayeeId(id); v.reload() }} onClose={() => setAdding(false)} /> : null}
           {payee ? <form className="ab-pay" onSubmit={(e) => { e.preventDefault(); void prepare.run() }}>
             <div className="form-grid cols-2 fields ab-pay-fields">
-            <Field label={`Amount they receive, in ${payee.currency}`} hint={`${payee.currency} has ${unit === 0 ? 'no decimal places' : `${unit} decimal places`} (ISO 4217)`} error={prepare.error?.fields.amount}>{(p) => <Amount currency={payee.currency}><input {...p} className="input" inputMode="decimal" autoComplete="off" value={amount} onChange={(e) => setAmount(e.target.value)} /></Amount>}</Field>
-            <Field label="Purpose" hint="As the RBI text lists them">{(p) => <select {...p} className="input" value={purpose} onChange={(e) => setPurpose(e.target.value)}>
+            <Field label={`Amount they receive, in ${payee.currency}`} error={prepare.error?.fields.amount}>{(p) => <Amount currency={payee.currency}><input {...p} className="input" inputMode="decimal" autoComplete="off" value={amount} onChange={(e) => setAmount(e.target.value)} /></Amount>}</Field>
+            <Field label="Purpose">{(p) => <select {...p} className="input" value={purpose} onChange={(e) => setPurpose(e.target.value)}>
               {d.purposes.map((x) => <option key={x.id} value={x.id}>{x.words}</option>)}
               <option value="margin">Margin for trading on an overseas exchange</option>
               <option value="investment">An investment abroad</option>

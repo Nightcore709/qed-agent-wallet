@@ -14,7 +14,7 @@ import { type GoogleConfig, googleConfig } from './google-config.ts'
 import { type PostmarkConfig, postmarkConfig } from './postmark-config.ts'
 import { MICROS, PRICES } from './model-prices.ts'
 
-export const SCHEMA_VERSION = '10'
+export const SCHEMA_VERSION = '11'
 const HERE = dirname(fileURLToPath(import.meta.url))
 export const APP_ROOT = join(HERE, '..')
 
@@ -310,7 +310,7 @@ const MIGRATIONS: Record<string, { to: string; alter: (db: Db) => void; fill: (d
   // restart or silence never gives it new financial terms (an earlier draft gave work in review a seven-day release; the
   // owner refused it). Until its two sides agree terms, nothing happens to it on its own. The chain's milestones are
   // untouched. Idempotent: the columns are added only where they are missing.
-  // (d) 24 Nov 2026, R13 (RISK-084, server/chain-books.ts): the on-chain wallet's movements are booked in the ledger. The
+  // (d) 24 Nov 2026, R13 (RISK-084, server/chain-books.ts): the blockchain wallet's movements are booked in the ledger. The
   // tables (chain_books, chain_movements, chain_recon) are made by schema.sql. A household that already has a vault has a
   // history on the chain the books never saw: it is marked here ('needed'), and the next sync with the wallet service books
   // that history from the service's own records, once. This step cannot reach the service, so it books nothing, moves no
@@ -386,7 +386,7 @@ const MIGRATIONS: Record<string, { to: string; alter: (db: Db) => void; fill: (d
       db.run(`UPDATE pv_orders SET funds_at = created_at WHERE ${before} AND funds_at IS NULL AND state IN ('accepted', 'filled', 'partially_filled')`)
       db.run(`UPDATE pv_orders SET state = 'funded' WHERE ${before} AND state = 'accepted' AND funds_at IS NOT NULL`)
       // (b) the paper escrow: nothing to fill. Milestones from before keep the terms they were opened on (see above).
-      // (d) the on-chain wallet's history, booked at the next sync
+      // (d) the blockchain wallet's history, booked at the next sync
       for (const r of db.all<{ key: string }>(`SELECT key FROM meta WHERE key LIKE 'vault.workspace:%'`)) {
         db.run(`INSERT OR IGNORE INTO chain_books (user_id, network, backfill) VALUES (?, 'eip155:31337', 'needed')`, r.key.slice('vault.workspace:'.length))
       }
@@ -421,6 +421,25 @@ const MIGRATIONS: Record<string, { to: string; alter: (db: Db) => void; fill: (d
     },
     fill: () => {
       // (a) nothing to fill
+    },
+  },
+  // 28 Nov 2026, R15 Spending: v10 to v11, part (c). One table made by schema.sql, spending_history: dated history lines that came
+  // from outside QED's own execution (practice history generated when a paper household is opened with the example figures, or
+  // transactions an owner supplies). They feed only the spending comparison, its list and the forecast (server/spending.ts); they
+  // never post to the ledger and never change a balance, a limit, the planner or a receipt. Nothing is filled: no existing
+  // household gains a row, and nothing about an existing record changes meaning.
+  // 28 Nov 2026, R15 US, v10 to v11, part (b): one nullable column, quote_history.provider, who published each sampled price. Existing samples keep NULL:
+  // their origin is unknown, and a public installation (server/deployment.ts) shows only samples whose provider it may use, so it cannot show them. Nothing
+  // is filled, no price changes, and no local review loses a chart (a local review reads every sample).
+  '10': {
+    to: '11',
+    alter: (db) => {
+      // (b)
+      addColumn(db, 'quote_history', 'provider', 'TEXT')
+      // (c) the table is made by schema.sql
+    },
+    fill: () => {
+      // (c) nothing to fill
     },
   },
 }
@@ -498,9 +517,14 @@ function migrationPlan(have: string | undefined, path: string): Step[] {
 /**
  * A database file, its journal files and its backups are readable by this user only (mode 600): they hold every
  * account's records (standards gap: they were created 644, readable by every user of the machine).
+ * R15: in the container image (QED_DB_SHARED_GROUP=1, set by its Dockerfile) the API and the engine run as a user of their
+ * own and the supervisor's keyed steps (the migration with its sealed copy, backups, restore) as the wallet service's
+ * user, so the database is shared through its folder's group (scripts/deploy/entrypoint.sh: /data/app is node:qedapp,
+ * set-group-id): mode 660, never readable by any other user. Nowhere else.
  */
-export function restrictFile(path: string): void {
-  for (const p of [path, `${path}-wal`, `${path}-shm`]) if (existsSync(p)) { try { chmodSync(p, 0o600) } catch { /* not ours to change */ } }
+export function restrictFile(path: string, env: Record<string, string | undefined> = process.env): void {
+  const mode = env.QED_DB_SHARED_GROUP === '1' ? 0o660 : 0o600
+  for (const p of [path, `${path}-wal`, `${path}-shm`]) if (existsSync(p)) { try { chmodSync(p, mode) } catch { /* not ours to change */ } }
 }
 
 export function openDb(path: string): Db {
@@ -543,6 +567,13 @@ export function audit(db: Db, now: number, userId: string | null, actor: string,
 
 export interface Config {
   dbPath: string
+  /**
+   * Settle up between households on the chain (R15, server/clearing.ts): QED_SETTLE_UP=off turns it off for the whole
+   * installation, read once at start. The clearing house's fixed limits (64 households, 128 open debts) cannot be kept from
+   * filling on an installation with open sign-up; whether a public installation offers it is the owner's release decision.
+   * Absent: on.
+   */
+  settleUp?: boolean
   host: string
   apiPort: number
   webDist: string
@@ -728,6 +759,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const provider = (env.QED_AI_PROVIDER ?? 'auto') as Config['aiProvider']
   return {
     dbPath: env.QED_DB ?? join(APP_ROOT, 'data', 'qed.db'),
+    settleUp: (env.QED_SETTLE_UP ?? 'on').trim().toLowerCase() !== 'off',
     host,
     apiPort,
     webDist: env.QED_WEB_DIST ?? join(APP_ROOT, 'dist'),

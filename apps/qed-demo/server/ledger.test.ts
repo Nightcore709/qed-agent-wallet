@@ -93,7 +93,10 @@ describe('ledger', () => {
     const realised = k.db.all<{ proceeds: number; cost: number; qty: number }>('SELECT proceeds, cost, qty FROM realised ORDER BY id')
     expect(realised.reduce((s, r) => s + r.proceeds, 0)).toBe(1_700_000)
     expect(realised.reduce((s, r) => s + r.qty, 0)).toBe(250_000)
-    expect(openCost(k.db, k.userId, 'coindcx:BTCINR')).toEqual({ qty: 150_000n, cost: 1_005_000n })
+    // R15-FA-08: what is left of lot 2's cost is its cost less what the sold half took: 2,010,001 - 1,005,000 = 1,005,001.
+    // Until R15 this read 1,005,000, so open and realised cost together came to a paisa less than the lots cost.
+    expect(openCost(k.db, k.userId, 'coindcx:BTCINR')).toEqual({ qty: 150_000n, cost: 1_005_001n })
+    expect(cost + openCost(k.db, k.userId, 'coindcx:BTCINR').cost).toBe(660_000n + 2_010_001n)
     expect(verifyLedger(k.db, k.userId)).toEqual([])
     expect(() => consumeLots(k.db, k.userId, 'coindcx:BTCINR', 999_999n, 1n, T0, e.id)).toThrow(/do not cover/)
   })

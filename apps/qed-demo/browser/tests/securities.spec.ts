@@ -53,11 +53,11 @@ async function newOwner(page: Page, handle: string): Promise<void> {
 }
 /** Choose what to trade, preview its sheet, and return the sheet. */
 async function preview(page: Page, id: string, rupees: string): Promise<ReturnType<Page['getByRole']>> {
-  await page.goto(`${s.base}/holdings`)
+  await page.goto(`${s.base}/holdings?tab=trade`)
   await page.getByLabel('What', { exact: true }).selectOption(id)
   await page.getByLabel('With how much').fill(rupees)
   await page.getByRole('button', { name: 'See what this would do' }).click()
-  const sheet = page.getByRole('dialog', { name: 'Approve this order' })
+  const sheet = page.getByRole('dialog', { name: /^(Approve this order|This order cannot be sent)$/ })
   await expect(sheet).toBeVisible()
   return sheet
 }
@@ -150,17 +150,16 @@ test('an ETF and a Treasury bill bought through their sheets, a fund for a withd
   sheet = await preview(page, ETF, '10000')
   await expect(sheet.getByText(/The exchange is closed\. It trades 9:15 am to 3:30 pm India time, Monday to Friday/).first()).toBeVisible()
   await expect(sheet.getByText('It is refused: the market is closed')).toBeVisible()
-  const lateAction = await approve(page, sheet)
-  await expect.poll(() => state(lateAction)?.state, { timeout: 30_000 }).toBe('blocked')
-  expect(state(lateAction)!.error).toMatch(/closed/)
-  expect(s.query<{ n: number }>(`SELECT COUNT(*) n FROM pv_orders o JOIN actions a ON a.economic_id = o.client_ref WHERE a.id = ?`, lateAction)[0]!.n).toBe(0)
+  // since R15 the sheet runs the engine's own checks: a shut exchange cannot be approved, with the reason, and nothing is created
+  const ordersBefore = s.query<{ n: number }>(`SELECT COUNT(*) n FROM actions WHERE user_id = ? AND kind = 'order'`, u!.id)[0]!.n
+  await expect(sheet.locator('#blocked-why')).toContainText(/This cannot be sent now\..*closed/)
+  await expect(sheet.getByRole('button', { name: 'Approve and send with your passkey' })).toHaveCount(0)
+  expect(s.query<{ n: number }>(`SELECT COUNT(*) n FROM actions WHERE user_id = ? AND kind = 'order'`, u!.id)[0]!.n).toBe(ordersBefore)
 
-  // 6. Grow: what is not offered yet, each with its reason; the benchmark left to the owner; the risk drawn as an estimate
+  // 6. Grow, Portfolio: the benchmark left to the owner; the risk drawn as an estimate. (R15: the "Not offered yet" list was removed from the page on purpose.)
   await page.goto(`${s.base}/holdings`)
-  await page.locator('#not-offered > summary').click()
-  for (const name of ['US shares', 'Currency trades', 'Futures and options', 'REITs and InvITs']) await expect(page.locator('#not-offered').getByText(name, { exact: true })).toBeVisible()
-  await expect(page.locator('#not-offered').getByText(/a paper trade would show a cost and a delivery that nothing here can honestly work out/)).toBeVisible()
   const compare = page.locator('#compare')
+  await compare.getByText('How this was calculated').click() // R15: the method and the statement are behind one disclosure
   await expect(compare.getByText(/QED does not choose a benchmark for you/)).toBeVisible()
   await expect(compare.getByLabel('Compare my holdings with')).toHaveValue('')
   await expect(compare.getByText('Nothing is compared until you choose a benchmark.')).toBeVisible()

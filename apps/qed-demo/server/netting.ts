@@ -4,8 +4,9 @@
  * position, once. This is QED's own record-keeping on one installation. What it is not:
  *
  *   - It is not a clearing house, a central counterparty or a payment system, and holds no licence as one. The chain's
- *     "certified multilateral clearing" (chain/rail/scenarios.ts) is a scripted economy on a throwaway chain and is not
- *     used here; this module has its own arithmetic and checks it again (verifyTerms).
+ *     proof-checked clearing (the release's QEDClearing) is a different thing: Settle up (server/clearing.ts,
+ *     chain/rail/clearing.ts), on the local test chain, where the contract checks every netting. It is not used here
+ *     and the two are not merged; this module has its own arithmetic and checks it again (verifyTerms).
  *   - The money moves between the workspaces' bank accounts in QED's paper bank: simulated, no real account is touched.
  *   - A debt is whatever both sides agreed to record. QED does not know whether it is owed in law.
  *
@@ -20,6 +21,7 @@
  */
 import { createApproval, getApproval, consumeApproval } from './approvals.ts'
 import { AppError, audit, bad, type Db, j, newId, notFound, parse } from './core.ts'
+import { householdHome, requireRupeeHome } from './home-currency.ts'
 import { ensureAccount, post, type Line } from './ledger.ts'
 import { staysLiquid } from './liquidity.ts'
 import { sha256hex } from './receipts.ts'
@@ -48,6 +50,13 @@ export interface Terms {
 
 /** A workspace's name and code, for the screen and the documents. */
 const nameOf = (db: Db, ws: string): string => db.get<{ display_name: string }>('SELECT display_name FROM users WHERE id = ?', ws)?.display_name ?? ws
+
+/**
+ * R15-FA-12: netting books rupee paise to each participant's bank and spending accounts, so every participant must keep its
+ * books in rupees. Checked here, before anything is prepared, and not left to the API's route rule (RUPEE_ONLY in api.ts).
+ */
+const NETTING = 'Netting between workspaces'
+function rupeeBooks(db: Db, ...workspaces: string[]): void { for (const w of workspaces) requireRupeeHome(householdHome(db, w), NETTING) }
 
 function workspaceByCode(db: Db, code: unknown): { id: string; name: string } {
   const h = typeof code === 'string' ? code.trim().toLowerCase() : ''
@@ -113,7 +122,9 @@ export function verifyTerms(t: Terms): string[] {
 // ------------------------------------------------------------------------------------------------ claims
 export function proposeClaim(db: Db, ws: string, by: Who, input: { counterparty?: unknown; direction?: unknown; amountPaise?: unknown; memo?: unknown }, now: number): Claim {
   if (!canPrepare(by.role)) throw new AppError(403, 'not_permitted', 'Your role in this workspace cannot record what is owed.')
+  rupeeBooks(db, ws)
   const other = workspaceByCode(db, input.counterparty)
+  rupeeBooks(db, other.id)
   if (other.id === ws) throw bad('A workspace cannot owe itself.', { counterparty: 'That is this workspace.' })
   const dir = input.direction === 'i-owe' ? 'i-owe' : input.direction === 'owed-to-me' ? 'owed-to-me' : null
   if (!dir) throw bad('Say who owes whom.', { direction: 'Choose one.' })
@@ -131,6 +142,7 @@ const claimOf = (db: Db, id: string): Claim | undefined => db.get<Claim>('SELECT
 
 /** The other workspace agrees to (or declines) a recorded claim. Only a member who may sign can agree to a debt. */
 export function answerClaim(db: Db, ws: string, by: Who, id: string, agree: boolean, now: number): Claim {
+  rupeeBooks(db, ws)
   const c = claimOf(db, id)
   if (!c || (c.creditor_ws !== ws && c.debtor_ws !== ws)) throw notFound('That claim')
   if (c.proposed_by_ws === ws) throw new AppError(403, 'not_permitted', 'The other workspace has to agree to this; you recorded it.')
@@ -158,10 +170,12 @@ interface PartRow { cycle_id: string; workspace_id: string; agreed_by: string | 
 /** Propose a cycle among this workspace and the others named (by code): every agreed claim among them, not yet in a cycle. */
 export function proposeCycle(db: Db, ws: string, by: Who, codes: unknown, now: number): NonNullable<ReturnType<typeof cycleView>> {
   if (!canPrepare(by.role)) throw new AppError(403, 'not_permitted', 'Your role in this workspace cannot propose a netting cycle.')
+  rupeeBooks(db, ws)
   const list = Array.isArray(codes) ? codes : []
   if (!list.length) throw bad('Name the workspace to net with.', { counterparties: 'Give at least one code.' })
   const others = [...new Set(list.map((c) => workspaceByCode(db, c).id))].filter((x) => x !== ws)
   const participants = [ws, ...others]
+  rupeeBooks(db, ...others)
   if (participants.length < 2) throw bad('A cycle needs at least two workspaces.', { counterparties: 'Name another workspace.' })
   if (participants.length > MAX_PARTICIPANTS) throw bad(`At most ${MAX_PARTICIPANTS} workspaces in one cycle.`, { counterparties: 'Too many.' })
   return db.tx(() => {
@@ -189,6 +203,7 @@ function cycleRow(db: Db, ws: string, id: string): CycleRow | undefined {
 
 /** Every workspace agrees to the same fingerprint before anything is signed. */
 export function agreeCycle(db: Db, ws: string, by: Who, id: string, fingerprint: unknown, now: number): NonNullable<ReturnType<typeof cycleView>> {
+  rupeeBooks(db, ws)
   const c = cycleRow(db, ws, id)
   if (!c) throw notFound('That netting cycle')
   if (!canSign(by.role)) throw new AppError(403, 'not_permitted', 'Only a member who may sign can agree to a netting cycle.')
@@ -222,6 +237,7 @@ const subjectOf = (cycleId: string, ws: string): string => `netting:${cycleId}:$
  * have agreed first, so no one signs terms the others have not accepted.
  */
 export function preparePayment(db: Db, ws: string, by: Who, id: string, now: number): { approvalId: string; docHash: string; expiresAt: number; required: number } {
+  rupeeBooks(db, ws)
   const c = cycleRow(db, ws, id)
   if (!c) throw notFound('That netting cycle')
   if (!canPrepare(by.role)) throw new AppError(403, 'not_permitted', 'Your role in this workspace cannot prepare a payment.')
@@ -252,12 +268,14 @@ const inr = (paise: number): string => inrExact(paise)
  * payments post together or none does (one transaction). Returns why it did not, when it did not.
  */
 export function settleIfReady(db: Db, ws: string, id: string, now: number): { settled: boolean; reason: string | null } {
+  rupeeBooks(db, ws)
   const c = cycleRow(db, ws, id)
   if (!c) throw notFound('That netting cycle')
   if (c.state === 'settled') return { settled: true, reason: null }
   if (c.state !== 'open') return { settled: false, reason: 'The cycle is closed.' }
   if (now > c.expires_at) return { settled: false, reason: 'The cycle ran out of time.' }
   const t = parse<Terms>(c.terms_json, null as never)
+  rupeeBooks(db, ...t.participants) // every participant is posted to below, in rupee paise
   if (verifyTerms(t).length || sha256hex(canonical({ id, terms: t })) !== c.fingerprint) throw new AppError(500, 'terms_unverified', 'The stored terms no longer check out, so nothing was settled.')
   const parts = db.all<PartRow>('SELECT * FROM netting_participants WHERE cycle_id = ?', id)
   const waiting = parts.filter((p) => !p.agreed_at)

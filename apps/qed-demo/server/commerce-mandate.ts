@@ -5,6 +5,7 @@
  * quote says, or what Ask says, never decides. The limits are in paise. Everything here is on the paper rail and the
  * services are simulated.
  */
+import { mandateAuthorityProof } from './approval-proof.ts'
 import { type Db, parse } from './core.ts'
 import { monthStart } from './liquidity.ts'
 import { homeMoneyMinor } from '../shared/home-money.ts'
@@ -23,10 +24,27 @@ export function mandateHistory(db: Db, userId: string): Mandate[] {
   return db.all<Record<string, unknown>>('SELECT * FROM commerce_mandates WHERE user_id = ? ORDER BY version DESC', userId).map(rowOf)
 }
 
-/** Paise bought, or being paid for, in the calendar month (India time) of `now`. A refused or failed purchase counts for nothing. */
+/**
+ * Paise bought, or being paid for, in the calendar month (the household's own zone) of `now`. A refused or failed purchase
+ * counts for nothing.
+ *
+ * R15-FA-04: a purchase counts in the month its payment was committed, the instant the engine decided the payment inside
+ * the transaction that took the money (its action's policy decidedAt, as liquidity.ts programUsage counts an instruction's
+ * actions), not the instant it was asked for. A purchase whose payment is not yet decided (no action yet, or one still
+ * planned) counts in the month that holds now: it cannot be committed earlier.
+ * R15-FA-16: only a purchase whose payment action exists and is not yet decided counts in the open month. One with no action
+ * row (a purchase recorded before its payment was made, or a record that lost it) is dated by its own created_at, so it
+ * counts in its own month only, never in every later one.
+ */
 export function monthSpent(db: Db, userId: string, now: number, exceptPurchaseId = ''): number {
+  const from = monthStart(now)
   // summed here, not in SQL: the amounts are small whole paise, and no SQL sum over an amount is allowed (amount-sql.ts)
-  return db.all<{ amount: number }>(`SELECT amount FROM commerce_purchases WHERE user_id = ? AND state IN ('paying', 'paid', 'undelivered') AND created_at >= ? AND id <> ?`, userId, monthStart(now), exceptPurchaseId).reduce((t, r) => t + r.amount, 0)
+  return db.all<{ amount: number }>(
+    `SELECT p.amount FROM commerce_purchases p LEFT JOIN actions a ON a.id = p.action_id
+     WHERE p.user_id = ? AND p.state IN ('paying', 'paid', 'undelivered') AND p.id <> ?
+       AND ((a.id IS NOT NULL AND a.state IN ('planned', 'awaiting_approval', 'held'))
+            OR COALESCE(json_extract(a.policy_json, '$.decidedAt'), json_extract(a.times_json, '$.decided'), p.created_at) BETWEEN ? AND ?)`,
+    userId, exceptPurchaseId, from, monthStart(from + 32 * 86_400_000) - 1).reduce((t, r) => t + r.amount, 0)
 }
 
 export interface MandateCheck { name: string; ok: boolean; detail: string }
@@ -42,6 +60,9 @@ export function mandateVerdict(db: Db, userId: string, req: { serviceId: string;
   const add = (name: string, ok: boolean, detail: string): boolean => { checks.push({ name, ok, detail }); return ok }
   const m = activeMandate(db, userId, now)
   if (!add('mandate-signed', !!m, m ? `Mandate version ${m.version} is in force: signed with your passkey, up to ${homeMoneyMinor(m.perPurchase)} for one purchase and ${homeMoneyMinor(m.perMonth)} a month.` : 'No commerce mandate is in force. QED buys nothing until you sign one: a limit for each purchase, a limit for each month and the services allowed.')) return fail(checks, null)
+  // R15 (review F-1): the mandate in force rests on a passkey approval of exactly its terms, verified again before each purchase
+  const proven = mandateAuthorityProof(db, userId, m!)
+  if (!add('mandate-proven', proven.ok, proven.ok ? 'The mandate in force was signed with a passkey over its exact terms.' : proven.detail)) return fail(checks, m!.id)
   add('service-allowed', m!.services.includes(req.serviceId), m!.services.includes(req.serviceId) ? `${req.serviceId} is one of the services the mandate names.` : `${req.serviceId} is not one of the services the mandate names (${m!.services.join(', ') || 'none'}). Sign a new mandate to add it.`)
   add('pays-the-known-address', req.knownPayTo !== null && req.quotedPayTo === req.knownPayTo, req.knownPayTo !== null && req.quotedPayTo === req.knownPayTo ? `The quote asks for payment to ${req.quotedPayTo}, the address QED holds for this service.` : `The quote asks for payment to ${req.quotedPayTo}, which is not the address QED holds for this service${req.knownPayTo ? ` (${req.knownPayTo})` : ''}. It was not paid.`)
   add('price-is-sane', Number.isSafeInteger(req.amount) && req.amount > 0, Number.isSafeInteger(req.amount) && req.amount > 0 ? `The quote is for ${homeMoneyMinor(req.amount)}.` : 'The quote does not carry a usable price.')

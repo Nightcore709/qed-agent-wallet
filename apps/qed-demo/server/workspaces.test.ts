@@ -4,6 +4,7 @@ import { type Db, openDb } from './core.ts'
 import type { Session } from './auth.ts'
 import { applyDueChanges, cancelScheduledChange, PROTECTION_DELAY_MS, securityView } from './passkeys.ts'
 import { actor, addMember, createBusiness, listWorkspaces, members, policyOf, type Role, setPolicy } from './workspaces.ts'
+import { passkeySignature } from './test-passkey.ts'
 
 const T0 = Date.UTC(2026, 10, 20, 12, 0)
 function person(db: Db, handle: string): string {
@@ -12,7 +13,7 @@ function person(db: Db, handle: string): string {
   db.run(`INSERT INTO memberships (workspace_id, person_id, role, created_at) VALUES (?, ?, 'owner', ?)`, id, id, T0)
   return id
 }
-const sig = (personId: string, role: Role) => ({ personId, role, credentialId: `cred-${personId}`, evidence: { by: personId }, sessionHash: 'h'.repeat(64) })
+// R15 AUTHFIX: a signature is a member's real passkey assertion (server/test-passkey.ts passkeySignature); a fake one is refused
 const prepare = (db: Db, ws: string, by: string, role: Role, sizePaise: number, now = T0) =>
   actor.run({ personId: by, workspaceId: ws, role }, () => createApproval(db, ws, { purpose: 'action', subject: `action:${Math.random()}`, document: JSON.stringify({ pay: 'someone', sizePaise }) }, now))
 
@@ -44,16 +45,16 @@ describe('business workspaces', () => {
     const a = prepare(db, ws, asha, 'owner', 500_000)
     expect(a.required_signers).toBe(2)
     expect(a.created_by).toBe(asha)
-    expect(() => signApproval(db, ws, a.id, sig(asha, 'owner'), a.doc_hash, T0)).toThrow(/you prepared this request/i)
-    expect(() => signApproval(db, ws, a.id, sig(vik, 'viewer'), a.doc_hash, T0)).toThrow(/not sign/)
-    expect(() => signApproval(db, ws, a.id, sig(ravi, 'approver'), 'sha256:other', T0)).toThrow(/does not match/)
-    const one = signApproval(db, ws, a.id, sig(ravi, 'approver'), a.doc_hash, T0 + 1000)
+    expect(() => signApproval(db, ws, a.id, passkeySignature(db, ws, a.id, asha, 'owner', T0), a.doc_hash, T0)).toThrow(/you prepared this request/i)
+    expect(() => signApproval(db, ws, a.id, passkeySignature(db, ws, a.id, vik, 'viewer', T0), a.doc_hash, T0)).toThrow(/not sign/)
+    expect(() => signApproval(db, ws, a.id, passkeySignature(db, ws, a.id, ravi, 'approver', T0), 'sha256:other', T0)).toThrow(/does not match/)
+    const one = signApproval(db, ws, a.id, passkeySignature(db, ws, a.id, ravi, 'approver', T0 + 1000), a.doc_hash, T0 + 1000)
     expect(one).toMatchObject({ complete: false, signed: 1, required: 2 })
     expect(one.approval.confirmed_at).toBeNull()
-    expect(() => signApproval(db, ws, a.id, sig(ravi, 'approver'), a.doc_hash, T0 + 2000)).toThrow(/already signed/)
+    expect(() => signApproval(db, ws, a.id, passkeySignature(db, ws, a.id, ravi, 'approver', T0 + 2000), a.doc_hash, T0 + 2000)).toThrow(/already signed/)
     expect(openApprovals(db, ws, meera, 'approver', T0 + 2000)).toMatchObject([{ id: a.id, signed: 1, required: 2, canSign: true }])
     expect(openApprovals(db, ws, asha, 'owner', T0 + 2000)).toMatchObject([{ id: a.id, canSign: false, why: 'You prepared it; another member signs.' }])
-    const two = signApproval(db, ws, a.id, sig(meera, 'approver'), a.doc_hash, T0 + 3000)
+    const two = signApproval(db, ws, a.id, passkeySignature(db, ws, a.id, meera, 'approver', T0 + 3000), a.doc_hash, T0 + 3000)
     expect(two).toMatchObject({ complete: true, signed: 2, required: 2 })
     expect(two.approval.confirmed_at).toBe(T0 + 3000)
     expect(two.approval.method).toBe('passkey')

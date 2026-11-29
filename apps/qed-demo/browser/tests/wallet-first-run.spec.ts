@@ -1,10 +1,10 @@
 /**
- * R14, Priority 2: a new account sets up its on-chain wallet and pays from it, on a stack configured as production is:
+ * R14, Priority 2: a new account sets up its blockchain wallet and pays from it, on a stack configured as production is:
  * one public origin with a host name (QED_PUBLIC_ORIGIN, the relying party that host), and production's delays (a
  * passkey added beside another waits 24 hours, a recovery 72). Chrome's virtual authenticator stands for the device.
  *
  *   1. Password first (the owner's own account on 25 Nov): account, "Not now" to the passkey, Home's "Set up your
- *      on-chain wallet". The wallet's page says what is missing and makes the passkey in place: the password again, then
+ *      blockchain wallet". The wallet's page says what is missing and makes the passkey in place: the password again, then
  *      the device. A wrong password is refused in words that say so. That first passkey has no 24-hour wait and alone
  *      owns the wallet: created, accepted (the opening grant of test tokens arrives), every service restarted, a mandate
  *      signed, a payment made on the chain and its record opened. Each figure is read from the wallet service too.
@@ -82,9 +82,9 @@ test('password first: the wallet page makes the passkey in place, and the accoun
 
   // Spend, before anything is set up: one sentence, with its link inside it, at a desktop's width and a phone's
   await page.goto(`${ORIGIN}/pay`)
-  await page.getByRole('group', { name: 'Pay from' }).getByRole('button', { name: 'On-chain wallet' }).click()
+  await page.getByRole('group', { name: 'Pay from' }).getByRole('button', { name: 'Blockchain wallet' }).click()
   const missing = page.locator('.vt-wmissing')
-  await expect(missing).toHaveText('Your on-chain wallet is not set up yet. Set it up, then use it from here.')
+  await expect(missing).toHaveText('Your blockchain wallet is not set up yet. Set it up, then use it from here.')
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: 860 })
     const at = await sentence(missing)
@@ -95,12 +95,12 @@ test('password first: the wallet page makes the passkey in place, and the accoun
   await page.setViewportSize({ width: 1280, height: 860 })
   // Save says it the same way
   await page.goto(`${ORIGIN}/save`)
-  await expect(page.locator('.vt-wmissing')).toHaveText('Your on-chain wallet is not set up yet. Set it up, then use it from here.')
+  await expect(page.locator('.vt-wmissing')).toHaveText('Your blockchain wallet is not set up yet. Set it up, then use it from here.')
   expect(await sentence(page.locator('.vt-wmissing'))).toMatchObject({ display: 'block', afterOnLinkLine: true, afterFollowsLink: true })
 
   // Home's own list leads to the wallet's page, which says what is missing and offers it there
   await page.goto(`${ORIGIN}/`)
-  await page.getByRole('link', { name: /Set up your on-chain wallet/ }).click()
+  await page.getByRole('link', { name: /Set up your blockchain wallet/ }).click()
   await expect(page.getByRole('heading', { name: 'Set up your wallet' })).toBeVisible({ timeout: 20_000 })
   const gate = page.getByRole('group', { name: 'First, a passkey on this device' })
   await expect(gate).toContainText('This account signs in with a password, and a wallet is owned by a passkey')
@@ -151,8 +151,8 @@ test('password first: the wallet page makes the passkey in place, and the accoun
 
   // Spend now says the next step, not "not set up"
   await page.goto(`${ORIGIN}/pay`)
-  await page.getByRole('group', { name: 'Pay from' }).getByRole('button', { name: 'On-chain wallet' }).click()
-  await expect(page.locator('.vt-wmissing')).toHaveText('Your on-chain wallet is created and waiting for you to accept it. Accept it, then use it from here.')
+  await page.getByRole('group', { name: 'Pay from' }).getByRole('button', { name: 'Blockchain wallet' }).click()
+  await expect(page.locator('.vt-wmissing')).toHaveText('Your blockchain wallet is created and waiting for you to accept it. Accept it, then use it from here.')
   await page.locator('.vt-wmissing').getByRole('link', { name: 'Accept it' }).click()
 
   // accept: the passkey signs the owner account's own digest; the opening grant of test tokens arrives
@@ -174,7 +174,7 @@ test('password first: the wallet page makes the passkey in place, and the accoun
   // the first signed mandate, from Protect
   await page.goto(`${ORIGIN}/protect`)
   await page.getByRole('button', { name: 'Write a mandate' }).click()
-  const mandate = page.getByRole('form', { name: 'A new mandate for your on-chain wallet' })
+  const mandate = page.getByRole('form', { name: 'A new mandate for your blockchain wallet' })
   await mandate.getByLabel('Most in one payment, in test rupees').fill('2500')
   await mandate.getByRole('button', { name: 'Review and sign' }).click()
   await approveInSheet(page)
@@ -184,15 +184,17 @@ test('password first: the wallet page makes the passkey in place, and the accoun
   // the first payment on the chain, from Spend, and its record
   const before = await railGet(`${ws}/state`, rail)
   await page.goto(`${ORIGIN}/pay`)
-  await page.getByRole('group', { name: 'Pay from' }).getByRole('button', { name: 'On-chain wallet' }).click()
-  const pay = page.getByRole('form', { name: 'Pay from your on-chain wallet' })
+  await page.getByRole('group', { name: 'Pay from' }).getByRole('button', { name: 'Blockchain wallet' }).click()
+  const pay = page.getByRole('form', { name: 'Pay from your blockchain wallet' })
   await expect(pay.getByText(/Most that can be paid now/)).toBeVisible({ timeout: 30_000 })
   await pay.getByLabel('How much, in test rupees').fill('3')
   await pay.getByRole('button', { name: 'Review and sign' }).click()
   await approveInSheet(page)
-  await expect(pay.getByText('Paid ₹3.00 in test rupees to CloudCo from your on-chain wallet.')).toBeVisible({ timeout: 90_000 })
+  await expect(pay.getByText('Paid ₹3.00 in test rupees to CloudCo from your blockchain wallet.')).toBeVisible({ timeout: 90_000 })
   const after = await railGet(`${ws}/state`, rail)
-  const units = ((await (await page.request.get(`${ORIGIN}/api/vault`)).json()) as { workspace: { asset: { decimals: number } } }).workspace.asset.decimals
+  // read in the page, not with page.request: `page.request` resolves the name in Node (getaddrinfo), which cannot resolve `qed.localhost` on macOS
+  // (ENOTFOUND, measured 28 Nov 2026) and on a Linux image without a resolver that maps *.localhost; Chrome maps every *.localhost name to loopback itself
+  const units = ((await page.evaluate(async (u) => (await fetch(u, { credentials: 'same-origin' })).json(), `${ORIGIN}/api/vault`)) as { workspace: { asset: { decimals: number } } }).workspace.asset.decimals
   expect(BigInt(before.treasury.balance) - BigInt(after.treasury.balance)).toBe(3n * 10n ** BigInt(units))
   await pay.getByRole('link', { name: 'Open its record' }).click()
   await page.waitForURL(/\/vault\/job\//)

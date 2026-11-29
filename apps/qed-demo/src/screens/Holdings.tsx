@@ -15,8 +15,15 @@
  * R12 (the owner: simpler explanations, aligned cards, a phone layout designed for the phone): the sentences that
  * restated a bar's figures became the bar's own key, with each figure once; the tiles under the lead figure became that
  * key; the floor's sentence became the subtraction it describes. Performance (M11): this module draws the head, the
- * figures and the controls; the price record (PriceRecord.tsx with the chart) and the on-chain wallet's section are
+ * figures and the controls; the price record (PriceRecord.tsx with the chart) and the blockchain wallet's section are
  * fetched as their own chunks once those are drawn, and nothing here imports another screen.
+ *
+ * R15 (GROW): the page is four parts, chosen by `?tab=` (Portfolio by default, Trade, Research, Automate; an older address with
+ * ?buy=, ?sell= or #ticket opens Trade). Portfolio: worth, the room above the floor, where it is held, each holding, benchmark,
+ * deposits and debts. Trade: the ticket, fills, prices (each table says what kind of price it is) and the price record. Research:
+ * the entries to Test an idea, Portfolio research and China and Hong Kong, the ideas so far, the watchlist. Automate: regular
+ * investing and its kin, written in the instruction composer, which returns here (?from=). Nothing here replaces authorisation:
+ * every order is approved with the passkey and checked by the server.
  *
  * Live prices change in place and never move a column: every table here has a fixed layout with a reserved width for
  * each figure, every price is written at its venue's own step with the same number of decimals each time, and a
@@ -24,31 +31,40 @@
  * worked out here are differences, sums and shares of the server's own (a change since bought, a total, a share), and
  * the average price paid for a holding (what its open lots cost, buying costs included, over its quantity).
  */
-import { ArrowLeftRight, ChartLine, ChevronRight, Clock, FilePlus2, FlaskConical, Scale, Shield } from 'lucide-react'
-import { lazy, type ReactNode, Suspense, useEffect, useId, useRef, useState } from 'react'
+import { kindOpen, marketOpen, useFeatures } from '../ui/closed.tsx'
+import { ChartLine, ChevronRight, TrendingDown, Clock, FilePlus2, FlaskConical, Globe2, Scale, Shield } from 'lucide-react'
+import { Fragment, lazy, type ReactNode, Suspense, useEffect, useId, useRef, useState } from 'react'
 import { calibrated } from '../lib/limits.ts'
 import { journeyWords } from '../../shared/latency.ts'
+import { orderCurrency, orderMoney } from '../lib/order-money.ts'
 import { api, fmt, navigate, sourceName, useData, useLocation, useNow, useQuote } from '../lib/core.ts'
-import { SOURCE } from '../lib/words.ts'
+import { waitingClause } from '../lib/waiting.ts'
 import { ActionDoc, ApprovalSheet, type PendingApproval } from '../ui/instrument.tsx'
 import { Paise } from '../ui/charts.tsx'
-import { Basis, Btn, EmptyState, Field, Link, MoneyInput, Note, Problem, Stamp, StateStamp, useAction, useSession, useStickySide } from '../ui/kit.tsx'
+import { Basis, Btn, EmptyState, Field, Link, MoneyInput, Note, Problem, SectionNav, Stamp, StateStamp, needsAttention, useAction, useSession, useStickySide } from '../ui/kit.tsx'
 import { Skel, useHashTarget } from '../ui/page.tsx'
 import { Watching } from './Watching.tsx'
+import { SecurityCash, UsHolding, UsSummary, useSecurityReturns, useUsReturns } from './UsReturns.tsx'
+import { ChinaHkScreen } from './ChinaHk.tsx'
+import { againstBook, bookSubject, isGenerated, pricedOn } from '../lib/book-words.ts'
+import { carry } from '../lib/return-to.ts'
 import { expiredLine, standsUntilLine } from '../lib/order-expiry.ts'
 import { atomsText, dailyWord, deskStatus, fromOf, isoDayOf, isUnits, MINUS, pctText, placesOf, quantityText, show, tickerOf, unitsWord } from '../ui/prices.ts'
 import { useMedia } from '../ui/viewport.ts'
 import { dayOf, dayText, istDay } from '../../shared/day-text.ts'
 import { fundLine } from '../lib/fund-stages.ts'
 import { navThenAllotted, OUT_OF_ORDER } from '../lib/nav-order.ts'
+import { capacityLine, type CapacityAnswer } from '../lib/order-capacity.ts'
+import { usSheetStates, usStamp } from '../lib/us-order-state.ts'
+import { MarketDataAttribution } from '../ui/attribution.tsx'
 import type { IdeaSummary } from '../../shared/ideaTypes.ts'
-import type { ActionPreview, ActionView, Annual, Holding, Home, Market, MarketInstrument, Quote } from '../lib/types.ts'
+import type { ActionPreview, ActionView, Annual, DayChangeTotal, Holding, Home, Market, MarketInstrument, Quote } from '../lib/types.ts'
 
-// the price record and its chart, and the on-chain wallet's section: their own chunks, asked for once the figures and
+// the price record and its chart, and the blockchain wallet's section: their own chunks, asked for once the figures and
 // controls above them are drawn (R12 perf, the phone profile)
 const PriceRecord = lazy(() => import('./PriceRecord.tsx').then((m) => ({ default: m.PriceRecord })))
-const GrowCompare = lazy(() => import('./GrowCompare.tsx').then((m) => ({ default: m.GrowCompare })))
 const WalletGrowSection = lazy(() => import('./WalletInline.tsx').then((m) => ({ default: m.WalletGrowSection })))
+const GrowCompare = lazy(() => import('./GrowCompare.tsx').then((m) => ({ default: m.GrowCompare })))
 
 const signedInr = (paise: number, paiseShown = true): string => (paise === 0 ? fmt.inr(0, paiseShown) : `${paise > 0 ? '+' : MINUS}${fmt.inr(Math.abs(paise), paiseShown)}`)
 const signedPct = (x: number): string => (Math.abs(x) < 0.00005 ? '0.00%' : `${x > 0 ? '+' : MINUS}${(Math.abs(x) * 100).toFixed(2)}%`)
@@ -103,7 +119,7 @@ function ValueBar({ now, worst, paid }: { now: number; worst: number; paid: numb
   const top = Math.max(1, now, paid)
   const pc = (v: number) => `${((Math.max(0, v) / top) * 100).toFixed(3)}%`
   const fall = Math.max(0, now - worst)
-  const label = `Worth ${fmt.inr(now, true)} now: ${fmt.inr(worst, true)} would be left if each holding fell by its limit, and the limits could take ${fmt.inr(fall, true)}.${paid > 0 ? ` You paid ${fmt.inr(paid, true)}.` : ''}`
+  const label = `Worth ${fmt.money(now, true)} now: ${fmt.money(worst, true)} would be left if each holding fell by its limit, and the limits could take ${fmt.money(fall, true)}.${paid > 0 ? ` You paid ${fmt.money(paid, true)}.` : ''}`
   return (
     <div className="gr-vbar" role="img" aria-label={label}>
       {worst > 0 ? <span className="keep" style={{ width: pc(worst) }} /> : null}
@@ -113,14 +129,36 @@ function ValueBar({ now, worst, paid }: { now: number; worst: number; paid: numb
   )
 }
 
+/** Today's change in all holdings, from the server's own figure (past movement, not a forecast). Absent when the server sends none; partial, and naming what is left out, when it says so. */
+function TodayTotal({ d, n }: { d: DayChangeTotal | undefined; n: number }) {
+  if (!d || d.amount === null) return null // no figure: nothing is shown rather than a zero
+  const tone = d.amount < 0 ? 'loss' : d.amount > 0 ? 'gain' : ''
+  const whole = d.counted + d.leftOut.length
+  return (
+    <span className={`gr-chg gr-chg-today ${tone}`} title="Since each holding's earlier price or NAV, before charges">
+      {fmt.signed(d.amount, true)} today{!d.complete ? <span className="gr-chg-pct"> ({d.counted} of {whole || n} holdings)</span> : null}
+    </span>
+  )
+}
+
+/** One holding's change today, with the price or NAV it is measured from; nothing when the server has no figure. */
+function TodayLine({ h, now }: { h: Holding; now: number }) {
+  const d = h.dayChange
+  if (!d || d.amount === null || !d.basis) return null
+  const since = d.basis.rule === 'nav-of-the-day-before' && d.basis.navDate ? `since the NAV of ${dayText(d.basis.navDate, istDay(now))}` : `since the price at ${fmt.time(d.basis.at)}`
+  return <span className="sub gr-today-h">Today <b className={`gr-n ${d.amount < 0 ? 'loss' : d.amount > 0 ? 'gain' : ''}`}>{fmt.signed(d.amount, true)}</b>, {since}</span>
+}
+
 /** The lead panel: what the investments would fetch now, the change since bought, and what their limits would leave. */
 function Worth({ home }: { home: Home }) {
   const o = home.overview, w = o.worst
   const priced = o.holdings.filter((h) => h.value !== null)
-  const paid = priced.reduce((s, h) => s + h.cost, 0)
-  const gain = priced.reduce((s, h) => s + (h.value ?? 0) - h.cost, 0)
+  const costed = priced.filter((h) => !h.costHidden) // a holding priced by a source this installation may not display is left out of what was paid and the change, never counted as zero
+  const paid = costed.reduce((s, h) => s + h.cost, 0)
+  const gain = costed.reduce((s, h) => s + (h.value ?? 0) - h.cost, 0)
   const fall = Math.max(0, w.holdingsValue - w.holdingsWorst)
   const n = o.holdings.length
+  const f = useFeatures()
   return (
     <section className={`panel gr-worth${n === 0 ? ' fills' : ''}`} aria-labelledby="pos-h">
       <div className="gr-lead-head">
@@ -129,28 +167,60 @@ function Worth({ home }: { home: Home }) {
       </div>
       <p className="gr-hero" data-resolve=""><Paise paise={o.holdingsValue} /></p>
       <p className="gr-hero-sub">
+        <TodayTotal d={o.dayChange} n={n} />
         {priced.length && paid > 0 ? <span className={`gr-chg ${gain < 0 ? 'loss' : gain > 0 ? 'gain' : ''}`}>{signedInr(gain)}<span className="gr-chg-pct"> ({signedPct(gain / paid)})</span> since bought</span> : null}
       </p>
       {n === 0 ? <>
-        <EmptyState compact title="You hold no investments yet" action={<><Link to="/holdings#ticket" className="btn fill">Buy or sell by hand</Link><Link to="/holdings/idea" className="btn">Test an idea first</Link></>}>
-          Whatever you buy will be listed here, with what it would fetch now. This is practice money: nothing here is real.
+        <EmptyState compact title="You hold no investments yet" action={<>{f.rupeeInstruments || f.usShares ? <Link to="/holdings?tab=trade#ticket" className="btn fill">{f.rupeeInstruments ? 'Buy or sell' : 'Buy a US share'}</Link> : <Link to="/holdings?market=china-hk" className="btn fill">China and Hong Kong</Link>}{f.ideas ? <Link to="/holdings/idea" className="btn">Test an idea first</Link> : null}</>}>
+          Whatever you buy is listed here, with what it would fetch now. This is practice money: nothing here is real.
         </EmptyState>
-        <dl className="gr-how" aria-label="What QED may do here">
-          <div><dt>QED alone</dt><dd>Reads prices and checks every purchase against your floor. It does not buy or sell on its own.</dd></div>
-          <div><dt>With your approval</dt><dd>Every order. You see the estimate first and approve with your passkey.</dd></div>
-          <div><dt>Refused</dt><dd>A purchase that would take your worst case below your floor, however it is asked for.</dd></div>
-        </dl>
       </> : null}
-      {w.holdingsValue > 0 ? <>
+      {w.holdingsValue > 0 ? <details className="gr-parts gr-worth-more"><summary>How it adds up</summary>
         <ValueBar now={w.holdingsValue} worst={w.holdingsWorst} paid={paid} />
         <dl className="gr-legend">
           <div><dt><i className="gr-sw keep" aria-hidden="true" /><Basis kind="limit" /></dt><dd>{fmt.inr(w.holdingsWorst, true)}</dd></div>
           <div><dt><i className="gr-sw fall" aria-hidden="true" /><span>The limits could take <span className="gr-legend-pct">{pctText(fall / w.holdingsValue)}</span></span></dt><dd>{fmt.inr(fall, true)}</dd></div>
           {paid > 0 ? <div><dt><i className="gr-sw paid" aria-hidden="true" />You paid, costs included</dt><dd>{fmt.inr(paid, true)}</dd></div> : null}
         </dl>
-      </> : null}
+      </details> : null}
       {o.inTransit > 0 ? <p className="gr-transit"><Clock aria-hidden="true" /><span><b>{fmt.inr(o.inTransit, true)}</b> more is with the fund house, {transitWords(home)}</span></p> : null}
     </section>
+  )
+}
+
+/** What a holding is, for the allocation: one line per kind of thing held, never a finer split than the household can read. */
+const kindGroup = (h: Holding): string => (h.quoteCurrency === 'USD' ? 'US shares and ETFs' : h.kind === 'mutual_fund' ? 'Mutual funds' : h.kind === 'crypto_spot' ? 'Digital assets' : h.kind === 'tbill' || h.kind === 'gsec' ? 'Government bills and bonds' : 'Shares and ETFs')
+
+/** Allocation: each kind's share of what the holdings are worth now, by the server's own values (a share is a sum over a sum, nothing more). */
+function Allocation({ holdings }: { holdings: Holding[] }) {
+  const priced = holdings.filter((h) => h.value !== null && h.value > 0)
+  const total = priced.reduce((s, h) => s + (h.value ?? 0), 0)
+  if (total <= 0) return null
+  const by = (key: (h: Holding) => string) => {
+    const m = new Map<string, number>()
+    for (const h of priced) m.set(key(h), (m.get(key(h)) ?? 0) + (h.value ?? 0))
+    return [...m.entries()].sort((a, b) => b[1] - a[1])
+  }
+  const lists: [string, [string, number][]][] = []
+  const kinds = by(kindGroup)
+  if (kinds.length > 1) lists.push(['By kind', kinds])
+  const markets = by((h) => (h.quoteCurrency === 'USD' ? 'US' : 'India'))
+  if (markets.length > 1) lists.push(['By market', markets])
+  if (lists.length === 0) {
+    const each = [...priced].sort((a, b) => (b.value ?? 0) - (a.value ?? 0)).map((h): [string, number] => [h.name, h.value ?? 0])
+    const top = each.slice(0, 5), rest = each.slice(5).reduce((x, [, v]) => x + v, 0)
+    lists.push(['By holding', rest > 0 ? [...top, ['Others', rest]] : top])
+  }
+  return (
+    <div className="gr-alloc">
+      <h2 id="alloc-h" className="gr-alloc-h">Where it is held</h2>
+      {lists.map(([title, rows]) => (
+        <div key={title} className="gr-alloc-set">
+          {lists.length > 1 ? <p className="gr-alloc-t">{title}</p> : null}
+          <div className="gr-stack" role="img" aria-label={`${title}: ${rows.map(([k, v]) => `${k} ${pctText(v / total)}`).join(', ')}`}>{rows.map(([k, v], i) => <i key={k} className={`t${Math.min(i, 4)}`} style={{ width: `${((v / total) * 100).toFixed(2)}%` }} />)}</div>
+          <ul className="gr-alloc-leg" aria-label={title}>{rows.map(([k, v], i) => <li key={k}><i className={`gr-sw t${Math.min(i, 4)}`} aria-hidden="true" /><span className="gr-alloc-k">{k}</span><span className="gr-n gr-alloc-v">{pctText(v / total)}</span></li>)}</ul>
+        </div>))}
+    </div>
   )
 }
 
@@ -205,22 +275,22 @@ function Floor({ home }: { home: Home }) {
   return (
     <section className="panel gr-floor" aria-labelledby="floor-h">
       <div className="gr-lead-head">
-        <h2 id="floor-h"><i className={`gr-sw ${above ? 'room' : 'short'}`} aria-hidden="true" />{above ? 'Above your floor' : 'Below your floor'}</h2>
+        <h2 id="floor-h"><i className={`gr-sw ${above ? 'room' : 'short'}`} aria-hidden="true" />{above ? 'Room above your floor' : 'Below your floor'}</h2>
         <span className="gr-asof">Checked before every purchase</span>
       </div>
       <p className={`gr-lead ${above ? '' : 'loss'}`} data-resolve="">{above ? null : MINUS}<Paise paise={Math.abs(w.cushion)} /></p>
-      <p className="gr-lead-sub">{above ? 'What purchases may use. QED refuses one that would take your worst case below your floor.' : 'QED refuses any purchase that would lower your worst case further.'}</p>
+      <p className="gr-lead-sub">{above ? 'How far your worst case can still fall before it reaches your floor.' : 'QED refuses any purchase that would lower your worst case further.'}</p>
       <FloorBound worst={w.gHat} fall={fall} floor={w.line} />
+      {!w.valid ? <Note tone="void" title="This figure cannot be relied on right now">{w.invalidReasons.join('. ')}. While that lasts QED refuses purchases that depend on it.</Note> : null}
+      <details className="gr-parts">
+        <summary>How it adds up</summary>
       {/* the subtraction as rows; the operators are said as words to a screen reader */}
       <dl className="gr-eq">
         <div><dt><i className="gr-sw keep" aria-hidden="true" />Your worst case</dt><dd>{fmt.money(w.gHat, true)}</dd></div>
         <div><dt><span className="gr-op" aria-hidden="true">{MINUS}</span><span className="sr">minus </span>Your floor</dt><dd>{fmt.money(w.line, true)}</dd></div>
         <div className="sum"><dt><span className="gr-op" aria-hidden="true">=</span><span className="sr">equals </span>{above ? 'Above your floor' : 'Below your floor'}</dt><dd className={above ? '' : 'loss'}>{above ? '' : MINUS}{fmt.money(Math.abs(w.cushion), true)}</dd></div>
       </dl>
-      <p className="gr-floor-what"><b>Worst case:</b> your bank, deposits and holdings at their limits, less the card and what is due in 30 days.</p>
-      {!w.valid ? <Note tone="void" title="This figure cannot be relied on right now">{w.invalidReasons.join('. ')}. While that lasts QED refuses purchases that depend on it.</Note> : null}
-      <details className="gr-parts">
-        <summary>How your worst case adds up</summary>
+      <p className="gr-floor-what"><b>Worst case:</b> your bank, deposits and holdings at their limits, less the card and what is due in 30 days{waitingClause(w, (m) => fmt.money(m, true)) ? `; it ${waitingClause(w, (m) => fmt.money(m, true))}` : ''}.</p>
         <table className="ledger fixed gr-parts-t">
           <caption className="sr">Your worst case, part by part</caption>
           <colgroup><col /><col className="c-sum" /></colgroup>
@@ -264,25 +334,54 @@ function LimitWords({ h }: { h: Holding }) {
 
 /** A holding's four actions, in one place and one order on every holding and at every width. */
 function HoldingActions({ h, inst, onChart }: { h: Holding; inst: MarketInstrument | undefined; onChart: (id: string) => void }) {
+  const back = carry({ to: '/holdings?tab=portfolio' }, false)
   return (
     <div className="gr-h-acts" role="group" aria-label={`Act on ${h.name}`}>
-      <Link className="btn sm" to={`/holdings?buy=${h.instrumentId}#ticket`}>Buy more<span className="sr"> {h.name}</span></Link>
-      <Link className="btn sm" to={`/holdings?sell=${h.instrumentId}#ticket`}>{h.kind === 'mutual_fund' ? 'Redeem' : 'Sell'}<span className="sr"> {h.name}</span></Link>
+      <Link className="btn sm" to={`/holdings?tab=trade&buy=${h.instrumentId}#ticket`}>Buy more<span className="sr"> {h.name}</span></Link>
+      <Link className="btn sm" to={`/holdings?tab=trade&sell=${h.instrumentId}#ticket`}>{h.kind === 'mutual_fund' ? 'Redeem' : 'Sell'}<span className="sr"> {h.name}</span></Link>
       {inst ? <button type="button" className="btn sm" onClick={() => onChart(h.instrumentId)}><ChartLine aria-hidden="true" />Price history<span className="sr">: {h.name}</span></button> : null}
-      <Link className="btn sm" to="/instructions/new?kind=exit"><Shield aria-hidden="true" />Protect it<span className="sr"> with an instruction that sells {h.name} if its price falls</span></Link>
+      <Link className="btn sm" to={`/instructions/new?kind=exit${back}`}><Shield aria-hidden="true" />Protect it<span className="sr"> with an instruction that sells {h.name} if its price falls</span></Link>
     </div>
   )
 }
 
 /** One holding's figures, worked out once for the table and the cards. */
+/**
+ * A holding quoted in US dollars (R14): what it is worth and cost in dollars, and the rupee figure beside it as a TRANSLATION at the
+ * reference rate, with its source. The rate is a published reference, not a price anyone can trade at.
+ */
+const usdText = (v: number | null | undefined): string => (v === null || v === undefined ? 'no price' : `${v < 0 ? MINUS : ''}$${(Math.abs(Math.round(v)) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`)
+/**
+ * What was paid for a holding. A US share was paid for in dollars, so that is the figure; its rupee translation, when there is one, is
+ * labelled with its rate. The rate in force when it was paid is not stored (the cost is translated afresh), so it says so.
+ */
+function paidText(h: Holding): string {
+  if (h.costHidden) return h.costHidden
+  if (h.quoteCurrency !== 'USD') return fmt.inr(h.cost, true)
+  const inr = h.translation?.rate ? ` (about ${fmt.inr(h.cost, true)} at today's reference rate of ₹${h.translation.rate})` : ''
+  return `${usdText(h.nativeCost)}${inr}`
+}
+function UsdNote({ h }: { h: Holding }) {
+  if (h.quoteCurrency !== 'USD') return null
+  const t = h.translation
+  const usd = usdText
+  return (
+    <span className="sub gr-usd">
+      {h.usPrice ? <><b>{h.usPrice.label}</b> ({h.usPrice.source}; exchange {h.usPrice.exchange}). {h.usPrice.text} <MarketDataAttribution attribution={h.usPrice.attribution} />{' '}</> : null}
+      {usd(h.nativeValue)} in US dollars{h.nativeCost ? `, paid ${usd(h.nativeCost)}` : ''}.{' '}
+      {t?.rate ? <>Translated at ₹{t.rate} to the dollar ({t.label ?? 'reference'} rate: {t.source}). A reference rate is not a price anyone can trade at.</> : h.why ? <>Not valued in rupees: {h.why}.</> : <>Held in US dollars; no translation is needed.</>}
+    </span>
+  )
+}
+
 function viewOf(h: Holding, inst: MarketInstrument | undefined, now: number) {
-  const gain = h.value === null ? null : h.value - h.cost
+  const gain = h.value === null || h.costHidden ? null : h.value - h.cost
   const type = h.priceType ?? (h.kind === 'mutual_fund' ? 'nav' : 'bid')
   const daily = inst?.quotes[type]?.precision === 'day'
   const qty = `${quantityText(h.qty, placesOf(h.kind, inst, h.baseScale))} ${unitsWord(h.kind, h.asset)}`
   const price = inst ? <LivePrice inst={inst} type={type} q={inst.quotes[type]} /> : <span>No price</span>
   // a live price says whose price it is and how old; a published one, the day it is for
-  const priceWhat = inst ? (daily ? <Heard inst={inst} type={type} q={inst.quotes[type]} now={now} /> : <>Buyers offer, <Heard inst={inst} type={type} q={inst.quotes[type]} now={now} /></>) : null
+  const priceWhat = inst ? (daily ? <Heard inst={inst} type={type} q={inst.quotes[type]} now={now} /> : <>{inst.venue === 'paper-us-exchange' ? (inst.quotes[type]?.provider === 'finnhub' ? 'Observed price, buyers offer, ' : 'Synthetic price, buyers offer, ') : 'Buyers offer, '}<Heard inst={inst} type={type} q={inst.quotes[type]} now={now} /><MarketDataAttribution provider={inst.quotes[type]?.provider} /></>) : null
   const worst = h.worst === null ? 'Unknown' : fmt.inr(h.worst, true)
   const share = h.value && h.value > 0 && h.worst !== null ? (h.value - h.worst) / h.value : h.limit
   return { gain, qty, price, priceWhat, worst, share, held: h.held !== '0' ? `${h.held} held by an order in progress` : null, bought: boughtLine(h, inst, now) }
@@ -329,6 +428,7 @@ export function annualWords(an: Annual): { figure: string | null; says: string }
     case 'several': return { figure: null, says: 'Not shown: more than one yearly rate fits the money that went in and out, so none can be called its rate.' }
     case 'none': case 'one-sided': return { figure: null, says: 'Not shown: no yearly rate fits the money that went in and out.' }
     case 'no-price': return { figure: null, says: 'Not shown until it has a price.' }
+    case 'foreign': return { figure: null, says: 'Not shown for a holding in US dollars: its purchases and its value are in dollars, and its yearly rate, in dollars, is under "Returns" on the holding, where it is shown once a full year has passed.' }
     default: return { figure: null, says: 'Not shown: this holding\'s records do not add up, so no figure is worked out from them.' }
   }
 }
@@ -342,6 +442,7 @@ export function annualWords(an: Annual): { figure: string | null; says: string }
 export function HoldingStory({ h, inst, now }: { h: Holding; inst: MarketInstrument | undefined; now: number }) {
   const s = h.story
   if (!s) return null
+  if (s.hidden) return <p className="small muted gr-story-hidden">{s.hidden}. The quantity and the date stay; no purchase price, cost, change or yearly rate is worked out from it.</p>
   const w = s.why, fund = h.kind === 'mutual_fund'
   const an = annualWords(s.annual)
   const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
@@ -400,19 +501,22 @@ export function HoldingStory({ h, inst, now }: { h: Holding; inst: MarketInstrum
 function Holdings({ home, market, now, onChart }: { home: Home; market: Market; now: number; onChart: (id: string) => void }) {
   const o = home.overview
   const wide = useMedia('(min-width: 1100px)')
+  const [openId, setOpenId] = useState<string | null>(null) // one holding's detail open at a time
+  const ur = useUsReturns(o.holdings.some((h) => h.quoteCurrency === 'USD'))
+  const ir = useSecurityReturns(o.holdings.some((h) => h.kind === 'equity' || h.kind === 'etf' || h.kind === 'tbill' || h.kind === 'gsec'))
   const instOf = (id: string): MarketInstrument | undefined => market.instruments.find((i) => i.id === id)
   const priced = o.holdings.filter((h) => h.value !== null)
   const total = priced.reduce((s, h) => s + (h.value ?? 0), 0)
   const totalWorst = priced.reduce((s, h) => s + (h.worst ?? 0), 0)
-  const totalGain = priced.reduce((s, h) => s + (h.value ?? 0) - h.cost, 0)
-  const totalPaid = priced.reduce((s, h) => s + h.cost, 0)
+  const costedAll = priced.filter((h) => !h.costHidden)
+  const totalGain = costedAll.reduce((s, h) => s + (h.value ?? 0) - h.cost, 0)
+  const totalPaid = costedAll.reduce((s, h) => s + h.cost, 0)
   const limitBar = (value: number | null, worst: number | null, share: number) => <span className="gr-lim-line"><RiskBar value={value} worst={worst} /><span className="gr-n">{pctText(share)}</span></span>
   return (
     <section className="panel gr-hold-panel" aria-labelledby="h-own">
-      <div className="panel-head"><h2 id="h-own">What you hold</h2><p>Worth {fmt.inr(o.holdingsValue, true)} now</p></div>
-      {o.holdings.length === 0 ? (
-        <div className="gr-empty"><p><b>You hold nothing yet.</b> Buy something with the ticket below, or <Link to="/instructions/new?kind=invest">write an instruction to invest regularly</Link>.</p></div>
-      ) : wide ? (
+      {o.holdings.length ? <div className="panel-head"><h2 id="h-own">What you hold</h2><p>Worth {fmt.money(o.holdingsValue, true)} now</p></div> : <h2 id="h-own" className="sr">Funds in progress</h2>}
+      {o.holdings.length === 0 ? null : wide ? (
+        <><UsSummary data={ur} /><SecurityCash data={ir} />
         <table className="ledger fixed gr-hold">
           <caption className="sr">Your holdings: each with its quantity, the price with its source and age, the value now, the change since bought, the value if it fell by its limit, and the limit; each holding's actions follow its row</caption>
           <thead><tr>
@@ -420,22 +524,24 @@ function Holdings({ home, market, now, onChart }: { home: Home; market: Market; 
             <th scope="col" className="num c-px">Price</th>
             <th scope="col" className="num c-val">Value now</th>
             <th scope="col" className="num c-chg">Since bought</th>
-            <th scope="col" className="num c-worst">If limits hold</th>
+            <th scope="col" className="num c-worst">Today</th>
             <th scope="col" className="num c-lim">Could fall</th>
           </tr></thead>
           <tbody>{o.holdings.flatMap((h) => {
             const inst = instOf(h.instrumentId)
             const v = viewOf(h, inst, now)
             return [
-              <tr key={h.instrumentId} className="gr-h-row">
-                <th scope="row" className="c-name"><span className="gr-h-name">{h.name}</span><span className="sub">{tickerOf({ id: h.instrumentId, kind: h.kind })} · {v.qty}</span>{v.bought ? <span className="sub gr-bought">{v.bought}</span> : null}{v.held ? <span className="sub">{v.held}</span> : null}</th>
-                <td className="num c-px"><span className="gr-n">{v.price}</span><span className="sub">{v.priceWhat}</span>{inst ? <span className="sub">From {fromOf(inst, h.priceType ?? 'bid')}</span> : null}</td>
-                <td className="num c-val"><span className="gr-n gr-val">{h.value === null ? 'No price' : fmt.inr(h.value, true)}</span></td>
-                <td className="num c-chg">{v.gain === null ? <span className="gr-n">None</span> : <><span className={`gr-n ${v.gain < 0 ? 'loss' : 'gain'}`}>{signedInr(v.gain)}</span><span className="sub">{h.cost > 0 ? `${signedPct(v.gain / h.cost)} on ${fmt.inr(h.cost, true)}` : ''}</span></>}</td>
-                <td className="num c-worst"><span className="gr-n">{v.worst}</span></td>
-                <td className="num c-lim">{limitBar(h.value, h.worst, v.share)}<span className="sub"><LimitWords h={h} /></span></td>
+              <tr key={h.instrumentId} className={`gr-h-row${openId === h.instrumentId ? ' open' : ''}`}>
+                <th scope="row" className="c-name"><button type="button" className="gr-h-toggle" aria-expanded={openId === h.instrumentId} aria-controls={`hd-${h.instrumentId}`} onClick={() => setOpenId(openId === h.instrumentId ? null : h.instrumentId)}><ChevronRight aria-hidden="true" /><span className="gr-h-name">{h.name}<span className="sr">: details and actions</span></span></button><span className="sub">{tickerOf({ id: h.instrumentId, kind: h.kind })} · {v.qty}</span></th>
+                <td className="num c-px"><span className="gr-n">{v.price}</span>{inst && isGenerated(inst.quotes[h.priceType ?? 'bid']?.provider ?? inst.provider) ? <Stamp tone="info">Simulated</Stamp> : null}</td>
+                <td className="num c-val"><span className="gr-n gr-val">{h.value === null ? 'No price' : fmt.inr(h.value, true)}</span>{h.value !== null && total > 0 ? <span className="sub">{pctText(h.value / total)}</span> : null}</td>
+                <td className="num c-chg">{h.costHidden ? <span className="small muted">{h.costHidden}</span> : v.gain === null ? <span className="muted" title="No price yet">{'\u2013'}</span> : <><span className={`gr-n ${v.gain < 0 ? 'loss' : 'gain'}`}>{signedInr(v.gain)}</span><span className="sub">{h.cost > 0 ? signedPct(v.gain / h.cost) : ''}</span></>}</td>
+                <td className="num c-worst">{h.dayChange && h.dayChange.amount !== null ? <span className={`gr-n ${h.dayChange.amount < 0 ? 'loss' : h.dayChange.amount > 0 ? 'gain' : ''}`}>{fmt.signed(h.dayChange.amount, true)}</span> : <span className="muted" title={h.dayChange?.why ?? 'No earlier price on record'}>{'\u2013'}<span className="sr"> {h.dayChange?.why ?? 'No earlier price on record'}</span></span>}</td>
+                <td className="num c-lim">{limitBar(h.value, h.worst, v.share)}</td>
               </tr>,
-              <tr key={`${h.instrumentId}-act`} className="gr-h-act"><td colSpan={6}><HoldingStory h={h} inst={inst} now={now} /><HoldingActions h={h} inst={inst} onChart={onChart} /></td></tr>,
+              openId === h.instrumentId ? <tr key={`${h.instrumentId}-act`} className="gr-h-act" id={`hd-${h.instrumentId}`}><td colSpan={6}>
+                <p className="sub gr-h-facts">{v.priceWhat}{v.bought ? <> · {v.bought}</> : null}{v.held ? <> · {v.held}</> : null} · <LimitWords h={h} /></p>
+                <UsdNote h={h} /><UsHolding data={ur} id={h.instrumentId} name={h.name} /><UsHolding data={ir} id={h.instrumentId} name={h.name} /><HoldingStory h={h} inst={inst} now={now} /><HoldingActions h={h} inst={inst} onChart={onChart} /></td></tr> : null,
             ]
           })}</tbody>
           {o.holdings.length > 1 ? (
@@ -444,12 +550,13 @@ function Holdings({ home, market, now, onChart }: { home: Home; market: Market; 
               <td className="c-px" />
               <td className="num c-val"><span className="gr-n gr-val">{fmt.inr(total, true)}</span></td>
               <td className="num c-chg"><span className={`gr-n ${totalGain < 0 ? 'loss' : 'gain'}`}>{signedInr(totalGain)}</span>{totalPaid > 0 ? <span className="sub">{signedPct(totalGain / totalPaid)} on {fmt.inr(totalPaid, true)}</span> : null}</td>
-              <td className="num c-worst"><span className="gr-n">{fmt.inr(totalWorst, true)}</span></td>
+              <td className="num c-worst">{o.dayChange && o.dayChange.amount !== null ? <span className={`gr-n ${o.dayChange.amount < 0 ? 'loss' : o.dayChange.amount > 0 ? 'gain' : ''}`}>{fmt.signed(o.dayChange.amount, true)}</span> : null}</td>
               <td className="num c-lim">{limitBar(total, totalWorst, total > 0 ? (total - totalWorst) / total : 0)}</td>
             </tr></tfoot>
           ) : null}
-        </table>
+        </table></>
       ) : (
+        <><UsSummary data={ur} /><SecurityCash data={ir} />
         <ul className="gr-cards">{o.holdings.map((h) => {
           const inst = instOf(h.instrumentId)
           const v = viewOf(h, inst, now)
@@ -459,22 +566,25 @@ function Holdings({ home, market, now, onChart }: { home: Home; market: Market; 
                 <h3 className="gr-card-name">{h.name}</h3>
                 <p className="gr-card-v">{h.value === null ? 'No price' : fmt.inr(h.value, true)}<span className="sr"> worth now</span></p>
                 <p className="sub gr-card-code">{tickerOf({ id: h.instrumentId, kind: h.kind })} · {v.qty}</p>
-                {v.bought ? <p className="sub gr-bought">{v.bought}</p> : null}
+                <UsdNote h={h} />
               </div>
+              <details className="gr-card-more"><summary>Details and actions<span className="sr">: {h.name}</span></summary>
               <dl className="gr-card-facts">
                 <div><dt>Price</dt><dd><span className="gr-n">{v.price}</span><span className="sub">{v.priceWhat}</span></dd></div>
-                <div><dt>Since bought</dt><dd>{v.gain === null ? <span className="gr-n">Not valued yet</span> : <span className={`gr-n ${v.gain < 0 ? 'loss' : 'gain'}`}>{signedInr(v.gain)}{h.cost > 0 ? ` (${signedPct(v.gain / h.cost)})` : ''}</span>}<span className="sub">on {fmt.inr(h.cost, true)} paid, costs included</span></dd></div>
+                <div><dt>Since bought</dt><dd>{h.costHidden ? <span className="small muted">{h.costHidden}</span> : v.gain === null ? <span className="gr-n">Not valued yet</span> : <span className={`gr-n ${v.gain < 0 ? 'loss' : 'gain'}`}>{signedInr(v.gain)}{h.cost > 0 ? ` (${signedPct(v.gain / h.cost)})` : ''}</span>}<span className="sub">on {paidText(h)} paid, costs included</span><TodayLine h={h} now={now} /></dd></div>
                 <div><dt>If limits hold</dt><dd><span className="gr-n">{v.worst}</span></dd></div>
                 <div><dt>Could fall</dt><dd>{limitBar(h.value, h.worst, v.share)}<span className="sub"><LimitWords h={h} /></span></dd></div>
               </dl>
               {v.held ? <p className="sub gr-card-held">{v.held}</p> : null}
+              <UsHolding data={ur} id={h.instrumentId} name={h.name} /><UsHolding data={ir} id={h.instrumentId} name={h.name} />
               <HoldingStory h={h} inst={inst} now={now} />
               <HoldingActions h={h} inst={inst} onChart={onChart} />
+              </details>
             </li>
           )
-        })}</ul>
+        })}</ul></>
       )}
-      {o.inTransit > 0 || home.inFlight.some((a) => a.instrument?.kind === 'mutual_fund') ? <FundsWaiting home={home} now={now} /> : null}
+      {o.inTransit - Number(ir?.unsettled?.paise ?? 0) > 0 || home.inFlight.some((a) => a.instrument?.kind === 'mutual_fund') ? <FundsWaiting home={home} now={now} securitiesPaise={Number(ir?.unsettled?.paise ?? 0)} /> : null}
     </section>
   )
 }
@@ -483,20 +593,22 @@ function Holdings({ home, market, now, onChart }: { home: Home; market: Market; 
  * Money with a fund house and not yet units, and units redeemed and not yet paid: each order with where it stands, in
  * the registrar's own states (with the registrar, money received with its day, redeemed) and when its units or money come.
  */
-function FundsWaiting({ home, now }: { home: Home; now: number }) {
+function FundsWaiting({ home, now, securitiesPaise = 0 }: { home: Home; now: number; securitiesPaise?: number }) {
   const waiting = home.inFlight.filter((a) => a.instrument?.kind === 'mutual_fund' && a.state !== 'planned' && a.state !== 'awaiting_approval')
   return (
-    <div className="gr-waiting" id="funds-waiting">
-      <p className="gr-waiting-h"><Clock aria-hidden="true" /><span>{home.overview.inTransit > 0 ? <><b>{fmt.inr(home.overview.inTransit, true)}</b> is with the fund house. </> : null}Fund orders in progress, each where it stands:</span></p>
+    <details className="gr-waiting" id="funds-waiting">
+      <summary className="gr-waiting-h"><Clock aria-hidden="true" /><span>{home.overview.inTransit - securitiesPaise > 0 ? <><b>{fmt.inr(home.overview.inTransit - securitiesPaise, true)}</b> is with the fund house</> : 'Fund orders in progress'}: {waiting.length} order{waiting.length === 1 ? '' : 's'}</span></summary>
       <ul>{waiting.map((a) => <li key={a.id}><Link to={`/record/${a.id}`}>{a.what}</Link>: {fundLine(a, now)}</li>)}</ul>
-    </div>
+    </details>
   )
 }
 
 // ------------------------------------------------------------------------------------------------ the ticket
 
 /** What a ticket promises, for the kind of order it is: what the venue is held to, and what nobody can promise. */
-function promiseOf(fund: boolean, side: 'buy' | 'sell', type: 'market' | 'limit' | 'stop', slip: number, cutoff: string, security = false): { yes: string; no: string } {
+function promiseOf(fund: boolean, side: 'buy' | 'sell', type: 'market' | 'limit' | 'stop', slip: number, cutoff: string, security = false, indian = false): { yes: string; no: string } {
+  if (security && type === 'limit' && indian) return { yes: 'It fills only at your price or better, at the price shown at each attempt, in parts of up to ₹50,000 of value; every charge is inside the amount you enter. Cancel it any time.', no: 'That it fills at all, or all of it: it waits for your price, and for the exchange to be open, until the time you chose or until you cancel it. The prices are generated on this installation.' }
+  if (security && type === 'limit') return { yes: 'It fills only at your price or better, at the price shown then, whole or not at all; a commission is inside the amount.', no: 'That it fills at all: it waits for your price, and for the exchange to be open, until the time you chose or until you cancel it.' }
   if (security) return { yes: `It fills at the price shown when it is sent, in whole lots, with every cost inside the amount you enter${side === 'buy' ? '' : ' (a sale pays out less its costs)'}, or it is refused.`, no: `The price, which moves; that the market is open (out of hours it is refused, not held); and that ${side === 'sell' ? 'the money arrives at once: it reaches your bank the next business day' : 'it is not a loss: the price can fall the moment after'}.` }
   const pc = `${(slip / 100).toLocaleString('en-IN', { maximumFractionDigits: 1 })}%`
   const budget = side === 'buy' ? ` A buy never spends more than you enter, ${fund ? 'stamp duty' : 'fee'} included.` : ''
@@ -504,6 +616,12 @@ function promiseOf(fund: boolean, side: 'buy' | 'sell', type: 'market' | 'limit'
   if (type === 'limit') return { yes: `It fills only at your price or better.${budget}`, no: 'That it fills at all: what does not fill waits for your price until the time you chose, or until you cancel it.' }
   if (type === 'stop') return { yes: `Nothing is sold until buyers offer your level or less; then it fills only within ${pc} of the best price, and the rest is cancelled.`, no: 'The price it sells at, or that it fills.' }
   return { yes: `It fills only within ${pc} of the best price when it is sent; what cannot fill inside that is cancelled.${budget}`, no: 'The prices shown here or in the estimate, or that all of it fills.' }
+}
+
+/** Whether an open sheet is stuck on a price that can no longer be used: its estimate lapsed, or the engine refused it because the price is not fresh. */
+export function stalePrice(pv: { refusal?: string; quote?: { validUntil: number | null } | null }, now: number): boolean {
+  const lapsed = !!pv.quote && pv.quote.validUntil !== null && pv.quote.validUntil - now <= 0
+  return lapsed || (!!pv.refusal && /price|older|stale|fresh/i.test(pv.refusal))
 }
 
 function Ticket({ market, home, onDone, preset, onPick }: { market: Market; home: Home; onDone: (actionId: string) => void; preset: { id?: string; side?: string }; onPick: (id: string) => void }) {
@@ -524,6 +642,11 @@ function Ticket({ market, home, onDone, preset, onPick }: { market: Market; home
   const inst = tradable.find((i) => i.id === id)
   const fund = inst?.kind === 'mutual_fund'
   const security = !!inst && isUnits(inst.kind)
+  // a US share or ETF: stated and paid in US dollars, market or limit, New York hours (server/us-order.ts)
+  const us = inst?.venue === 'paper-us-exchange'
+  // a share, ETF, bill or bond on an Indian paper desk: market or limit, India time (server/owner.ts securityOrder)
+  const indian = security && !us
+  const zoneName = us ? 'New York' : 'India'
   const desk = inst && security ? deskStatus(inst, now) : null
   const held = home.overview.holdings.find((h) => h.instrumentId === id)
   const w = home.overview.worst
@@ -532,19 +655,24 @@ function Ticket({ market, home, onDone, preset, onPick }: { market: Market; home
     if (side === 'buy') body.amount = amount ?? 0
     else if (all) body.sellAll = true
     else body.qty = qty.trim()
-    if (security) body.type = 'market'
+    if (us) { body.type = type === 'limit' ? 'limit' : 'market'; if (type === 'limit') { body.limitPrice = price.replace(/[,\s]/g, ''); body.validity = stands; if (stands === 'until') { body.untilDate = untilDate; body.untilTime = untilTime } } }
+    else if (indian) { body.type = type === 'limit' ? 'limit' : 'market'; if (type === 'limit') { body.limitPrice = price.replace(/[,\s]/g, ''); body.validity = stands; if (stands === 'until') { body.untilDate = untilDate; body.untilTime = untilTime } } }
     else if (!fund) { body.type = type; body.maxSlippageBps = slip; if (type === 'limit') { body.limitPrice = price.replace(/[,\s]/g, ''); body.validity = stands; if (stands === 'until') { body.untilDate = untilDate; body.untilTime = untilTime } } if (type === 'stop') body.stopPrice = price.replace(/[,\s]/g, '') }
     setPv(await api<PendingApproval & ActionPreview>('POST', '/api/actions/preview', body))
   })
+  // the largest order the engine would accept for this instrument now, with the check that binds (server/capacity.ts): the same checks as the sheet
+  const capRes = useData<CapacityAnswer>(inst ? `/api/capacity?instrumentId=${encodeURIComponent(id)}&side=${side}` : null, ['action', 'nav', 'provider'])
+  const cap = capacityLine(capRes, id, side, !!inst)
   const f = preview.error?.fields ?? {}
-  const promise = promiseOf(!!fund, side, type, slip, String(inst?.meta.cutoff ?? '15:00'), security)
+  const promise = promiseOf(!!fund, side, type, slip, String(inst?.meta.cutoff ?? '15:00'), security, indian)
   return (
     <form className="ticket" aria-labelledby="h-ticket" onSubmit={(e) => { e.preventDefault(); void preview.run() }}>
       <Field label="What" error={f.instrumentId}>{(p) => (
         <select {...p} className="input" value={id} onChange={(e) => { setId(e.target.value); setType('market'); onPick(e.target.value) }}>
           <optgroup label="Mutual funds (priced once a day at NAV)">{tradable.filter((i) => i.kind === 'mutual_fund').map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</optgroup>
-          <optgroup label="ETFs (synthetic prices, whole units)">{tradable.filter((i) => i.kind === 'etf').map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</optgroup>
-          <optgroup label="Shares (synthetic prices)">{tradable.filter((i) => i.kind === 'equity').map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</optgroup>
+          <optgroup label="US shares and ETFs (US dollars, New York hours)">{tradable.filter((i) => i.venue === 'paper-us-exchange').map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</optgroup>
+          <optgroup label="ETFs (synthetic prices, whole units)">{tradable.filter((i) => i.kind === 'etf' && i.venue !== 'paper-us-exchange').map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</optgroup>
+          <optgroup label="Shares (synthetic prices)">{tradable.filter((i) => i.kind === 'equity' && i.venue !== 'paper-us-exchange').map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</optgroup>
           <optgroup label="Government bills and bonds (synthetic prices, lots of 100 units)">{tradable.filter((i) => i.kind === 'tbill' || i.kind === 'gsec').map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</optgroup>
           <optgroup label="Digital assets (live order book, in rupees)">{tradable.filter((i) => i.kind === 'crypto_spot').map((i) => <option key={i.id} value={i.id}>{i.name}</option>)}</optgroup>
         </select>)}</Field>
@@ -552,7 +680,7 @@ function Ticket({ market, home, onDone, preset, onPick }: { market: Market; home
       {inst && inst.name.length > 28 ? <p className="tk-full small muted" aria-hidden="true">{inst.name}</p> : null}
       {inst ? (
         <div className="tk-now">
-          <p className="tk-stage"><b>Indicative, now</b><span>{fund ? `From ${fromOf(inst, 'nav')}. Your order gets the NAV for its own day.` : security ? `From ${fromOf(inst, 'bid')}. One price a side, not reserved for you. ${desk!.open ? 'The market is open' : 'The market is closed'}: it trades ${desk!.hours}; holidays are not known here.` : `${fromOf(inst, 'bid')}'s order book, not reserved for you.`}</span></p>
+          <p className="tk-stage"><b>Indicative, now</b><span>{fund ? `From ${fromOf(inst, 'nav')}. Your order gets the NAV for its own day.` : security ? `From ${fromOf(inst, 'bid')}. One price a side, not reserved for you. ${desk!.open ? 'The market is open' : 'The market is closed'}: it trades ${desk!.hours}${us ? '; holidays follow the NYSE calendar checked on 26 Nov 2026 (see the order sheet)' : '; trading holidays: see the order sheet'}.` : `${bookSubject(inst.quotes.bid?.provider ?? inst.provider)}, not reserved for you.`}</span></p>
           <dl className="ticket-quote">
             {fund ? <><div><dt>Latest NAV</dt><dd><LivePrice inst={inst} type="nav" q={inst.quotes.nav} /></dd></div><div className="age"><dt className="sr">Published</dt><dd><Heard inst={inst} type="nav" q={inst.quotes.nav} now={now} /></dd></div></>
               : <><div><dt>Buyers offer</dt><dd><LivePrice inst={inst} type="bid" q={inst.quotes.bid} /></dd></div><div><dt>Sellers ask</dt><dd><LivePrice inst={inst} type="ask" q={inst.quotes.ask} /></dd></div><div className="age"><dt className="sr">Heard</dt><dd><Heard inst={inst} type="bid" q={inst.quotes.bid} now={now} /></dd></div></>}
@@ -563,11 +691,22 @@ function Ticket({ market, home, onDone, preset, onPick }: { market: Market; home
         <button type="button" aria-pressed={side === 'buy'} onClick={() => { setSide('buy'); if (type === 'stop') setType('market') }}>Buy</button>
         <button type="button" aria-pressed={side === 'sell'} onClick={() => setSide('sell')}>{fund ? 'Redeem' : 'Sell'}</button></div></div>
       {side === 'buy'
-        ? <Field label="With how much" error={f.amount}>{(p) => <MoneyInput {...p} value={amount} onChange={setAmount} />}</Field>
+        ? <Field label={us ? 'With how much, in US dollars' : 'With how much'} hint={us ? 'Paid from your US-dollar balance, never from rupees. Whole shares only; the commission is inside the amount.' : undefined} error={f.amount}>{(p) => <MoneyInput {...p} currency={us ? 'USD' : undefined} value={amount} onChange={setAmount} />}</Field>
         : <div className="form-grid">
-            <Field label={fund || security ? (inst?.kind === 'equity' ? 'How many shares' : 'How many units') : `How much ${inst?.base ?? ''}`} hint={held ? `You hold ${held.qty}${held.held !== '0' ? `, of which ${held.held} is reserved` : ''}.` : 'You hold none of this.'} error={f.qty}>{(p) => <input {...p} className="input" inputMode="decimal" value={all ? '' : qty} disabled={all} onChange={(e) => setQty(e.target.value)} />}</Field>
+            <Field label={fund || security ? (inst?.kind === 'equity' || us ? 'How many shares' : 'How many units') : `How much ${inst?.base ?? ''}`} hint={held ? `You hold ${held.qty}${held.held !== '0' ? `, of which ${held.held} is reserved` : ''}.` : 'You hold none of this.'} error={f.qty}>{(p) => <input {...p} className="input" inputMode="decimal" value={all ? '' : qty} disabled={all} onChange={(e) => setQty(e.target.value)} />}</Field>
             <label className="check ticket-all"><input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} /> Everything free to sell</label>
           </div>}
+      {us || indian ? <div className="form-grid">
+        <Field label="How">{(p) => <select {...p} className="input" value={type === 'limit' ? 'limit' : 'market'} onChange={(e) => setType(e.target.value as 'market' | 'limit')}><option value="market">{us ? 'Now, at the price shown (refused when the exchange is shut)' : 'Now, at the prices on the book'}</option><option value="limit">{us ? 'Only at my price or better (rests until it fills or ends)' : 'Only at my price or better'}</option></select>}</Field>
+        {type === 'limit' ? <Field label={us ? 'My price, in US dollars' : 'My price, in rupees'} error={f.limitPrice}>{(p) => <input {...p} className="input" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} />}</Field> : null}
+        {type === 'limit' ? <Field label="How long it stands" hint={`${zoneName} time. When the time comes, what has not filled is cancelled and what was set aside for it is free again.`} error={f.validity}>{(p) => <select {...p} className="input" value={stands} onChange={(e) => setStands(e.target.value as 'gtc' | 'day' | 'until')}><option value="gtc">Until I cancel it</option><option value="day">{us ? "Until the close of the exchange's day" : "Until the close of today's session"}</option><option value="until">Until a date and time I choose</option></select>}</Field> : null}
+        {type === 'limit' && stands === 'until' ? <>
+          <Field label={`Stands until this date, ${zoneName} time`} hint="Within 90 days from now." error={f.untilDate}>{(p) => <input {...p} className="input" type="date" value={untilDate} onChange={(e) => setUntilDate(e.target.value)} />}</Field>
+          <Field label={`At this time, ${zoneName} time`}>{(p) => <input {...p} className="input" type="time" value={untilTime} onChange={(e) => setUntilTime(e.target.value)} />}</Field>
+        </> : null}
+      </div> : null}
+      {cap.kind === 'answer' ? <p className="small tk-cap" data-testid="capacity" role="status"><b>{cap.text}</b>{cap.homeText ? <span className="muted"> {cap.homeText}</span> : null}</p> : cap.kind === 'none' ? null : <p className="small muted tk-cap" data-testid="capacity-pending" role="status">{cap.text}</p>}
+      {us ? <p className="small muted ticket-us">US dollars come from a quoted conversion of rupees: <Link to="/save">change rupees into dollars</Link> first. It shows its spread and fee and counts toward the remittance limit; buying a share does not count again.</p> : null}
       {!fund && !security ? <div className="form-grid">
         <Field label="How">{(p) => <select {...p} className="input" value={type} onChange={(e) => setType(e.target.value as 'market' | 'limit' | 'stop')}><option value="market">Now, at the prices on the book</option><option value="limit">Only at my price or better</option>{side === 'sell' ? <option value="stop">Later, if the price falls to a level</option> : null}</select>}</Field>
         {type !== 'market' ? <Field label={type === 'limit' ? 'My price, in rupees' : 'Sell when buyers offer this or less'} error={f.limitPrice ?? f.stopPrice}>{(p) => <input {...p} className="input" inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} />}</Field> : null}
@@ -576,18 +715,22 @@ function Ticket({ market, home, onDone, preset, onPick }: { market: Market; home
           <Field label="Stands until this date, India time" hint="Within 90 days from now." error={f.untilDate}>{(p) => <input {...p} className="input" type="date" value={untilDate} onChange={(e) => setUntilDate(e.target.value)} />}</Field>
           <Field label="At this time, India time">{(p) => <input {...p} className="input" type="time" value={untilTime} onChange={(e) => setUntilTime(e.target.value)} />}</Field>
         </> : null}
-        {type !== 'limit' ? <Field label="Worst price to accept" hint="Away from the best price at that moment. What cannot fill inside it is cancelled.">{(p) => <select {...p} className="input" value={slip} onChange={(e) => setSlip(Number(e.target.value))}><option value={50}>0.5%</option><option value={100}>1%</option><option value={200}>2%</option><option value={500}>5%</option></select>}</Field> : null}
+        {type !== 'limit' ? <Field label="Worst price to accept" hint="Away from the best price at that moment. What cannot fill inside it is cancelled.">{(p) => <select {...p} className="input" value={slip} onChange={(e) => setSlip(Number(e.target.value))}><option value={10}>0.1%</option><option value={50}>0.5%</option><option value={100}>1%</option><option value={200}>2%</option><option value={500}>5%</option></select>}</Field> : null}
       </div> : null}
-      {side === 'buy' ? <p className="small muted ticket-floor"><i className={`gr-sw ${w.cushion >= 0 ? 'room' : 'short'}`} aria-hidden="true" />{w.cushion >= 0 ? <>QED refuses a purchase that would take your worst case below your floor: {fmt.money(w.cushion, true)} of room now. The estimate shows the room after this order.</> : <>Your worst case is {fmt.money(-w.cushion, true)} below your floor, so QED refuses a purchase that lowers it further.</>}</p> : null}
+      {side === 'buy' ? <details className="small muted ticket-floor"><summary>What limits it</summary><p><i className={`gr-sw ${w.cushion >= 0 ? 'room' : 'short'}`} aria-hidden="true" />{w.cushion >= 0 ? <>QED refuses a purchase that would take your worst case below your floor: {fmt.money(w.cushion, true)} of room now{waitingClause(w, (m) => fmt.money(m, true)) ? ` (your worst case ${waitingClause(w, (m) => fmt.money(m, true))})` : ''}. The estimate shows the room after this order.</> : <>Your worst case is {fmt.money(-w.cushion, true)} below your floor, so QED refuses a purchase that lowers it further.</>}</p></details> : null}
       {preview.error && Object.keys(f).length === 0 ? <Problem error={preview.error} /> : null}
       <div className="tk-go"><Btn tone="fill" type="submit" busy={preview.busy}>See what this would do</Btn><span className="small muted">An estimate at current prices. Nothing is sent until you approve it with your passkey.</span></div>
+      <details className="tk-promise-d"><summary>What is and is not guaranteed</summary>
       <dl className="tk-promise">
         <div><dt>Guaranteed</dt><dd>{promise.yes}</dd></div>
         <div><dt>Not guaranteed</dt><dd>{promise.no}</dd></div>
       </dl>
-      <ApprovalSheet approval={pv} title="Approve this order" action="Approve and send" onClose={() => setPv(null)}
+      </details>
+      <ApprovalSheet approval={pv} title={pv?.refusal ? 'This order cannot be sent' : 'Approve this order'} action="Approve and send" blockedWhy={pv?.refusal} onClose={() => setPv(null)}
         onApproved={async (approvalId) => { const a = await api<{ id: string }>('POST', '/api/actions', { approvalId }); setPv(null); onDone(a.id) }}>
-        {pv ? <><ActionDoc summary={pv.summary} lines={pv.lines} warnings={pv.warnings} worst={pv.worst} />{pv.quote ? <QuoteAge q={pv.quote} /> : null}</> : null}
+        {pv ? <><ActionDoc refused={!!pv.refusal} summary={pv.summary} lines={pv.lines} warnings={pv.refusal ? [] : pv.warnings} worst={pv.refusal ? undefined : pv.worst} states={us ? usSheetStates(side, type === 'limit' ? 'limit' : 'market') : undefined} attribution={pv.attribution} />{pv.quote ? <QuoteAge q={pv.quote} refused={!!pv.refusal} /> : null}
+          {/* a sheet whose price has gone stale, or whose estimate has lapsed, offers one control: it builds the estimate again, at current prices, and shows the new figures. Nothing is re-quoted by itself, and approval waits until the new figures are on the screen. */}
+          {stalePrice(pv, now) ? <p><Btn small busy={preview.busy} onClick={() => void preview.run()}>Get a current price</Btn></p> : null}</> : null}
       </ApprovalSheet>
     </form>
   )
@@ -599,84 +742,157 @@ function Ticket({ market, home, onDone, preset, onPick }: { market: Market; home
  */
 function Fills({ market }: { market: Market }) {
   const act = useData<{ actions: ActionView[] }>('/api/activity?limit=40', ['action'])
-  const orders = (act.data?.actions ?? []).filter((a) => a.kind === 'order' && a.origin === 'owner').slice(0, 3)
-  const instOf = (id: string | undefined): MarketInstrument | undefined => market.instruments.find((i) => i.id === id)
+  const orders = (act.data?.actions ?? []).filter((a) => a.kind === 'order' && a.origin === 'owner').slice(0, 5)
   return (
     <section className="panel gr-fills" aria-labelledby="fills-h">
-      <div className="panel-head"><h2 id="fills-h">Your fills</h2><p>Orders you placed by hand, newest first</p></div>
-      {!act.data ? (act.error ? <Problem error={act.error} /> : <Skel h={64} r={14} />) : orders.length === 0 ? <p className="small muted">No orders yet. When you place one and it fills, its quantity, amount, time and the book it met are listed here, and on its record.</p> : (
-        <ul className="tk-fill-list">{orders.map((a) => {
-          const unit = a.instrument ? unitsWord(a.instrument.kind, a.instrument.baseAsset) : ''
-          const filled = Number(a.result.filledQty ?? 0) > 0
-          const qty = atomsText(String(a.result.filledQty ?? '0'), a.instrument?.baseScale ?? 0)
-          const amount = Number(a.result.filledAmount ?? 0), fees = Number(a.result.fees ?? 0) + Number(a.result.taxes ?? 0)
-          const at = a.times.executed ?? a.times.finished
-          const inst = instOf(a.instrument?.id)
-          const book = a.instrument?.kind === 'mutual_fund' ? 'at the fund house\'s published NAV' : `on paper against ${inst ? fromOf(inst, a.params.side === 'buy' ? 'ask' : 'bid') : 'the venue'}'s order book`
-          return (
-            <li key={a.id}>
-              <div className="tk-fill-top"><Link to={`/record/${a.id}`}>{a.what}</Link><StateStamp state={a.state} recon={a.reconState} /></div>
-              <p className="small muted">{filled
-                ? <>{a.params.side === 'sell' ? 'Sold' : 'Bought'} <b className="gr-n">{qty} {unit}</b> for <b className="gr-n">{fmt.inr(amount, true)}</b>{fees ? <>, fees and taxes {fmt.inr(fees, true)}</> : null}; filled {at ? `${fmt.day(at)}, ${fmt.time(at, true)}` : ''} {book}.</>
-                : a.state === 'working' || a.state === 'submitting' || a.state === 'planned' ? <>{a.instrument?.kind === 'mutual_fund' && a.state !== 'planned' ? fundLine(a, Date.now()) : 'Not filled yet.'}</>
-                  : a.state === 'expired' ? <>Nothing filled.</> : <>Nothing filled{a.error ? `: ${a.error}` : '.'}</>}</p>
-              {standsUntilLine(a) ? <p className="small muted">{standsUntilLine(a)}.</p> : null}
-              {expiredLine(a) ? <p className="small muted">{expiredLine(a)}.</p> : null}
-            </li>
-          )
-        })}</ul>
+      <div className="panel-head"><h2 id="fills-h">Your orders</h2><p>Newest first</p></div>
+      {!act.data ? (act.error ? <Problem error={act.error} /> : <Skel h={64} r={14} />) : orders.length === 0 ? <p className="small muted">No orders yet.</p> : (
+        <table className="ledger gr-orders">
+          <caption className="sr">Your orders by hand, newest first: when, what, what filled and where it stands</caption>
+          <thead><tr><th scope="col">When</th><th scope="col">Order</th><th scope="col" className="num">Filled</th><th scope="col">State</th></tr></thead>
+          <tbody>{orders.map((a) => {
+            const unit = a.instrument ? unitsWord(a.instrument.kind, a.instrument.baseAsset) : ''
+            const filled = Number(a.result.filledQty ?? 0) > 0
+            const qty = atomsText(String(a.result.filledQty ?? '0'), a.instrument?.baseScale ?? 0)
+            const cur = orderCurrency(a)
+            const amount = Number(a.result.filledAmount ?? 0)
+            const at = a.times.executed ?? a.times.finished ?? a.times.created ?? null
+            return (
+              <Fragment key={a.id}>
+              <tr>
+                <td className="gr-o-when">{at ? <>{fmt.day(at)}<span className="sub">{fmt.time(at, true)}</span></> : <span className="muted">{'–'}</span>}</td>
+                <td className="gr-o-what"><Link to={`/record/${a.id}`}>{a.what}</Link></td>
+                <td className="num gr-o-fill">{filled ? <><b className="gr-n">{qty} {unit}</b><span className="sub">{cur ? orderMoney(cur, amount) : fmt.inr(amount, true)}</span></> : <span className="muted">{'–'}</span>}</td>
+                <td className="gr-o-state">{usStamp(a) && !needsAttention(a.state, a.reconState) ? <Stamp tone={usStamp(a)!.tone}>{usStamp(a)!.word}</Stamp> : <StateStamp state={a.state} recon={a.reconState} />}</td>
+              </tr>
+              {a.params.type === 'limit' && ['working', 'submitting'].includes(a.state) ? <tr className="gr-o-rest"><td colSpan={4}><RestingOrder a={a} onChanged={act.reload} /></td></tr> : null}
+              </Fragment>
+            )
+          })}</tbody>
+        </table>
       )}
-      <div className="panel-foot"><Link to="/activity">Every order and payment, with the checks behind each</Link></div>
+      <div className="panel-foot"><Link to="/activity">All orders and payments</Link></div>
     </section>
   )
 }
 
+/**
+ * An order resting at the owner's price (R15): what has filled, what still rests, what is set aside for it, why it has not filled
+ * yet, and a Cancel control. Cancelling needs no approval: it only frees what was set aside. Nothing here is computed by the screen:
+ * every figure is the engine's own record (the action's result and its open reservation).
+ */
+function RestingOrder({ a, onChanged }: { a: ActionView; onChanged: () => void }) {
+  const cancel = useAction(async () => { await api('POST', `/api/actions/${a.id}/cancel`); onChanged() })
+  if (a.kind !== 'order' || a.params.type !== 'limit' || !['working', 'submitting'].includes(a.state) || !a.instrument) return null
+  const buy = a.params.side !== 'sell', cur = orderCurrency(a)
+  const asideMoney = a.setAside != null && buy ? orderMoney(cur, Number(a.setAside)) : null
+  const asideUnits = a.setAside != null && !buy ? `${atomsText(a.setAside, a.instrument.baseScale)} ${unitsWord(a.instrument.kind, a.instrument.baseAsset)}` : null
+  const note = typeof a.result.venueNote === 'string' ? a.result.venueNote : null
+  const filled = Number(a.result.filledQty ?? 0) > 0
+  return (
+    <div className="tk-resting" role="group" aria-label={`Resting order: ${a.what}`}>
+      <p className="small"><b>Resting at {`${cur ? '$' : '₹'}${Number(a.params.limitPrice ?? 0).toLocaleString(cur ? 'en-US' : 'en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`} or better.</b> {filled ? `${buy ? 'Bought' : 'Sold'} so far: ${atomsText(String(a.result.filledQty ?? '0'), a.instrument.baseScale)} ${unitsWord(a.instrument.kind, a.instrument.baseAsset)}. ` : 'Nothing has filled yet. '}{asideMoney ? `${asideMoney} is set aside for what is left.` : asideUnits ? `${asideUnits} is set aside for what is left.` : 'Nothing more is set aside.'}</p>
+      {note ? <p className="small muted">{note}</p> : null}
+      <div className="tk-resting-act"><Btn small tone="void" busy={cancel.busy} onClick={() => void cancel.run()}>Cancel what is left<span className="sr"> of {a.what}</span></Btn></div>
+      {cancel.error ? <Problem error={cancel.error} /> : null}
+    </div>
+  )
+}
+
 /** When an estimate was priced and from where, and how long it holds (R7-094); signing is refused once it has lapsed. */
-function QuoteAge({ q }: { q: NonNullable<ActionPreview['quote']> }) {
+function QuoteAge({ q, refused }: { q: NonNullable<ActionPreview['quote']>; refused?: boolean }) {
   const now = useNow(1000)
   const left = q.validUntil === null ? null : q.validUntil - now
+  if (refused) return <p className="small muted">{pricedOn(q.source)} at {fmt.time(q.at, true)}.</p>
   return <>
-    <p className={`small ${left !== null && left <= 0 ? 'void' : 'muted'}`} role="status">Priced on {sourceName(q.source)}'s order book at {fmt.time(q.at, true)}. {q.indicative ? 'Indicative: several members must sign, so it fills only within its price bound, or not at all.' : left !== null && left > 0 ? `This estimate holds for ${Math.ceil(left / 1000)} more seconds; after that it cannot be signed.` : 'This estimate has lapsed: close this and see what it would do again, at current prices.'}</p>
+    <p className={`small ${left !== null && left <= 0 ? 'void' : 'muted'}`} role="status">{pricedOn(q.source)} at {fmt.time(q.at, true)}. {q.indicative ? 'Indicative: several members must sign, so it fills only within its price bound, or not at all.' : left !== null && left > 0 ? `This estimate holds for ${Math.ceil(left / 1000)} more seconds; after that it cannot be signed.` : 'This estimate has lapsed: close this and see what it would do again, at current prices.'}</p>
     <p className="small muted">An estimate, not a fill: the order is checked again against prices and your balance when it is sent, and the fill is the venue's own price and time, shown on its record.</p>
   </>
 }
 
 // ------------------------------------------------------------------------------------------------ the page
 
+/** R15 CNHK: Grow's China and Hong Kong market sits beside India and the US, at /holdings?market=china-hk. */
 export function HoldingsScreen() {
+  return useLocation().query.get('market') === 'china-hk' ? <ChinaHkScreen /> : <GrowMain />
+}
+
+// ------------------------------------------------------------------------------------------------ the four parts (R15 GROW)
+
+type Tab = 'portfolio' | 'trade' | 'research' | 'automate'
+const TABS: { tab: Tab; label: string; to: string }[] = [
+  { tab: 'portfolio', label: 'Portfolio', to: '/holdings' },
+  { tab: 'trade', label: 'Trade', to: '/holdings?tab=trade' },
+  { tab: 'research', label: 'Research', to: '/holdings?tab=research' },
+  { tab: 'automate', label: 'Invest regularly', to: '/holdings?tab=automate' },
+]
+/** Which part a person is in: the one named, else the one an older address points at (a buy or sell, or a place on the page). */
+function tabOf(q: URLSearchParams): Tab {
+  const t = q.get('tab')
+  if (t === 'trade' || t === 'research' || t === 'automate' || t === 'portfolio') return t
+  if (q.get('buy') || q.get('sell')) return 'trade'
+  const h = typeof location === 'undefined' ? '' : location.hash.slice(1)
+  if (['ticket', 'chart', 'us-shares', 'prices', 'fills'].includes(h)) return 'trade'
+  if (h === 'watching') return 'research'
+  return 'portfolio'
+}
+
+/**
+ * Prices on this page are of four kinds, and each says which it is: market data (read from a public source), a quote (what an
+ * order here fills at), a reference (shown for context, never traded) and a simulated value (generated on this installation, for
+ * practice). A list of prices is a list of quotes for what it names: it is not a comparison of venues.
+ */
+function PriceKey() {
+  return (
+    <dl className="gr-key" aria-label="Kinds of price on this page">
+      <div><dt>Market data</dt><dd>Read from a public source</dd></div>
+      <div><dt>Quote</dt><dd>What an order here fills at</dd></div>
+      <div><dt>Reference</dt><dd>For context; not traded</dd></div>
+      <div><dt>Simulated</dt><dd>Generated here, for practice</dd></div>
+    </dl>
+  )
+}
+/** A table's own kind, in the same words as the key. */
+const KindStamp = ({ simulated, what }: { simulated: boolean; what: 'quotes' | 'NAV' }) => (simulated ? <Stamp tone="info">Simulated {what}</Stamp> : <Stamp tone="ok">{what === 'NAV' ? 'Published NAV' : 'Market quotes'}</Stamp>)
+
+function GrowMain() {
   const presentation = !!useSession().session.presentation
+  const features = useFeatures()
   const now = useNow(1000)
   const side = useStickySide<HTMLDivElement>()
   const { query } = useLocation()
+  const tab = tabOf(query)
   const home = useData<Home>('/api/home', ['action', 'nav', 'profile'])
   const market = useData<Market>('/api/market', ['provider', 'nav'])
   const preset = query.get('sell') ? { id: query.get('sell')!, side: 'sell' } : query.get('buy') ? { id: query.get('buy')!, side: 'buy' } : {}
   const [chart, setChart] = useState<string | null>(preset.id ?? null)
+  const toChart = useRef(false)
+  const [perfView, setPerf] = useState<'bench' | 'history'>('bench')
   useHashTarget(!!(home.data && market.data))
-  // the head (title, sentence, actions) is drawn before any data arrives; only the parts that show data wait for it
+  // "Price history" on a holding opens the chart, which lives with the prices in Trade; once Trade is drawn, the chart is brought into view
+  useEffect(() => {
+    if (tab !== 'trade' || !toChart.current) return
+    toChart.current = false
+    document.getElementById('chart')?.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+  })
+  // the head (title, sentence, the four parts) is drawn before any data arrives; only the parts that show data wait for it
   const head = (
-    <header className="page-head gr-head">
-      <div><h1>Grow.<span className="dim"> What you own, and how far it could fall.</span></h1><p>Valued at what a sale would fetch now. This is practice money, and QED never buys or sells here on its own: every order needs your approval, and none is sent that would take your worst case below your floor. Test an idea against doing nothing before any money moves.</p></div>
-      <nav className="gr-acts" aria-label="Do something yourself">
-        <Link to="/holdings/idea" className="btn fill"><Scale aria-hidden="true" />Test an idea</Link>
-        <Link to="/holdings#ticket" className="btn"><ArrowLeftRight aria-hidden="true" />Buy or sell</Link>
-        <Link to="/instructions/new?kind=invest" className="btn"><FilePlus2 aria-hidden="true" />Invest regularly</Link>
-        <Link to="/holdings/lab" className="btn"><FlaskConical aria-hidden="true" />Portfolio lab</Link>
-      </nav>
-    </header>
+    <>
+      <header className="page-head gr-head">
+        <div><h1>Grow.<span className="dim"> Your investments, in one place.</span></h1><p>Practice money. Every order needs your approval.</p></div>
+        {features.rupeeHome ? null : <p className="small muted gr-closed" data-testid="grow-closed">Indian funds, shares, digital assets, testing an idea, investing regularly and the lab work in rupees only; your home currency is {features.homeName}.</p>}
+      </header>
+      <SectionNav label="Parts of Grow" path={tab} items={TABS.map((t) => ({ to: t.to, label: t.label, on: (p: string) => p === t.tab }))} />
+    </>
   )
   if (!home.data || !market.data) return <div className="gr-page">{head}{home.error || market.error ? <Problem error={home.error ?? market.error} /> : <GrowSkeleton />}</div>
-  const o = home.data.overview, m = market.data
-  const charted = chart ?? o.holdings[0]?.instrumentId ?? 'coindcx:BTCINR'
+  const o = home.data.overview
+  // D-257: only the markets open to this household are listed, priced or charted; a rupee household is unchanged
+  const m = { ...market.data, instruments: market.data.instruments.filter((i) => marketOpen(i, features)) }
+  const charted = chart ?? o.holdings[0]?.instrumentId ?? (features.rupeeInstruments ? 'coindcx:BTCINR' : m.instruments.find((i) => i.tradable)?.id ?? null)
   const pick = (id: string) => { setChart(id); document.getElementById('chart')?.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }) }
-  const assets = m.instruments.filter((i) => i.tradable && i.kind === 'crypto_spot')
-  const funds = m.instruments.filter((i) => i.tradable && i.kind === 'mutual_fund')
-  const listed = m.instruments.filter((i) => i.tradable && (i.kind === 'etf' || i.kind === 'equity'))
-  const govt = m.instruments.filter((i) => i.tradable && (i.kind === 'tbill' || i.kind === 'gsec'))
-  const refs = m.instruments.filter((i) => !i.tradable)
-  const name = (i: MarketInstrument) => <button type="button" className="gr-pick" onClick={() => pick(i.id)} aria-pressed={charted === i.id} title="Show this on the chart">{i.name}</button>
-  const silent = [...new Set(m.instruments.filter((i) => Object.values(i.quotes).some((q) => q.precision !== 'day' && q.sourceTs === null)).map((i) => sourceName(i.provider)))]
-  const live = m.providers.filter((p) => p.state === 'live').length
+  const openChart = (id: string) => { setChart(id); toChart.current = true; navigate('/holdings?tab=trade#chart') }
+  const waitingFunds = o.inTransit > 0 || home.data.inFlight.some((a) => a.instrument?.kind === 'mutual_fund')
   const tall = typeof window !== 'undefined' && window.matchMedia('(min-width: 1100px)').matches ? 280 : 232
   const recordWaiting = <figure className="panel price-chart" id="chart" aria-labelledby="h-chart" aria-busy="true"><div className="pc-top"><div className="pc-title"><h2 id="h-chart">Prices over time</h2><p>Recorded or published; no forecast</p></div></div><div className="pc-loading"><p className="pc-q loading-line">Reading the price record</p><Skel h={tall + 52} r={18} /></div></figure>
 
@@ -684,50 +900,93 @@ export function HoldingsScreen() {
     <div className="gr-page">
       {head}
 
-      <div className="gr-top">
-        <Worth home={home.data} />
-        <Floor home={home.data} />
-      </div>
+      {tab === 'portfolio' ? <>
+        <div className={`gr-top${o.holdings.length ? ' three' : ''}`}>
+          <Worth home={home.data} />
+          {o.holdings.length ? <section className="panel gr-allocp" aria-labelledby="alloc-h"><Allocation holdings={o.holdings} /></section> : null}
+          <Floor home={home.data} />
+        </div>
+        {o.holdings.length || waitingFunds ? <Holdings home={home.data} market={m} now={now} onChart={openChart} /> : null}
+        {o.holdings.length > 0 && (features.rupeeInstruments || charted) ? <div className="gr-perf">
+          <div className="gr-perf-bar" role="group" aria-label="Performance view"><h2 className="gr-perf-h">Performance</h2><div className="seg">
+            {features.rupeeInstruments ? <button type="button" aria-pressed={perfView === 'bench'} onClick={() => setPerf('bench')}>Against a benchmark</button> : null}
+            {charted ? <button type="button" aria-pressed={perfView === 'history' || !features.rupeeInstruments} onClick={() => setPerf('history')}>Price history</button> : null}
+          </div></div>
+          {perfView === 'bench' && features.rupeeInstruments ? <Suspense fallback={<Skel h={220} r={24} />}><GrowCompare /></Suspense> : charted ? <Suspense fallback={recordWaiting}><PriceRecord m={m} home={home.data} id={charted} onPick={setChart} now={now} /></Suspense> : null}
+        </div> : null}
+        <p className="gr-elsewhere small">Your card, loans and deposits are on <Link to="/accounts">My accounts</Link>{features.closed.includes('vault') ? null : <>; the on-chain dollar reserve is under <Link to="/holdings?tab=automate">Invest regularly</Link></>}.</p>
+      </> : null}
 
-      <Holdings home={home.data} market={m} now={now} onChart={pick} />
+      {tab === 'trade' ? <TradePart m={m} home={home.data} now={now} features={features} presentation={presentation} query={query} preset={preset} side={side} charted={charted} pick={pick} setChart={setChart} recordWaiting={recordWaiting} /> : null}
 
-      <Watching market={m} />
+      {tab === 'research' ? <>
+        <ResearchEntries />
+        <GrowIdeas />
+        <Watching market={m} />
+      </> : null}
 
-      <GrowIdeas />
+      {tab === 'automate' ? <><Automate home={home.data} />{features.closed.includes('vault') ? null : <div className="gr-chain" data-block=""><Suspense fallback={<Skel h={320} r={24} />}><WalletGrowSection /></Suspense></div>}</> : null}
+    </div>
+  )
+}
 
-      <Suspense fallback={<Skel h={220} r={24} />}><GrowCompare /></Suspense>
-
-      {/* the record arrives as its own chunk once the figures above are drawn; its heading, its place and the id a link
-          goes to are drawn meanwhile. (Waiting until it is scrolled near was tried and refused: a screen reader's list of
-          headings and a find in the page would miss what is not yet drawn.) */}
-      <Suspense fallback={recordWaiting}>
-        <PriceRecord m={m} home={home.data} id={charted} onPick={setChart} now={now} />
-      </Suspense>
-
+/** Trade: the ticket with its fills under it, beside the prices of what it can buy; then the price record of the name chosen. */
+function TradePart({ m, home, now, features, presentation, query, preset, side, charted, pick, setChart, recordWaiting }: {
+  m: Market; home: Home; now: number; features: ReturnType<typeof useFeatures>; presentation: boolean; query: URLSearchParams; preset: { id?: string; side?: string }
+  side: ReturnType<typeof useStickySide<HTMLDivElement>>; charted: string | null; pick: (id: string) => void; setChart: (id: string) => void; recordWaiting: ReactNode
+}) {
+  // a market whose every price is generated here says so, wherever it is drawn (R15: a public address that may not show a provider's data)
+  const synthetic = (list: MarketInstrument[]): boolean => list.length > 0 && list.every((i) => Object.values(i.quotes).length > 0 && Object.values(i.quotes).every((q) => q.synthetic === true))
+  const name = (i: MarketInstrument) => <button type="button" className="gr-pick" onClick={() => pick(i.id)} aria-pressed={charted === i.id} title="Show this on the chart">{i.name}</button>
+  const assets = m.instruments.filter((i) => i.tradable && i.kind === 'crypto_spot')
+  const funds = m.instruments.filter((i) => i.tradable && i.kind === 'mutual_fund')
+  const listed = m.instruments.filter((i) => i.tradable && (i.kind === 'etf' || i.kind === 'equity') && i.venue !== 'paper-us-exchange')
+  const usList = m.instruments.filter((i) => i.tradable && i.venue === 'paper-us-exchange')
+  const usObserved = usList.some((i) => i.quotes.ask && !['synthetic-markets', 'synthetic'].includes(i.quotes.ask.provider))
+  const govt = m.instruments.filter((i) => i.tradable && (i.kind === 'tbill' || i.kind === 'gsec'))
+  const refs = m.instruments.filter((i) => !i.tradable)
+  const groups: { id: string; label: string }[] = [
+    ...(features.rupeeInstruments && funds.length ? [{ id: 'funds', label: 'Funds' }] : []),
+    ...(features.rupeeInstruments ? [{ id: 'shares', label: 'Shares and ETFs' }] : []),
+    ...(features.usShares && usList.length ? [{ id: 'us', label: 'US' }] : []),
+    ...(features.rupeeInstruments && assets.length ? [{ id: 'crypto', label: 'Digital assets' }] : []),
+    ...(features.rupeeInstruments && govt.length ? [{ id: 'bills', label: 'Bills and bonds' }] : []),
+  ]
+  const [grpPick, setGrpPick] = useState<string>('')
+  const grp = grpPick && (groups.some((g) => g.id === grpPick) || grpPick === 'refs') ? grpPick : (groups[0]?.id ?? 'refs')
+  if (!m.instruments.some((i) => i.tradable)) {
+    const desk = features.home === 'HKD' ? 'Hong Kong shares in Hong Kong dollars' : features.home === 'CNH' ? 'Shares in offshore renminbi' : null
+    return (
+      <section className="panel gr-closed-trade" aria-labelledby="h-closed-trade" data-testid="trade-closed">
+        <div className="panel-head"><h2 id="h-closed-trade">Buy or sell</h2></div>
+        <p>Buying and selling funds, shares and coins here works in rupees, and your home currency is {features.homeName}. Nothing is bought for you in another currency, and nothing is converted behind your back.</p>
+        {desk ? <p><Link to="/holdings?market=china-hk" className="btn fill">{desk}: open the China and Hong Kong desk</Link></p> : null}
+      </section>
+    )
+  }
+  return (
+    <>
       {/* the ticket with its fills under it, beside the prices of what it can buy; in reading order the ticket, the
           fills, then the prices. The two columns end together: the fills take what height the prices leave. */}
       <div className="gr-trade">
         <div ref={side} className="sticky-side gr-trade-side">
-        <section className="panel gr-ticket" aria-labelledby="h-ticket" id="ticket">
-          <div className="panel-head"><h2 id="h-ticket">Buy or sell by hand</h2><p>You see the estimate before you approve</p></div>
-          <Ticket key={`${query.get('buy')}-${query.get('sell')}`} market={m} home={home.data} preset={preset} onPick={setChart} onDone={(id) => navigate(`/record/${id}`)} />
-        </section>
-        <Fills market={m} />
+          <section className="panel gr-ticket" aria-labelledby="h-ticket" id="ticket">
+            <div className="panel-head"><h2 id="h-ticket">Buy or sell by hand</h2><p>You see the estimate before you approve</p></div>
+            <Ticket key={`${query.get('buy')}-${query.get('sell')}`} market={m} home={home} preset={preset} onPick={setChart} onDone={(id) => navigate(`/record/${id}`)} />
+          </section>
+          <Fills market={m} />
         </div>
 
-        <section className="panel gr-market" aria-labelledby="h-prices">
+        <div className="gr-trade-main">
+        <section className="panel gr-market" aria-labelledby="h-prices" id="prices">
           <div className="panel-head"><h2 id="h-prices">Prices</h2><p>Choose a name to chart it</p></div>
+          <div className="gr-groups" role="group" aria-label="Show prices for">
+            <div className="seg">{groups.map((g) => <button key={g.id} type="button" aria-pressed={grp === g.id} onClick={() => setGrpPick(g.id)}>{g.label}</button>)}{refs.length ? <button type="button" aria-pressed={grp === 'refs'} onClick={() => setGrpPick('refs')}>Reference</button> : null}</div>
+            <Link to="/holdings?market=china-hk" className="gr-groups-go">China and Hong Kong<ChevronRight aria-hidden="true" /></Link>
+          </div>
 
-          <div className="gr-table-head"><h3>Digital assets, in rupees</h3><p className="small muted">{presentation ? 'A synthetic order book generated on this QED installation (presentation mode).' : 'Live order book from CoinDCX.'} Paper orders fill against it.</p></div>
-          {assets.length === 0 ? <p className="small muted gr-none">No digital asset can be bought or sold here right now: the venue's list has not been read.</p> : <div className="gr-scroll" tabIndex={0} role="region" aria-label="Digital asset prices; scroll sideways on a narrow screen">
-            <table className="ledger fixed market">
-              <colgroup><col /><col className="c-px" /><col className="c-px c-ask" /><col className="c-age" /></colgroup>
-              <thead><tr><th scope="col">Asset</th><th scope="col" className="num">Buyers offer</th><th scope="col" className="num ask">Sellers ask</th><th scope="col" className="age">Heard</th></tr></thead>
-              <tbody>{assets.map((i) => <tr key={i.id}><th scope="row">{name(i)}<span className="sub">{tickerOf(i)}</span><span className="sub narrow-age"><Heard inst={i} type="bid" q={i.quotes.bid} now={now} /></span></th><td className="num"><LivePrice inst={i} type="bid" q={i.quotes.bid} /><span className="sub narrow-ask">Sellers ask <LivePrice inst={i} type="ask" q={i.quotes.ask} /></span></td><td className="num ask"><LivePrice inst={i} type="ask" q={i.quotes.ask} /></td><td className="small age"><Heard inst={i} type="bid" q={i.quotes.bid} now={now} /></td></tr>)}</tbody>
-            </table>
-          </div>}
-
-          <div className="gr-table-head"><h3>Mutual funds</h3><p className="small muted">{presentation ? 'One synthetic NAV a day (presentation mode).' : 'One NAV for each business day, published by AMFI.'} An order gets the NAV for its own day, not this one.</p></div>
+          {grp === 'funds' ? <>
+          <div className="gr-table-head"><h3>Mutual funds</h3><KindStamp simulated={presentation || synthetic(funds)} what="NAV" /><p className="small muted">{presentation || synthetic(funds) ? 'One generated NAV a day.' : 'One NAV a business day.'} An order gets the NAV for its own day.</p></div>
           {funds.length === 0 ? <p className="small muted gr-none">No fund can be bought here right now: the list of funds has not been read.</p> : <div className="gr-scroll" tabIndex={0} role="region" aria-label="Fund NAVs; scroll sideways on a narrow screen">
             <table className="ledger fixed market funds">
               <colgroup><col /><col className="c-px" /><col className="c-day" /></colgroup>
@@ -736,21 +995,34 @@ export function HoldingsScreen() {
             </table>
           </div>}
 
-          <div className="gr-table-head"><h3>ETFs and shares, whole units</h3><p className="small muted">Synthetic prices generated on this QED installation, never market data. Each starts from a stated value (an ETF from a fund NAV AMFI published on a named day; a share from a round number). The exchange trades 9:15 am to 3:30 pm India time, weekdays; holidays are not modelled. A sale pays out the next business day.</p></div>
+          </> : null}
+          {grp === 'shares' ? <>
+          <div className="gr-table-head"><h3>ETFs and shares, whole units</h3><KindStamp simulated={synthetic(listed) || presentation || listed.length > 0} what="quotes" /><p className="small muted">Generated here, never market data. 9:15 am to 3:30 pm India time, weekdays.</p></div>
           <SecurityTable list={listed} now={now} name={name} label="ETF and share prices; scroll sideways on a narrow screen" />
+          </> : null}
+          {grp === 'us' ? <>
+          <div className="gr-table-head" id="us-shares"><h3>US shares and ETFs, in US dollars</h3><KindStamp simulated={!usObserved} what="quotes" /><p className="small muted">{usObserved ? <>Last-trade prices from Finnhub, no bid or ask. <MarketDataAttribution provider="finnhub" /></> : 'Synthetic prices generated on this QED installation, never market data.'} Paper exchange: nothing is sent to a broker. 9:30 am to 4:00 pm New York time.</p></div>
+          <SecurityTable list={usList} now={now} name={name} label="US share and ETF prices; scroll sideways on a narrow screen" />
+          </> : null}
+          {grp === 'crypto' ? <>
+          <div className="gr-table-head"><h3>Digital assets, in rupees</h3><KindStamp simulated={presentation || synthetic(assets)} what="quotes" /><p className="small muted">{presentation || synthetic(assets) ? 'Generated here, not CoinDCX data.' : 'Live order book from CoinDCX.'} Practice orders fill against it.</p></div>
+          {assets.length === 0 ? <p className="small muted gr-none">No digital asset can be bought or sold here right now: the venue's list has not been read.</p> : <div className="gr-scroll" tabIndex={0} role="region" aria-label="Digital asset prices; scroll sideways on a narrow screen">
+            <table className="ledger fixed market">
+              <colgroup><col /><col className="c-px" /><col className="c-px c-ask" /><col className="c-age" /></colgroup>
+              <thead><tr><th scope="col">Asset</th><th scope="col" className="num">Buyers offer</th><th scope="col" className="num ask">Sellers ask</th><th scope="col" className="age">Heard</th></tr></thead>
+              <tbody>{assets.map((i) => <tr key={i.id}><th scope="row">{name(i)}<span className="sub">{tickerOf(i)}</span><span className="sub narrow-age"><Heard inst={i} type="bid" q={i.quotes.bid} now={now} /></span></th><td className="num"><LivePrice inst={i} type="bid" q={i.quotes.bid} /><span className="sub narrow-ask">Sellers ask <LivePrice inst={i} type="ask" q={i.quotes.ask} /></span></td><td className="num ask"><LivePrice inst={i} type="ask" q={i.quotes.ask} /></td><td className="small age"><Heard inst={i} type="bid" q={i.quotes.bid} now={now} /></td></tr>)}</tbody>
+            </table>
+          </div>}
 
-          <div className="gr-table-head"><h3>Government bills and bonds, lots of 100 units</h3><p className="small muted">A unit is ₹100 of face value; the price is for one unit. Synthetic prices generated on this QED installation from a round yield, never auction or market data. The desk trades 9:00 am to 5:00 pm India time, weekdays. A bill pays ₹100 at maturity; a bond pays a coupon twice a year.</p></div>
+          </> : null}
+          {grp === 'bills' ? <>
+          <div className="gr-table-head"><h3>Government bills and bonds, lots of 100 units</h3><KindStamp simulated what="quotes" /><p className="small muted">A unit is ₹100 of face value. Generated here. 9:00 am to 5:00 pm India time, weekdays.</p></div>
           <SecurityTable list={govt} now={now} name={name} label="Bill and bond prices; scroll sideways on a narrow screen" />
+          </> : null}
 
-          <details className="gr-more" id="not-offered">
-            <summary>Not offered yet ({(m.notOffered ?? []).length})</summary>
-            <p className="small muted">The mandate names these and QED does not trade them. Each says why, so that nothing is missing without a reason.</p>
-            <ul className="gr-rows">{(m.notOffered ?? []).map((n) => <li key={n.id}><div className="gr-src-name"><b>{n.name}</b><Stamp tone="void">Not offered yet</Stamp></div><span className="sub">{n.reason}</span></li>)}</ul>
-          </details>
-
-          <details className="gr-more">
-            <summary>Reference prices that cannot be traded here ({refs.length})</summary>
-            <p className="small muted">QED checks the rupee prices above against these, and shows them for context. None can be bought or sold here.{silent.length ? ` ${silent.join(' and ')} put${silent.length === 1 ? 's' : ''} no time of its own on these quotes, so their age is counted from when they arrived here.` : ''}</p>
+          {grp === 'refs' && refs.length ? (
+          <div className="gr-more">
+            <p className="small muted"><Stamp tone="plain">Reference</Stamp> Shown for context. None can be bought or sold here.</p>
             <div className="gr-scroll" tabIndex={0} role="region" aria-label="Reference prices; scroll sideways on a narrow screen">
               <table className="ledger fixed market refs">
                 <colgroup><col /><col className="c-px" /><col className="c-src" /><col className="c-age" /></colgroup>
@@ -759,30 +1031,66 @@ export function HoldingsScreen() {
                   <tr key={i.id}><th scope="row">{name(i)}{i.meta.note ? <span className="sub">{String(i.meta.note)}</span> : null}</th><td className="num"><LivePrice inst={i} type={t} q={i.quotes[t]} />{t === 'bid' ? <span className="sub">buyers offer</span> : null}</td><td className="small muted">{sourceName(i.quotes[t]?.provider ?? i.provider)}</td><td className="small age"><Heard inst={i} type={t} q={i.quotes[t]} now={now} /></td></tr>) })}</tbody>
               </table>
             </div>
-          </details>
-
-          <details className="gr-more">
-            <summary>Where these prices come from ({live} of {m.providers.length} sources live)</summary>
-            <ul className="gr-rows gr-sources">
-              {m.providers.map((p) => { const n = SOURCE[p.provider] ?? [p.provider, '']; const on = p.state === 'live'; return (
-                <li key={p.provider}><div className="gr-src-name"><b>{n[0]}</b><Stamp tone={on ? 'ok' : 'void'}>{on ? 'Live' : p.state[0]!.toUpperCase() + p.state.slice(1)}</Stamp></div><span className="sub">{n[1]}. Last heard <span className="tabular">{p.last_ok ? fmt.age(now - p.last_ok) : 'never'}</span>.</span></li>) })}
-            </ul>
-          </details>
-          <p className="small muted gr-src">Each source's connection and the clock every price is timed by: <Link to="/safeguards#sources">safeguards</Link>.</p>
+          </div>
+          ) : null}
+          <details className="gr-more"><summary>What the kinds of price mean</summary><PriceKey /><p className="small muted gr-src">Each source's connection, and the clock every price is timed by: <Link to="/safeguards#sources">safeguards</Link>.</p></details>
         </section>
+          {charted ? <Suspense fallback={recordWaiting}>
+            <PriceRecord m={m} home={home} id={charted} onPick={setChart} now={now} />
+          </Suspense> : null}
+        </div>
       </div>
 
-      <section className="panel gr-debts" aria-labelledby="h-debts">
-        <div className="panel-head"><h2 id="h-debts">Deposits and debts</h2><p>At book value</p></div>
-        <ul className="gr-debt-tiles">
-          <li className="tile"><p className="k">Credit card</p><p className="v">{fmt.money(o.card, true)}</p><p className="s">You owe this. Interest is charged on a balance carried past its due date.</p><Link className="gr-tile-go" to="/pay?purpose=card">Pay it down<ChevronRight aria-hidden="true" /></Link></li>
-          <li className="tile"><p className="k">Loans</p><p className="v">{fmt.money(o.loans, true)}</p><p className="s">Personal and home loans. Instalments leave your bank on their day each month.</p><Link className="gr-tile-go" to="/pay?purpose=loan:personal">Prepay<ChevronRight aria-hidden="true" /></Link></li>
-          <li className="tile"><p className="k">Fixed deposit</p><p className="v">{fmt.money(o.deposits, true)}</p><p className="s">Broken early, the broken part earns the savings rate less one point (a modelling rule).</p><Link className="gr-tile-go" to="/pay?purpose=fd">Add to it<ChevronRight aria-hidden="true" /></Link></li>
-        </ul>
-      </section>
 
-      <div className="gr-chain" data-block=""><Suspense fallback={<Skel h={320} r={24} />}><WalletGrowSection /></Suspense></div>
-    </div>
+    </>
+  )
+}
+
+/** Research: where an idea is tested, where a portfolio is studied, and the two markets beyond rupee shares. One line each; each page is its own home. */
+function ResearchEntries() {
+  const f = useFeatures()
+  const entries: { to: string; icon: ReactNode; title: string; text: string }[] = [
+    ...(f.ideas ? [{ to: '/holdings/idea', icon: <Scale aria-hidden="true" />, title: 'Test an idea', text: 'An idea against doing nothing, before money moves.' }] : []),
+    ...(f.lab ? [{ to: '/holdings/lab', icon: <FlaskConical aria-hidden="true" />, title: 'Portfolio lab', text: 'A mix of funds and shares, tried on past prices.' }] : []),
+    ...(f.lab ? [{ to: '/holdings/lab/stress', icon: <TrendingDown aria-hidden="true" />, title: 'What if this happened', text: 'A named shock, on your whole household.' }] : []),
+    { to: '/holdings?market=china-hk', icon: <Globe2 aria-hidden="true" />, title: 'China and Hong Kong', text: 'Hong Kong dollars and renminbi.' },
+  ]
+  return (
+    <section className="gr-entries" aria-labelledby="h-research">
+      <h2 id="h-research" className="sr">Research</h2>
+      <ul>{entries.map((e) => <li key={e.to} className="gr-entry"><Link to={e.to} className="gr-entry-link">{e.icon}<span className="gr-entry-t">{e.title}</span><ChevronRight aria-hidden="true" /></Link><p>{e.text}</p></li>)}</ul>
+    </section>
+  )
+}
+
+/**
+ * Automate: instructions that invest, withdraw or protect on a rule. Writing one stays in the instruction composer, which brings the
+ * person back here (?from=); this part lists what is set up and where to start. A page like this only starts and shows an
+ * instruction: what it may do is what was signed with the passkey, checked by QED's server on every run.
+ */
+function Automate({ home }: { home: Home }) {
+  const f = useFeatures()
+  const back = carry({ to: '/holdings?tab=automate' }, false)
+  const mine = home.programs.filter((p) => (p.pillar === 'grow' || p.kind === 'exit') && ['active', 'paused', 'draft'].includes(p.state))
+  const tone = (s: string): 'ok' | 'wait' | 'plain' => (s === 'active' ? 'ok' : s === 'paused' ? 'wait' : 'plain')
+  const regular = kindOpen('invest', f)
+  return (
+    <>
+      <section className="gr-auto-head" aria-labelledby="h-auto">
+        <div><h2 id="h-auto">Invest regularly</h2><p className="small muted">A fixed amount on a schedule. You sign it once with your passkey; QED acts only inside it.</p></div>
+        {regular ? <Link to="/holdings/regular/new" className="btn fill"><FilePlus2 aria-hidden="true" />Start investing regularly</Link> : <p className="small muted">{f.rupeeHome ? 'Not available just now.' : `Works in rupees only; your home currency is ${f.homeName}.`}</p>}
+      </section>
+      {mine.length === 0 ? <p className="small muted gr-auto-none">Nothing set up yet.</p> : (
+        <ul className="gr-auto-cards" aria-label="Your regular investments">{mine.map((p) => (
+          <li key={p.id} className="gr-auto-card">
+            <div className="gr-auto-top"><strong>{p.title}</strong><Stamp tone={tone(p.state)}>{p.state[0]!.toUpperCase() + p.state.slice(1)}</Stamp></div>
+            <p className="gr-auto-sched">{p.scheduleText ?? p.headline ?? ''}</p>
+            <p className="small muted">{p.nextDueAt ? `Next ${fmt.dayTime(p.nextDueAt)}` : p.state === 'paused' ? 'Paused' : ' '}</p>
+            <Link className="btn sm" to={['invest', 'rebalance', 'swp'].includes(p.kind) ? `/holdings/regular/${p.id}` : `/instructions/${p.id}`}>Open and manage<span className="sr"> {p.title}</span></Link>
+          </li>))}</ul>
+      )}
+      <p className="small gr-auto-more"><Link to="/holdings/regular/new?kind=swp">Withdraw regularly</Link> · <Link to="/holdings/regular/new?kind=rebalance">Keep a mix in balance</Link> · <Link to={`/instructions/new?kind=exit${back}`}>Sell if the price falls</Link></p>
+    </>
   )
 }
 
@@ -792,9 +1100,10 @@ export function HoldingsScreen() {
  */
 const IDEA_STATE: Record<IdeaSummary['state'], [string, 'ok' | 'plain' | 'you']> = { open: ['Not decided', 'you'], 'awaiting-signature': ['Waiting for your signature', 'you'], acted: ['Signed', 'ok'], declined: ['Not this', 'plain'], 'no-action': ['Nothing done', 'plain'] }
 function GrowIdeas() {
-  const ideas = useData<{ ideas: IdeaSummary[] }>('/api/ideas', ['action', 'program'])
+  const open = useFeatures().ideas
+  const ideas = useData<{ ideas: IdeaSummary[] }>(open ? '/api/ideas' : null, ['action', 'program'])
   const list = ideas.data?.ideas.slice(0, 3) ?? []
-  if (!list.length) return null
+  if (!open || !list.length) return null
   return (
     <section className="panel gr-ideas" aria-labelledby="h-ideas">
       <div className="panel-head"><h2 id="h-ideas">Your ideas</h2><Link to="/holdings/idea">Test another</Link></div>

@@ -51,10 +51,10 @@ const sha256 = (p: string): string => createHash('sha256').update(readFileSync(p
 async function tradedBooks(): Promise<Kit> {
   const k = makeKit()
   k.btc(6_600_000)
-  createAction(k.ctx, { userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-crypto', economicId: 'buy-1', params: { instrumentId: 'coindcx:BTCINR', side: 'buy', type: 'market', amount: '1000000', maxSlippageBps: 100, purpose: 'manual' }, approvalId: k.approveOwner('action:buy-1') })
+  k.ownerAction({ userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-crypto', economicId: 'buy-1', params: { instrumentId: 'coindcx:BTCINR', side: 'buy', type: 'market', amount: '1000000', maxSlippageBps: 100, purpose: 'manual' } })
   await settle(k)
   k.nav('amfi:120716', '2026-11-17', '178.8713')
-  createAction(k.ctx, { userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-mf', economicId: 'mf-1', params: { instrumentId: 'amfi:120716', side: 'buy', type: 'nav', amount: '500000', purpose: 'manual' }, approvalId: k.approveOwner('action:mf-1') })
+  k.ownerAction({ userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-mf', economicId: 'mf-1', params: { instrumentId: 'amfi:120716', side: 'buy', type: 'nav', amount: '500000', purpose: 'manual' } })
   await settle(k)
   k.clock.advance(12 * 3600_000)
   k.nav('amfi:120716', '2026-11-18', '180.0000')
@@ -68,7 +68,7 @@ async function tradedBooks(): Promise<Kit> {
  * in PCT, is added by hand: the wallet never opens one, and it shows what the fill does with an asset that has no id.
  */
 /** Only what existed at schema v4: the money-market fund and the securities desks' instruments came later (R13), and the v5 step keeps its own frozen list. */
-const LATER = (x: { base: string }): boolean => x.base.startsWith('EQ:') || x.base.startsWith('GS:') || x.base === 'MF:118719'
+const LATER = (x: { base: string }): boolean => x.base.startsWith('EQ:') || x.base.startsWith('GS:') || x.base.startsWith('US:') || x.base === 'MF:118719'
 async function v4Database(): Promise<{ path: string; userId: string }> {
   const k = await tradedBooks()
   for (const i of INSTRUMENTS.filter((x) => x.tradable && !LATER(x) && x.id !== 'coindcx:BTCINR' && x.id !== 'amfi:120716')) {

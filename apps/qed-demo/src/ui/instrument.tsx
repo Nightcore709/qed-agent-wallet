@@ -14,12 +14,17 @@ import { api, fmt, useData, useNow } from '../lib/core.ts'
 import { approveWithPasskey } from '../lib/passkey.ts'
 import { Basis, Btn, Link, Note, Problem, Seal, Sheet, Stamp, useAction, useSession } from './kit.tsx'
 import { HoldButton } from './hold.tsx'
+import { MarketDataAttribution } from './attribution.tsx'
 
 export interface AuthDoc {
   v: number; kind: string; title: string; may: string[]; limits: string[]; ceiling: string; ceilingPaise: number | null; notLimited: string[]
   conditions: string[]; never: string[]; mode: string; ends: string; stop: string; consequences: string[]; basis: string[]
   /** Contradictions the owner accepted before signing (R7-093); part of what the passkey signs. */
   accepted?: string[]
+  /** R15-FA-05: what earlier versions already used of this version's limits, as signed. */
+  carriedForward?: string[]
+  /** AR4-4: set when the terms in force are signed again: the same terms, and the one thing that differs, said. */
+  signedAgain?: string
   /** Who drafted it, when a model did (N-006); part of what the passkey signs. */
   drafted?: string
   params: Record<string, unknown>; authority: { maxPerRun: number; maxPerDay: number | null; maxPerMonth: number; expiresAt: number; runMode: string; noticeSec: number; maxSlippageBps: number; maxRuns: number | null }
@@ -66,6 +71,8 @@ export function InstrumentDoc({ doc, state, version, signature, stamp, counterfo
           {term('Stopping', doc.stop)}
           {doc.drafted ? term('Drafted by', doc.drafted) : null}
           {doc.accepted?.length ? term('You accepted', list(doc.accepted), 'accepted') : null}
+          {doc.carriedForward?.length ? term('Already used', list(doc.carriedForward)) : null}
+          {doc.signedAgain ? term('Signed again', doc.signedAgain) : null}
           {/* R12: what signing means, from the signed document itself, on the sheet where it is signed */}
           {state === 'review' && doc.consequences?.length ? term('What signing it means', list(doc.consequences)) : null}
         </dl>
@@ -115,7 +122,7 @@ function usePrepared(approvalId: string | null): { read: boolean; note: ReactNod
  * the owner's passkey to sign those exact terms (the device makes its own check, whichever it uses; the
  * signature covers this approval and nothing else). Declining needs no ceremony.
  */
-export function ApprovalSheet({ approval, title, action, children, onApproved, onClose, signer, prompts = 1, devices = 1, withdrawOnClose = true }: {
+export function ApprovalSheet({ approval, title, action, children, onApproved, onClose, signer, prompts = 1, devices = 1, withdrawOnClose = true, blockedWhy }: {
   approval: PendingApproval | null; title: string; action: string; children: ReactNode; onApproved: (approvalId: string) => Promise<void>
   /** `stillOpen` is true when the request was signed in part and stays open for the other members: nothing is withdrawn. */
   onClose: (stillOpen?: boolean) => void
@@ -127,6 +134,8 @@ export function ApprovalSheet({ approval, title, action, children, onApproved, o
   devices?: number
   /** False when someone reviews another member's request: closing it, or "Not now", withdraws nothing. */
   withdrawOnClose?: boolean
+  /** Set when the request would be refused if sent now: approving is disabled and this says why. */
+  blockedWhy?: string
 }) {
   const { session, reload } = useSession()
   const now = useNow(1000)
@@ -174,24 +183,25 @@ export function ApprovalSheet({ approval, title, action, children, onApproved, o
     // A request signed in part waits for the other members: closing the sheet then withdraws nothing.
     <Sheet open={!!approval} title={title} onClose={() => { if (waiting || !withdrawOnClose) { onClose(true); return } if (cur && !sign.busy) void api('POST', `/api/approvals/${cur.approvalId}/cancel`).catch(() => {}); onClose() }}
       foot={approval ? <>
-        {waiting ? null : <Btn onClick={() => { if (!withdrawOnClose) { onClose(true); return } void api('POST', `/api/approvals/${(cur ?? approval).approvalId}/cancel`).catch(() => {}); onClose() }}>Not now</Btn>}
-        {waiting ? <Btn tone="fill" onClick={() => onClose(true)}>Close</Btn> : <span className="approve-act">
-          <HoldButton label={`Hold to ${action.charAt(0).toLowerCase()}${action.slice(1)}`} termsKey={approval.docHash} busy={sign.busy} disabled={expired || noPasskey || restricted || !prepared.read} describedBy="hold-why" onConfirm={() => void sign.run()} />
-          <span className="approve-once">or, in one step, <button type="button" className="linkish" disabled={sign.busy || expired || noPasskey || restricted || !prepared.read} onClick={() => void sign.run()}>{`${action} with your passkey`}</button></span>
+        {waiting ? null : <Btn tone={blockedWhy ? 'fill' : undefined} onClick={() => { if (!withdrawOnClose) { onClose(true); return } void api('POST', `/api/approvals/${(cur ?? approval).approvalId}/cancel`).catch(() => {}); onClose() }}>{blockedWhy ? 'Change the order' : 'Not now'}</Btn>}
+        {waiting ? <Btn tone="fill" onClick={() => onClose(true)}>Close</Btn> : blockedWhy ? null : <span className="approve-act">
+          <HoldButton label={`Hold to ${action.charAt(0).toLowerCase()}${action.slice(1)}`} termsKey={approval.docHash} busy={sign.busy} disabled={expired || noPasskey || restricted || !prepared.read || !!blockedWhy} describedBy="hold-why" onConfirm={() => void sign.run()} />
+          <span className="approve-once">or, in one step, <button type="button" className="linkish" disabled={sign.busy || expired || noPasskey || restricted || !prepared.read || !!blockedWhy} onClick={() => void sign.run()}>{`${action} with your passkey`}</button></span>
         </span>}
       </> : null}>
       {approval ? <>
-        <ol className="phases" aria-label="Approving">
+        {blockedWhy ? <p role="alert" id="blocked-why" className="blocked-why"><strong>This cannot be sent now.</strong> {blockedWhy}</p> : null}
+        {blockedWhy ? null : <ol className="phases" aria-label="Approving">
           {(['confirm', 'sign', 'send'] as const).map((p, i) => {
             const at = ['confirm', 'sign', 'send'].indexOf(phase)
             return <li key={p} className={i < at ? 'done' : i === at ? 'now' : ''} aria-current={i === at ? 'step' : undefined}><i aria-hidden="true">{i + 1}</i>{p === 'confirm' ? 'You confirm' : p === 'sign' ? 'Your passkey signs' : 'QED sends it'}</li>
           })}
-        </ol>
-        <div className={`signing ${expired ? 'expired' : ''}`}>
+        </ol>}
+        {blockedWhy ? null : <div className={`signing ${expired ? 'expired' : ''}`}>
           <span className="signing-icon" aria-hidden="true"><Fingerprint /></span>
           <p><strong>{signer ? 'Your passkey signs the digests listed below and nothing else' : 'Your passkey signs exactly what is shown below and nothing else'}</strong>
             <span>{expired ? <strong>This request has expired; close it and prepare it again.</strong> : <>This request expires {left <= 120_000 ? `in ${exactly(left)}` : fmt.rel((cur ?? approval).expiresAt, now)}.</>}</span></p>
-        </div>
+        </div>}
         <p className="sr" role="status">{spoken}</p>
         {warn ? <Note tone="wait" title="Less than two minutes left">
           <p>Keep it open to have ten more minutes. The terms and their fingerprint stay exactly the same.</p>
@@ -205,7 +215,7 @@ export function ApprovalSheet({ approval, title, action, children, onApproved, o
         {prompts > 1 ? <p className="small"><strong>Your passkey will ask {prompts} times</strong>, once for each digest listed above. Nothing is sent until all {prompts} are signed.</p> : null}
         {devices > 1 ? <p className="small"><strong>This wallet needs {devices} of your devices.</strong> Sign with one passkey, then with {devices === 2 ? 'another' : 'each of the others'} when asked: the chain counts different passkeys, and one alone moves nothing.</p> : null}
         {nextDevice ? <p className="small" role="status"><strong>Signed with {nextDevice.done} of {nextDevice.needed} devices.</strong> Now confirm with your other device: a passkey of yours you have not used for this request.</p> : null}
-        <p className="small muted" id="hold-why">Holding the button is how you say you mean it; your passkey is what approves. Letting go before it fills cancels. Settling and the receipt follow on the record.</p>
+        {blockedWhy ? null : <p className="small muted" id="hold-why">Holding the button is how you say you mean it; your passkey is what approves. Letting go before it fills cancels. Settling and the receipt follow on the record.</p>}
         <p className="small muted fingerprint"><Seal /><span>{signer ? <>Each digest commits to exactly these terms on the chain. This approval's document has the fingerprint <span className="code">{fmt.hash(approval.docHash)}</span>, stored with whatever runs under it.</> : <>The document's fingerprint is <span className="code">{fmt.hash(approval.docHash)}</span>; the same fingerprint is stored with whatever runs under it.</>}</span></p>
         {waiting ? <Note tone="ok" title={`Signed: ${waiting.signed} of ${waiting.required}`}>This workspace needs {waiting.required} members to sign. It takes effect when {waiting.required - waiting.signed === 1 ? 'one more member signs' : `${waiting.required - waiting.signed} more members sign`}; they will find it under Workspace, in the requests waiting for signatures.</Note> : null}
         {noPasskey ? <Note tone="wait" title="This account has no passkey yet">Approvals need a passkey. Add one under <Link to="/security">Security</Link>.</Note> : null}
@@ -227,19 +237,21 @@ const RESERVE = 'Bank reserve: '
  * then what it leaves in the bank and in the worst case. Every row is a figure of the document the passkey signs: the
  * bank row is the document's own sentence about what must stay (its basis), not a figure worked out here.
  */
-export function ActionDoc({ summary, lines, warnings, worst, document }: { summary: string; lines: { label: string; value: string; basis: string; note?: string }[]; warnings: string[]; worst?: { before: number; after: number; line: number }; document?: string }) {
+export function ActionDoc({ summary, lines, warnings, worst, document, states, attribution, refused }: { /** The order is refused and will not exist: its card carries no signing tag. */ refused?: boolean; summary: string; lines: { label: string; value: string; basis: string; note?: string }[]; warnings: string[]; worst?: { before: number; after: number; line: number }; document?: string; /** A US order's states in the one US vocabulary (lib/us-order-state.ts), before it is sent. */ states?: { now: string; then: string[]; otherwise: string[] }; /** The market-data provider's required attribution, as a link, beside the observed price the sheet rests on. */ attribution?: { text: string; url: string } | null }) {
   const basis = basisOf(document)
   const reserve = basis.find((b) => b.startsWith(RESERVE))
   const rest = basis.filter((b) => b !== reserve)
   const falls = worst ? worst.before - worst.after : 0
   return (
     <article className="adoc" aria-label={summary}>
-      <div className="doc-head"><span>One action, by your hand</span><span>Not signed yet</span></div>
+      <div className="doc-head"><span>One action, by your hand</span><span>{refused ? 'Cannot be sent' : 'Not signed yet'}</span></div>
       <div className="doc-body">
         <p className="doc-pay">{summary}.</p>
         {warnings.map((w, i) => <p key={i} className="doc-warn">{w}</p>)}
         <dl className="doc-lines">
           {lines.map((l, i) => <div key={i}><dt>{l.label}</dt><dd><strong>{l.value}</strong>{l.basis ? <Basis kind={l.basis} /> : null}{l.note ? <span className="doc-note">{l.note}</span> : null}</dd></div>)}
+          {states ? <div><dt>Order status</dt><dd><strong>{states.now}</strong><span className="doc-note">Not signed or sent yet. If it goes through: {states.then.join(', then ')}. Otherwise: {states.otherwise.join(', ')}.</span></dd></div> : null}
+          {attribution ? <div><dt>Market data</dt><dd><MarketDataAttribution attribution={attribution} /><span className="doc-note">An observed price, shown with its provider's attribution.</span></dd></div> : null}
           {reserve ? <div><dt>Your bank</dt><dd><span className="doc-said">{reserve.slice(RESERVE.length)}</span></dd></div> : null}
           {worst ? <div><dt>Worst case</dt><dd><strong>{fmt.money(worst.before)} now, {fmt.money(worst.after)} after</strong><span className="doc-note">{falls > 0 ? `It falls by ${fmt.money(falls, true)}. ` : falls < 0 ? `It rises by ${fmt.money(-falls, true)}. ` : 'It does not change. '}All you have if prices fall to your limits, less what you owe. Your floor is {fmt.money(worst.line)}.</span></dd></div> : null}
         </dl>

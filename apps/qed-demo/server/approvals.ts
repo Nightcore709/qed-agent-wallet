@@ -10,6 +10,7 @@ import { AppError, audit, type Db, j, newId } from './core.ts'
 import { recordPrepared } from './prepared.ts'
 import { actor, canSign, limitOf, overLimitText, policyOf, requiredSigners, type Role, withinLimit } from './workspaces.ts'
 import { refuseCoolingOffApproval } from './passkeys.ts'
+import { approvalProof, signatureProblem } from './approval-proof.ts'
 import { sha256hex } from './receipts.ts'
 import { householdHome, thresholdIn } from './home-currency.ts'
 import { homeMoneyExact } from '../shared/home-money.ts'
@@ -107,6 +108,12 @@ export function consumeApproval(db: Db, userId: string, id: string, subject: str
     if (a.consumed_at) throw new AppError(409, 'approval_used', 'That approval has already been used.')
     if (a.confirmed_at > a.expires_at) throw new AppError(409, 'approval_expired', 'That approval expired.')
     if (approvalLapsed(a, now)) throw new AppError(409, 'approval_expired', LAPSED_TEXT)
+    // R15 (review F-1): spent only if passkey signatures over exactly these terms are on record and verify, whatever the
+    // row says (server/approval-proof.ts). Every path that acts on an approval through here (an instruction put in force, a
+    // conversion, a release from a goal or an escrow, a payment abroad, a netting payment, a closing of the books, a commerce
+    // mandate) is refused on a row no passkey signed.
+    const proof = approvalProof(db, a)
+    if (!proof.ok) throw new AppError(409, 'approval_unproven', proof.detail)
     db.run('UPDATE approvals SET consumed_at = ? WHERE id = ?', now, id)
     return getApproval(db, userId, id)!
   })
@@ -237,6 +244,10 @@ export function signApproval(db: Db, workspaceId: string, id: string, signer: { 
     refuseCoolingOffApproval(db, signer.credentialId, sizeOfApproval(a), now)
     if (policy.makerChecker && a.created_by === signer.personId) throw new AppError(403, 'maker_cannot_sign', 'You prepared this request, so another member must sign it.')
     if (db.get('SELECT 1 FROM approval_signatures WHERE approval_id = ? AND person_id = ?', id, signer.personId)) throw new AppError(409, 'already_signed', 'You have already signed this request.')
+    // R15 (review F-1): the very check the engine makes before it acts, on the very evidence stored here, so that what the API
+    // accepts and what the engine carries out cannot drift apart (server/approval-proof.ts)
+    const problem = signatureProblem(db, a, { personId: signer.personId, credentialId: signer.credentialId, evidence: signer.evidence, signedAt: now })
+    if (problem) throw new AppError(401, 'passkey_failed', `That signature could not be accepted: ${problem}. Nothing was approved.`)
     db.run('INSERT INTO approval_signatures (approval_id, person_id, credential_id, evidence_json, signed_at) VALUES (?, ?, ?, ?, ?)', id, signer.personId, signer.credentialId, j(signer.evidence), now)
     const signed = db.get<{ n: number }>('SELECT COUNT(*) n FROM approval_signatures WHERE approval_id = ?', id)!.n
     audit(db, now, workspaceId, 'owner', 'approval.sign', a.subject, { approvalId: id, signer: signer.personId, signed, required: a.required_signers })

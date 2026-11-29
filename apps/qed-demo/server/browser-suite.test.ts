@@ -42,7 +42,13 @@ export function portClashes(files: { name: string; text: string }[]): string[] {
 
 /** Specs whose own stack starts in beforeAll with more than one test and no serial mode: under fullyParallel two workers would each start that stack on one port. */
 export function sharedStackNotSerial(files: { name: string; text: string }[]): string[] {
-  return files.filter((f) => /beforeAll\([^\n]*startExtraStack/.test(f.text) && (f.text.match(/^test\(/gm) ?? []).length > 1 && !/describe\.configure\(\{ mode: 'serial' \}\)/.test(f.text)).map((f) => f.name)
+  // more than one test: two or more `test(` at any indentation, or one written inside a loop (checkpoint 13: a spec whose two tests came from
+  // `for (const width of [1440, 390]) { test(...) }` was not seen by the first form of this check, and its second worker met a stopped stack)
+  const several = (t: string): boolean => (t.match(/^[ \t]*test\(/gm) ?? []).length > 1 || /(?:for \([^\n]*\)|\.forEach\([^\n]*=>)\s*\{?\s*\n?[ \t]*test\(/.test(t)
+  // the stack may start on the same line as beforeAll( or on a later one: twenty of the suite's specs write it over several lines (QA, 29 Nov 2026), so the
+  // next 900 characters of each beforeAll( are searched
+  const startsInBeforeAll = (t: string): boolean => [...t.matchAll(/beforeAll\(/g)].some((m) => t.slice(m.index, m.index + 900).includes('startExtraStack('))
+  return files.filter((f) => startsInBeforeAll(f.text) && several(f.text) && !/describe\.configure\(\{ mode: 'serial' \}\)/.test(f.text)).map((f) => f.name)
 }
 /** Machine-specific folders a spec or its support must not name (the CI runner is Linux and has none of them). */
 export function machineSpecificPaths(files: { name: string; text: string }[]): string[] {
@@ -70,6 +76,17 @@ describe('the browser suite', () => {
     const bad = "test.beforeAll(async () => { s = await startExtraStack(PORT, {}) })\ntest('a', async () => {})\ntest('b', async () => {})"
     expect(sharedStackNotSerial([{ name: 'x.spec.ts', text: bad }])).toEqual(['x.spec.ts'])
     expect(sharedStackNotSerial([{ name: 'x.spec.ts', text: `test.describe.configure({ mode: 'serial' })\n${bad}` }])).toEqual([])
+    // tests written in a loop, indented: seen too
+    const looped = "test.beforeAll(async () => { s = await startExtraStack(PORT, {}) })\nfor (const width of [1440, 390]) {\n  test(`at ${width}`, async () => {})\n}"
+    expect(sharedStackNotSerial([{ name: 'y.spec.ts', text: looped }])).toEqual(['y.spec.ts'])
+    expect(sharedStackNotSerial([{ name: 'y.spec.ts', text: `test.describe.configure({ mode: 'serial' })\n${looped}` }])).toEqual([])
+    // the stack on a line after beforeAll( (the shape most specs use): seen too, and serial mode clears it
+    const multi = "test.beforeAll(async () => {\n  dir = mkdtempSync(join(tmpdir(), 'x-'))\n  s = await startExtraStack(PORT, { QED_PRESENTATION: '1' })\n})\ntest('a', async () => {})\ntest('b', async () => {})"
+    expect(sharedStackNotSerial([{ name: 'z.spec.ts', text: multi }])).toEqual(['z.spec.ts'])
+    expect(sharedStackNotSerial([{ name: 'z.spec.ts', text: `test.describe.configure({ mode: 'serial' })\n${multi}` }])).toEqual([])
+    // one test only, or a beforeAll that starts no stack, is not a clash
+    expect(sharedStackNotSerial([{ name: 'w.spec.ts', text: "test.beforeAll(async () => {\n  s = await startExtraStack(PORT, {})\n})\ntest('only', async () => {})" }])).toEqual([])
+    expect(sharedStackNotSerial([{ name: 'v.spec.ts', text: "test.beforeAll(async () => { await somethingElse() })\ntest('a', async () => {})\ntest('b', async () => {})" }])).toEqual([])
   })
 
   it('names no machine-specific folder in a spec or in the support code (CI run: a macOS path failed with EACCES on Linux)', () => {

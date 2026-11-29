@@ -6,6 +6,8 @@
 .pay-page .btn { --h: 44px; }
 .pay-page .btn.lg { --h: 52px; }
 .pay-head .btn { align-self: flex-end; }
+/* R16: the head is one line and one button; the page's own gap separates it from what follows, so the pay card stands higher */
+.pay-page > .pay-head { margin-bottom: 0; }
 
 .pay-checkout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); gap: var(--s5); align-items: start; }
 .pay-journey { padding: 0; overflow: visible; container-type: inline-size; }
@@ -38,6 +40,8 @@
 
 /* 1, where from: two sources as glass tiles */
 .pay-from { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }
+/* one place to pay from (the wallet is closed to this household): it takes the row, no empty half beside it */
+.pay-from > button:only-child { grid-column: 1 / -1; }
 .pay-from button { display: flex; align-items: flex-start; gap: var(--s3); min-height: 68px; padding: var(--s3) var(--s4); border: 1px solid var(--rim); border-radius: var(--r-md); background: color-mix(in oklab, var(--pane-2) 70%, transparent); color: var(--ink); text-align: left; cursor: pointer; transition: border-color var(--d1) var(--ease-out), background-color var(--d2) var(--ease-out), box-shadow var(--d2) var(--ease-out), transform var(--d-spring) var(--ease-spring); }
 .pay-from button:hover { border-color: var(--edge); transform: translateY(-1px); }
 .pay-from button[aria-pressed="true"] { border-color: var(--brand-line); background: linear-gradient(160deg, var(--brand-bg), transparent 70%), var(--pane-2); box-shadow: inset 0 0 0 1px var(--brand), var(--lift-1); }
@@ -47,13 +51,12 @@
 .pay-from b { font-weight: 650; }
 .pay-from small { font-size: var(--t-small); color: var(--ink-3); line-height: 1.4; font-variant-numeric: tabular-nums; }
 .pay-wallet .tablet { padding: 0; background: none; box-shadow: none; border: 0; border-radius: 0; }
-/* the on-chain wallet's own line when it is not set up, or cannot be used from here (WalletInline Missing), composed as
+/* the blockchain wallet's own line when it is not set up, or cannot be used from here (WalletInline Missing), composed as
    the step's one tile: the sentence runs as one sentence, with its way forward inside it (R14, the owner's screenshot 13) */
 .pay-wallet > p { display: block; padding: var(--s4) var(--s5); border-radius: var(--r-md); background: color-mix(in oklab, var(--pane-2) 55%, transparent); border: 1px solid var(--rim); color: var(--ink); }
 
-/* 2, to whom: the kind, a search, then the choices as one radio group of glass cards */
+/* 2, to whom: a search, then the choices as one radio group of glass cards (the kind is chosen on the tiles, .pay-kinds) */
 .pay-to-tools { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); }
-.pay-seg button { min-height: 44px; }
 .pay-search { position: relative; flex: 1 1 260px; }
 .pay-search svg { position: absolute; left: 14px; top: 50%; width: 16px; height: 16px; color: var(--ink-3); transform: translateY(-50%); pointer-events: none; }
 .pay-search .input { padding-left: 40px; border-radius: var(--r-pill); }
@@ -96,7 +99,8 @@
 .pay-add-go .pay-quiet { flex: 1 1 24ch; }
 .pay-add-more { margin-top: calc(-1 * var(--s2)); }
 .pay-check { margin-top: var(--s2); }
-.pay-test { font-size: var(--t-small); color: var(--ink-2); }
+/* practice tooling: one closed disclosure at the foot of the page, in line with the panels' text */
+.pay-test { font-size: var(--t-small); color: var(--ink-2); padding: 0 var(--s5); }
 .pay-test dl { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: var(--s1) var(--s4); max-width: 84ch; margin-top: var(--s1); line-height: 1.45; }
 .pay-test dt { font-weight: 650; color: var(--ink); }
 .pay-test > p { margin-top: var(--s2); max-width: 84ch; line-height: 1.45; }
@@ -189,6 +193,8 @@
 .pay-sec-head h2 { font-size: var(--t-h3); font-weight: 650; }
 .pay-sec-head p { max-width: 70ch; margin-top: 3px; font-size: var(--t-small); color: var(--ink-3); }
 .pay-all { display: inline-flex; align-items: center; min-height: 44px; margin-block: -10px; font-size: var(--t-small); font-weight: 620; }
+/* R15: the past payments' two ways on (Settle up, All activity) share the head's right edge and wrap under it on a phone */
+.pay-all-links { display: inline-flex; flex-wrap: wrap; justify-content: flex-end; column-gap: var(--s5); row-gap: 0; }
 .pay-payers { display: grid; margin-bottom: var(--s4); border-radius: var(--r-md); background: color-mix(in oklab, var(--pane-2) 60%, transparent); border: 1px solid var(--rim); }
 .pay-payers > li { display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(200px, 1fr) auto; align-items: center; gap: var(--s3) var(--s5); padding: var(--s3) var(--s4); }
 .pay-payers > li + li { border-top: 1px solid var(--rule); }
@@ -272,10 +278,7 @@
   .pay-progress li + li::before { display: none; }
   .pay-progress li span { display: none; } .pay-progress li.now span { display: inline; white-space: nowrap; }
   .pay-progress li { flex: none; padding: 3px 4px; } .pay-progress li.now { padding-right: 12px; }
-  /* the three kinds of recipient as three equal cells; a long name wraps inside its own cell */
   .pay-to-tools { display: grid; }
-  .pay-seg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-radius: var(--r-md); }
-  .pay-seg button { min-height: 44px; padding: 4px 6px; justify-content: center; text-align: center; line-height: 1.2; border-radius: var(--r-sm); }
   .pay-rcpt { padding: var(--s2) var(--s3); }
   /* a bill and a payment on a phone: when and how much on the first line, then what it is across the width, then who
      pays it and its actions (three columns left the name a word wide beside a long state) */
@@ -382,3 +385,63 @@
   /* a bill's four fields on one line */
   .form-grid.pay-bill-fields { --cols: 4; }
 }
+
+/* ------------------------------------------------------------------------------------------------ R15 (UX-A)
+   Shortcuts under Spend's head, and Let QED shop for you: three steps, then what is left of the budget with its end date. */
+.cm-steps { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); margin: 0 0 var(--s5); padding: 0; list-style: none; }
+.cm-steps li { display: grid; grid-template-columns: 28px minmax(0, 1fr); column-gap: var(--s3); align-items: start; padding: var(--s3) var(--s4); border-radius: var(--r-md); background: color-mix(in oklab, var(--pane-2) 55%, transparent); border: 1px solid var(--rim); }
+.cm-steps .n { grid-row: 1 / span 2; display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--act); color: var(--on-act); font-size: var(--t-small); font-weight: 680; }
+.cm-steps b { font-size: var(--t-small); font-weight: 650; }
+.cm-steps small { font-size: var(--t-micro); color: var(--ink-3); }
+@media (max-width: 719px) { .cm-steps { grid-template-columns: minmax(0, 1fr); } }
+.cm-left { margin-bottom: var(--s5); }
+.cm-left p { font-size: var(--t-small); color: var(--ink-2); }
+.cm-left b { color: var(--ink); font-weight: 650; font-variant-numeric: tabular-nums lining-nums; }
+.cm-days { color: var(--ink-3); }
+
+/* R15 (UX-B): the service boxes are 24 px targets (WCAG 2.5.8) */
+.cm-services input[type="checkbox"] { flex: none; width: 24px; height: 24px; accent-color: var(--brand); }
+
+/* a phone: the head, the shortcuts and the spending glance together leave the first step of "Pay someone" on the first screen
+   (above the dock), and at 320 px wide the first shortcut, "Pay someone", is on screen to say there is a form below. The gaps
+   between the head, the shortcuts and the glance are tightened, not any text or target hidden. */
+@media (max-width: 640px) {
+  .pay-head { gap: var(--s2); }
+  /* the one-line intro is kept for screen readers and printing; on a phone the page's own first block says the same (the five steps are numbered below and the summary says what the passkey signs) */
+  .pay-head p { position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .pay-page > .page-head + .spg { margin-top: calc(var(--s3) - var(--s5)); }
+  .pay-page > .spg + * { margin-top: calc(var(--s3) - var(--s5)); }
+}
+
+/* R16: one pay experience. Four actions in one row, each an icon, a one-word name and one line; the chosen one runs to its
+   outcome in the steps below. On a phone two rows of two: every action whole, nothing scrolls sideways. */
+.pay-kinds { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s3); padding: var(--s4) var(--s5) var(--s3); }
+.pay-kinds > button { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; column-gap: var(--s3); min-height: 64px; padding: var(--s3); text-align: left; color: var(--ink); border-radius: var(--r-md); border: 1px solid var(--rim); background: color-mix(in oklab, var(--pane-2) 55%, transparent); cursor: pointer; font: inherit; }
+.pay-kinds i { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 50%; background: var(--pane-2); color: var(--brand); font-style: normal; }
+.pay-kinds i svg { width: 18px; height: 18px; }
+.pay-kinds span { display: grid; gap: 1px; min-width: 0; }
+.pay-kinds b { font-size: var(--t-body); font-weight: 650; }
+.pay-kinds small { font-size: var(--t-micro); color: var(--ink-3); line-height: 1.3; }
+.pay-kinds > button[aria-pressed="true"] { background: var(--act); color: var(--on-act); border-color: transparent; box-shadow: var(--shadow-btn); }
+.pay-kinds > button[aria-pressed="true"] small { color: inherit; opacity: .8; }
+.pay-kinds > button[aria-pressed="true"] i { background: color-mix(in oklab, var(--on-act) 14%, transparent); color: inherit; }
+@media (max-width: 640px) {
+  .pay-kinds { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); padding: var(--s3) var(--s4) var(--s2); }
+  .pay-kinds > button { min-height: 56px; padding: var(--s2) var(--s3); column-gap: var(--s2); }
+  .pay-kinds i { width: 32px; height: 32px; }
+}
+/* a payee in India or abroad: one switch where the payee is chosen; the abroad side is the same form the card had */
+.pay-where { display: inline-flex; width: auto; justify-self: start; margin-bottom: var(--s3); }
+.pay-where button { min-height: 44px; }
+/* the wallet's one line and its one button (WalletInline's Missing), on one row */
+.pay-wallet > p .btn { margin-left: var(--s3); vertical-align: middle; }
+.pay-bills-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
+/* a phone: the five steps are numbered in the form itself, so the rail above them is not drawn and the four actions stand higher */
+@media (max-width: 640px) { .pay-progress { display: none; } }
+/* R16: the history and the spending comparison share a row: the table on the wider side, the comparison beside it, level heights */
+.pay-history { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: var(--s5); align-items: stretch; }
+.pay-history > :only-child { grid-column: 1 / -1; }
+@media (max-width: 959px) { .pay-history { grid-template-columns: minmax(0, 1fr); } }
+.pay-all-payees { min-height: 44px; padding: 0 var(--s2); }
+.pay-paper { margin-top: var(--s3); }
+.pay-say:empty { display: none; }

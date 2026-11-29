@@ -17,12 +17,14 @@ import { join } from 'node:path'
 import { defineConfig, devices } from '@playwright/test'
 import { BASE } from './support/stack.ts'
 
-/** The journeys that run on Firefox and WebKit as well as Chrome: none of them needs a passkey. */
-const CROSS = /cross-browser\.spec\.ts$/
+/** The journeys that run on Firefox and WebKit as well as Chrome: none of them needs a passkey (cross-browser.spec.ts and cross-browser-*.spec.ts). */
+const CROSS = /cross-browser(-[a-z0-9]+)?\.spec\.ts$/
 
 export default defineConfig({
   testDir: join(import.meta.dirname, 'tests'),
   testMatch: /.*\.spec\.ts$/,
+  // the R15 walk needs a seeded stack that this config does not start: it has its own config (playwright.walk.config.ts) and the gate's `walk` phase
+  testIgnore: /r15-walk-.*\.spec\.ts$/,
   outputDir: join(import.meta.dirname, 'results', 'output'),
   globalSetup: join(import.meta.dirname, 'support', 'setup.ts'),
   globalTeardown: join(import.meta.dirname, 'support', 'teardown.ts'),

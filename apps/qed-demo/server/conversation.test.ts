@@ -50,7 +50,7 @@ describe('Ask: a conversation, not a single question', () => {
   it('"cancel that" withdraws the open proposals in QED\'s own code, without the model; a proposal already opened as a draft keeps its draft', async () => {
     const k = makeKit(); k.btc(6_600_000)
     const m = double(() => reply({ answer: 'Two ways.', proposals: [proposal({ title: 'Buy monthly', paramsJson: btc(200_000) }), proposal({ title: 'Buy weekly', paramsJson: btc(50_000, { type: 'weekly', weekday: 1, at: '10:00' }) })] }))
-    const first = await ask(k.ctx, cfg, k.userId, k.userId, { question: 'How could I buy bitcoin regularly?' }, m.fn)
+    const first = await ask(k.ctx, cfg, k.userId, k.userId, { question: 'Set up two ways of buying bitcoin regularly' }, m.fn)
     const [monthly, weekly] = first.proposals
     const d = draftProposals(k.ctx, k.userId, [weekly!.id])
     expect(d.drafted).toHaveLength(1)
@@ -137,7 +137,7 @@ describe('Ask: what is sent, and what comes back, is checked by QED', () => {
   it('every rupee figure in a reply is looked for in the records, and each cited record is shown with its value', async () => {
     const k = makeKit()
     const m = double((user) => {
-      const bank = (JSON.parse(user.split('\n')[1]!) as { position: { bank: number } }).position.bank
+      const bank = (JSON.parse(user.split('\n')[1]!) as { position: { bank: { amount: number } } }).position.bank.amount
       return reply({ answer: `You have ${amountText(Math.round(bank * 100))} in the bank. Keep ₹9,99,999 aside.`, cites: ['position.bank', 'position.nowhere'], links: ['safeguards', 'pay'] })
     })
     const r = await ask(k.ctx, cfg, k.userId, k.userId, { question: 'How much do I have in the bank?' }, m.fn)

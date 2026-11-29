@@ -15,7 +15,7 @@ describe('canonical instrument ids (ADR-0012; stage S2 of the global money model
     const seeded = db.all<{ id: string; scale: number }>('SELECT id, scale FROM assets ORDER BY rowid')
     // The registry's own lists are what a database holds: thirteen assets (eight currencies since R13), the units of nine funds (a money-market fund was added in R13) and seven securities.
     expect([...ASSETS, ...FUND_UNITS, ...SECURITY_UNITS].map((a) => a.id)).toEqual(seeded.map((a) => a.id))
-    expect(seeded).toHaveLength(29)
+    expect(seeded).toHaveLength(54) // 29 before R14; six US shares and ETFs (R14); CNY, CNH and HKD (R15); sixteen China and Hong Kong listings (R15 CNHK)
     const standard = standardRegistry()
     const owner = new Map<string, string>()
     for (const asset of seeded) {
@@ -31,7 +31,7 @@ describe('canonical instrument ids (ADR-0012; stage S2 of the global money model
       expect(owner.get(id!), `${id} is given to two assets`).toBeUndefined()
       owner.set(id!, asset.id)
     }
-    expect(owner.size).toBe(28) // 20 before the money-market fund and the seven securities
+    expect(owner.size).toBe(53) // sixteen China and Hong Kong listings in R15 CNHK (37 before); six US shares and ETFs were added in R14, CNY, CNH and HKD in R15 (28 before); 20 before the money-market fund and the seven securities
     // An id the registry does not know is no id at all, rather than a guess.
     expect(assetInstrumentId('XYZ')).toBeNull()
     expect(assetInstrumentId('MF:999999')).toBeNull()
@@ -41,20 +41,25 @@ describe('canonical instrument ids (ADR-0012; stage S2 of the global money model
     expect(Object.fromEntries([...ASSETS, ...FUND_UNITS, ...SECURITY_UNITS].map((a) => [a.id, a.instrumentId]))).toEqual({
       INR: 'iso4217:INR', USD: 'iso4217:USD', EUR: 'iso4217:EUR', PCT: null,
       GBP: 'iso4217:GBP', AED: 'iso4217:AED', SGD: 'iso4217:SGD', JPY: 'iso4217:JPY', BHD: 'iso4217:BHD',
+      CNY: 'iso4217:CNY', CNH: 'convention:CNH', HKD: 'iso4217:HKD',
       BTC: 'claim:paper-crypto/BTC', ETH: 'claim:paper-crypto/ETH', USDT: 'claim:paper-crypto/USDT', PAXG: 'claim:binance/PAXG',
       'MF:120716': 'claim:paper-mf/120716', 'MF:120684': 'claim:paper-mf/120684', 'MF:122639': 'claim:paper-mf/122639', 'MF:148381': 'claim:paper-mf/148381',
       'MF:119788': 'claim:paper-mf/119788', 'MF:118701': 'claim:paper-mf/118701', 'MF:119110': 'claim:paper-mf/119110', 'MF:119771': 'claim:paper-mf/119771', 'MF:118719': 'claim:paper-mf/118719',
       'EQ:NIFTYBEES': 'claim:paper-exchange/NIFTYBEES', 'EQ:GOLDBEES': 'claim:paper-exchange/GOLDBEES', 'EQ:RELIANCE': 'claim:paper-exchange/RELIANCE', 'EQ:TCS': 'claim:paper-exchange/TCS', 'EQ:HDFCBANK': 'claim:paper-exchange/HDFCBANK',
+      'US:AAPL': 'claim:paper-us-exchange/AAPL', 'US:MSFT': 'claim:paper-us-exchange/MSFT', 'US:NVDA': 'claim:paper-us-exchange/NVDA', 'US:SPY': 'claim:paper-us-exchange/SPY', 'US:QQQ': 'claim:paper-us-exchange/QQQ', 'US:VTI': 'claim:paper-us-exchange/VTI',
       'GS:TB91': 'claim:paper-gsec/TB91', 'GS:GS2036': 'claim:paper-gsec/GS2036',
+      // R15 CNHK: one unit asset per China and Hong Kong listing (the two counters of 16 are two assets)
+      ...Object.fromEntries(['600519', '601318', '510300', '688981', '510800', '000333', '159919', '300750', '000010', '200725'].map((c) => [`CN:${c}`, `claim:paper-cnhk/${c}`])),
+      ...Object.fromEntries(['700', '5', '941', '2800', '16', '80016'].map((c) => [`HK:${c}`, `claim:paper-cnhk/${c}`])),
     })
   })
 
-  it('what is bought on a venue is a claim on that venue, and it is paid for in rupees', () => {
+  it('what is bought on a venue is a claim on that venue, and it is paid for in rupees (US shares in US dollars)', () => {
     const tradable = INSTRUMENTS.filter((i) => i.tradable)
-    expect(tradable).toHaveLength(19) // three crypto pairs, nine funds, five exchange-traded, two government securities
+    expect(tradable).toHaveLength(25) // three crypto pairs, nine funds, five exchange-traded, two government securities, six US shares and ETFs
     for (const i of tradable) {
       expect(parseInstrumentId(assetInstrumentId(i.base)!), i.id).toMatchObject({ kind: 'claim', venue: i.venue })
-      expect(assetInstrumentId(i.quote), i.id).toBe('iso4217:INR')
+      expect(assetInstrumentId(i.quote), i.id).toBe(i.venue === 'paper-us-exchange' ? 'iso4217:USD' : 'iso4217:INR')
     }
   })
 })

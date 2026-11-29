@@ -19,12 +19,13 @@ import { createServer as createHttpsServer } from 'node:https'
 import { extname, join, normalize, sep } from 'node:path'
 import { confirmPayee, openOneOff } from './ask-kinds.ts'
 import { canAdminister } from './workspaces.ts'
-import { ask, conversationView, detectProvider, draftProposals, listProposals, ruleSuggestions } from './ai.ts'
+import { ask, conversationView, draftWithheld, detectProvider, draftProposals, listProposals, ruleSuggestions } from './ai.ts'
 import { askModelsView, modelService, sessionKeyOf, startModelCatalog } from './ask-models.ts'
 import { listConversations } from './conversation.ts'
 import { homeMoneyExact } from '../shared/home-money.ts'
-import { basisWords, HOME_OFFERED, householdHome, INR_ONLY_REASON, withHome } from './home-currency.ts'
-import { CURRENCY_NAMES, isPaperCurrency } from '../shared/currency.ts'
+import { basisWords, homeOffered, householdHome, inServerScope, INR_ONLY_REASON, RUPEE_ONLY_AREAS, RUPEE_ONLY_READ_AREAS, rupeeOnlyPattern, withHome } from './home-currency.ts'
+import { featuresOf } from './features.ts'
+import { type Currency, isPaperCurrency, nameWithCode, plainName } from '../shared/currency.ts'
 import { cancelApproval, getApproval, openApprovals, renewable, renewApproval, signApproval, type Approval } from './approvals.ts'
 import { stopPreview } from './stop-preview.ts'
 import { pauseWithCode } from './stop-with-code.ts'
@@ -33,7 +34,7 @@ import { IDLE_MS, login, logout, logoutEverywhere, rateLimit, type Session, sess
 import { emailState, resendEmailConfirmation, signUpWithEmail } from './access.ts'
 import { beginGoogle, finishGoogle, googleIdentities, unlinkGoogle } from './google.ts'
 import {
-  acceptContact, approvalChallenge, authorityOf, beginAddPasskey, beginLogin, beginReauth, beginRecoveryPasskey, beginSignup, cancelRecovery, cancelScheduledChangeWithCode, changePassword,
+  acceptContact, answerRecoveryPrompt, approvalChallenge, authorityOf, recoveryPrompt, beginAddPasskey, beginLogin, beginReauth, beginRecoveryPasskey, beginSignup, cancelRecovery, cancelScheduledChangeWithCode, changePassword,
   finishAddPasskey, finishLogin, regenerateJustMadeCodes, finishReauth, finishRecoveryPasskey, finishSignup, hasApprovingPasskey, hasPasskey, issueContactCode, nominateContact, regenerateRecoveryCodesWithCode,
   PROTECTION_DELAY_MS, RECOVERY_DELAY_MS, refuseCoolingOff, relyingParty, hasPassword, removeContact, removePassword, restrictedError, revokeSession, signOutOtherSessions, scheduleRemovePasskey, scheduleUnsuspend, securityView, signUpWithPassword, startRecovery, suspendPasskeyWithCode, removePasskeyWithCode,
 } from './passkeys.ts'
@@ -42,8 +43,9 @@ import {
   finishRecoveryFromLink, grantAuthorityNow, recoveryLinkState, removeAddress, requestPasswordReset, requestRecoveryLink, resetLinkState, resetPassword, startRecoveryFromLink,
 } from './recovery.ts'
 import { configureDelivery, outboxView } from './delivery.ts'
+import { expectRelyingParty } from './approval-proof.ts'
 import { APP_ROOT, AppError, audit, bad, type Config, type Db, emit, notFound, openDb, parse, systemClock } from './core.ts'
-import { assertPresentationDb, syntheticBook } from './synthetic.ts'
+import { assertPresentationDb, bookFetcher } from './synthetic.ts'
 import { engineStatus } from './engine.ts'
 import { apiStorageFailure, incidentsFor, recoverStorage } from './incident-watch.ts'
 import { storageErrorKind } from './incidents.ts'
@@ -65,14 +67,14 @@ import { INSTITUTION_TERMS } from './institution-terms.ts'
 import { institutionsView, setUpInstitution } from './institution-setup.ts'
 import { CANNOT_CANCEL, DETECTION_RULE, markCancelMyself, stopSubscription, subscriptions } from './subscriptions.ts'
 import { chainAnswered, chainNothingToRevoke, chainPrepared, chainSent, revocations, revokeEverywhere } from './revocation.ts'
-import { activateProgram, buildDraft, contradictionsOf, currentAnalysis, discardDraft, kindCatalogue, loadProgram, pauseProgram, requestProgramApproval, resumeProgram, saveDraft } from './programs.ts'
+import { activateProgram, buildDraft, contradictionsOf, currentAnalysis, discardDraft, kindsOffered, loadProgram, pauseProgram, requestProgramApproval, resumeProgram, saveDraft } from './programs.ts'
 import { preparedIn } from './prepared.ts'
 import { legalView } from './legal.ts'
 import { readiness } from './readiness.ts'
 import { log } from './log.ts'
 import { CostMeter, costBudget, RefusalMonitor } from './guard.ts'
 import { publicReport, readinessReport, walletProbe } from './probes.ts'
-import { announceCapsRaise, type Asker, at, proposeOnRail, rail, railApplyChange, railCancel, railExecute, railItem, railLanguage, railOverview, railPropose, railRead, railRun, railSettle, railSetup, railCurrenciesBegin, railSignBegin, railSignFinish, vaultOf } from './rail.ts'
+import { announceCapsRaise, type Asker, at, policyRestingOn, proposeOnRail, rail, railApplyChange, railCancel, railExecute, railItem, railLanguage, railOverview, railPropose, railRead, railRun, railSettle, railSetup, railCurrenciesBegin, railSignBegin, railSignFinish, vaultOf } from './rail.ts'
 import { getReceipt, listReceipts, verifyChain } from './receipts.ts'
 import { lastRecon, reconcileUser } from './recon.ts'
 import { chainBooksView, chainClosings, closeReplacedChain, closingPreview, compareChainBooks, prepareClosing } from './chain-books.ts'
@@ -82,8 +84,14 @@ import type { Ctx } from './types.ts'
 import { buildVenues } from './venues.ts'
 import { compare, riskEstimate } from './benchmark.ts'
 import { holdings } from './valuation.ts'
+import { securityReturnsView, usReturnsView } from './us-returns-data.ts'
+import { maxOrder } from './capacity.ts'
+import { cnhkCancel, cnhkDesk, cnhkPlace, cnhkSheet, cnhkView } from './cn-hk-api.ts'
+import { allowedSql, declareDeployment, deploymentMode, pricesStatement } from './deployment.ts'
 import { actionView, history, homeView, listActions, listPrograms, marketView, needsYou, noticesView, passbook, programDetail, recordView, runView, sinceView, systemView } from './views.ts'
 import { periodFromQuery, spanFromQuery, statement } from './statement.ts'
+import { spendingForecast, spendingView } from './spending.ts'
+import { generateExampleHistory, isExampleFigures, removeHistory } from './spending-history.ts'
 import { reconcileTax, taxCsv, taxJson, taxStatement } from './tax.ts'
 import { cancelDeletion, dataRightsView, exportPerson, logAccess, logMemberRead, purgeApprovers, purgeCandidates, requestDeletion, runPurge } from './records.ts'
 import { goalsView, goalView, prepareRelease, releaseSetAside } from './goals.ts'
@@ -96,7 +104,8 @@ import { decideReview, requireReviewer, reviewQueue } from './adviser.ts'
 import { agreeCycle, answerClaim, cancelCycle, nettingView, preparePayment, proposeClaim, proposeCycle, settleIfReady, withdrawClaim } from './netting.ts'
 import { listQuotes, requestQuotes } from './rfq.ts'
 import { answerOffer, clientReport, createModel, modelsView, offerModel, reportsAcross, SCOPE_NOTE } from './institutional.ts'
-import { ALLOC_POLICIES, type AllocPolicy, checkCertificate, hedgeWhatIf, labCertificates, labResearch, labView, proposeRebalance } from './lab.ts'
+import { parseCustom, stressView } from './stress.ts'
+import { ALLOC_POLICIES, type AllocPolicy, checkCertificate, hedgeWhatIf, labCertificates, labResearch, labView, researchShown, proposeRebalance } from './lab.ts'
 import { addWatch, removeWatch, watchlistView } from './watchlist.ts'
 import { createIdea, decide as decideIdea, ideaRecord, listIdeas, readWithAnswers } from './ideas.ts'
 
@@ -110,12 +119,12 @@ interface Req { ctx: Ctx; cfg: Config; db: Db; now: number; userId: string; pers
 type Handler = (r: Req) => unknown | Promise<unknown>
 /** 'person': about the signed-in person, not a workspace (sign-in, security, which workspace). Otherwise the least role. */
 type Need = Role | 'person'
-interface Route { method: string; path: string; re: RegExp; auth: boolean; fn: Handler; need: Need; async: boolean }
+interface Route { method: string; path: string; re: RegExp; auth: boolean; fn: Handler; need: Need; async: boolean; public: boolean; inner?: (r: PublicReq) => unknown }
 
 /** The parts of QED that price or settle in rupees (rupee instruments, the rupee desk, payments abroad, the chain's test rupees, paper escrow, agent purchases). */
-const RUPEE_ONLY = /^\/api\/(fx|abroad|desk|vault|earn|bounties|chain-books|commerce|ideas|lab|wallet-proposals|revocations)(\/|$)/
+const RUPEE_ONLY = rupeeOnlyPattern(RUPEE_ONLY_AREAS)
 /** Screens that show only those parts: read-closed too, with the same reason (the wallet and earning panels, shown on other pages, stay readable and show nothing set up). */
-const RUPEE_ONLY_READS = /^\/api\/(fx|money|abroad|desk|bounties|chain-books|commerce|ideas|lab)(\/|$)/
+const RUPEE_ONLY_READS = rupeeOnlyPattern(RUPEE_ONLY_READ_AREAS)
 const routes: Route[] = []
 /**
  * Whether a handler is an async function. A synchronous handler that changes something runs in one transaction (brief item
@@ -129,21 +138,33 @@ const PERSON_ROUTES = /^\/api\/(auth|security|workspaces|session)(\/|$)|^\/api\/
 const ADMIN_ROUTES = /^\/api\/(household|profile|payees|bills|stop\/clear)(\/|$)/
 const route = (method: string, path: string, fn: Handler, auth = true, need?: Need): void => {
   const n: Need = need ?? (PERSON_ROUTES.test(path) ? 'person' : method === 'GET' ? 'viewer' : ADMIN_ROUTES.test(path) ? 'admin' : path === '/api/stop' ? 'approver' : 'operator')
-  routes.push({ method, path, re: new RegExp(`^${path.replace(/:[a-z]+/gi, '([A-Za-z0-9_.:@#-]+)')}$`), auth, fn, need: n, async: isAsync(fn) })
+  routes.push({ method, path, re: new RegExp(`^${path.replace(/:[a-z]+/gi, '([A-Za-z0-9_.:@#-]+)')}$`), auth, fn, need: n, async: isAsync(fn), public: false })
 }
+/**
+ * A read a signed-out visitor may make (R15, the judges' demonstration): GET only, never the session, never the database. The
+ * dispatcher gives its handler no session at all, and the handler reads committed files under the evidence folder
+ * (server/judge.ts) behind a per-address limit (publicAllowed). Every other route still answers 401 without a session.
+ */
+const publicRoute = (path: string, inner: (r: PublicReq) => unknown): void => {
+  // The handler is given the route's parameters, the address and the time, and nothing else: no database, session, context or configuration to reach for.
+  const guarded: Handler = (r) => { const limit = publicLimit(r.ip, r.now); if (limit !== 'ok') throw new AppError(429, 'too_many', limit === 'address' ? 'Too many requests for the demonstration from this address. Wait a minute.' : 'The demonstration is busy with other visitors. Wait a minute and try again.'); return inner({ params: r.params, ip: r.ip, now: r.now }) }
+  routes.push({ method: 'GET', path, re: new RegExp(`^${path.replace(/:[a-z]+/gi, '([A-Za-z0-9_.:@#-]+)')}$`), auth: false, fn: guarded, need: 'person', async: false, public: true, inner })
+}
+/** The sources of the public routes' own handlers (server/judge-public.test.ts holds them clear of the database, a session and the context). */
+export const publicHandlerSources = (): { path: string; source: string }[] => routes.filter((x) => x.public).map((x) => ({ path: x.path, source: x.inner!.toString() }))
 /**
  * The API's permission table, read from the routes themselves (ASVS 5.0 V8.1.1, V8.2.1): each route's method and path,
  * whether it needs a session, the least role it needs (or 'person': about the signed-in person, in any workspace), and the
  * further checks its handler makes before it acts. docs/PERMISSIONS.md is generated from it (scripts/permissions.ts) and
  * server/permissions.test.ts holds the two equal, so the document cannot drift from what is enforced.
  */
-export function routeTable(): { method: string; path: string; session: boolean; least: Need; checks: string[]; transaction: 'one' | 'own' | 'reads' }[] {
+export function routeTable(): { method: string; path: string; session: boolean; public: boolean; least: Need; checks: string[]; transaction: 'one' | 'own' | 'reads' }[] {
   // A call, as written or as a test runner rewrites an imported one: `name(` or `(0, module.name)(`.
   const calls = (name: string): RegExp => new RegExp(`\\b${name}\\)?\\(`)
   const CHECKS: [RegExp, string][] = [
     [calls('requireSettled'), 'fresh passkey, past its cool-off'], [calls('requireStepUp'), 'fresh passkey'], [calls('guardProtective'), 'protective: approver and a passkey'],
     [calls('mayClearWhoCanAct'), 'who-can-act notice: owner or admin, a passkey'], [calls('purgeApprover'), 'named purge approver'], [calls('reviewer'), 'adviser credential'],
-    [calls('ownProposal'), 'own proposal, or owner or admin'], [calls('requireSetup'), 'household set up'], [calls('rateLimit'), 'rate limit'], [calls('uniform'), 'uniform answer and time'],
+    [calls('ownProposal'), 'own proposal, or owner or admin'], [calls('requireSetup'), 'household set up'], [calls('rateLimit'), 'rate limit'], [calls('publicLimit'), 'public: committed files only, no session, rate limited per address'], [calls('uniform'), 'uniform answer and time'],
   ]
   // A synchronous handler that returns what an async function returns waits too: its work after that function's first wait
   // is outside the request's transaction. The names of the server's async functions, read from its modules, tell them apart.
@@ -155,7 +176,7 @@ export function routeTable(): { method: string; path: string; session: boolean; 
   return routes.map((x) => {
     const src = x.fn.toString()
     const checks = CHECKS.filter(([re]) => re.test(src)).map(([, w]) => w).filter((w, _i, all) => !(w === 'fresh passkey' && all.includes('fresh passkey, past its cool-off')))
-    return { method: x.method, path: x.path, session: x.auth, least: x.need, checks, transaction: x.method === 'GET' ? 'reads' : x.async || waits(src) ? 'own' : 'one' }
+    return { method: x.method, path: x.path, session: x.auth, public: x.public, least: x.need, checks, transaction: x.method === 'GET' ? 'reads' : x.async || waits(src) ? 'own' : 'one' }
   })
 }
 const HERE_SERVER = join(APP_ROOT, 'server')
@@ -356,7 +377,7 @@ route('POST', '/api/security/email/resend', (r) => ({ email: resendEmailConfirma
 route('GET', '/api/dev/outbox', (r) => { if (r.cfg.delivery !== 'outbox') throw notFound('The developer outbox'); return outboxView(r.db, Number(r.query.get('limit')) || 60) }, false)
 
 // ------------------------------------------------------------------------------------------------ security
-// `wallet`: whether the workspace this session acts in has an on-chain wallet, read from the record GET /api/vault/signers
+// `wallet`: whether the workspace this session acts in has a blockchain wallet, read from the record GET /api/vault/signers
 // needs (and GET /api/vault already reports to any member), so that Security asks for signers only when there are some
 // (EV-071: it asked anyway, and each 409 was logged in the browser as an error).
 route('GET', '/api/security', (r) => ({ ...(securityView(r.db, r.session, r.now) as Json), wallet: { setUp: vaultOf(r.db, r.userId) !== null },
@@ -369,10 +390,20 @@ route('POST', '/api/security/passkeys/begin', (r) => beginAddPasskey(r.db, rp(r)
 route('POST', '/api/security/passkeys/finish', async (r) => { const c = await finishAddPasskey(r.db, rp(r), r.session, { challengeId: r.body.challengeId, response: r.body.response, passkeyName: r.body.passkeyName }, ua(r), r.now); return { passkey: { id: c.id, name: c.name }, ...(c.recoveryCodes ? { recoveryCodes: c.recoveryCodes } : {}), ...(c.replacedEarlier ? { replacedEarlier: true } : {}) } })
 // R3: the session that was shown a first-device set and did not save it may ask for a fresh one, once, within 30 minutes (passkeys.ts)
 route('POST', '/api/security/recovery-codes/again', (r) => ({ codes: regenerateJustMadeCodes(r.db, r.session, r.now) }))
+// R3A-5 (a): what rests on one of the person's passkeys, read BEFORE its suspension or removal is confirmed
+// D-266: after a recovery, whether the device recovered from is lost or stolen, with what rests on each passkey the account had
+route('GET', '/api/security/recovery-prompt', (r) => ({ prompt: recoveryPrompt(r.db, r.session.userId, r.now) }))
+route('POST', '/api/security/recovery-prompt', (r) => answerRecoveryPrompt(r.db, r.session, r.body as { requestId?: unknown; answer?: unknown }, r.now))
+// AR4-1: with a blockchain wallet's standing policy, asked of the wallet service (or said not checked when it does not answer in time)
+route('GET', '/api/security/passkeys/:id/resting', async (r) => {
+  if (!r.db.get('SELECT 1 FROM webauthn_credentials WHERE id = ? AND person_id = ?', r.params[0]!, r.session.userId)) throw notFound('That passkey')
+  const wallet = await policyRestingOn(r.cfg, r.db, r.session.userId, r.params[0]!)
+  return { resting: [...restingOn(r.db, r.params[0]!, r.now), ...wallet.resting], unchecked: wallet.unchecked }
+})
 route('POST', '/api/security/passkeys/:id/remove', (r) => removePasskeyWithCode(r.db, r.session, r.params[0]!, (r.body as { code?: unknown } | undefined)?.code, r.now))
-// R13: suspending a passkey also freezes it at once on every on-chain wallet it signs for (server/rail-signers.ts
+// R13: suspending a passkey also freezes it at once on every blockchain wallet it signs for (server/rail-signers.ts
 // containPerson; retried on the engine's vault round when the vault service cannot be reached).
-route('POST', '/api/security/passkeys/:id/suspend', async (r) => { await suspendPasskeyWithCode(r.db, r.session, r.params[0]!, (r.body as { code?: unknown } | undefined)?.code, r.now); const wallet = await (await import('./rail-signers.ts')).containPerson(r.cfg, r.db, r.session.userId, r.now).catch(() => null); return { ok: true, ...(wallet ? { wallet } : {}) } })
+route('POST', '/api/security/passkeys/:id/suspend', async (r) => { const out = await suspendPasskeyWithCode(r.db, r.session, r.params[0]!, (r.body as { code?: unknown } | undefined)?.code, r.now); const wallet = await (await import('./rail-signers.ts')).containPerson(r.cfg, r.db, r.session.userId, r.now).catch(() => null); return { ok: true, resting: out.resting, ...(wallet ? { wallet } : {}) } })
 route('POST', '/api/security/passkeys/:id/unsuspend', (r) => scheduleUnsuspend(r.db, r.session, r.params[0]!, r.now))
 route('POST', '/api/security/contacts', (r) => nominateContact(r.db, r.session, r.body.handle, r.now))
 route('POST', '/api/security/contacts/:id/accept', (r) => { acceptContact(r.db, r.session, r.params[0]!, r.now); return { ok: true } })
@@ -433,14 +464,14 @@ route('GET', '/api/session', (r) => {
   // signIn.google: whether sign-in with Google is configured here (the button is rendered only then); 'stand-in' on a test
   // stack whose issuer is the local stand-in, which the button then says. Phone sign-in has no provider: nothing is offered.
   const signIn = { google: r.cfg.google ? (r.cfg.google.standIn ? 'stand-in' as const : true) : false }
-  if (!s) return { authenticated: false, presentation: r.cfg.presentation, delivery: r.cfg.delivery, delays, signIn, defaults: { opening: DEFAULT_OPENING, profile: DEFAULT_PROFILE } }
+  if (!s) return { authenticated: false, presentation: r.cfg.presentation, prices: pricesStatement(r.cfg.presentation), delivery: r.cfg.delivery, delays, signIn, defaults: { opening: DEFAULT_OPENING, profile: DEFAULT_PROFILE } }
   const u = r.db.get<{ id: string; handle: string; display_name: string; created_at: number }>('SELECT id, handle, display_name, created_at FROM users WHERE id = ?', s.userId)!
   const m = membership(r.db, s.workspaceId, s.userId)
   const wsId = m ? s.workspaceId : s.userId
   const w = r.db.get<{ id: string; display_name: string; kind: string; stop_at: number | null; stop_reason: string | null; stop_protective: number }>('SELECT id, display_name, kind, stop_at, stop_reason, stop_protective FROM users WHERE id = ?', wsId)!
   const profile = getProfile(r.db, wsId)
   return {
-    authenticated: true, presentation: r.cfg.presentation, delivery: r.cfg.delivery, delays, signIn, csrf: s.csrf, stepUpFresh: s.stepUpFresh, sessionExpiresAt: s.expiresAt, authMethod: s.authMethod, hasPasskey: hasPasskey(r.db, s.userId),
+    authenticated: true, presentation: r.cfg.presentation, prices: pricesStatement(r.cfg.presentation), delivery: r.cfg.delivery, delays, signIn, csrf: s.csrf, stepUpFresh: s.stepUpFresh, sessionExpiresAt: s.expiresAt, authMethod: s.authMethod, hasPasskey: hasPasskey(r.db, s.userId),
     // R14: the address the account was opened with and whether it is confirmed; whether it has a password; and how many
     // unused saved codes it holds (none are made at sign-up now, so the screens lead to them at the right moment)
     email: emailState(r.db, s.userId, r.now), hasPassword: hasPassword(r.db, s.userId), recoveryCodesLeft: r.db.get<{ n: number }>('SELECT COUNT(*) n FROM recovery_codes WHERE person_id = ? AND used_at IS NULL AND replaced_at IS NULL', s.userId)?.n ?? 0,
@@ -453,10 +484,10 @@ route('GET', '/api/session', (r) => {
     profileChange: pendingChange(r.db, wsId),
     authorityRequest: r.db.get<{ id: string; effective_at: number }>(`SELECT id, effective_at FROM scheduled_changes WHERE person_id = ? AND kind = 'restore-authority' AND cancelled_at IS NULL AND applied_at IS NULL ORDER BY requested_at DESC LIMIT 1`, s.userId) ?? null,
     openRecoveries: r.db.get<{ n: number }>('SELECT COUNT(*) n FROM recovery_requests WHERE person_id = ? AND cancelled_at IS NULL AND completed_at IS NULL', s.userId)?.n ?? 0,
-    user: { id: u.id, handle: u.handle, displayName: u.display_name, createdAt: u.created_at }, setup: profile.setup, profile, homeCurrency: homeCurrencyOf(profile),
+    user: { id: u.id, handle: u.handle, displayName: u.display_name, createdAt: u.created_at }, setup: profile.setup, profile, homeCurrency: homeCurrencyOf(profile), features: featuresOf(homeCurrencyOf(profile)),
     workspace: { id: w.id, name: w.display_name, kind: w.kind, role: m?.role ?? 'owner', policy: policyOf(r.db, w.id) },
     workspaces: listWorkspaces(r.db, s.userId),
-    stop: w.stop_at ? { at: w.stop_at, reason: w.stop_reason, protectiveContinues: w.stop_protective === 1 } : null, ai: detectProvider(r.cfg), engine: engineStatus(r.db, r.now), defaults: { opening: DEFAULT_OPENING, profile: DEFAULT_PROFILE }, homeCurrencies: HOME_OFFERED.map((c) => ({ code: c, name: CURRENCY_NAMES[c] })),
+    stop: w.stop_at ? { at: w.stop_at, reason: w.stop_reason, protectiveContinues: w.stop_protective === 1 } : null, ai: detectProvider(r.cfg), engine: engineStatus(r.db, r.now), defaults: { opening: DEFAULT_OPENING, profile: DEFAULT_PROFILE }, homeCurrencies: homeOffered().map((c) => ({ code: c, name: plainName(c) })),
     sessions: r.db.all('SELECT created_at, last_seen_at, ua, (id_hash = ?) current FROM sessions WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ? ORDER BY last_seen_at DESC', s.sessionHash, s.userId, r.now),
   }
 }, false)
@@ -464,16 +495,23 @@ route('GET', '/api/session', (r) => {
 // The example household in a currency, with the rate and source it was converted at (home-currency.ts); read before set-up.
 route('GET', '/api/household/defaults', (r) => {
   const c = r.query.get('currency') ?? 'INR'
-  if (!isPaperCurrency(c) || !HOME_OFFERED.includes(c)) throw bad('Choose a home currency from the list.', { homeCurrency: `Choose one of ${HOME_OFFERED.join(', ')}.` })
-  const d = defaultsFor(c)
+  if (!isPaperCurrency(c) || !homeOffered().includes(c)) throw bad('Choose a home currency from the list.', { homeCurrency: `Choose one of ${homeOffered().join(', ')}.` })
+  const d = defaultsFor(c, r.now)
   return { currency: c, opening: d.opening, profile: d.profile, basis: d.basis, basisWords: d.basis ? basisWords(d.basis) : null }
 })
 route('POST', '/api/household', (r) => {
   const o = (r.body.opening ?? {}) as Json
   const opening: OpeningBalances = { bank: Number(o.bank ?? DEFAULT_OPENING.bank), fd: Number(o.fd ?? 0), card: Number(o.card ?? DEFAULT_OPENING.card), personalLoan: Number(o.personalLoan ?? DEFAULT_OPENING.personalLoan), homeLoan: Number(o.homeLoan ?? DEFAULT_OPENING.homeLoan) }
-  const profile = openHousehold(r.db, r.userId, opening, (r.body.profile ?? {}) as Json, r.now)
-  audit(r.db, r.now, r.userId, 'owner', 'household.open', null, { opening, homeCurrency: homeCurrencyOf(profile) }, r.ip)
-  return { profile }
+  // `exampleHistory: true` (R15, docs/SPENDING.md): practice history for the months before opening, stored apart from the ledger. Only for the
+  // example figures; any other request is refused before anything is opened, so a household opened with its own figures never gets it.
+  const wantsExample = r.body.exampleHistory === true
+  if (r.body.exampleHistory !== undefined && typeof r.body.exampleHistory !== 'boolean') throw new AppError(400, 'invalid', 'exampleHistory is true or false.')
+  const asked = (r.body.profile ?? {}) as Json
+  if (wantsExample && !isExampleFigures(opening, asked, asked.homeCurrency && isPaperCurrency(asked.homeCurrency as string) ? (asked.homeCurrency as Currency) : 'INR')) throw new AppError(409, 'not_example', 'Example history is made for the example figures only; a household opened with its own figures has none.')
+  const profile = openHousehold(r.db, r.userId, opening, asked, r.now)
+  const example = wantsExample ? generateExampleHistory(r.db, r.userId, opening, r.now) : null
+  audit(r.db, r.now, r.userId, 'owner', 'household.open', null, { opening, homeCurrency: homeCurrencyOf(profile), exampleHistory: example ? { stored: example.stored, first: example.first, last: example.last } : false }, r.ip)
+  return { profile, exampleHistory: example ? { stored: example.stored, first: example.first, last: example.last, reconciled: example.reconciliation.ok } : null }
 })
 route('PATCH', '/api/profile', (r) => {
   requireSetup(r)
@@ -481,7 +519,7 @@ route('PATCH', '/api/profile', (r) => {
   const patch = r.body as Partial<typeof before>
   // The home currency is chosen at set-up. Its books are kept in it, so changing it means converting every balance; that is not built,
   // and a request is refused with the reason rather than ignored (it would be a loosening, with the protection delay's wait, if it were).
-  if ((patch as Json).homeCurrency !== undefined && (patch as Json).homeCurrency !== homeCurrencyOf(before)) throw new AppError(409, 'home_currency_fixed', `Your home currency is ${CURRENCY_NAMES[homeCurrencyOf(before)]} (${homeCurrencyOf(before)}) and your paper bank is kept in it. Changing it would mean converting every balance and every record, which QED does not do yet, so it is not offered.`)
+  if ((patch as Json).homeCurrency !== undefined && (patch as Json).homeCurrency !== homeCurrencyOf(before)) throw new AppError(409, 'home_currency_fixed', `Your home currency is ${nameWithCode(homeCurrencyOf(before))} and your paper bank is kept in it. Changing it would mean converting every balance and every record, which QED does not do yet, so it is not offered.`)
   // Lowering the floor, or asking the bank reserve to withstand less, weakens protection, so it needs a fresh passkey confirmation;
   // strengthening either, or changing other figures, does not.
   const weaker = (k: 'line' | 'lateDays' | 'lostSalaries'): boolean => typeof patch[k] === 'number' && patch[k]! < before[k]
@@ -507,6 +545,11 @@ route('PATCH', '/api/profile', (r) => {
 
 // ------------------------------------------------------------------------------------------------ reading
 route('GET', '/api/home', (r) => { requireSetup(r); return homeView(r.db, r.ctx.market, r.userId, r.now) })
+// Spending (server/spending.ts, docs/SPENDING.md): this month so far against the same days last month, and the secondary forecast
+route('GET', '/api/spending', (r) => { requireSetup(r); return spendingView(r.db, r.userId, r.now) })
+route('GET', '/api/spending/forecast', (r) => { requireSetup(r); return spendingForecast(r.db, r.userId, r.now) })
+// Remove the practice history in one step. It changes no balance and no record of QED's own: only spending_history rows of this workspace.
+route('POST', '/api/spending/example-history/remove', (r) => { requireSetup(r); const removed = removeHistory(r.db, r.userId, 'example'); audit(r.db, r.now, r.userId, 'owner', 'spending.example-history.remove', null, { removed }, r.ip); return { removed } })
 route('GET', '/api/liquidity', (r) => { requireSetup(r); return { liquidity: liquidity(r.db, r.userId, r.now), envelope: authorityEnvelope(r.db, r.userId, r.now) } })
 // ?period= (week, month, last-month, all; dates with ?first= and ?last=) reads the statement for that period (server/statement.ts)
 route('GET', '/api/passbook', (r) => { requireSetup(r); const limit = Number(r.query.get('limit')) || 80; return r.query.has('period') ? statement(r.db, r.userId, r.now, periodFromQuery(r.query, r.now, householdZone(r.db, r.userId)), limit) : passbook(r.db, r.userId, r.now, limit) })
@@ -555,6 +598,10 @@ route('POST', '/api/watchlist/remove', (r) => {
 })
 // Grow: holdings against a benchmark the owner chooses (none is chosen for them), and the risk estimates (benchmark.ts)
 route('GET', '/api/grow/compare', (r) => { requireSetup(r); const hs = holdings(r.db, r.ctx.market, r.userId, r.now); return { comparison: compare(r.db, r.userId, hs, r.query.get('benchmark') || null, r.now), risk: riskEstimate(r.db, hs) } })
+// Grow: what the household's US shares have returned, in dollars and rupees, from its own fills (us-returns.ts)
+route('GET', '/api/capacity', async (r) => { requireSetup(r); return maxOrder(r.ctx, r.userId, str(r.query.get('instrumentId')), r.query.get('side') === 'sell' ? 'sell' : 'buy', r.now) })
+route('GET', '/api/grow/returns', (r) => { requireSetup(r); return securityReturnsView(r.db, r.ctx.market, r.userId, r.now) })
+route('GET', '/api/grow/us-returns', (r) => { requireSetup(r); return usReturnsView(r.db, r.ctx.market, r.userId, r.now) })
 route('GET', '/api/market/history', (r) => history(r.db, str(r.query.get('id')), { days: Number(r.query.get('days')) || undefined, hours: Number(r.query.get('hours')) || undefined }))
 route('GET', '/api/engine', (r) => ({ engine: engineStatus(r.db, r.now) }))
 // Faults and how they ended: open ones, and the last few resolved (server/incidents.ts, R13 RE6).
@@ -595,14 +642,16 @@ route('GET', '/api/activity', (r) => {
 route('GET', '/api/actions/:id', (r) => { const a = recordView(r.db, r.userId, r.params[0]!); if (!a) throw notFound('That action'); return a })
 
 // ------------------------------------------------------------------------------------------------ programs
-route('GET', '/api/programs', (r) => ({ programs: listPrograms(r.db, r.userId, r.now), kinds: kindCatalogue() }))
+// A household whose home currency is not the rupee is offered only the kinds it may use (HOME_KINDS); the others buy, sell or plan in
+// rupees, work in rupees only, and are named once, plainly, instead of being offered and then refused (R15, D-197).
+route('GET', '/api/programs', (r) => ({ programs: listPrograms(r.db, r.userId, r.now), ...kindsOffered(householdHome(r.db, r.userId)) }))
 route('GET', '/api/programs/:id', (r) => { const p = programDetail(r.db, r.userId, r.params[0]!, r.now); if (!p) throw notFound('That instruction'); return { ...p, current: currentAnalysis(r.ctx, r.userId, r.params[0]!, r.now), calendar: runCalendar(r.db, r.userId, r.params[0]!, r.now), goal: p.kind === 'goal' ? goalView(r.db, r.userId, r.params[0]!, r.now) : null } })
 route('POST', '/api/programs/preview', (r) => { requireSetup(r); const d = buildDraft(r.ctx, r.userId, str(r.body.kind), r.body.params, r.body.authority, r.now); return { draft: { ...d, document: undefined } } })
 route('POST', '/api/programs', (r) => { requireSetup(r); const from = r.body.proposalId === undefined || r.body.proposalId === null ? null : ownProposal(r, r.body.proposalId); const d = saveDraft(r.ctx, r.userId, { kind: str(r.body.kind), params: r.body.params, authority: r.body.authority, origin: from ? `proposal:${from}` : 'owner' }); if (from) r.db.run(`UPDATE proposals SET state = 'drafted' WHERE id = ? AND user_id = ?`, from, r.userId); return { programId: d.programId, version: d.version, contradictions: contradictionsOf(r.db, r.userId, d.programId, d.draft.kind, d.draft.params, d.draft.authority) } })
 // A saved draft comes back with its contradictions, so the interface asks the owner to resolve them before it asks
 // for signing; the approval route still refuses an unresolved one.
 route('POST', '/api/programs/:id/draft', (r) => { const d = saveDraft(r.ctx, r.userId, { programId: r.params[0]!, params: r.body.params, authority: r.body.authority }); return { programId: d.programId, version: d.version, contradictions: contradictionsOf(r.db, r.userId, d.programId, d.draft.kind, d.draft.params, d.draft.authority) } })
-route('POST', '/api/programs/:id/approval', (r) => { const a = requestProgramApproval(r.ctx, r.userId, r.params[0]!, Array.isArray(r.body.acknowledge) ? (r.body.acknowledge as unknown[]).filter((x): x is string => typeof x === 'string') : []); return { approvalId: a.approvalId, version: a.version, document: a.draft.document, doc: a.draft.doc, docHash: a.draft.contentHash, analysis: a.draft.analysis, expiresAt: a.expiresAt, requiresStepUp: true } })
+route('POST', '/api/programs/:id/approval', (r) => { const a = requestProgramApproval(r.ctx, r.userId, r.params[0]!, Array.isArray(r.body.acknowledge) ? (r.body.acknowledge as unknown[]).filter((x): x is string => typeof x === 'string') : [], { amendment: r.body.amendment === true }); return { approvalId: a.approvalId, version: a.version, document: a.draft.document, doc: a.draft.doc, docHash: a.draft.contentHash, analysis: a.draft.analysis, expiresAt: a.expiresAt, requiresStepUp: true } })
 route('POST', '/api/programs/:id/activate', (r) => ({ program: activateProgram(r.ctx, r.userId, r.params[0]!, str(r.body.approvalId)) }))
 route('POST', '/api/programs/:id/pause', (r) => { guardProtective(r, r.params[0]); return { program: pauseProgram(r.ctx, r.userId, r.params[0]!) } })
 // Resuming restores spending authority the owner paused, so it needs a fresh passkey confirmation from every session, one
@@ -802,6 +851,11 @@ route('POST', '/api/payees/check', (r) => checkNewPayee(r.db, r.userId, r.body))
 route('GET', '/api/money', (r) => { requireSetup(r); return { ...moneyView(r.ctx, r.userId), ...fxGoalsView(r.ctx, r.userId) } })
 route('POST', '/api/fx/goals', (r) => { requireSetup(r); return addFxGoal(r.db, r.userId, r.body, r.now) })
 route('POST', '/api/fx/goals/:id/remove', (r) => { requireSetup(r); removeFxGoal(r.db, r.userId, r.params[0]!, r.now); return { ok: true } })
+// R15 CNHK: the China and Hong Kong paper desk (server/cn-hk-desk.ts). Reads work the desk first so a page never shows a stale order.
+route('GET', '/api/cnhk', async (r) => { requireSetup(r); await cnhkDesk(r.ctx).tick(); return cnhkView(r.ctx, r.userId) })
+route('POST', '/api/cnhk/sheet', (r) => { requireSetup(r); return cnhkSheet(r.ctx, r.userId, r.body) })
+route('POST', '/api/cnhk/order', async (r) => { requireSetup(r); const o = cnhkPlace(r.ctx, r.userId, str(r.body.approvalId)); await cnhkDesk(r.ctx).tick(); return o })
+route('POST', '/api/cnhk/orders/:id/cancel', (r) => { requireSetup(r); return cnhkCancel(r.ctx, r.userId, r.params[0]!) })
 route('POST', '/api/fx/quote', (r) => { requireSetup(r); return prepareConversion(r.ctx, r.userId, r.body) })
 route('POST', '/api/fx/convert', (r) => { requireSetup(r); return convertApproved(r.ctx, r.userId, str(r.body.approvalId)) })
 route('GET', '/api/abroad', (r) => { requireSetup(r); return abroadView(r.ctx, r.userId) })
@@ -921,6 +975,25 @@ route('POST', '/api/bounties/claims/:id/reveal', async (r) => (await bounties())
 route('POST', '/api/bounties/:id/settle', async (r) => (await bounties()).settleBounty(r.cfg, r.db, bountyAsker(r), r.params[0]!, r.body, r.now))
 // --- end refutation bounties ---
 
+// --- settle up between households on the chain (R15, server/clearing.ts) ---
+// The release's QEDClearing through the household's own vault service workspace. Each POST but /net returns an approval
+// for the vault's passkeys, signed and sent with the vault routes (/api/vault/approvals/:id/sign/begin, /sign,
+// /api/vault/proposals/:id/execute). Leaving binds the household for good, so it needs a fresh passkey past its cool-off;
+// joining happens inside the first claim or acceptance. /net needs no passkey: the contract checks the netting. With
+// QED_SETTLE_UP=off every route answers that Settle up is not offered on this installation.
+const clearing = () => import('./clearing.ts')
+const clearingAsker = (r: Req): Asker => ({ workspaceId: r.userId, personId: r.personId, role: r.role, session: r.session })
+route('GET', '/api/clearing', async (r) => (await clearing()).clearingView(r.cfg, r.db, clearingAsker(r)))
+route('GET', '/api/clearing/offer', async (r) => (await clearing()).clearingOffer(r.cfg, r.db, r.userId))
+// R15 review F-2: no join route: a household joins with its first claim or acceptance, in that step's own approval
+route('POST', '/api/clearing/claims', async (r) => { const c = await clearing(); c.requireOffered(r.cfg); return c.claimClearing(r.cfg, r.db, clearingAsker(r), r.body, r.now) }, true, 'owner')
+route('POST', '/api/clearing/claims/:hash/accept', async (r) => { const c = await clearing(); c.requireOffered(r.cfg); return c.acceptClearingClaim(r.cfg, r.db, clearingAsker(r), r.params[0]!, r.now) }, true, 'owner')
+// R15 review F-9: paying what is owed and leaving stay open when Settle up is switched off; nothing new does
+route('POST', '/api/clearing/obligations/:id/pay', async (r) => { const c = await clearing(); return c.payClearing(r.cfg, r.db, clearingAsker(r), r.params[0]!, r.now) }, true, 'owner')
+route('POST', '/api/clearing/net', async (r) => { const c = await clearing(); c.requireOffered(r.cfg); return c.netClearing(r.cfg, r.db, clearingAsker(r), r.body, r.now) }, true, 'owner')
+route('POST', '/api/clearing/leave', async (r) => { requireSettled(r, 'leave the clearing house'); const c = await clearing(); return c.leaveClearing(r.cfg, r.db, clearingAsker(r), r.now) }, true, 'owner')
+// --- end settle up ---
+
 // --- earning on the chain (R7-054) ---
 // The Earn journey on the chain (server/earn-chain.ts): the same jobs and milestones as GET /api/earn, each milestone one
 // job of the release's proof escrow between this workspace's vault and the client's. quote, fund, deliver and release
@@ -992,7 +1065,7 @@ route('POST', '/api/vault/claims/assign', async (r) => { requireStepUp(r); retur
 route('POST', '/api/vault/claims/promise', async (r) => { requireStepUp(r); return (await ownership()).proposePromise(r.cfg, r.db, asker(r), r.body, r.now) }, true, 'owner')
 // --- end ownership (R13 S5) ---
 route('GET', '/api/vault', (r) => railOverview(r.cfg, r.db, rp(r), asker(r)))
-// The on-chain wallet in the books (server/chain-books.ts): each test token's balance, each entry with the block's time and
+// The blockchain wallet in the books (server/chain-books.ts): each test token's balance, each entry with the block's time and
 // the time QED entered it, and the last comparison with the wallet service. Comparing again on demand books what is final
 // first, stores the comparison and records it in the reconciliation; it never corrects the books.
 route('GET', '/api/chain-books', (r) => chainBooksView(r.db, r.userId, r.now))
@@ -1044,6 +1117,7 @@ route('POST', '/api/vault/language/:fn', (r) => railLanguage(r.cfg, r.db, asker(
 
 // ------------------------------------------------------------------------------------------------ proposals
 // Ask is a conversation owned by the person asking, in the workspace they act in.
+route('POST', '/api/ask/draft', async (r) => { requireSetup(r); return await draftWithheld(r.ctx, r.cfg, r.userId, r.personId, { conversationId: r.body.conversationId, draftId: r.body.draftId }) })
 route('POST', '/api/ask', async (r) => { requireSetup(r); return ask(r.ctx, r.cfg, r.userId, r.personId, { question: r.body.question, conversationId: r.body.conversationId, clarification: r.body.clarification, session: r.session.sessionHash }) })
 route('GET', '/api/conversations', (r) => ({ conversations: listConversations(r.db, r.userId, r.personId) }))
 route('GET', '/api/conversations/:id', (r) => conversationView(r.db, r.userId, r.personId, r.params[0]))
@@ -1077,7 +1151,16 @@ const askModels = (r: Req) => (detectProvider(r.cfg).provider === 'anthropic-sdk
 // (a payment, an order), the payee check, or Grow's idea journey (server/ask-kinds.ts). Nothing is sent from here.
 route('POST', '/api/proposals/:id/open', async (r) => { requireSetup(r); return openOneOff(r.ctx, r.userId, r.params[0]!, { personId: r.personId, admin: canAdminister(r.role) }) })
 route('POST', '/api/proposals/:id/confirm-payee', (r) => { requireSetup(r); return confirmPayee(r.ctx, r.userId, r.params[0]!, r.body, { personId: r.personId, admin: canAdminister(r.role) }) }, true, 'admin')
-route('POST', '/api/proposals/suggest', (r) => { requireSetup(r); return { proposals: ruleSuggestions(r.ctx, r.userId) } })
+// A household whose home currency is not the rupee is suggested only what it may write (features.ts): a suggestion of a kind that works in
+// rupees only would be offered and then refused at its draft, so it is dismissed here and never shown.
+route('POST', '/api/proposals/suggest', (r) => {
+  requireSetup(r)
+  const f = featuresOf(householdHome(r.db, r.userId))
+  const all = ruleSuggestions(r.ctx, r.userId)
+  const closed = f.kinds === null ? [] : all.filter((p) => !f.kinds!.includes(p.kind))
+  for (const p of closed) r.db.run(`UPDATE proposals SET state = 'dismissed' WHERE id = ?`, p.id)
+  return { proposals: all.filter((p) => !closed.includes(p)) }
+})
 route('POST', '/api/proposals/:id/dismiss', (r) => { r.db.run(`UPDATE proposals SET state = 'dismissed' WHERE id = ? AND user_id = ?`, ownProposal(r, r.params[0]), r.userId); return { ok: true } })
 
 // --- the Portfolio lab (R12, server/lab.ts) ---
@@ -1085,7 +1168,9 @@ route('POST', '/api/proposals/:id/dismiss', (r) => { r.db.run(`UPDATE proposals 
 // the instruction it drafts still needs the owner's passkey signature before anything can trade.
 const allocPolicy = (v: unknown): AllocPolicy => (typeof v === 'string' && (ALLOC_POLICIES as readonly string[]).includes(v) ? (v as AllocPolicy) : 'equal')
 route('GET', '/api/lab', (r) => { requireSetup(r); return labView(r.ctx, r.cfg, r.userId, r.now, allocPolicy(r.query.get('policy'))) })
-route('GET', '/api/lab/research', () => labResearch())
+// The household stress test: a read of the books under stated shocks; nothing is written (server/stress.ts).
+route('GET', '/api/lab/stress', (r) => { requireSetup(r); const c = parseCustom(r.query.get('custom')); if (typeof c === 'string') throw bad(c); return stressView(r.ctx, r.userId, r.now, c) })
+route('GET', '/api/lab/research', () => { const rs = researchShown(); if (!rs.shown) throw new AppError(403, 'research_not_shown', rs.why!); return labResearch() })
 route('GET', '/api/lab/certificates', (r) => { requireSetup(r); return labCertificates(r.ctx, r.userId, r.now, { declared: r.query.get('declared') === '1' }) })
 // Each check runs on this one thread: twenty a minute for a person, sixty for everyone together (R13 review, R13).
 route('POST', '/api/lab/certificates/check', (r) => {
@@ -1124,16 +1209,21 @@ route('GET', '/api/evidence/cases/:id/export', async (r) => {
 // --- end evidence cases (Topic F) ---
 
 // --- the judge's walk-through (Topic F, R11-018) ---
-// One connected account of the newest decision Ask made for the household's on-chain wallet, from this workspace's own
+// One connected account of the newest decision Ask made for the household's blockchain wallet, from this workspace's own
 // records (server/judge.ts). Reads only: the screen acts through the routes above, under their checks, and nothing here
 // moves money. Runs recorded earlier with a real model are read from evidence/ and served exactly as recorded, for the
 // browser to check. The module is loaded here so that every line of this feature stays inside this block.
 const judge = () => import('./judge.ts')
+import { adversarialSnapshot, demoCase, demoRecord, octoberSnapshot, publicLimit, type PublicReq, recordedCase, recordedRuns } from './judge.ts'
+import { restingOn } from './authority-rests.ts'
 route('GET', '/api/judge', async (r) => (await judge()).judgeIndex({ db: r.db, workspaceId: r.userId, vault: (await evidenceCases()).railSource(r.cfg, r.db, rp(r), asker(r)), now: r.now, presentation: r.cfg.presentation, provider: detectProvider(r.cfg), models: askModels(r), reader: { personId: r.personId, role: r.role } }))
-route('GET', '/api/judge/recorded', async () => ({ runs: (await judge()).recordedRuns(join(APP_ROOT, 'evidence')) }))
-route('GET', '/api/judge/recorded/:run/cases/:id', async (r) => (await judge()).recordedCase(join(APP_ROOT, 'evidence'), r.params[0]!, r.params[1]!))
-// the live run of the 30 original adversarial cases and its diagnosis, where they are kept (docs/research; read only)
-route('GET', '/api/judge/adversarial', async () => { const j = await judge(), root = join(APP_ROOT, '..', '..'); return { evaluation: j.adversarialEvaluation(root), rerun: j.adversarialRerun(root) } })
+// The public reads (R15): committed files under evidence/, for a visitor who is not signed in.
+publicRoute('/api/judge/demo', () => demoRecord(join(APP_ROOT, 'evidence')))
+publicRoute('/api/judge/demo/cases/:id', (r) => demoCase(join(APP_ROOT, 'evidence'), r.params[0]!))
+publicRoute('/api/judge/recorded', () => ({ runs: recordedRuns(join(APP_ROOT, 'evidence')) }))
+publicRoute('/api/judge/recorded/:run/cases/:id', (r) => recordedCase(join(APP_ROOT, 'evidence'), r.params[0]!, r.params[1]!))
+publicRoute('/api/judge/adversarial', () => adversarialSnapshot(join(APP_ROOT, 'evidence')))
+publicRoute('/api/judge/october', () => octoberSnapshot(join(APP_ROOT, 'evidence')))
 // --- end the judge's walk-through ---
 
 // --- model-proposed wallet actions (N-009) ---
@@ -1428,8 +1518,8 @@ function openStream(ctx: Ctx, userId: string, sessionHash: string, req: Incoming
       if (!live || live.revoked_at !== null || now > live.expires_at || now - live.last_seen_at > IDLE_MS) { close(); res.end(); return }
       const evs = ctx.db.all<{ id: number; ts: number; type: string; payload_json: string }>('SELECT id, ts, type, payload_json FROM events WHERE id > ? AND (user_id IS NULL OR user_id = ?) ORDER BY id LIMIT 200', lastId, userId)
       for (const e of evs) { lastId = e.id; res.write(`id: ${e.id}\nevent: ${e.type}\ndata: ${JSON.stringify({ ts: e.ts, ...parse<Json>(e.payload_json, {}) })}\n\n`) }
-      const qs = ctx.db.all<{ instrument_id: string; price_type: string; price: string; source_ts: number | null; recv_ts: number }>('SELECT instrument_id, price_type, price, source_ts, recv_ts FROM quotes WHERE recv_ts > ?', lastQuote)
-      if (qs.length) { lastQuote = Math.max(...qs.map((q) => q.recv_ts)); res.write(`event: quotes\ndata: ${JSON.stringify({ now, q: qs.map((q) => [q.instrument_id, q.price_type, q.price, q.source_ts, q.recv_ts]) })}\n\n`) }
+      const qs = ctx.db.all<{ instrument_id: string; price_type: string; price: string; source_ts: number | null; recv_ts: number; provider: string }>('SELECT instrument_id, price_type, price, source_ts, recv_ts, provider FROM quotes WHERE recv_ts > ? AND ' + allowedSql('provider'), lastQuote)
+      if (qs.length) { lastQuote = Math.max(...qs.map((q) => q.recv_ts)); res.write(`event: quotes\ndata: ${JSON.stringify({ now, q: qs.map((q) => [q.instrument_id, q.price_type, q.price, q.source_ts, q.recv_ts, q.provider]) })}\n\n`) }
       if (++beat % 10 === 0) res.write(`event: beat\ndata: ${JSON.stringify({ now, engine: engineStatus(ctx.db, now) })}\n\n`)
     } catch { /* the next tick tries again */ }
   }, 1000)
@@ -1457,14 +1547,24 @@ export interface Api {
   drain(graceMs: number): Promise<{ abandoned: number; waitedMs: number }>
 }
 
+/** ONE list: headers a proxy, a CDN or a tunnel adds (RFC 7239 Forwarded, RFC 9110 Via, and the common client-address headers); the owner's review build (Vite on 5174 proxying /api to 5175, no xfwd) and the Playwright stacks send none of them. */
+const FORWARDING_HEADERS = ['x-forwarded-for', 'forwarded', 'x-real-ip', 'cf-connecting-ip', 'via', 'x-forwarded-proto', 'x-forwarded-host', 'x-forwarded-port', 'true-client-ip', 'x-client-ip', 'fastly-client-ip']
+
 export function startApi(cfg: Config): Api {
+  const localInstallation = !deploymentMode({ QED_PUBLIC_ORIGIN: cfg.publicOrigin ?? '', QED_HOST: cfg.host, QED_TRUST_PROXY_HOPS: String(cfg.trustProxyHops) }).public
   configureDelivery(cfg)
   const db = openDb(cfg.dbPath)
   if (cfg.presentation) assertPresentationDb(db)
   seedRegistry(db, { presentation: cfg.presentation })
+  declareDeployment(db, 'api')
   const market = new Market(db, systemClock)
-  const ctx: Ctx = { db, clock: systemClock, market, venues: buildVenues(db, market, systemClock, cfg.presentation ? syntheticBook : undefined) }
+  const ctx: Ctx = { db, clock: systemClock, market, venues: buildVenues(db, market, systemClock, bookFetcher(cfg.presentation)) }
+  // the relying party whose signatures approve, for the check made on every approval before anything moves on it (R15, F-1)
+  expectRelyingParty(db, relyingParty(cfg))
   const allowedOrigins = new Set(cfg.allowedOrigins)
+  // R15 CNHK: the China and Hong Kong desk works its resting orders every five seconds (and on every read of its page)
+  const cnhkTimer = setInterval(() => { try { void inServerScope('run', 'the China and Hong Kong desk timer', () => cnhkDesk(ctx).tick()).catch(() => undefined) } catch { /* the desk notes what it could not evaluate */ } }, 5000)
+  cnhkTimer.unref()
   const live = new Set<ServerResponse>()
   // the API thread's time, per address and per person (lead L-14), and the refusal log and alert (server/guard.ts)
   const meter = new CostMeter(costBudget())
@@ -1496,6 +1596,9 @@ export function startApi(cfg: Config): Api {
       try {
         const host = str(req.headers.host)
         if (!cfg.allowedHosts.includes(host)) return send(res, 421, { error: { code: 'wrong_host', message: 'This service answers only on its local address.' } })
+        // A request that came through a proxy or a tunnel (it carries a forwarding header) reached an installation that computed itself as the owner's own
+        // local review: that review shows every provider's data, so such a request is refused with the cause and the remedy, never answered (R15 PR7).
+        if (localInstallation && FORWARDING_HEADERS.some((h) => req.headers[h] !== undefined)) return send(res, 421, { error: { code: 'proxied_local', message: 'This request came through a proxy or a tunnel, but this installation runs as the owner\'s own local review (no public origin, listening on this computer only), which does not serve other people. Run it as a public installation: set QED_PUBLIC_ORIGIN to its public https:// address (docs/DEPLOY.md).' } })
         const url = new URL(req.url ?? '/', `http://${host}`)
         const method = req.method ?? 'GET'
         // A platform's health-check host name reaches the probes and nothing else.
@@ -1541,7 +1644,7 @@ export function startApi(cfg: Config): Api {
         if (method === 'GET' && url.pathname === '/api/live') return send(res, 200, { live: true, now })
         if (method === 'GET' && url.pathname === '/api/ready') {
           if (draining) res.setHeader('Connection', 'close')
-          const r = readinessReport({ db, now, draining, wallet: await wallet(), requireWallet: cfg.readyRequiresWallet })
+          const r = readinessReport({ db, now, draining, wallet: await wallet(), requireWallet: cfg.readyRequiresWallet, rp: relyingParty(cfg) })
           return send(res, r.ready ? 200 : 503, cfg.publicOrigin ? publicReport(r) : { ...r, now })
         }
 
@@ -1550,7 +1653,7 @@ export function startApi(cfg: Config): Api {
         if (!rt || !match) return send(res, 404, { error: { code: 'not_found', message: 'There is nothing at that address.' } })
         const changing = method !== 'GET'
         if (changing && Number(req.headers['content-length'] ?? 0) > 0 && !str(req.headers['content-type']).startsWith('application/json')) return send(res, 415, { error: { code: 'json_only', message: 'Send JSON.' } })
-        const session = sessionFor(db, cookieOf(req, cfg.cookieName), now)
+        const session = rt.public ? null : sessionFor(db, cookieOf(req, cfg.cookieName), now)
         if (rt.auth) {
           if (!session) return send(res, 401, { error: { code: 'signed_out', message: 'Sign in to continue.' } })
           if (changing && !csrfMatches(req.headers['x-qed-csrf'], session.csrf)) return send(res, 403, { error: { code: 'csrf', message: 'This request did not come from the QED interface.' } })
@@ -1580,7 +1683,7 @@ export function startApi(cfg: Config): Api {
         // (home-currency.ts), and a part of QED that works in rupees only is closed to a household whose home currency is another:
         // refused, never converted.
         if (session && (changing ? RUPEE_ONLY : RUPEE_ONLY_READS).test(url.pathname)) { const home = householdHome(db, workspaceId); if (home !== 'INR') return send(res, 409, { error: { code: 'rupees_only', message: INR_ONLY_REASON(home, 'This part of QED') } }) }
-        const call = (): unknown => (session ? withHome(db, workspaceId, () => rt.fn(r)) : rt.fn(r))
+        const call = (): unknown => inServerScope('request', `${method} ${url.pathname}`, () => (session ? withHome(db, workspaceId, () => rt.fn(r)) : rt.fn(r)))
         const invoke = (): unknown => (changing && !rt.async ? db.tx(call) : call())
         t0 = performance.now()
         const pending = session ? actor.run({ personId: session.userId, workspaceId, role, authMethod: preparedMethod(session), session: session.sessionHash.slice(0, 12) }, invoke) : invoke()
@@ -1617,7 +1720,7 @@ export function startApi(cfg: Config): Api {
   server.maxHeadersCount = 60
   server.listen(cfg.apiPort, cfg.host)
   let dbOpen = true
-  const closeDb = (): void => { if (dbOpen) { dbOpen = false; stopModels(); void sim?.close(); setSimServices(null); db.close() } }
+  const closeDb = (): void => { if (dbOpen) { dbOpen = false; clearInterval(cnhkTimer); stopModels(); void sim?.close(); setSimServices(null); db.close() } }
   return {
     server, ctx,
     close: () => { draining = true; server.close(); server.closeAllConnections?.(); closeDb() },

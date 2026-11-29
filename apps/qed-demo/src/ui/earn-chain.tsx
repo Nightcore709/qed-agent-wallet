@@ -1,7 +1,7 @@
 /**
  * Earn's work paid through the escrow on the chain (design system "Meridian"; the page is src/screens/Earn.tsx): the
  * section, its escrow at true scale, each job on its route, the steps each side takes, and the form for a new job.
- * It is its own module because it brings the on-chain wallet's approval (useVaultApproval, src/screens/Vault.tsx) with
+ * It is its own module because it brings the blockchain wallet's approval (useVaultApproval, src/screens/Vault.tsx) with
  * it: Earn loads it after its head has drawn, so the head does not wait for the wallet's code (DESIGN.md M11).
  * A step is approved by the passkey's signature over its exact terms in the wallet's approval sheet; pressing a button
  * here only asks for those terms.
@@ -10,7 +10,7 @@ import { Plus } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
 import type { Job as VaultJob } from '../../chain/types.ts'
 import { api, fmt, type Resource } from '../lib/core.ts'
-import { chainPlace, type ChainDispute, type ChainJob, type ChainMilestone, type ChainView, Composer, type DisputeDefaults, DOING, JobCard, listed, MsRow, otherOf, type Parts, partsOf, type Role, whose, WorkSkeleton } from '../screens/Earn.tsx'
+import { chainPlace, type ChainDispute, type ChainJob, type ChainMilestone, type ChainView, Composer, type DisputeDefaults, DOING, Fold, foldJob, jobRank, JobCard, listed, outcomeLine, withFold, type Move, movesOf, MsRow, NextLine, otherOf, type Parts, partsOf, type Role, whose, WorkSkeleton } from '../screens/Earn.tsx'
 import { useVaultApproval } from '../screens/Vault.tsx'
 import { Btn, Field, Link, MoneyInput, Note, Problem, Seal, useAction } from './kit.tsx'
 
@@ -71,8 +71,7 @@ function EscrowSum({ parts, role, who }: { parts: Parts; role: Role; who: ReactN
  * once. There is no acceptance or dispute: without verified work by the deadline, the client takes the money back.
  * Titles and asset names come from the other party and are shown as they wrote them, as plain text.
  */
-export function ChainWork({ v, primary }: { v: Resource<ChainView>; primary: string | null }) {
-  const [adding, setAdding] = useState(false)
+export function ChainWork({ v, primary, adding, setAdding, nexts }: { v: Resource<ChainView>; primary: string | null; adding: boolean; setAdding: (b: boolean) => void; nexts: Move[] }) {
   const busyOnChain = !!v.data && [...v.data.asProvider, ...v.data.asClient, ...(v.data.asDecider ?? [])].some((j) => j.milestones.some((m) => m.pending || m.state === 'chain-offered' || m.state === 'chain-funded' || m.state === 'chain-review' || m.state === 'chain-disputed' || m.authority?.status === 'pending'))
   useEffect(() => { if (!busyOnChain) return undefined; const t = setInterval(v.reload, 4000); return () => clearInterval(t) }, [busyOnChain, v.reload])
   const va = useVaultApproval({ stay: true, onDone: () => v.reload() })
@@ -123,19 +122,20 @@ export function ChainWork({ v, primary }: { v: Resource<ChainView>; primary: str
     await api('GET', '/api/earn/chain').catch(() => {})
     await step.run(m, action, other, role)
   })
-  const prepare = <Btn onClick={() => setAdding(true)}><Plus aria-hidden="true" />Prepare a job for another account</Btn>
-  const all = v.data ? [...v.data.asProvider.map((j) => ({ j, role: 'provider' as const })), ...v.data.asClient.map((j) => ({ j, role: 'client' as const }))] : []
+  const ranked = (x: { j: ChainJob }): number => jobRank(x.j.milestones.every((m) => m.state === 'chain-released' || m.state === 'chain-refunded'), movesOf(nexts, x.j.id).some((m) => m.who === 'you'))
+  const all = (v.data ? [...v.data.asProvider.map((j) => ({ j, role: 'provider' as const })), ...v.data.asClient.map((j) => ({ j, role: 'client' as const }))] : []).sort((p, q) => ranked(p) - ranked(q))
   // jobs this household was named to decide on: shown with the client's view of the route, and its own steps
   const deciding = v.data?.asDecider ?? []
   const head = (
     <div className="er-kind-head">
-      <div><h2 id="cw-h">Work paid through escrow on the chain</h2><p>In test rupees, between two QED accounts in this installation. You offer each milestone with your passkey; the client funds it from their wallet; the escrow pays you the moment the verifier on the chain accepts the certificate you deliver. Without checked work by the deadline, the client takes the money back.</p></div>
-      {v.data && all.length && !adding ? prepare : null}
+      <div><h3 id="cw-h">Jobs with another QED user</h3><p>Between two QED accounts, in test rupees. Your passkey signs each offer; the client funds it from their wallet.</p></div>
     </div>
   )
   const composer = adding ? <Composer title="A new job, for another QED account" onClose={() => setAdding(false)}><NewChainJob defaults={v.data?.disputeDefaults ?? null} testStack={!!v.data?.testStack} onDone={() => { setAdding(false); v.reload() }} /></Composer> : null
   if (!v.data) return <section aria-labelledby="cw-h" className="er-kind chain-work">{head}{composer}{v.error ? <div className="er-problem"><Problem error={v.error} /><Btn small onClick={v.reload}>Try again</Btn></div> : <WorkSkeleton what="Reading work in the escrow from the chain" />}</section>
   const d = v.data
+  // nothing through the escrow, none being prepared and the service answering: nothing to say here (the choice above it starts one)
+  if (all.length === 0 && deciding.length === 0 && !adding && d.reachable) return null
   const asProvider = d.asProvider.flatMap((j) => j.milestones.map((m) => ({ amount: m.amount, place: chainPlace(m, d.reachable) })))
   const asClient = d.asClient.flatMap((j) => j.milestones.map((m) => ({ amount: m.amount, place: chainPlace(m, d.reachable) })))
   // an error shows in the row the step was taken from; one whose row has gone shows under the section
@@ -148,24 +148,17 @@ export function ChainWork({ v, primary }: { v: Resource<ChainView>; primary: str
       {composer}
       {!d.reachable ? (
         <div className="er-down">
-          <Note tone="wait" title="The on-chain wallet's service is not answering">
+          <Note tone="wait" title="The blockchain wallet's service is not answering">
             <p>This is what QED last read from it, and it may have moved on. Until the service answers, nothing here can be offered, funded, delivered or refunded, and whose move each milestone is cannot be known.</p>
             <p>QED cannot send anything to the chain meanwhile, but the deadlines keep running: an offer can lapse, or a delivery time pass. Your work on paper is not affected.</p>
           </Note>
           <Btn small onClick={v.reload}>Try again</Btn>
         </div>
       ) : null}
-      {all.length === 0 && !adding ? (
-        <div className="panel er-empty">
-          <p>No work through the escrow yet. Prepare a job for another QED account that has an on-chain wallet: nothing is offered until your passkey signs each milestone's offer, and nothing moves until they fund it.</p>
-          {prepare}
-        </div>
-      ) : null}
       {all.length ? (
-        <details className="er-how small">
-          <summary>How work through the escrow is paid</summary>
+        <Fold className="er-how small" summary="How the escrow on the test chain pays (simulated money)">
           <p>For work a verifier on the chain can check: you offer it to another QED account, they put the money in escrow from their wallet, and the escrow pays you as soon as the certificate you deliver checks out. There is no approving or disputing: without checked work by the deadline, they take the money back. A payment from a client outside your own accounts also adds half its price to what QED may pay out on its own.</p>
-        </details>
+        </Fold>
       ) : null}
       {asProvider.length ? <EscrowSum parts={partsOf(asProvider)} role="provider" who={partsOf(asProvider).held > 0 ? 'Held by the escrow contract on the test chain on this QED installation, from the client\'s wallet: paid into your wallet the moment the verifier accepts your certificate, and refundable to the client once the deadline has passed.' : 'Nothing is held now. The escrow holds money only once a client funds an offer, and pays it into your wallet the moment the verifier accepts your certificate.'} /> : null}
       {all.filter((x) => x.role === 'provider').map(({ j, role }) => job(j, role))}
@@ -189,12 +182,13 @@ export function ChainWork({ v, primary }: { v: Resource<ChainView>; primary: str
   function job(j: ChainJob, role: Role, decider = false) {
     const { named, other } = otherOf(j, role)
     const places = j.milestones.map((m) => chainPlace(m, d.reachable))
-    return (
-      <JobCard key={`${decider ? 'decider' : role}-${j.id}`} id={j.id} kind="chain" role={role} title={j.title} test items={j.milestones.map((m, i) => ({ amount: m.amount, place: places[i]! }))}
+    const finished = !decider && j.milestones.every((m) => m.state === 'chain-released' || m.state === 'chain-refunded') && movesOf(nexts, j.id).length === 0
+    const card = (
+      <JobCard key={`${decider ? 'decider' : role}-${j.id}`} id={j.id} kind="chain" role={role} title={j.title} next={<NextLine moves={movesOf(nexts, j.id)} />} test items={j.milestones.map((m, i) => ({ amount: m.amount, place: places[i]! }))}
         who={decider ? `You decide disputes on this work, between ${j.provider!.name} (@${j.provider!.handle}), who delivers it, and ${j.clientName ?? 'the client'}, who pays for it` : role === 'provider' ? (named ? `For ${named} (@${j.client!.handle})` : `For @${j.client!.handle}; their name shows once they fund a milestone`) : `You pay. Offered by ${other} (@${j.provider!.handle}), in their words`}
         terms={j.problem.kind === 'helix' ? 'The work: the lowest-risk mix of the six assets of the illustrative Helix model, certified on the chain.' : `The work: the lowest-risk mix of ${listed((j.problem.assets ?? []).map((a) => a.name))}, certified on the chain.`}
         note={role === 'provider' && j.authority && !j.authority.counts ? <Note tone="wait">{j.authority.why}</Note> : null}>
-        {j.milestones.map((m, i) => {
+        {withFold(j.milestones, (m) => m.state === 'chain-released' || m.state === 'chain-refunded', (fin) => outcomeLine(partsOf(fin.map((m) => ({ amount: m.amount, place: chainPlace(m, d.reachable) })))), (m, i) => {
           const place = places[i]!
           const problem = inRow(m.id)
           const p = m.pending
@@ -238,6 +232,7 @@ export function ChainWork({ v, primary }: { v: Resource<ChainView>; primary: str
         })}
       </JobCard>
     )
+    return foldJob(finished, { id: `${role}-${j.id}`, title: j.title, who: role === 'provider' ? `For ${named ?? other}` : `By ${named ?? other}`, outcome: outcomeLine(partsOf(places.map((pl, i) => ({ amount: j.milestones[i]!.amount, place: pl })))), amount: j.milestones.reduce((t, m) => t + m.amount, 0), date: fmt.day(j.createdAt) }, card)
   }
 }
 
@@ -363,7 +358,7 @@ function NewChainJob({ defaults, testStack, onDone }: { defaults: DisputeDefault
     <form className="er-form" onSubmit={(e) => { e.preventDefault(); void add.run() }} aria-label="Prepare a job paid through the escrow">
       <div className="form-grid">
         <Field label="The work" error={f.title}>{(p) => <input {...p} className="input" maxLength={80} value={title} onChange={(e) => setTitle(e.target.value)} />}</Field>
-        <Field label="The client's handle" hint="Another QED account, with its own on-chain wallet." error={f.client}>{(p) => <input {...p} className="input" autoCapitalize="none" maxLength={40} value={client} onChange={(e) => setClient(e.target.value)} />}</Field>
+        <Field label="The client's handle" hint="Another QED account, with its own blockchain wallet." error={f.client}>{(p) => <input {...p} className="input" autoCapitalize="none" maxLength={40} value={client} onChange={(e) => setClient(e.target.value)} />}</Field>
       </div>
       <div className="field"><span className="legend">What the verifier on the chain will check</span>
         <div className="seg" role="group" aria-label="The problem">
@@ -411,7 +406,7 @@ function NewChainJob({ defaults, testStack, onDone }: { defaults: DisputeDefault
         <p className="small faint">Without it, the escrow pays you the moment the verifier accepts the certificate, and there is nothing to review or dispute. With it, the money waits in QED's dispute escrow for the client's review, under the terms below, which your signature on the offer binds.</p>
         {withDispute ? <>
           <div className="form-grid">
-            <Field label="Who decides a dispute" hint="A third household's handle: it needs an on-chain wallet and no member in common with you or the client. It is paid nothing." error={f.deciderHandle}>{(p) => <input {...p} className="input" autoCapitalize="none" maxLength={40} value={dispute.decider} onChange={(e) => dp({ decider: e.target.value })} />}</Field>
+            <Field label="Who decides a dispute" hint="A third household's handle: it needs a blockchain wallet and no member in common with you or the client. It is paid nothing." error={f.deciderHandle}>{(p) => <input {...p} className="input" autoCapitalize="none" maxLength={40} value={dispute.decider} onChange={(e) => dp({ decider: e.target.value })} />}</Field>
           </div>
           <div className="er-fields four">
             <Field label="Client's review, days" hint="1 to 14; 7 by default" error={f.reviewDays}>{(p) => <input {...p} className="input" inputMode="numeric" value={dispute.review} onChange={(e) => dp({ review: e.target.value })} />}</Field>

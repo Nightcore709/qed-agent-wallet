@@ -2,7 +2,7 @@
  * Ask (Meridian, DESIGN.md M1 to M11): the conversation with QED as one surface. The thread reads down; the person's
  * turns are plain, QED's carry the orb. A proposal arrives inside QED's reply as a glass card with its bound, its
  * figures and its next step, and the card follows that step to its end in the thread: a draft and its signature for an
- * instruction; the vault's exact terms, the passkey, the job and its record for the on-chain wallet. A later message can
+ * instruction; the vault's exact terms, the passkey, the job and its record for the blockchain wallet. A later message can
  * correct a proposal ("make it ₹3,000 instead"; both cards say so and link to each other), withdraw them ("cancel
  * that"; QED's own code does it, no model is asked), or ask for several things at once. The composer is docked at the
  * foot of the conversation, above the dock and above a phone's keyboard; the page scrolls as one, with nothing empty
@@ -20,22 +20,42 @@ import { takeHandedAsk, api, fmt, navigate, useData, useLocation } from '../lib/
 import type { Home as HomeView, ProgramSummary, Proposal } from '../lib/types.ts'
 import { signForVault } from '../lib/passkey.ts'
 import { ActionDoc, ApprovalSheet, type PendingApproval } from '../ui/instrument.tsx'
+import { walletLead, walletSentence } from './ask-wallet-words.ts'
 import { Basis, Btn, Link, Loading, Mark, Note, Orb, Problem, Seal, Stamp, stateWord, useAction } from '../ui/kit.tsx'
 import { caseOutcome } from '../ui/records.ts'
 import { useKeyboardInset, useMedia } from '../ui/viewport.ts'
-import { type Engine, modelWords, writtenBy } from './ask-words.ts'
+import { type Engine, modelWords, writtenBy, writtenByParts } from './ask-words.ts'
 
 type Prop = Proposal & { supersedes?: string | null; supersededBy?: string | null; programId?: string | null; programState?: string | null }
 /** A structured question Ask put (server/ask-kinds.ts): choices to offer, whether a typed answer is allowed, and the answer once given. */
-interface Clarify { id: string; field: string; question: string; choices: string[]; allowTyped: boolean; answer: { value: string; typed: boolean; at: number } | null }
+interface Clarify { id: string; field: string; question: string; choices: string[]; records?: { id: string; label: string }[]; allowTyped: boolean; answer: { value: string; typed: boolean; at: number; record?: string } | null }
 interface Turn {
-  id: string; ts: number; question: string; kind: 'model' | 'cancel' | 'guard'
+  id: string; ts: number; question: string; kind: 'model' | 'cancel' | 'guard' | 'draft'
   answer: string | null; refusal: string | null; questions: string[]; clarify?: Clarify[]; proposals: Prop[]
   withdrawn: string[]; superseded: { from: string; to: string }[]
   cites: { path: string; label: string; value: string }[]; citesUnresolved: number
-  grounding: { checked: number; ungrounded: { text: string; paise: number }[] }
+  grounding: Checks
   links: { to: string; label: string }[]; engine: Engine
 }
+/**
+ * What QED's own code checked in a reply (server/ask-claims.ts), as the server stores it. A turn stored before R15 has only
+ * `checked` and `ungrounded`; the rest is then absent and the older words are used.
+ */
+interface Checks {
+  checked: number; ungrounded: { text: string; paise: number }[]
+  line?: string; tone?: 'ok' | 'wait'; own?: string[]
+  figures?: { text: string; currency: string | null; status: string; why: string | null; bound: { path: string; label: string; recordText: string; sign: string; unit: string; asOf: string; source: string } | null }[]
+  percents?: { text: string; status: string; basis: string | null; source: string | null; path: string | null; label: string | null }[]
+  comparisons?: { text: string; status: string; how: string }[]
+  removed?: { text: string; why: string }[]; qualified?: string[]; original?: string | null
+  intent?: 'research' | 'action'; intentSure?: boolean
+  timing?: Timing | null
+  replaced?: { figures: NonNullable<Checks['figures']>; percents: NonNullable<Checks['percents']>; comparisons: NonNullable<Checks['comparisons']>; removed: { text: string; why: string }[] } | null
+  withheld?: { id: string; title: string; kind: string }[]
+  notDrafted?: { title: string; reason: string }[]
+}
+/** The shape of an answer to "is now a good time to invest" (server/ai.ts ProposalSchema.timing, checked by QED). */
+interface Timing { conclusion: string; drivers: string[]; alternatives: string[]; wouldChange: string[]; marketEvidence: { available: boolean; asOf: string | null; summary: string }; source: 'model' | 'records' }
 interface Conversation { id: string; title: string; createdAt: number; updatedAt: number; turns: Turn[] }
 /** On the Anthropic API (server/ask-models.ts ModelsView, the fields read here): where a question would go now, and why Ask is read-only when it is. */
 interface ModelsLine { demanding: string | null; routine: string | null; readOnly: { code: string; message: string } | null }
@@ -87,28 +107,10 @@ const DRAFTED: Record<Proposer, string> = { model: 'Drafted by a model', double:
 const WROTE: Record<Proposer, string> = { model: 'the model', double: 'the scripted test double' }
 
 
-/** A proposal for the on-chain wallet (N-009) in words: what it would do, with the wallet's own units. */
-function walletWords(p: Prop): string {
-  const q = p.params as Record<string, string | number | undefined>
-  const r = (v: unknown) => fmt.money(Math.round(Number(v ?? 0) * 100), true)
-  if (p.kind === 'wallet-policy') return `Keep $${Number(q.targetFree ?? 0).toFixed(2)} in test dollars free in your dollar reserve, converting test rupees when it falls below that, within your signed mandate. Once you sign it, QED's engine runs it on its own and each conversion is checked by the co-signer and the wallet's contract.`
-  if (p.kind === 'wallet-pay') return `Pay ${r(q.amount)} in test rupees to ${String(q.payee ?? 'a payee')} from your on-chain wallet${q.dueInDays ? `, promised for ${String(q.dueInDays)} days from now` : ', now'}.`
-  if (p.kind === 'wallet-ring-fence') return `Set aside ${r(q.amount)} in test rupees for ${String(q.creditor ?? 'a creditor')}, due in ${String(q.dueInDays ?? '?')} days; only they can receive it.`
-  return p.title
-}
-/** The one figure a wallet proposal leads with, in the wallet's own units, as proposed. */
-function walletLead(p: Prop): { k: string; v: string; s: string } | null {
-  const q = p.params as Record<string, string | number | undefined>
-  if (p.kind === 'wallet-policy' && q.targetFree !== undefined) return { k: 'Kept free in your dollar reserve', v: `$${Number(q.targetFree).toFixed(2)}`, s: 'in test dollars, as proposed' }
-  if (p.kind === 'wallet-pay' && q.amount !== undefined) return { k: 'Pays', v: fmt.money(Math.round(Number(q.amount) * 100), true), s: 'in test rupees, as proposed' }
-  if (p.kind === 'wallet-ring-fence' && q.amount !== undefined) return { k: 'Sets aside', v: fmt.money(Math.round(Number(q.amount) * 100), true), s: 'in test rupees, as proposed' }
-  return null
-}
-
 // ------------------------------------------------------------------------------------------------ where a proposal stands
 /**
  * Where a proposal stands on its way from words to what it does, read only from records: the proposal's own state, the
- * instruction made from it (its state and runs), and for the on-chain wallet the vault's terms and the job that sent
+ * instruction made from it (its state and runs), and for the blockchain wallet the vault's terms and the job that sent
  * them. A step is shown reached only when a record says so; an ending other than the hoped-for one is said in its own
  * words (a refused or reverted job is never shown as executed).
  */
@@ -246,7 +248,7 @@ function JourneyRail({ j }: { j: Journey }) {
   )
 }
 
-// ------------------------------------------------------------------------------------------------ the on-chain wallet
+// ------------------------------------------------------------------------------------------------ the blockchain wallet
 /**
  * Signing a wallet proposal: the exact vault terms are prepared from the proposal (checked again on the wallet's figures
  * now), signed with the passkey over the digests the chain checks, then sent once. The card then follows the job on the
@@ -263,7 +265,7 @@ function WalletActions({ p, j, trail, onDismiss, busy, proposer, onSent, onChang
   return (
     <>
       {checks.length > 0 && !signed ? <ul className="checks ak-checks" aria-label="QED's own checks of this proposal">{checks.map((c, i) => <li key={i} className={c.pass ? '' : 'no'}><Mark pass={c.pass} /><span>{c.detail || c.name}<span className="sr">{c.pass ? ' passed' : ' failed'}</span></span></li>)}</ul> : null}
-      {trail?.unread && !trail.job ? <p className="ak-quiet">The wallet's service did not answer just now. What it has done is kept under <Link to="/vault/records">On-chain wallet, records</Link>.</p> : null}
+      {trail?.unread && !trail.job ? <p className="ak-quiet">The wallet's service did not answer just now. What it has done is kept under <Link to="/vault/records">Blockchain wallet, records</Link>.</p> : null}
       <footer className="ak-card-foot">
         <JourneyRail j={j} />
         <div className="ak-card-acts">
@@ -273,11 +275,11 @@ function WalletActions({ p, j, trail, onDismiss, busy, proposer, onSent, onChang
         </div>
       </footer>
       <Problem error={prepare.error} />
-      <ApprovalSheet approval={pending} title="Approve on your on-chain wallet" action="Approve and send to the wallet" signer={digests ? signForVault : undefined} prompts={Math.max(1, digests)} devices={pending?.devices ?? 1}
+      <ApprovalSheet approval={pending} title="Approve on your blockchain wallet" action="Approve and send to the wallet" signer={digests ? signForVault : undefined} prompts={Math.max(1, digests)} devices={pending?.devices ?? 1}
         onClose={(stillOpen) => { if (pending && !stillOpen) void api('POST', `/api/vault/proposals/${pending.proposal.id}/cancel`).catch(() => {}).finally(onChanged); setPending(null) }}
         onApproved={async (approvalId) => { if (!pending) return; const a = await api<{ jobId: string }>('POST', `/api/vault/proposals/${pending.proposal.id}/execute`, { approvalId }); setPending(null); onSent(p.id, a.jobId) }}>
         {pending ? (
-          <article className="instrument"><div className="i-head"><span>On-chain wallet, {proposer === 'double' ? 'proposed by a scripted test double, not a model' : 'proposed by the model'}</span><span>Not signed yet</span></div>
+          <article className="instrument"><div className="i-head"><span>Blockchain wallet, {proposer === 'double' ? 'proposed by a scripted test double, not a model' : 'proposed by the model'}</span><span>Not signed yet</span></div>
             <div className="i-body">
               <p className="i-pay">{pending.proposal.summary}</p>
               {/* the network, as the wallet's own sheet names it (R12 section 4) */}
@@ -347,7 +349,7 @@ function OneOffCard({ p, j, proposer, onDismiss, busy, onChanged }: { p: Prop; j
   const o = openedOf(p)
   const ended = j.group === 'signed'
   const by = <p className="ak-card-by"><span className={p.origin === 'model' ? 'by-qed' : ''}>{PROPOSED[proposer]}</span><span>, {fmt.dayTime(p.ts)}. {ONE_OFF_NAME[p.kind]}</span></p>
-  const figures = a && a.figures.length ? <dl className="ak-figs">{a.figures.map((f, i) => <div key={i}><dt>{f.label}</dt><dd className="v">{f.value}</dd><dd className="n"><Basis kind={f.basis} />{f.note ? <span> {f.note}</span> : null}</dd></div>)}</dl> : null
+  const figures = a?.figures?.length ? <dl className="ak-figs">{a.figures.map((f, i) => <div key={i}><dt>{f.label}</dt><dd className="v">{f.value}</dd><dd className="n"><Basis kind={f.basis} />{f.note ? <span> {f.note}</span> : null}</dd></div>)}</dl> : null
   return (
     <article id={`ak-${p.id}`} tabIndex={-1} className={`ak-card${closed ? ' closed' : ''}`} aria-label={a?.title ?? p.title}>
       <header className="ak-card-head">{by}<span className="ak-state"><Stamp tone={j.status.tone}>{j.status.label}</Stamp></span></header>
@@ -386,15 +388,17 @@ function OneOffCard({ p, j, proposer, onDismiss, busy, onChanged }: { p: Prop; j
 }
 
 /** The structured questions Ask put in a reply: choices and a typed answer, each answered once and kept with its question. */
-function Clarifying({ list, onAnswer, busy }: { list: Clarify[]; onAnswer: (c: Clarify, value: string) => void; busy: boolean }) {
+function Clarifying({ list, onAnswer, busy }: { list: Clarify[]; onAnswer: (c: Clarify, value: string, record?: string, typed?: boolean) => void; busy: boolean }) {
   const [typed, setTyped] = useState<Record<string, string>>({})
   return (
     <div className="ak-clar" role="group" aria-label="Questions QED needs answered">
       <span className="ak-clar-h">QED needs to know:</span>
       {list.map((c) => (
-        <form key={c.id} className="ak-clar-q" onSubmit={(e) => { e.preventDefault(); const v = (typed[c.id] ?? '').trim(); if (v) onAnswer(c, v) }}>
+        <form key={c.id} className="ak-clar-q" onSubmit={(e) => { e.preventDefault(); const v = (typed[c.id] ?? '').trim(); if (v) onAnswer(c, v, undefined, true) }}>
           <p className="ak-clar-t" id={`clar-${c.id}`}>{c.question}</p>
-          {c.answer ? <p className="ak-clar-a"><Check aria-hidden="true" /> You answered: <b>{c.answer.value}</b>{c.answer.typed ? ' (typed)' : ''}</p> : <>
+          {c.answer ? <p className="ak-clar-a"><Check aria-hidden="true" /> You answered: <b>{c.answer.value}</b>{c.answer.record ? ' (from your records)' : c.answer.typed ? ' (typed)' : ' (a suggestion you picked, not something you typed)'}</p> : <>
+            {c.records?.length ? <><p className="ak-quiet">From your records:</p><ul className="ak-clar-ch" aria-label={`${c.question} Your records`}>{c.records.map((r) => <li key={r.id}><button type="button" className="ak-q" disabled={busy} onClick={() => onAnswer(c, r.label, r.id)}>{r.label}</button></li>)}</ul></> : null}
+            {c.choices.length ? <p className="ak-quiet">Suggested by the model. Picking one does not count as something you typed:</p> : null}
             {c.choices.length ? <ul className="ak-clar-ch" aria-labelledby={`clar-${c.id}`}>{c.choices.map((x) => <li key={x}><button type="button" className="ak-q" disabled={busy} onClick={() => onAnswer(c, x)}>{x}</button></li>)}</ul> : null}
             {c.allowTyped ? <div className="ak-clar-typed"><input className="input" aria-label={`${c.question} Type your own answer`} placeholder={c.choices.length ? 'Or type your own answer' : 'Type your answer'} maxLength={300} value={typed[c.id] ?? ''} onChange={(e) => setTyped((t) => ({ ...t, [c.id]: e.target.value }))} /><Btn small tone="fill" type="submit" disabled={busy || !(typed[c.id] ?? '').trim()}>Answer</Btn></div> : null}
           </>}
@@ -414,7 +418,7 @@ function ProposalCard({ p, j, byModel, onDismiss, busy, titleOf, proposer = 'mod
   // N-006 (production setting): a registered adviser's review of a model's investment proposal, when there was one
   const review = (a as unknown as { review?: { by: string; registration: string; note?: string; decision: string } } | null)?.review
   const closed = p.state === 'superseded' || p.state === 'dismissed'
-  const by = <p className="ak-card-by"><span className={p.origin === 'model' ? 'by-qed' : ''}>{p.origin === 'model' ? PROPOSED[proposer] : 'Worked out by fixed rules, no model'}</span><span>, {fmt.dayTime(p.ts)}{p.kind.startsWith('wallet-') ? ', for your on-chain wallet' : ''}</span></p>
+  const by = <p className="ak-card-by"><span className={p.origin === 'model' ? 'by-qed' : ''}>{p.origin === 'model' ? PROPOSED[proposer] : 'Worked out by fixed rules, no model'}</span><span>, {fmt.dayTime(p.ts)}{p.kind.startsWith('wallet-') ? ', for your blockchain wallet' : ''}</span></p>
   const stamp = <span className="ak-state"><Stamp tone={j.status.tone}>{j.status.label}</Stamp></span>
 
   if (ONE_OFF.has(p.kind)) return <OneOffCard p={p} j={j} proposer={proposer} onDismiss={onDismiss} busy={busy} onChanged={onChanged} />
@@ -425,7 +429,7 @@ function ProposalCard({ p, j, byModel, onDismiss, busy, titleOf, proposer = 'mod
         <header className="ak-card-head">{by}{stamp}</header>
         <h3 className="ak-card-t">{p.title}</h3>
         {lead && !closed ? <p className="ak-bound"><span className="k">{lead.k}</span> <strong className="v">{lead.v}</strong> <span className="s">{lead.s}</span></p> : null}
-        <p className="ak-card-what">{walletWords(p)}</p>
+        <p className="ak-card-what">{walletSentence(p)}</p>
         {p.rationale ? <p className="ak-card-why">{p.rationale}</p> : null}
         {p.state === 'invalid' ? <Note tone="void" title="Not valid, so it cannot be signed">{p.invalidReason}</Note> : null}
         {closed ? <p className="ak-closed">{p.state === 'superseded' ? 'Replaced after your correction.' : 'Nothing was signed, and nothing will run from it.'}</p>
@@ -439,12 +443,12 @@ function ProposalCard({ p, j, byModel, onDismiss, busy, titleOf, proposer = 'mod
       ? <><span className="k">Not over</span> <strong className="v">{fmt.money(a.ceilingPaise)}</strong> <span className="s">in all before {fmt.dayYear(a.expiresAt)}, as proposed: its monthly limit for every month it can run, or less where a daily or per-run limit binds. It is the bound its limits set, not a plan of what it will move, and you can tighten every limit before you sign.</span></>
       : <><span className="k">What it can do</span> <strong className="v words">It can only sell.</strong> <span className="s">It never buys and never pays anyone.</span></>}</p>
     : null
-  const figures = a && a.figures.length ? <dl className="ak-figs">{a.figures.slice(0, 6).map((f, i) => <div key={i}><dt>{f.label}</dt><dd className="v">{f.value}</dd><dd className="n"><Basis kind={f.basis} />{f.note ? <span> {f.note}</span> : null}</dd></div>)}</dl> : null
+  const figures = a?.figures?.length ? <dl className="ak-figs">{a.figures.slice(0, 6).map((f, i) => <div key={i}><dt>{f.label}</dt><dd className="v">{f.value}</dd><dd className="n"><Basis kind={f.basis} />{f.note ? <span> {f.note}</span> : null}</dd></div>)}</dl> : null
   const ps = p.programState
   const acts = p.programId && ps && (p.state === 'drafted' || closed)
     ? (ps === 'draft' ? <Link className="btn sm fill" to={`/instructions/${p.programId}`}>Open the draft</Link> : <Link className="btn sm" to={`/instructions/${p.programId}`}><ArrowUpRight aria-hidden="true" />Its runs and receipts</Link>)
     : closed ? null : <>
-      {p.state !== 'invalid' && p.state !== 'review' && p.state !== 'declined' ? <Link className={`btn sm ${a?.refusals.length ? '' : 'fill'}`} to={`/instructions/new?proposal=${p.id}`}>{a?.refusals.length ? 'Open it to change it' : 'Open as a draft to review'}</Link> : null}
+      {p.state !== 'invalid' && p.state !== 'review' && p.state !== 'declined' ? <Link className={`btn sm ${a?.refusals?.length ? '' : 'fill'}`} to={`/instructions/new?proposal=${p.id}`}>{a?.refusals?.length ? 'Open it to change it' : 'Open as a draft to review'}</Link> : null}
       {p.state !== 'drafted' ? <Btn small tone="quiet" busy={busy} onClick={() => onDismiss(p.id)}>Dismiss</Btn> : null}
     </>
   const supersededBy = titleOf(p.supersededBy ?? '')
@@ -464,8 +468,8 @@ function ProposalCard({ p, j, byModel, onDismiss, busy, titleOf, proposer = 'mod
         {p.state === 'invalid' ? <Note tone="void" title="Not valid, so it cannot be drafted or signed">{p.invalidReason}</Note> : a ? <>
           <div className="ak-tier">{tier ? <Stamp tone={tier[1]}>{tier[0]}</Stamp> : null}<span>{a.tierReason}</span>{p.runMode ? <span><b>Would run:</b> {MODE[p.runMode] ?? p.runMode}</span> : null}</div>
           {figures}
-          {a.refusals.map((r, i) => <Note key={`r${i}`} tone="void" title="Cannot be signed as it stands">{r}</Note>)}
-          {a.warnings.map((w, i) => <Note key={`w${i}`} tone="wait">{w}</Note>)}
+          {(a.refusals ?? []).map((r, i) => <Note key={`r${i}`} tone="void" title="Cannot be signed as it stands">{r}</Note>)}
+          {(a.warnings ?? []).map((w, i) => <Note key={`w${i}`} tone="wait">{w}</Note>)}
         </> : null}
         {byModel ? <p className="ak-drafted">{DRAFTED[proposer]}. {review?.decision === 'approved' ? `A registered investment adviser, ${review.by} (SEBI registration ${review.registration}), reviewed it${review.note ? `: "${review.note}"` : ''}.` : 'No licensed adviser has reviewed it, and QED does not give investment advice.'}</p> : null}
       </> : a ? (
@@ -480,10 +484,10 @@ function ProposalCard({ p, j, byModel, onDismiss, busy, titleOf, proposer = 'mod
 }
 
 // ------------------------------------------------------------------------------------------------ a turn: the person's words, then QED's
-function TurnView({ t, fresh, all, journeys, trails, onDismiss, dismissing, onDraftAll, drafting, drafted, onAsk, onAnswer, answering, onSent, onChanged }: {
+function TurnView({ t, fresh, all, journeys, trails, onDismiss, dismissing, onDraftAll, drafting, drafted, onAsk, onDraft, onAnswer, answering, onSent, onChanged }: {
   t: Turn; fresh: boolean; all: Map<string, Prop>; journeys: Map<string, Journey>; trails: Map<string, Trail>
   onDismiss: (id: string) => void; dismissing: boolean; onDraftAll: (turn: string, ids: string[]) => void; drafting: boolean; drafted: Drafted | null
-  onAsk: (q: string) => void; onAnswer: (turn: Turn, c: Clarify, value: string) => void; answering: boolean; onSent: (proposalId: string, jobId: string) => void; onChanged: () => void
+  onAsk: (q: string) => void; onDraft: (id: string) => void; onAnswer: (turn: Turn, c: Clarify, value: string, record?: string, typed?: boolean) => void; answering: boolean; onSent: (proposalId: string, jobId: string) => void; onChanged: () => void
 }) {
   const titleOf = (id: string) => { const p = all.get(id); return p ? (p.analysis?.title ?? p.title) : undefined }
   const draftable = t.proposals.filter((p) => p.state === 'new' && !p.kind.startsWith('wallet-') && !ONE_OFF.has(p.kind) && !p.analysis?.refusals?.length)
@@ -492,27 +496,64 @@ function TurnView({ t, fresh, all, journeys, trails, onDismiss, dismissing, onDr
   const note = useRef<HTMLDivElement>(null)
   // after "Open all as drafts" the button is gone: focus goes to what it did, so a keyboard is not left on nothing
   useEffect(() => { if (drafted) note.current?.focus({ preventScroll: true }) }, [drafted])
-  const n = t.grounding.ungrounded.length
+  const g = t.grounding
+  const n = g.ungrounded.length
   return (
     <li className={`ak-turn${fresh ? ' ak-fresh' : ''}`} id={`ak-t-${t.id}`} data-block="">
       <div className="ak-you"><p className="ak-you-text">{t.question}</p><span className="ak-when">You, {fmt.dayTime(t.ts)}</span></div>
       <div className={`ak-reply${t.kind !== 'model' ? ' own' : ''}`}>
-        <p className="ak-by"><Orb /><span>{writtenBy(t.engine)}</span></p>
+        <div className="ak-by"><Orb /><span>{writtenByParts(t.engine).who}</span>{writtenByParts(t.engine).detail.length ? <details className="ak-cost"><summary>Time and cost</summary><span>{writtenByParts(t.engine).detail.join(' · ')}</span></details> : null}</div>
         {t.answer
           ? <div className="ak-answer">{t.answer.split(/\n{2,}/).map((para, i) => <p key={i}>{para}</p>)}</div>
           : <Note tone="void" title={`${proposer === 'double' ? 'The scripted test double' : 'The model'} gave no usable reply`}>{t.refusal ?? 'It returned nothing.'}</Note>}
-        {n ? <Note tone="wait" title="Not found in your records">{t.grounding.ungrounded.map((u) => u.text).join(', ')}: {WROTE[proposer]} may have worked {n === 1 ? 'this' : 'these'} out or assumed {n === 1 ? 'it' : 'them'}. Check before relying on {n === 1 ? 'it' : 'them'}.</Note>
-          : byModel && t.grounding.checked ? <p className="ak-grounded"><Seal />QED found every rupee figure in this reply in your records or in its own calculations ({t.grounding.checked} checked). Percentages and other numbers are not checked.</p> : null}
-        {t.cites.length ? <details className="ak-cites" open={t.cites.length <= 4}><summary>Rests on {t.cites.length} record{t.cites.length === 1 ? '' : 's'}, as they stood when it was asked</summary><dl className="ak-rests">{t.cites.map((c) => <div key={c.path} className="ak-cite"><dt>{citeLabel(c.label)}</dt><CiteValue value={c.value} /></div>)}</dl>{t.citesUnresolved ? <p className="ak-quiet">It also cited {t.citesUnresolved} record{t.citesUnresolved === 1 ? '' : 's'} that do not exist; {t.citesUnresolved === 1 ? 'it is' : 'they are'} not shown.</p> : null}</details> : null}
+        {g.timing ? <TimingView tm={g.timing} /> : null}
+        {byModel && g.line
+          ? (g.tone === 'ok' ? <p className="ak-grounded"><Seal />{g.line}</p> : <Note tone="wait" title="QED took out or flagged part of this reply">{g.line}</Note>)
+          : n ? <Note tone="wait" title="Not found in your records">{g.ungrounded.map((u) => u.text).join(', ')}: {WROTE[proposer]} may have worked {n === 1 ? 'this' : 'these'} out or assumed {n === 1 ? 'it' : 'them'}. Check before relying on {n === 1 ? 'it' : 'them'}.</Note>
+          : byModel && g.checked ? <p className="ak-grounded"><Seal />QED found every money figure in this reply in your records or in its own calculations ({g.checked} checked). Percentages and other numbers were not checked.</p> : null}
+        {g.figures?.length || g.percents?.length || g.removed?.length || g.replaced || g.original ? <CheckDetails g={g} /> : null}
+        {t.cites.length ? <details className="ak-cites"><summary>Rests on {t.cites.length} record{t.cites.length === 1 ? '' : 's'}, as they stood when it was asked</summary><dl className="ak-rests">{t.cites.map((c) => <div key={c.path} className="ak-cite"><dt>{citeLabel(c.label)}</dt><CiteValue value={c.value} /></div>)}</dl>{t.citesUnresolved ? <p className="ak-quiet">It also cited {t.citesUnresolved} record{t.citesUnresolved === 1 ? '' : 's'} that {t.citesUnresolved === 1 ? 'does' : 'do'} not exist; {t.citesUnresolved === 1 ? 'it is' : 'they are'} not shown.</p> : null}</details> : null}
         {t.links.length ? <div className="ak-where"><span>Where to act:</span>{t.links.map((l) => <Link key={l.to} to={l.to} className="ak-to">{l.label}<ArrowUpRight aria-hidden="true" /></Link>)}</div> : null}
-        {t.clarify?.length ? <Clarifying list={t.clarify} busy={answering} onAnswer={(c, v) => onAnswer(t, c, v)} /> : null}
+        {t.clarify?.length ? <Clarifying list={t.clarify} busy={answering} onAnswer={(c, v, rec, typed) => onAnswer(t, c, v, rec, typed)} /> : null}
         {t.questions.length ? <div className="ak-asks"><span>It would like to know:</span><ul>{t.questions.map((q, i) => <li key={i}><button type="button" className="ak-q" onClick={() => onAsk(q)}>{q}</button></li>)}</ul></div> : null}
         {t.proposals.length ? <div className="ak-cards">{t.proposals.map((p) => <ProposalCard key={p.id} p={p} j={journeys.get(p.id) ?? paperJourney(p, undefined)} byModel={p.origin === 'model'} busy={dismissing} onDismiss={onDismiss} titleOf={titleOf} proposer={proposer} trail={trails.get(p.id)} onSent={onSent} onChanged={onChanged} />)}</div>
-          : t.kind === 'model' && t.answer ? <p className="ak-none">It proposed no instruction. That is a legitimate answer.</p> : null}
+          : t.kind === 'model' && t.answer && !g.notDrafted?.length ? <p className="ak-none">{g.intent === 'research' ? (g.intentSure === false ? 'QED was not sure whether this was a question or a request, so it drafted nothing.' : 'This was a question, so QED drafted nothing. Asking moves no money.') : 'It proposed no instruction. That is a legitimate answer.'}</p> : null}
+        {g.notDrafted?.length ? <div className="ak-notdrafted">{g.notDrafted.map((d, i) => <Note key={i} tone="wait" title={`Not drafted: ${d.title}`}>{d.reason}</Note>)}</div> : null}
+        {g.withheld?.length ? <div className="ak-asks"><span>Draft an action from this? Nothing is drafted unless you ask:</span><ul>{g.withheld.map((w, i) => <li key={i}><button type="button" className="ak-q" onClick={() => onDraft(w.id)}>Draft: {w.title}</button></li>)}</ul></div> : null}
         {draftable.length > 1 ? <div className="ak-all"><Btn busy={drafting} onClick={() => onDraftAll(t.id, draftable.map((p) => p.id))}>Open all {draftable.length} as drafts</Btn><span>Each is checked as if you had written it, and does nothing until you sign it.</span></div> : null}
         {drafted ? <div ref={note} tabIndex={-1} className="ak-drafted-note"><Note tone="ok" title={`Opened ${drafted.drafted.length} draft${drafted.drafted.length === 1 ? '' : 's'}`}>{drafted.drafted.map((d) => <div key={d.programId}><Link to={`/instructions/${d.programId}`}>{d.title}</Link></div>)}{drafted.skipped.map((s) => <div key={s.proposalId} className="small">Not drafted: {s.reason}</div>)}<div className="small muted ak-gap">Each does nothing until you sign it.</div></Note></div> : null}
       </div>
     </li>
+  )
+}
+
+/** The answer to "is now a good time to invest", in its fixed shape: what drives it, the alternatives, what would change it, and the market evidence with its date. */
+function TimingView({ tm }: { tm: Timing }) {
+  const list = (h: string, xs: string[]) => (xs.length ? <section className="ak-tm-sec"><h3>{h}</h3><ul>{xs.map((x, i) => <li key={i}>{x}</li>)}</ul></section> : null)
+  return (
+    <div className="ak-timing" data-source={tm.source}>
+      {tm.source === 'records' ? <p className="ak-quiet">The model's reply did not have the required shape, so this is what your records establish, written by QED.</p> : null}
+      {list('What drives this', tm.drivers)}
+      {list('Realistic alternatives', tm.alternatives)}
+      {list('What would change the answer', tm.wouldChange)}
+      <section className="ak-tm-sec"><h3>Market evidence</h3><p>{tm.marketEvidence.available ? `${tm.marketEvidence.summary}${tm.marketEvidence.asOf ? ` As of ${tm.marketEvidence.asOf}.` : ''}` : `No dated market evidence is available to QED here. ${tm.marketEvidence.summary}`}</p></section>
+    </div>
+  )
+}
+
+const SIGN_WORDS: Record<string, string> = { owed: 'owed', held: 'held', flow: 'a monthly figure', price: 'a price', calculation: 'QED\'s own calculation', stated: 'your own words', limit: 'a limit' }
+/** Provenance one interaction away: each figure, the record it was bound to, what was taken out, and the reply as the model wrote it. */
+function CheckDetails({ g }: { g: Checks }) {
+  return (
+    <details className="ak-checks">
+      <summary>What QED checked, figure by figure</summary>
+      {g.figures?.length ? <ul className="ak-check-list">{g.figures.map((f, i) => <li key={i}><b>{f.text}</b>{' '}{f.status === 'found' && f.bound ? <>found: {f.bound.label}, {f.bound.recordText} ({SIGN_WORDS[f.bound.sign] ?? f.bound.sign}, {f.bound.unit}), as of {f.bound.asOf.slice(0, 10)}; source: {f.bound.source}. <span className="ak-path">Record <code>{f.bound.path}</code></span></> : <>not found: {f.why}.</>}</li>)}</ul> : null}
+      {g.percents?.length ? <ul className="ak-check-list">{g.percents.map((f, i) => <li key={i}><b>{f.text}</b>{' '}{f.status === 'found' ? <>found: {f.label ?? 'a figure in your records'}{f.basis === 'assumption' ? `, which is ${f.source}` : f.source ? `; source: ${f.source}` : ''}. <span className="ak-path">Record <code>{f.path}</code></span></> : 'not found in your records or QED\'s calculations.'}</li>)}</ul> : null}
+      {g.comparisons?.length ? <ul className="ak-check-list">{g.comparisons.map((f, i) => <li key={i}><b>Comparison, {f.status}:</b> {f.how}.</li>)}</ul> : null}
+      {g.replaced ? <><p className="ak-quiet">The model's own reply was not shown. What QED found when it checked it:</p><ul className="ak-check-list">{[...g.replaced.figures.map((f) => `${f.text}: ${f.status === 'found' ? 'found' : `not found, ${f.why}`}`), ...g.replaced.percents.map((f) => `${f.text}: ${f.status === 'found' ? `found${f.basis === 'assumption' ? `, but only as ${f.source}` : ''}` : 'not found'}`), ...g.replaced.comparisons.map((f) => `Comparison, ${f.status}: ${f.how}`)].map((x, i) => <li key={i}>{x}</li>)}</ul></> : null}
+      {g.removed?.length ? <p className="ak-quiet">Taken out: {g.removed.map((r) => r.why).join(' | ')}.</p> : null}
+      {g.original ? <><p className="ak-quiet">As the model wrote it, before QED took anything out:</p><blockquote className="ak-original">{g.original}</blockquote></> : null}
+    </details>
   )
 }
 
@@ -548,7 +589,7 @@ export function AskScreen() {
   const turns = c?.turns ?? []
   const at = useRef(current)
   at.current = current
-  const ask = useAction(async (q: string, clarification?: { turnId: string; id: string; value: string }) => {
+  const ask = useAction(async (q: string, clarification?: { turnId: string; id: string; value?: string; record?: string; typed?: boolean }) => {
     const from = current
     const r = await api<{ conversationId: string }>('POST', '/api/ask', { question: q, ...(from ? { conversationId: from } : {}), ...(clarification ? { clarification } : {}) })
     list.reload(); stored.reload()
@@ -556,6 +597,12 @@ export function AskScreen() {
     if (at.current !== from) return
     if (r.conversationId !== from) navigate(`/ask?c=${r.conversationId}`)
     else conv.reload()
+  })
+  /** The owner presses a withheld draft's button: QED drafts the model's suggestion it holds under that id. No words are sent as the owner's. */
+  const draftIt = useAction(async (id: string) => {
+    const from = current
+    await api('POST', '/api/ask/draft', { conversationId: from, draftId: id })
+    list.reload(); stored.reload(); conv.reload()
   })
   /** Sending: the words move from the composer into the thread at once; if sending fails they go back to the composer. */
   const send = (text?: string) => {
@@ -567,12 +614,12 @@ export function AskScreen() {
     void ask.run(q).then((ok) => { if (!ok) { setPending(null); setQuestion((cur) => (cur.trim() ? cur : q)) } })
   }
   /** An answer to one of QED's structured questions: the choice or the typed words go in as the person's own, and are kept with the question. */
-  const answer = (t: Turn, cl: Clarify, value: string) => {
+  const answer = (t: Turn, cl: Clarify, value: string, record?: string, typed?: boolean) => {
     if (ask.busy) return
     const q = `${cl.question} ${value}`
     setPending({ q, conv: current, after: turns.length })
     requestAnimationFrame(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: reduced() ? 'auto' : 'smooth' }))
-    void ask.run(q, { turnId: t.id, id: cl.id, value }).then((ok) => { if (!ok) setPending(null) })
+    void ask.run(q, { turnId: t.id, id: cl.id, ...(record ? { record } : { value, ...(typed ? { typed: true } : {}) }) }).then((ok) => { if (!ok) setPending(null) })
   }
   // A question sent from the composer docked on another page arrives here and is sent once, as typed.
   useEffect(() => { const q = takeHandedAsk(); if (q) send(q) }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -628,8 +675,8 @@ export function AskScreen() {
       q: n.type === 'pay-bill' ? `A bill of ${amountIn(n.title)} is due that QED will not pay on its own. Should I pay it now, and should my bills instruction cover bills like it?`
         : n.type === 'account-safety' ? 'One lost device would lose my account. What is the safest way to fix that?'
         : n.type === 'approve-run' ? 'A run of one of my instructions is waiting for my approval. What would it do, and is it still a good idea?'
-        : `${n.title}. What should I do about it, and what happens if I do nothing?` })),
-    ...(home.data?.notices ?? []).filter((n) => n.level === 'action' && !['run-approval', 'run-notice', 'bill-waiting', 'milestone-disputed'].includes(n.kind)).map((n) => ({ key: `x-${n.id}`, title: n.title, q: `${n.title}. What does this mean, and what can I change?` })),
+        : `“${n.title}” What should I do about it, and what happens if I do nothing?` })),
+    ...(home.data?.notices ?? []).filter((n) => n.level === 'action' && !['run-approval', 'run-notice', 'bill-waiting', 'milestone-disputed'].includes(n.kind)).map((n) => ({ key: `x-${n.id}`, title: n.title, q: `“${n.title}” What does this mean, and what can I change?` })),
     ...(current ? [] : (progs.data?.programs ?? []).filter((p) => p.state === 'draft').map((p) => ({ key: `d-${p.id}`, title: `Not signed yet: ${p.title}`, q: `What would my unsigned draft "${p.title}" do, and what is the most it could cost me?` }))),
   ].slice(0, 4)
   const convs = list.data?.conversations ?? null
@@ -645,20 +692,28 @@ export function AskScreen() {
       <ul className="ak-wait-list">{waiting.map((w) => <li key={w.key}><button type="button" onClick={() => fill(w.q)}><span className="t">{w.title}</span><span className="a"><CornerDownRight aria-hidden="true" />Ask about this</span></button></li>)}</ul>
     </section>
   ) : null
+  // Follow-ups follow the conversation's real state: what is open, what was only discussed, what was declined (7: contextual follow-ups)
+  const lastTurn = c?.turns.at(-1) ?? null
+  const openNow = props.filter((p) => ['new', 'drafted'].includes(p.state) && !p.supersededBy)
+  const lg = lastTurn?.grounding
+  const follow: { b: string; t: string }[] = !lastTurn ? [] : [
+    ...(lg?.withheld?.length ? [{ b: `“Draft it: ${lg.withheld[0]!.title}”`, t: 'asks QED to draft that as an instruction. Nothing is drafted unless you ask.' }] : []),
+    ...(openNow.length ? [{ b: `“Make it ${fmt.money(300_000)} instead”`, t: 'replaces a proposal with a corrected one; both cards say so.' }] : []),
+    ...(lg?.timing ? [{ b: '“What would change your answer?”', t: 'asks what would move the conclusion either way.' }] : []),
+    ...(lastTurn.proposals.some((p) => p.state === 'invalid') || lg?.notDrafted?.length ? [{ b: '“Why could it not be drafted?”', t: 'asks for the reason in plain words.' }] : []),
+    { b: '“Why do you say that?”', t: 'asks for the reasoning behind a reply. The records it rests on are under the reply.' },
+    ...(openNow.length ? [{ b: '“Cancel that”', t: 'withdraws what is still open. QED\'s own code does it; no model is asked.' }] : []),
+  ].slice(0, 4)
   const guide = (
     <section className="ak-rail ak-guide" aria-labelledby="ak-guide-h">
       <h2 id="ak-guide-h">{current ? 'Carry on in your own words' : 'What you can ask'}</h2>
       {current ? (
-        <ul>
-          <li><b>“Make it {fmt.money(300_000)} instead”</b> replaces a proposal with a corrected one; both cards say so.</li>
-          <li><b>“Why that much?”</b> asks for the reasoning behind a reply.</li>
-          <li><b>“Cancel that”</b> withdraws what is still open. QED's own code does it; no model is asked.</li>
-        </ul>
+        <ul>{follow.map((f) => <li key={f.b}><b>{f.b}</b> {f.t}</li>)}</ul>
       ) : (
         <ul>
           <li><b>Several things at once</b> “Invest {fmt.money(200_000)} every month and park my idle cash.”</li>
           <li><b>Two limits together</b> “{fmt.money(200_000)} a week, but never more than {fmt.money(500_000)} a month.” The card says what they do together.</li>
-          <li><b>Your on-chain wallet</b> “Keep 10 test dollars in my dollar reserve.”</li>
+          <li><b>Your blockchain wallet</b> “Keep 10 test dollars in my dollar reserve.”</li>
           <li><b>Then carry on</b> Correct a proposal, ask why, change a limit, or say “cancel that”.</li>
         </ul>
       )}
@@ -718,7 +773,7 @@ export function AskScreen() {
           </> : null}
 
           {turns.length ? <h2 className="sr">The conversation</h2> : null}
-          {turns.length ? <ol className="thread ak-thread" aria-label="The conversation">{turns.map((t) => <TurnView key={t.id} t={t} fresh={t.id === fresh} all={all} journeys={journeys} trails={trails} onDismiss={(id) => void dismiss.run(id)} dismissing={dismiss.busy} onDraftAll={(turn, ids) => void draftAll.run(turn, ids)} drafting={draftAll.busy} drafted={drafted && drafted.turn === t.id ? drafted : null} onAnswer={answer} answering={ask.busy} onAsk={(q) => fill(q, true)} onSent={onSent} onChanged={() => { conv.reload(); stored.reload() }} />)}</ol> : null}
+          {turns.length ? <ol className="thread ak-thread" aria-label="The conversation">{turns.map((t) => <TurnView key={t.id} t={t} fresh={t.id === fresh} all={all} journeys={journeys} trails={trails} onDismiss={(id) => void dismiss.run(id)} dismissing={dismiss.busy} onDraftAll={(turn, ids) => void draftAll.run(turn, ids)} drafting={draftAll.busy} drafted={drafted && drafted.turn === t.id ? drafted : null} onAnswer={answer} answering={ask.busy} onAsk={(q) => fill(q, true)} onDraft={(id) => void draftIt.run(id)} onSent={onSent} onChanged={() => { conv.reload(); stored.reload() }} />)}</ol> : null}
           {showPending && pending ? (
             <div className="ak-turn ak-pending ak-fresh">
               <div className="ak-you"><p className="ak-you-text">{pending.q}</p><span className="ak-when">You, just now</span></div>
@@ -871,7 +926,8 @@ function Composer({ box, label, none, current, question, setQuestion, busy, erro
           <Btn tone="fill" type="submit" className="ak-send" busy={busy} disabled={(none && !current) || !question.trim()}><ArrowUp aria-hidden="true" /><span className="ak-send-t">{current ? 'Send' : 'Ask'}</span></Btn>
         </div>
         {error?.fields.question ? <p className="ak-err">{error.fields.question}</p> : null}
-        <p className="ak-hint" id="ask-q-hint">{none ? null : <>Sent with a summary of your recorded position: balances, holdings, what is due. Payees are sent only as anonymous labels, never their names or addresses; earlier turns of this conversation go with it. </>}{foot} <span className="ak-keys"><kbd>⌘</kbd> or <kbd>Ctrl</kbd> with <kbd>Enter</kbd> sends.</span></p>
+        <p className="ak-hint" id="ask-q-hint"><span className="ak-keys"><kbd>⌘</kbd> or <kbd>Ctrl</kbd> with <kbd>Enter</kbd> sends.</span></p>
+        {none ? null : <details className="ak-hint ak-sent"><summary>What is sent, and to which model</summary><p>Sent with a summary of your recorded position: balances, holdings, what is due. Payees are sent only as anonymous labels, never their names or addresses; earlier turns of this conversation go with it. {foot}</p></details>}
         {noneNote}
         {error && !error.fields.question ? <Problem error={error} /> : null}
       </form>

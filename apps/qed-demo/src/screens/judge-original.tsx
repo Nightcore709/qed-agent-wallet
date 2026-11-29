@@ -3,7 +3,9 @@
  * October 2026, which protection refused each attack, the guarantees with their assumptions, and how to check it all
  * without trusting this page. Every statement is taken from the published repository's README.md and docs/EVIDENCE.md;
  * the attack rows join EVIDENCE.md's table to the vendored manifests by step id, so each link is the recorded hash.
- * Historical only: this build does not use those contracts (it runs its own mandates and co-signer on its own test chain).
+ * The Sepolia transactions are historical: the October release made them, not this build. This build runs the same
+ * contracts on its own local test chain (docs/research/qed-solidity-security/20261128-october-parity-contracts.md;
+ * chain/test/october-parity.test.ts), and LOCAL_CONTRACTS below says which, and which flows use them.
  */
 import type { ReactNode } from 'react'
 
@@ -47,6 +49,22 @@ const LATER: [label: string, what: string, result: string, hash: string][] = [
   ['BM1', 'Claim the maximality bounty with the naive 162 tUSD netting', 'TheoremHolds(169, 162)', '0x47ef93bf3c1a6eea445dc7f0c1b6ccc4c013105c49da0b508130db38f06562bb'],
 ]
 
+/**
+ * Which October contracts run on this build's local test chain and what uses them, as established on 28 Nov 2026 by
+ * chain/test/october-parity.test.ts (every contract on the chain classified by its Sepolia runtime code) and the flow
+ * tests the parity report names. Keep in step with that report.
+ */
+export const LOCAL_CONTRACTS: [what: string, use: string][] = [
+  ['QEDVault, twice for each household (treasury and reserve), and QEDExecution:', "every payment, conversion and set-aside of the blockchain wallet goes through them, under the owner's passkey-signed mandate and the independent co-signer's certificate. The vaults' owner is the household's passkey account."],
+  ['QEDTreasuryPolicy:', "deployed for each household. It enforces a standing conversion policy only when the owner chooses the contract, rather than QED's co-signer, to enforce it; that choice waits out the household account's delay before it takes effect."],
+  ['QEDLens:', "the most the wallet could lose in 24 hours if the agent's and the co-signer's keys were both stolen, as the wallet shows it."],
+  ['ProofEscrow and MinVarianceVerifier:', 'paid work under Earn on the chain: the client pays only when the delivered answer passes the check, and is refunded otherwise.'],
+  ['OptimalityBounty and MaximalityBounty:', 'they judge every claim on the local bounty board; a board added in this release of QED holds each pool and pays only the claimant who committed first.'],
+  ['QEDClearing:', "settling up between households (the Settle up page). A debt exists only when the debtor's passkey accepts the creditor's signed claim. QED computes the largest netting of all open debts and the contract checks it before it cancels anything, so no household's net position changes; what remains each debtor pays with its own passkey. Test rupees only: at most 128 open debts in the installation, 8 for any one household, each at least 1.00, and at most 64 households, which can never leave the contract."],
+  ['ExecutionBounty:', 'no wallet action calls it. It runs in the test lab, in a scenario on a throwaway chain made for each run.'],
+  ['The zero-knowledge verifiers (Groth16Verifier, PrivateMinVarianceVerifier):', 'not deployed. That part is switched off in this release of QED.'],
+]
+
 /** README.md, "The idea in eight sentences" and the run sections: each guarantee, what it assumes, its public evidence. */
 const GUARANTEES: { name: string; what: string; assumes: string; evidence: [string, string][]; source: [string, string][] }[] = [
   {
@@ -87,7 +105,7 @@ const GUARANTEES: { name: string; what: string; assumes: string; evidence: [stri
   {
     name: 'Optimality proved in zero knowledge',
     what: 'A Groth16 proof, verified on chain, shows a portfolio optimal for a data model its vendor attested by commitment; the escrow paid on that proof and the chain never saw the model or the portfolio.',
-    assumes: 'The proving parameters came from a local ceremony and must be trusted (the release lists this as risk K18). In this build the zero-knowledge part is switched off.',
+    assumes: 'The proving parameters came from a local ceremony and must be trusted (the release lists this as risk K18). In this release of QED the zero-knowledge part is switched off.',
     evidence: [['Z3: the escrow pays on the proof', '0xbb619bf09eebacd240514eab5ec4a03c189612954101b07c59a11fa56f612ec7']],
     source: [['Circuit', 'circuits'], ['Groth16Verifier', 'contracts/src/verifiers']],
   },
@@ -162,7 +180,12 @@ export function OriginalEvidence({ transactions }: { transactions: Tx[] | undefi
       </ul>
 
       <h3>Limits, stated plainly</h3>
-      <p>A test-network prototype with a valueless token, not audited. The transactions were signed against a replica of the network and sent unchanged; every public receipt was compared with the replica&apos;s (the evidence document discloses how). These contracts are not used by this build: here, owner-signed mandates, the independent co-signer and refusals run on this build&apos;s own test chain, and nothing is sent to the public network.</p>
+      <p>A test-network prototype with a valueless token, not audited. The transactions above were made by the original QED release on Ethereum Sepolia in October 2026, not by this release of QED. They were signed against a replica of the network and sent unchanged; every public receipt was compared with the replica&apos;s (the evidence document discloses how).</p>
+      <p>This release of QED runs the same contracts on its own local test chain, with valueless test tokens, and sends nothing to a public network:</p>
+      <ul className="jg-hist-runs">
+        {LOCAL_CONTRACTS.map(([what, use]) => <li key={what}><b>{what}</b> {use}</li>)}
+      </ul>
+      <p>Each contract that runs here is the October code, compiled with the October settings (Solidity 0.8.26, optimizer at 200 runs, via-IR, Cancun, no metadata hash). On this chain its code is byte for byte the code at its Sepolia address, apart from the values fixed when a contract is deployed: the addresses it works with, the chain&apos;s number, the signing domain built from them, and a pool&apos;s fee and its tokens&apos; decimal places. What is set differently here: the vaults&apos; owner is the household&apos;s passkey account, not a single key; the money is test rupees with two decimal places, not test dollars with six; and the limits are this release of QED&apos;s own. The best-execution bound covers only the five constant-product test pools the owner allows here, with fees from 0.05% to 1%, on the reserves the trade executes against. It says nothing about prices on any other market.</p>
     </div>
   )
 }

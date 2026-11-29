@@ -1,0 +1,394 @@
+{
+ "roles": {
+  "api": [
+   {
+    "pid": 146,
+    "user": "qedapp"
+   }
+  ],
+  "engine": [
+   {
+    "pid": 107,
+    "user": "qedapp"
+   }
+  ],
+  "wallet": [
+   {
+    "pid": 62,
+    "user": "node"
+   }
+  ],
+  "cosigner": [
+   {
+    "pid": 117,
+    "user": "qedcosign"
+   }
+  ],
+  "anvil": [
+   {
+    "pid": 106,
+    "user": "node"
+   }
+  ],
+  "supervisor": [
+   {
+    "pid": 12,
+    "user": "node"
+   }
+  ]
+ },
+ "listen": [
+  {
+   "addr": "0100007F",
+   "port": 6665,
+   "loopback": true
+  },
+  {
+   "addr": "00000000",
+   "port": 8080,
+   "loopback": false
+  },
+  {
+   "addr": "0100007F",
+   "port": 5176,
+   "loopback": true
+  },
+  {
+   "addr": "0100007F",
+   "port": 42129,
+   "loopback": true
+  },
+  {
+   "addr": "0100007F",
+   "port": 36337,
+   "loopback": true
+  }
+ ],
+ "keys": [
+  {
+   "path": "/data",
+   "mode": "1771",
+   "owner": "root",
+   "group": "node",
+   "nodeReads": true,
+   "qedappReads": false,
+   "qedcosignReads": false,
+   "qedappWrites": false,
+   "qedcosignWrites": false
+  },
+  {
+   "path": "/data/app",
+   "mode": "3770",
+   "owner": "node",
+   "group": "qedapp",
+   "nodeReads": true,
+   "qedappReads": true,
+   "qedcosignReads": false,
+   "qedappWrites": true,
+   "qedcosignWrites": false
+  },
+  {
+   "path": "/run/qed",
+   "mode": "700",
+   "owner": "node",
+   "group": "node",
+   "nodeReads": true,
+   "qedappReads": false,
+   "qedcosignReads": false,
+   "qedappWrites": false,
+   "qedcosignWrites": false
+  },
+  {
+   "path": "/run/qed/qed.kek",
+   "mode": "600",
+   "owner": "node",
+   "group": "node",
+   "nodeReads": true,
+   "qedappReads": false,
+   "qedcosignReads": false,
+   "qedappWrites": false,
+   "qedcosignWrites": false
+  },
+  {
+   "path": "/data/keys",
+   "mode": "700",
+   "owner": "node",
+   "group": "node",
+   "nodeReads": true,
+   "qedappReads": false,
+   "qedcosignReads": false,
+   "qedappWrites": false,
+   "qedcosignWrites": false
+  },
+  {
+   "path": "/data/keys/wallet-secret.keyring.json",
+   "mode": "600",
+   "owner": "node",
+   "group": "node",
+   "nodeReads": true,
+   "qedappReads": false,
+   "qedcosignReads": false,
+   "qedappWrites": false,
+   "qedcosignWrites": false
+  },
+  {
+   "path": "/data/keys/backup.keyring.json",
+   "mode": "600",
+   "owner": "node",
+   "group": "node",
+   "nodeReads": true,
+   "qedappReads": false,
+   "qedcosignReads": false,
+   "qedappWrites": false,
+   "qedcosignWrites": false
+  },
+  {
+   "path": "/data/keys/migration-copy.keyring.json",
+   "mode": "600",
+   "owner": "node",
+   "group": "node",
+   "nodeReads": true,
+   "qedappReads": false,
+   "qedcosignReads": false,
+   "qedappWrites": false,
+   "qedcosignWrites": false
+  },
+  {
+   "path": "/data/backups",
+   "mode": "700",
+   "owner": "node",
+   "group": "node",
+   "nodeReads": true,
+   "qedappReads": false,
+   "qedcosignReads": false,
+   "qedappWrites": false,
+   "qedcosignWrites": false
+  },
+  {
+   "path": "/data/app/migration-copies",
+   "absent": true
+  },
+  {
+   "path": "/data/app/qed.db",
+   "mode": "660",
+   "owner": "node",
+   "group": "qedapp",
+   "nodeReads": true,
+   "qedappReads": true,
+   "qedcosignReads": false,
+   "qedappWrites": true,
+   "qedcosignWrites": false
+  },
+  {
+   "path": "/data/app/qed.db-wal",
+   "mode": "660",
+   "owner": "node",
+   "group": "qedapp",
+   "nodeReads": true,
+   "qedappReads": true,
+   "qedcosignReads": false,
+   "qedappWrites": true,
+   "qedcosignWrites": false
+  },
+  {
+   "path": "/data/app/qed.db-shm",
+   "mode": "660",
+   "owner": "node",
+   "group": "qedapp",
+   "nodeReads": true,
+   "qedappReads": true,
+   "qedcosignReads": false,
+   "qedappWrites": true,
+   "qedcosignWrites": false
+  },
+  {
+   "path": "/data/app/rail.db",
+   "mode": "600",
+   "owner": "node",
+   "group": "qedapp",
+   "nodeReads": true,
+   "qedappReads": false,
+   "qedcosignReads": false,
+   "qedappWrites": false,
+   "qedcosignWrites": false
+  },
+  {
+   "path": "/data/app/rail.db-wal",
+   "mode": "600",
+   "owner": "node",
+   "group": "qedapp",
+   "nodeReads": true,
+   "qedappReads": false,
+   "qedcosignReads": false,
+   "qedappWrites": false,
+   "qedcosignWrites": false
+  },
+  {
+   "path": "/data/app/rail.db-shm",
+   "mode": "600",
+   "owner": "node",
+   "group": "qedapp",
+   "nodeReads": true,
+   "qedappReads": false,
+   "qedcosignReads": false,
+   "qedappWrites": false,
+   "qedcosignWrites": false
+  },
+  {
+   "path": "/data/app/rail.token",
+   "mode": "600",
+   "owner": "node",
+   "group": "qedapp",
+   "nodeReads": true,
+   "qedappReads": false,
+   "qedcosignReads": false,
+   "qedappWrites": false,
+   "qedcosignWrites": false
+  },
+  {
+   "path": "/run/qed-api",
+   "mode": "2750",
+   "owner": "node",
+   "group": "qedapp",
+   "nodeReads": true,
+   "qedappReads": true,
+   "qedcosignReads": false,
+   "qedappWrites": false,
+   "qedcosignWrites": false
+  },
+  {
+   "path": "/run/qed-api/rail.token",
+   "mode": "640",
+   "owner": "node",
+   "group": "qedapp",
+   "nodeReads": true,
+   "qedappReads": true,
+   "qedcosignReads": false,
+   "qedappWrites": false,
+   "qedcosignWrites": false
+  },
+  {
+   "path": "/data/app/rail",
+   "mode": "700",
+   "owner": "node",
+   "group": "node",
+   "nodeReads": true,
+   "qedappReads": false,
+   "qedcosignReads": false,
+   "qedappWrites": false,
+   "qedcosignWrites": false
+  },
+  {
+   "path": "/data/app/rail/master.key",
+   "absent": true
+  },
+  {
+   "path": "/data/app/rail/master.key.sealed",
+   "mode": "600",
+   "owner": "node",
+   "group": "node",
+   "nodeReads": true,
+   "qedappReads": false,
+   "qedcosignReads": false,
+   "qedappWrites": false,
+   "qedcosignWrites": false
+  },
+  {
+   "path": "/data/app/rail/cosigner.key",
+   "absent": true
+  },
+  {
+   "path": "/data/app/rail/cosigner.key.sealed",
+   "mode": "600",
+   "owner": "node",
+   "group": "node",
+   "nodeReads": true,
+   "qedappReads": false,
+   "qedcosignReads": false,
+   "qedappWrites": false,
+   "qedcosignWrites": false
+  },
+  {
+   "path": "/data/app/rail/keyring.json",
+   "mode": "600",
+   "owner": "node",
+   "group": "node",
+   "nodeReads": true,
+   "qedappReads": false,
+   "qedcosignReads": false,
+   "qedappWrites": false,
+   "qedcosignWrites": false
+  },
+  {
+   "path": "/data/cosigner",
+   "mode": "700",
+   "owner": "qedcosign",
+   "group": "qedcosign",
+   "nodeReads": false,
+   "qedappReads": false,
+   "qedcosignReads": true,
+   "qedappWrites": false,
+   "qedcosignWrites": true
+  },
+  {
+   "path": "/run/qed-chain-door",
+   "mode": "2750",
+   "owner": "node",
+   "group": "qedcosign",
+   "nodeReads": true,
+   "qedappReads": false,
+   "qedcosignReads": true,
+   "qedappWrites": false,
+   "qedcosignWrites": false
+  }
+ ],
+ "apiTokenFile": "/run/qed-api/rail.token",
+ "apiConfig": {
+  "QED_PUBLIC_ORIGIN": "http://qed.localhost:13010",
+  "QED_RP_ID": null,
+  "QED_EXTRA_HOSTS": null,
+  "QED_LINK_ORIGIN": null
+ },
+ "engineConfig": {
+  "QED_PUBLIC_ORIGIN": "http://qed.localhost:13010",
+  "QED_RP_ID": null,
+  "QED_EXTRA_HOSTS": null,
+  "QED_LINK_ORIGIN": null
+ },
+ "apiEffective": {
+  "id": "qed.localhost",
+  "origins": [
+   "http://qed.localhost:13010"
+  ]
+ },
+ "engineEffective": {
+  "id": "qed.localhost",
+  "origins": [
+   "http://qed.localhost:13010"
+  ]
+ },
+ "logs": [],
+ "umasks": {
+  "supervisor": "0077",
+  "wallet": "0077",
+  "cosigner": "0077",
+  "api": "0077",
+  "engine": "0077"
+ },
+ "protectedRegular": "2",
+ "k1": {
+  "url": "http://127.0.0.1:6665",
+  "value": "0x68c9b",
+  "set": {
+   "jsonrpc": "2.0",
+   "id": 1,
+   "result": null
+  },
+  "read": {
+   "jsonrpc": "2.0",
+   "id": 2,
+   "result": "0x68c9b"
+  },
+  "door": "EACCES"
+ }
+}

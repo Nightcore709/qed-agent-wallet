@@ -59,9 +59,13 @@ test('on a computer: a lump sum tested against doing nothing, ordered once with 
 
   // Grow's first action is the idea journey
   await page.goto(`${s.base}/holdings`)
-  const acts = page.getByRole('navigation', { name: 'Do something yourself' })
-  await expect(acts.getByRole('link')).toHaveText(['Test an idea', 'Buy or sell', 'Invest regularly', 'Portfolio lab'])
-  await acts.getByRole('link', { name: 'Test an idea' }).click()
+  // R15: Grow's parts are Portfolio, Trade, Research, Automate; the entries to Test an idea, Portfolio research and China and Hong Kong are in Research
+  const parts = page.getByRole('navigation', { name: 'Parts of Grow' })
+  await expect(parts.getByRole('link')).toHaveText(['Portfolio', 'Trade', 'Research', 'Automate'])
+  await parts.getByRole('link', { name: 'Research' }).click()
+  await page.waitForURL(/tab=research/)
+  await expect(page.locator('.gr-entries').getByRole('link')).toHaveText(['Test an idea', 'Portfolio research', 'China and Hong Kong'])
+  await page.locator('.gr-entries').getByRole('link', { name: 'Test an idea' }).click()
   await page.waitForURL(/\/holdings\/idea$/)
   await expect(page.getByRole('heading', { level: 1, name: /Test an idea/ })).toBeVisible()
   await axe(page)
@@ -81,23 +85,28 @@ test('on a computer: a lump sum tested against doing nothing, ordered once with 
   expect(row!.state).toBe('open')
   const inv = JSON.parse(row!.investigation_json) as { context: { free: number }; effects: { freeAfter: number }; evidence: { basis: string; outcomes: { id: string }[] } }
 
-  // five answers, apart; the presentation stack's record is synthetic and too short for any claim
+  // six questions, each in its own region (R15 intent lane); the presentation stack's record is synthetic and too short for any claim
   await expect(page.getByRole('heading', { level: 1, name: '₹50,000 into UTI Nifty 50 Index Fund, once' })).toBeVisible()
-  const five = page.getByRole('region', { name: 'Five questions, answered apart' })
-  for (const q of ['Can QED place it?', 'Can free money pay for it?', 'Is it open to you?', 'Does it keep your own rules?', 'What does the record show?']) await expect(five.getByRole('heading', { name: q })).toBeVisible()
-  await expect(five.getByRole('listitem', { name: /^Can free money pay for it\? Yes, from free money$/ })).toBeVisible()
-  await expect(five.getByRole('listitem', { name: /^What does the record show\? Cannot tell$/ })).toBeVisible()
+  for (const q of ['What did I ask for?', 'Can QED do it?', 'How much can I invest?', 'What might happen?', 'What alternatives exist?', 'What happens next?']) await expect(page.getByRole('region', { name: q })).toBeVisible()
+  const place = page.getByRole('region', { name: 'Can QED do it?' })
+  for (const q of ['Can QED place it?', 'Is it open to you?', 'Does it keep your own rules?']) await expect(place.getByRole('heading', { name: q })).toBeVisible()
+  const money = page.getByRole('region', { name: 'How much can I invest?' })
+  await expect(money.getByRole('heading', { name: 'Can free money pay for it?' })).toBeVisible()
+  await expect(money.getByRole('listitem', { name: /^Can free money pay for it\? Yes, from free money$/ })).toBeVisible()
+  const might = page.getByRole('region', { name: 'What might happen?' })
+  await expect(might.getByRole('heading', { name: 'What does the record show?' })).toBeVisible()
+  await expect(might.getByRole('listitem', { name: /^What does the record show\? Cannot tell$/ })).toBeVisible()
   expect(inv.evidence.basis).toBe('synthetic')
-  const alts = page.getByRole('region', { name: 'Against doing nothing, and the alternatives' })
+  const alts = page.getByRole('region', { name: 'What alternatives exist?' })
   await expect(alts.getByText('Synthetic prices')).toBeVisible()
   await expect(alts.getByText('Do nothing', { exact: true })).toBeVisible()
+  await alts.getByText('What the record can and cannot say').click()
   await expect(alts.getByText(/too short for a claim; QED makes none until 36/).first()).toBeVisible()
   await expect(alts.getByText(/Every price here is synthetic, generated on this QED installation: this shows the method, not markets\./)).toBeVisible()
   expect(inv.evidence.outcomes.map((o) => o.id)).toEqual(expect.arrayContaining(['idea', 'cash', 'liquid', 'spread']))
   // what it does to the money: free money before and after, as the server worked them out
-  const effects = page.getByRole('region', { name: 'What it does to your money' })
-  await expect(effects.getByText(`${rupees(inv.context.free)} to ${rupees(inv.effects.freeAfter)}`)).toBeVisible()
-  await expect(page.getByRole('region', { name: 'The case against' })).toBeVisible()
+  await expect(money.getByText(`${rupees(inv.context.free)} to ${rupees(inv.effects.freeAfter)}`)).toBeVisible()
+  await expect(might.getByRole('heading', { name: 'Against it' })).toBeVisible()
   await axe(page)
 
   // the decision: once, with a reason; the exact order is prepared, and nothing exists to send until the passkey signs
@@ -122,7 +131,7 @@ test('on a computer: a lump sum tested against doing nothing, ordered once with 
   await shoot(page, 'idea-ordered')
 
   // Grow lists it, with where it stands
-  await page.goto(`${s.base}/holdings`)
+  await page.goto(`${s.base}/holdings?tab=research`)
   const ideas = page.getByRole('region', { name: 'Your ideas' })
   await expect(ideas.getByRole('link', { name: /₹50,000 into UTI Nifty 50 Index Fund, once.*Signed/ })).toBeVisible()
   expect(errors).toEqual([])

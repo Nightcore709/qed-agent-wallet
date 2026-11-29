@@ -1,5 +1,5 @@
 /**
- * Security for an account without an on-chain wallet (EV-071, item 1). The page used to ask for the signers of a wallet
+ * Security for an account without a blockchain wallet (EV-071, item 1). The page used to ask for the signers of a wallet
  * that did not exist (GET /api/vault/signers, answered 409), and the browser logged each answer as an error. Now it
  * says the wallet is not set up, and offers the way to set it up, without asking: no request fails and nothing is
  * logged. A wallet that exists is never hidden: once it is set up, the same section lists who signs for it.
@@ -9,7 +9,7 @@ import { addAuthenticator } from '../support/passkey.ts'
 import { allowSignups } from '../support/stack.ts'
 import { newOwner, setUpVault } from '../support/vault.ts'
 
-test('an account without an on-chain wallet loads Security with no failed request and no console error, is told how to set the wallet up, and sees its signers once it is', async ({ page }) => {
+test('an account without a blockchain wallet loads Security with no failed request and no console error, is told how to set the wallet up, and sees its signers once it is', async ({ page }) => {
   test.setTimeout(150_000)
   allowSignups()
   await addAuthenticator(page)
@@ -20,8 +20,8 @@ test('an account without an on-chain wallet loads Security with no failed reques
   await newOwner(page)
 
   await page.goto('/security')
-  const signers = page.getByRole('region', { name: 'Who can sign for your on-chain wallet' })
-  await expect(signers.getByText('Your on-chain wallet is not set up yet.', { exact: false })).toBeVisible()
+  const signers = page.getByRole('region', { name: 'Who can sign for your blockchain wallet' })
+  await expect(signers.getByText('Your blockchain wallet is not set up yet.', { exact: false })).toBeVisible()
   const setUp = signers.getByRole('link', { name: 'Set it up' })
   await expect(setUp).toHaveAttribute('href', '/vault')
   await expect(page.getByRole('region', { name: 'Passkeys' }).getByRole('listitem')).toHaveCount(1)

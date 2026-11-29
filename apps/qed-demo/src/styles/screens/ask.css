@@ -73,13 +73,24 @@
 .ak-when { padding-right: 6px; font-size: var(--t-micro); color: var(--ink-3); }
 /* QED's reply: the orb, who wrote the words, the words, what they rest on, and any proposals */
 .ak-reply { display: grid; gap: var(--s4); min-width: 0; }
-.ak-by { display: flex; align-items: center; gap: 10px; font-size: var(--t-small); color: var(--ink-3); line-height: 1.4; }
+.ak-by { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: var(--t-small); color: var(--ink-3); line-height: 1.4; }
 .ak-by .orb { --o: 26px; }
 .ak-answer { display: grid; gap: var(--s3); max-width: 66ch; font-size: var(--t-lead); line-height: 1.62; color: var(--ink); }
 .ak-answer p { white-space: pre-wrap; overflow-wrap: anywhere; }
 .ak-reply.own .ak-answer { font-size: var(--t-body); color: var(--ink-2); }
 .ak-grounded { display: flex; gap: var(--s2); align-items: flex-start; max-width: 66ch; font-size: var(--t-small); line-height: 1.5; color: var(--ink-2); }
 .ak-grounded .seal { margin-top: 3px; }
+.ak-timing { display: grid; gap: var(--s4); max-width: 66ch; }
+.ak-tm-sec { display: grid; gap: var(--s2); }
+.ak-tm-sec h3 { font-size: var(--t-small); font-weight: 620; color: var(--ink-3); letter-spacing: .01em; }
+.ak-tm-sec ul { display: grid; gap: var(--s2); padding-left: 1.1em; list-style: disc; font-size: var(--t-body); line-height: 1.55; color: var(--ink-2); }
+.ak-tm-sec p { font-size: var(--t-body); line-height: 1.55; color: var(--ink-2); overflow-wrap: anywhere; }
+.ak-checks { max-width: 66ch; }
+.ak-checks > summary { display: inline-flex; align-items: center; min-height: 32px; font-size: var(--t-small); font-weight: 580; color: var(--ink-2); }
+.ak-check-list { display: grid; gap: var(--s2); margin-top: var(--s2); padding-left: 1.1em; list-style: disc; font-size: var(--t-small); line-height: 1.5; color: var(--ink-2); overflow-wrap: anywhere; }
+.ak-check-list code { font-size: var(--t-micro); }
+.ak-original { margin: var(--s2) 0 0; padding: var(--s3) var(--s4); border-left: 2px solid var(--rim); font-size: var(--t-small); line-height: 1.55; color: var(--ink-3); white-space: pre-wrap; overflow-wrap: anywhere; }
+.ak-notdrafted { display: grid; gap: var(--s2); max-width: 66ch; }
 .ak-cites > summary { display: inline-flex; align-items: center; min-height: 32px; font-size: var(--t-small); font-weight: 580; color: var(--ink-2); }
 .ak-rests { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--s2); margin-top: var(--s2); }
 .ak-cite { display: grid; align-content: start; gap: 2px; min-width: min(150px, 100%); max-width: 100%; padding: 10px 14px; border-radius: var(--r-md); border: 1px solid var(--rim); background: color-mix(in oklab, var(--pane-2) 72%, transparent); }
@@ -306,3 +317,21 @@
 .ak-wait-list > li:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .ak-more { margin-top: calc(-1 * var(--s2)); max-width: 62ch; }
 .ak-more > p { margin: 0; font-size: var(--t-small); line-height: 1.55; color: var(--ink-2); }
+
+.ak-path { color: var(--ink-3); font-size: var(--t-micro); }
+
+.ak-cost > summary, .ak-sent > summary { display: inline-flex; align-items: center; min-height: 32px; cursor: pointer; color: var(--ink-3); }
+.ak-cost[open] > span { display: block; }
+.ak-sent > p { margin-top: var(--s1); }
+
+/* A window that is short (a 1280 px window at 200% zoom is 640 by 400 CSS pixels; a small phone on its side): the top bar and the
+   composer stop being pinned, so the reply has the window and the page scrolls as one. Only the dock stays pinned. */
+@media (max-height: 560px) {
+  .ak-foot { position: static; }
+  .ak-foot::before { display: none; }
+  :root:has(.ak) .topbar { position: static; }
+}
+
+/* every closed part of a reply says it opens */
+.ak-cites > summary::after, .ak-checks > summary::after, .ak-cost > summary::after, .ak-sent > summary::after { content: "▾"; margin-left: 6px; color: var(--ink-3); font-size: var(--t-micro); }
+.ak-cites[open] > summary::after, .ak-checks[open] > summary::after, .ak-cost[open] > summary::after, .ak-sent[open] > summary::after { content: "▴"; }

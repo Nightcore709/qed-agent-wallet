@@ -1,6 +1,6 @@
 /**
  * The release's recorded evidence is browsable before any wallet is set up, and labelled historical (R7-098): a fresh
- * account with no on-chain wallet opens Activity › Evidence and reads the transactions the QED team recorded on 19 and
+ * account with no blockchain wallet opens Activity › Evidence and reads the transactions the QED team recorded on 19 and
  * 20 October, counted exactly as the vendored manifests count them, each linked to the public explorer, nothing
  * presented as made by this build.
  */

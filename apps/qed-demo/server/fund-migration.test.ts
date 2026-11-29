@@ -22,6 +22,7 @@ import { seedRegistry } from './registry.ts'
 import { T0 } from './testkit.ts'
 import type { Ctx, OrderParams } from './types.ts'
 import { buildVenues } from './venues.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 const folders: string[] = []
 const tempFolder = (prefix: string): string => { const d = mkdtempSync(join(tmpdir(), prefix)); folders.push(d); return d }
@@ -47,9 +48,11 @@ function nav(ctx: Ctx, date: string, value: string): void {
 }
 function order(ctx: Ctx, eid: string, params: Omit<OrderParams, 'instrumentId' | 'type' | 'purpose'>) {
   const now = ctx.clock.now()
-  const ap = createApproval(ctx.db, USER, { purpose: 'action', subject: `action:${eid}`, document: `Test approval for ${eid}`, requiresStepUp: false }, now)
-  confirmApproval(ctx.db, USER, ap.id, { method: 'session', docHash: ap.doc_hash }, now)
-  return createAction(ctx, { userId: USER, origin: 'owner', kind: 'order', venue: 'paper-mf', economicId: eid, params: { instrumentId: 'amfi:120716', type: 'nav', purpose: 'manual', ...params } as OrderParams, approvalId: ap.id })
+  const p = { instrumentId: 'amfi:120716', type: 'nav', purpose: 'manual', ...params } as OrderParams
+  // R15 AUTHFIX: the approved document states this very order, and the owner's passkey signs it (the engine checks both)
+  const ap = createApproval(ctx.db, USER, { purpose: 'action', subject: `action:${eid}`, document: JSON.stringify({ v: 1, economicId: eid, action: { kind: 'order', venue: 'paper-mf', params: p } }), requiresStepUp: false }, now)
+  approveWithPasskey(ctx.db, USER, ap.id, now)
+  return createAction(ctx, { userId: USER, origin: 'owner', kind: 'order', venue: 'paper-mf', economicId: eid, params: p, approvalId: ap.id })
 }
 async function run(ctx: Ctx & { clock: FakeClock }, seconds = 6): Promise<void> {
   for (let i = 0; i < seconds; i++) { await stepAllActions(ctx); await ctx.venues.funds.tick(); await stepAllActions(ctx); ctx.clock.advance(1000) }

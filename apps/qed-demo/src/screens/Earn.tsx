@@ -8,29 +8,31 @@
  * and the move itself. Above a job's milestones the route is named once, and the stations where money is held are
  * bracketed with what the job holds now.
  *
- * The page opens on what is held in escrow for you, at true scale beside what was paid and what went back, and on who
- * acts next across every job: one numbered sequence of steps, the owner's own first, each with whose move it is, the
- * move, where its step stands in the shared status words (DESIGN.md M12), its deadline and its amount. Then the jobs on
- * paper and the jobs paid through the escrow on the chain, each kind under the terms it is paid on. Then money in: one
- * day book, what is expected above today and what arrived below it.
+ * The page opens on money coming in (one ledger: what is expected above today, what arrived below it), then what is
+ * held in escrow for you, at true scale beside what was paid and what went back. Then getting paid for freelance work:
+ * one choice and one action, then the jobs on paper and the jobs paid through the escrow on the chain, each kind under
+ * the terms it is paid on, and who acts next said on the job itself (R15: no separate list of moves, and no row of
+ * shortcuts under the head). Then the directory; at the foot, the two side doors: the bounties and Settle up.
  *
  * Held in escrow is never counted as earned: income counts only once it is on record. In this practice build the paper
  * client's part is played by the owner, and the screen says so wherever it appears. A step on the chain is approved by
  * the passkey's signature over its exact terms (useVaultApproval); pressing a button here is never the authorisation.
  * The head is drawn before any data (M11); only the parts that read data wait for it.
  */
-import { Check, ChevronRight, Plus, RotateCcw, X } from 'lucide-react'
-import { lazy, type MouseEvent, type ReactNode, Suspense, useEffect, useId, useState } from 'react'
-import { api, fmt, type Resource, useData, useNow } from '../lib/core.ts'
+import { closedSentence, kindOpen, useFeatures } from '../ui/closed.tsx'
+import { Check, ChevronRight, FlaskConical, Plus, RotateCcw, X } from 'lucide-react'
+import { type KeyboardEvent, lazy, type ReactNode, type RefObject, Suspense, useEffect, useId, useRef, useState } from 'react'
+import { api, fmt, type Resource, useData, useNow, zoneDay } from '../lib/core.ts'
 import { nearDay } from '../lib/words.ts'
 import { homeCurrency } from '../../shared/home-money.ts'
 import type { Home, PassbookView, ProgramDetail, ProgramSummary, Receipt, RunView } from '../lib/types.ts'
-import { Btn, Field, Link, Loading, MoneyInput, Note, Problem, Seal, Sheet, Stamp, StateStamp, stateWord, useAction } from '../ui/kit.tsx'
+import { Btn, Field, Link, LinkRows, Loading, MoneyInput, Note, Problem, Seal, Sheet, Stamp, StateStamp, stateWord, useAction } from '../ui/kit.tsx'
+import { SettleUpLink } from '../ui/settle-up-link.tsx'
 import { Acceptances, type Choice, choiceFields, defaultChoice, momentWords, type Outcome, outcomeWords, periodWords, type Policy, type TermsDoc, TermsChooser, TermsList, type TermsView, useTermsPreview } from '../ui/earn-terms.tsx'
 
 /*
  * Two parts of the page come with code the head should not wait for (M11): the work through the escrow on the chain
- * brings the on-chain wallet's approval (useVaultApproval, Vault.tsx), and the income instruction's status line
+ * brings the blockchain wallet's approval (useVaultApproval, Vault.tsx), and the income instruction's status line
  * (statusLine, Instructions.tsx) brings Protect. Both load after the head has drawn; the chain's starts at once.
  */
 let chainModule: Promise<typeof import('../ui/earn-chain.tsx')> | null = null
@@ -71,7 +73,7 @@ interface Entry { id: string; seq: number; ts: number; effective_ts: number; kin
 
 /**
  * Where a milestone stands: the stage its money has reached, how it ended if it ended early, and whose move it is.
- * `unknown`: a milestone on the chain while the on-chain wallet's service does not answer. Its stage is the last one
+ * `unknown`: a milestone on the chain while the blockchain wallet's service does not answer. Its stage is the last one
  * read; whose move it is cannot be known, so it is never drawn or said as anyone's.
  */
 export interface Place { at: -1 | 0 | 1 | 2 | 3; end: 'disputed' | 'refunded' | 'lapsed' | null; turn: 'you' | 'them' | 'none' | 'unknown' }
@@ -195,9 +197,17 @@ export function lineOf(kind: Kind, items: Item[]): { at: Station[]; back: number
 }
 
 /**
- * Earn and paper escrow work in rupees only, by design (server/home-currency.ts): never converted. A household whose home
- * currency is another reads these figures beside its own, so each one says it is in test rupees; a rupee household's
- * figures are already its own currency.
+ * Two kinds of money are drawn on this page, and an amount is formatted by which it IS, never by where it sits:
+ *
+ *  - Earn's own practice money: paper escrow, the directory's prices and work through the escrow on the chain work in rupees
+ *    only, by design (server/home-currency.ts), never converted. `rs` writes it; a household whose home currency is another
+ *    reads these figures beside its own, so each one says it is in test rupees.
+ *  - The household's own bank money: its salary (expected and arrived), what its bank shows and what it records by hand
+ *    ("Record money in" posts to /api/money-in, which adds to the bank account in the home currency). `fmt.money` writes it,
+ *    in the home currency, as Home and the statement do.
+ *
+ * R15, the walk's blocker: `rs` wrote every amount here, so a dollar household's salary of 1,300 dollars read as that many
+ * test rupees. No figure on this page adds one kind to the other.
  */
 const inRupeeHome = (): boolean => homeCurrency() === 'INR'
 const rs = (paise: number, shown = false): string => (inRupeeHome() ? fmt.inr(paise, shown) : `${fmt.inr(paise, shown)} in test rupees`)
@@ -294,22 +304,18 @@ const OWN_STATUS: Partial<Record<MoveStatus, [string, 'void' | 'info' | 'wait' |
   terms_proposed: ['Terms proposed', 'wait'], locked: ['Locked in escrow', 'wait'], no_terms: ['No agreed terms', 'plain'],
 }
 export const moveStatusWord = (s: MoveStatus): string => OWN_STATUS[s]?.[0] ?? stateWord(s)
-function MoveStamp({ s }: { s: MoveStatus }) {
-  const own = OWN_STATUS[s]
-  return own ? <Stamp tone={own[1]}>{own[0]}</Stamp> : <StateStamp state={s} />
-}
 
 /**
  * The next move on a milestone. `who`: yours ('you', on the chain), yours in a part on paper ('earner', 'client',
  * 'mediator', or 'both' sides, which on paper you play each), another member's, another QED account's, the chain's or the
- * paper escrow's own at a deadline ('other', with its `name`), or not known while the on-chain wallet's service does not
+ * paper escrow's own at a deadline ('other', with its `name`), or not known while the blockchain wallet's service does not
  * answer ('unknown'). `by`: its deadline in the page's words, open (by, until, lapses) or passed (lapsed, was due).
  * `then`: what happens if nobody takes it.
  */
 export type MoveWho = 'you' | 'earner' | 'client' | 'mediator' | 'both' | 'other' | 'unknown'
 export type DeadlineWord = 'by' | 'until' | 'lapses' | 'lapsed' | 'was due'
 export interface Move {
-  id: string; who: MoveWho; name: string | null; what: string; title: string; job: string; amount: number; test: boolean
+  id: string; jobId: string; who: MoveWho; name: string | null; what: string; title: string; job: string; amount: number; test: boolean
   status: MoveStatus | null; by: { word: DeadlineWord; at: string } | null; then: string | null
   /** With no deadline, why there is none ("No agreed deadline"); "No deadline" when not given. */
   none?: string
@@ -369,7 +375,7 @@ const PART_WHO: Record<PaperNext['actor'], MoveWho> = { earner: 'earner', client
  * The next move on every milestone that has one, as one sequence: yours first (in any part you play), then the moves
  * that wait on someone else; within each, the soonest open deadline first, then the page's order. Paid and returned
  * milestones have none. In a business workspace a paper step is yours only in a part you play; another member's is
- * named. While the on-chain wallet's service does not answer, nobody's move on the chain can be known: those milestones
+ * named. While the blockchain wallet's service does not answer, nobody's move on the chain can be known: those milestones
  * come last, as 'unknown', to be counted rather than listed.
  */
 export function nextMoves(paper: Job[], chain: ChainView | null): Move[] {
@@ -380,7 +386,7 @@ export function nextMoves(paper: Job[], chain: ChainView | null): Move[] {
     const mine = n.actor === 'rule' ? false : n.actor === 'both' ? (m.you ?? ['earner', 'client']).some((p) => p === 'earner' || p === 'client') : (m.you ?? [n.actor]).includes(n.actor)
     // another member's part, by name: from the terms the milestone runs under (its own, or its job's)
     const name = n.actor === 'rule' ? 'QED\'s paper escrow' : mine ? null : n.actor === 'both' ? 'The earner and the client' : (m.terms ?? j.terms)?.roleNames[n.actor] ?? 'Another member'
-    out.push({ id: m.id, title: m.title, job: j.title, amount: m.amount, test: false, who: mine ? PART_WHO[n.actor] : 'other', name, what: PAPER_STEP[n.step] ?? 'Take the next step',
+    out.push({ id: m.id, jobId: j.id, title: m.title, job: j.title, amount: m.amount, test: false, who: mine ? PART_WHO[n.actor] : 'other', name, what: PAPER_STEP[n.step] ?? 'Take the next step',
       status: PAPER_STATUS[n.step] ?? null, by: n.by === null ? null : { word: PAPER_WORD[n.step] ?? 'by', at: new Date(n.by).toISOString() }, then: paperThen(n) || null, ...(n.by === null ? { none: PAPER_NONE[n.step] ?? 'No deadline' } : {}) })
   }
   const all = chain ? [...chain.asProvider.map((j) => ({ j, role: 'provider' as const })), ...chain.asClient.map((j) => ({ j, role: 'client' as const }))] : []
@@ -388,9 +394,9 @@ export function nextMoves(paper: Job[], chain: ChainView | null): Move[] {
   for (const { j, role } of all) {
     const { other } = otherOf(j, role)
     for (const m of j.milestones) {
-      const base = { id: m.id, title: m.title, job: j.title, amount: m.amount, test: true, then: null }
+      const base = { id: m.id, jobId: j.id, title: m.title, job: j.title, amount: m.amount, test: true, then: null }
       if (m.state === 'chain-released' || m.state === 'chain-refunded') continue
-      if (!chain!.reachable) { out.push({ ...base, who: 'unknown', name: null, what: 'Not known until the on-chain wallet\'s service answers', status: null, by: null }); continue }
+      if (!chain!.reachable) { out.push({ ...base, who: 'unknown', name: null, what: 'Not known until the blockchain wallet\'s service answers', status: null, by: null }); continue }
       if (m.pending) {
         const doing = DOING[m.pending.action] ?? m.pending.action
         out.push(m.pending.status === 'sending' ? { ...base, who: 'other', name: 'The chain', what: `Records ${doing}`, status: 'submitting', by: null }
@@ -415,14 +421,10 @@ export function nextMoves(paper: Job[], chain: ChainView | null): Move[] {
 }
 
 /** Brings a milestone into view and gives it focus, so the move is where the eye and the keyboard land. */
-function jump(e: MouseEvent<HTMLAnchorElement>, id: string): void {
-  if (!document.getElementById(id)) return
-  e.preventDefault()
-  land(id)
-}
 function land(id: string): void {
   const el = document.getElementById(id)
   if (!el) return
+  for (let d = el.closest('details'); d; d = d.parentElement?.closest('details') ?? null) d.setAttribute('open', '')
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
   el.scrollIntoView({ block: 'center', behavior: still ? 'auto' : 'smooth' })
   if (!el.hasAttribute('tabindex')) el.tabIndex = -1
@@ -431,12 +433,7 @@ function land(id: string): void {
   window.setTimeout(() => { delete el.dataset.landed }, 1800)
 }
 
-/** The two groups of the sequence: the moves you make, in any part you play, then the others'. */
-const GROUPS: { key: 'yours' | 'theirs'; who: MoveWho[]; head: string }[] = [
-  { key: 'yours', who: ['you', 'earner', 'both', 'client', 'mediator'], head: 'Yours to make' },
-  { key: 'theirs', who: ['other'], head: 'Waiting on others' },
-]
-const SEQ_CAP = 6
+/** Whose move a step is, in the words a job's "Next" line uses. */
 const WHO_WORDS: Record<Exclude<MoveWho, 'other'>, string> = { you: 'You', earner: 'You, as the earner', client: 'You, as the paper client', mediator: 'You, as the mediator', both: 'Both sides: you play each', unknown: 'Not known' }
 /** A deadline as a step says it, near days by name: "Lapses today, 13:04", "Until tomorrow, 12:54", "By Fri 27 Nov, 12:54". */
 export const deadlineWords = (b: NonNullable<Move['by']>, now: number): string => {
@@ -445,134 +442,32 @@ export const deadlineWords = (b: NonNullable<Move['by']>, now: number): string =
 }
 
 /**
- * One step, in the same order at every width: its number; whose move (the part you play, or the person); the move, on
- * its milestone and job; by when, and where its step stands; what happens if nobody acts; its amount. On a computer each
- * takes its own column, the same for every step; narrower, they stack in that order beside the number. The whole step
- * opens the milestone, where the move is made.
+ * Who acts next, on the job that waits for it (R15; this was a standalone "Who acts next" list above the jobs, which
+ * made a person read every job twice). The soonest move that is yours, or else the soonest of anyone's, with its actor,
+ * its deadline and what happens if nobody acts; the milestone's own row, below, says the same for its step and holds
+ * the buttons (on paper the milestone's row already carries these lines, so only the jobs on the chain show this one). A job with nothing waiting, or only paid and returned milestones, says nothing. While the on-chain
+ * wallet's service does not answer, nobody's move there can be known, and the section says so with its own retry.
  */
-function Step({ m, n, now }: { m: Move; n: number; now: number }) {
-  const who = m.who === 'other' ? (m.name ?? 'The other side') : WHO_WORDS[m.who]
-  return (
-    <li className={`er-step w-${m.who}`}>
-      <a className="er-step-go" href={`#ms-${m.id}`} onClick={(e) => jump(e, `ms-${m.id}`)}>
-        <span className="er-step-n" aria-hidden="true">{n}</span>
-        <span className="er-step-who"><i aria-hidden="true" />{who}<span className="sr">:</span></span>
-        <span className="er-step-do"><strong>{m.what}</strong><span className="er-step-ms">{m.title}<span className="sr">, in </span><span aria-hidden="true"> · </span>{m.job}</span></span>
-        <span className="er-step-meta">
-          <span className="er-step-by"><span className="sr">. </span>{m.by ? deadlineWords(m.by, now) : m.none ?? 'No deadline'}</span>
-          {m.status ? <span className="er-step-st"><span className="sr">. </span><MoveStamp s={m.status} /></span> : null}
-        </span>
-        {m.then ? <span className="er-step-then"><span className="sr">. </span>{m.then}</span> : null}
-        <span className="er-step-amt"><span className="sr">. </span><span>{fmt.inr(m.amount, true)}</span>{m.test ? <small>test rupees</small> : null}</span>
-        <ChevronRight className="er-step-to" aria-hidden="true" />
-      </a>
-    </li>
-  )
-}
-
-/**
- * Who acts next, as one sequence of numbered steps: the moves you make first, in any part you play, then those that wait
- * on someone else, numbered on through both, the soonest deadline first in each, every step on the same columns (named
- * once above them on a computer). Each opens its milestone on the route below. While the on-chain wallet's service does
- * not answer, the work on the chain is counted, not listed: nobody's move there can be known, and you can ask again.
- */
-function NextMoves({ moves, work, business, onRetry }: { moves: Move[]; work: boolean; business: boolean; onRetry: () => void }) {
+export function NextLine({ moves }: { moves: Move[] }) {
   const now = useNow(30_000)
-  const unknown = moves.filter((m) => m.who === 'unknown').length
-  const groups = GROUPS.map((g) => ({ ...g, list: moves.filter((m) => g.who.includes(m.who)) })).filter((g) => g.list.length > 0)
-  const says: Record<'yours' | 'theirs', string> = {
-    yours: business ? 'Each step names the part you take it in.' : 'On paper you play the client and the mediator too: each step names the part it is taken in.',
-    theirs: 'Nothing for you to do: each says what happens if they do not act.',
-  }
-  let shown = 0
+  const m = moves[0]
+  if (!m) return null
+  const who = m.who === 'unknown' ? 'Not known' : m.who === 'other' ? (m.name ?? 'The other side') : WHO_WORDS[m.who]
+  const when = m.by ? deadlineWords(m.by, now) : m.none ?? null
   return (
-    <section className="panel er-next" aria-labelledby="er-next-h">
-      <div className="er-next-head">
-        <h2 id="er-next-h">Who acts next</h2>
-        <p className="small faint">Your moves first, the soonest deadline first. Each step opens its milestone below.</p>
-      </div>
-      {moves.length === 0 ? (
-        <div className="er-calm"><Seal size="xl" /><p>{work ? 'Nothing waits on anyone: every milestone is paid or gone back. A new job starts on its offer, below.' : 'No work yet, so nothing waits on anyone. Open a job on paper below, or prepare one for another QED account.'}</p></div>
-      ) : <>
-        {groups.length ? <div className="er-seq-cols" aria-hidden="true"><span>Whose move</span><span>The move</span><span>By when, and if nobody acts</span><span>Where it stands</span><span>Amount</span></div> : null}
-        {groups.map((g) => {
-          const start = shown + 1
-          shown += Math.min(g.list.length, SEQ_CAP)
-          return (
-            <div key={g.key} className={`er-seq-group g-${g.key}`}>
-              <div className="er-seq-h">
-                <h3>{g.head}<span className="er-seq-count">{g.list.length}<span className="sr"> {g.list.length === 1 ? 'step' : 'steps'}</span></span></h3>
-                <p className="small faint">{says[g.key]}</p>
-              </div>
-              <ol className="er-seq" role="list" start={start}>{g.list.slice(0, SEQ_CAP).map((m, i) => <Step key={m.id} m={m} n={start + i} now={now} />)}</ol>
-              {g.list.length > SEQ_CAP ? <p className="er-seq-more small faint">{g.list.length - SEQ_CAP} more in the jobs below.</p> : null}
-            </div>
-          )
-        })}
-        {unknown ? (
-          <div className="er-seq-unknown">
-            <p><strong>Not known: the next move on {unknown} milestone{unknown === 1 ? '' : 's'} paid through the escrow on the chain.</strong> The on-chain wallet's service is not answering, so QED cannot read whose move each one is. Your work on paper is not affected.</p>
-            <Btn small onClick={onRetry}>Try again</Btn>
-          </div>
-        ) : null}
-      </>}
-    </section>
+    <p className={`er-job-next w-${m.who}`}>
+      <span className="er-next-k">Next</span>
+      <span className="er-next-who"><span className="er-next-name">{who}</span></span>
+      <span className="er-next-do">{m.what}{moves.length > 1 ? <span className="faint"> (and {moves.length - 1} more {moves.length === 2 ? 'move' : 'moves'} below)</span> : null}</span>
+      {when ? <span className="er-next-by">{when}</span> : null}
+      {m.then ? <span className="er-next-then">{m.then}</span> : null}
+    </p>
   )
 }
+/** The moves of one job, yours first, in the order nextMoves gave them. */
+export const movesOf = (moves: Move[], jobId: string): Move[] => moves.filter((m) => m.jobId === jobId)
 
 // ------------------------------------------------------------------------------------------------ what is held for you
-
-/** The paper work's money at true scale: paid, held (on your move, on the client's, disputed), gone back. */
-function Position({ jobs, chain }: { jobs: Job[]; chain: ChainView | null }) {
-  const s = standingOf(jobs.flatMap((j) => j.milestones.flatMap(paperItems)))
-  const held = s.you + s.them + s.disputed
-  const total = s.paid + held + s.back
-  const pc = (v: number) => `${((v / Math.max(1, total)) * 100).toFixed(3)}%`
-  const cp = chain ? partsOf(chain.asProvider.flatMap((j) => j.milestones.map((m) => ({ amount: m.amount, place: chainPlace(m) })))) : null
-  const cc = chain ? partsOf(chain.asClient.flatMap((j) => j.milestones.map((m) => ({ amount: m.amount, place: chainPlace(m) })))) : null
-  const onChain = [cp && cp.held ? `${rs(cp.held, true)} held for you` : '', cp && cp.paid ? `${rs(cp.paid, true)} paid into your on-chain wallet` : '', cc && cc.held ? `${rs(cc.held, true)} of yours held for work you pay for` : ''].filter(Boolean)
-  const label = `Work on paper at true scale: ${rs(s.paid, true)} paid to you, ${rs(s.you, true)} held waiting on your move, ${rs(s.them, true)} held waiting on the client${s.disputed ? `, ${rs(s.disputed, true)} held and disputed` : ''}${s.back ? `, ${rs(s.back, true)} back to the client` : ''}: ${rs(total, true)} in all, of which ${rs(held, true)} is held in escrow.`
-  return (
-    <section className="panel er-position" aria-labelledby="er-pos-h">
-      <div className="er-pos-main">
-        <div className="er-pos-fig">
-          <div className="er-pos-head"><h2 id="er-pos-h">Held in escrow for you</h2><span className="small faint">Practice money, on paper</span></div>
-          <p className={`er-hero ${held ? '' : 'none'}`} data-resolve=""><RupeeFigure paise={held} /><TestUnit /></p>
-          <p className="er-hero-sub">{total ? 'Locked in escrow until it is released to you: when the client accepts the work, or as the job\'s terms say when a deadline passes. Until then it is not yours. On paper no account holds it: QED keeps the record.' : 'Nothing is held for you on paper. Open a job below to see how escrowed pay is delivered, decided on and released.'}</p>
-          {total ? <>
-            <div className="er-bar" role="img" aria-label={label}>
-              <span className="er-segs">
-                {s.paid ? <span className="er-seg paid" style={{ width: pc(s.paid) }} /> : null}
-                {s.you ? <span className="er-seg you" style={{ width: pc(s.you) }} /> : null}
-                {s.them ? <span className="er-seg them" style={{ width: pc(s.them) }} /> : null}
-                {s.disputed ? <span className="er-seg disputed" style={{ width: pc(s.disputed) }} /> : null}
-                {s.back ? <span className="er-seg back" style={{ width: pc(s.back) }} /> : null}
-              </span>
-              {held ? <span className="er-bracket" style={{ left: pc(s.paid), width: pc(held) }} /> : null}
-            </div>
-            <p className="er-pos-sum" aria-hidden="true"><strong>{rs(s.paid, true)}</strong> paid + <strong>{rs(held, true)}</strong> held{s.back ? <> + <strong>{rs(s.back, true)}</strong> back to the client</> : null} = <strong>{rs(total, true)}</strong> of work on paper. The bracket is what is held.</p>
-          </> : null}
-        </div>
-        {total ? (
-          <div className="er-tiles">
-            <div className="tile"><p className="k"><i className="er-sw paid" aria-hidden="true" />Paid to you</p><p className="v">{fmt.inr(s.paid, true)}<TestUnit /></p><p className="s">{s.paid ? 'Released into your bank, each with a receipt' : 'Nothing released yet'}</p></div>
-            <div className="tile"><p className="k"><i className="er-sw you" aria-hidden="true" />Waits on your move</p><p className="v">{fmt.inr(s.you, true)}<TestUnit /></p><p className="s">{s.youN ? `${s.youN} milestone${s.youN === 1 ? '' : 's'} where your step is next` : 'None: no step is yours'}</p></div>
-            <div className="tile"><p className="k"><i className="er-sw them" aria-hidden="true" />Waits on the client</p><p className="v">{fmt.inr(s.them + s.disputed, true)}<TestUnit /></p><p className="s">{s.disputed ? <><i className="er-sw disputed" aria-hidden="true" />{fmt.inr(s.disputed, true)} of it disputed</> : s.themN ? 'Delivered; the client, played by you, decides, or the job\'s terms do when the review ends' : 'Nothing delivered is waiting'}</p></div>
-            <div className="tile"><p className="k"><i className="er-sw back" aria-hidden="true" />Back to the client</p><p className="v">{fmt.inr(s.back, true)}<TestUnit /></p><p className="s">{s.back ? 'Returned from escrow; never yours' : 'Nothing returned'}</p></div>
-          </div>
-        ) : (
-          <ol className="er-how" aria-label="How paid work runs here">
-            <li><span><b>You and the client agree the terms.</b> Each deadline, and what happens when it passes, is written in them first.</span></li>
-            <li><span><b>The client puts the money in escrow.</b> It is held, not yours yet. On paper, QED keeps the record; you play the client too.</span></li>
-            <li><span><b>You deliver and the client accepts, or disputes.</b> A dispute is decided by a simulated mediator.</span></li>
-            <li><span><b>The money is released to you, or goes back.</b> Each step is yours to take.</span></li>
-          </ol>
-        )}
-      </div>
-      {onChain.length ? <p className="er-pos-chain small">In test rupees, through the escrow on the chain{chain?.reachable === false ? ', as last read (its service is not answering)' : ''}: {listed(onChain)}. <a href="#cw-h">See that work</a></p> : null}
-    </section>
-  )
-}
 
 // ------------------------------------------------------------------------------------------------ a job, as one journey
 
@@ -612,8 +507,8 @@ function RouteHead({ kind, held }: { kind: Kind; held: number }) {
  * A job: its title and client, what it is worth, its terms (the agreement), its money in one sentence with whose move
  * it is, then its milestones on the route. The title is the article's name (the browser journeys find a job by it).
  */
-export function JobCard({ id, kind, role, title, who, terms, items, count, test, note, children }: {
-  id: string; kind: Kind; role: Role; title: string; who: ReactNode; terms?: ReactNode; items: Item[]; count?: number; test: boolean; note?: ReactNode; children: ReactNode
+export function JobCard({ id, kind, role, title, who, terms, items, count, test, note, next, children }: {
+  id: string; kind: Kind; role: Role; title: string; who: ReactNode; terms?: ReactNode; items: Item[]; count?: number; test: boolean; note?: ReactNode; next?: ReactNode; children: ReactNode
 }) {
   const parts = partsOf(items)
   const total = items.reduce((t, x) => t + x.amount, 0)
@@ -634,6 +529,7 @@ export function JobCard({ id, kind, role, title, who, terms, items, count, test,
         <p className="er-job-says">{lineWords(role, lineOf(kind, items))}</p>
         <p className={`er-turn t-${turn.k}`}><i aria-hidden="true">{turn.k === 'done' ? <Check /> : null}</i>{turn.t}</p>
       </div>
+      {next}
       {note}
       <RouteHead kind={kind} held={parts.held} />
       <ul className="er-ms-list">{children}</ul>
@@ -660,13 +556,70 @@ export function MsRow({ id, kind, place, title, stamp, whoseMove, amount, say, a
 
 /** A form for new work, opened in place under its section's head, with its own way to close. */
 export function Composer({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+  // opened from a button elsewhere on the page: the form takes focus and comes into view, so the keyboard lands in it
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const el = box.current
+    if (!el) return
+    el.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+    el.focus({ preventScroll: true })
+  }, [])
   return (
-    <div className="panel er-compose">
+    <div className="panel er-compose" ref={box} tabIndex={-1} role="group" aria-label={title}>
       <div className="er-compose-head"><h3>{title}</h3><button type="button" className="icon-btn" aria-label={`Close: ${title.toLowerCase()}`} onClick={onClose}><X aria-hidden="true" /></button></div>
       {children}
     </div>
   )
 }
+
+/**
+ * A finished job (every milestone paid, returned or settled) as one line that opens to its full card (R15: every job
+ * showed every milestone, which made a household's page 10,000 px long). Jobs that need someone to act are never
+ * folded. Folding starts only when the page has four jobs or more, so the first jobs of a household stay in full.
+ */
+const MS_DONE = ['released', 'refunded', 'split']
+export const paperMsDone = (m: { state: string }): boolean => MS_DONE.includes(m.state)
+const isDone = (j: Job): boolean => j.milestones.every(paperMsDone)
+/** Whether a paper milestone's next step is one this person takes (in any part they play). */
+const mineNext = (m: Milestone): boolean => !!m.next && (m.next.actor === 'both' ? (m.you ?? []).length > 0 : m.next.actor !== 'rule' && (m.you ?? []).includes(m.next.actor))
+/** Open jobs first, the one waiting on this person at the very top, finished jobs last (they fold to a line). */
+export const jobRank = (finished: boolean, mine: boolean): number => (finished ? 2 : mine ? 0 : 1)
+export function foldJob(fold: boolean, line: { id: string; title: string; who: string; outcome: string; amount: number; date: string }, card: ReactNode): ReactNode {
+  if (!fold) return card
+  return (
+    <details key={line.id} className="panel er-done" id={`done-${line.id}`}>
+      <summary>
+        <span className="er-done-t"><strong>{line.title}</strong><span className="er-done-who">{line.who}</span></span>
+        <span className="er-done-o">{line.outcome}</span>
+        <span className="er-done-a">{fmt.inr(line.amount, true)}</span>
+        <span className="er-done-d">{line.date}</span>
+        <ChevronRight className="er-done-c" aria-hidden="true" />
+      </summary>
+      {card}
+    </details>
+  )
+}
+/**
+ * Inside an open job, the milestones that are finished fold into one line ("3 of 5 milestones finished: ₹… paid") that opens
+ * to their full rows; the ones that need someone stay open, each with its own who, by when and what if not. Two or more
+ * finished milestones fold; one stays a row.
+ */
+export function withFold<M extends { id: string }>(list: M[], done: (m: M) => boolean, words: (fin: M[]) => string, render: (m: M, i: number) => ReactNode): ReactNode {
+  const fin = list.filter(done)
+  if (fin.length < 2 || fin.length === list.length) return list.map((m, i) => render(m, i))
+  return (
+    <>
+      {list.map((m, i) => (done(m) ? null : render(m, i)))}
+      <li className="er-msfold">
+        <details>
+          <summary>{fin.length} of {list.length} milestones finished: {words(fin)}<ChevronRight className="er-done-c" aria-hidden="true" /></summary>
+          <ul className="er-ms-list">{list.map((m, i) => (done(m) ? render(m, i) : null))}</ul>
+        </details>
+      </li>
+    </>
+  )
+}
+export const outcomeLine = (p: Parts): string => [p.paid ? `${rs(p.paid, true)} paid` : '', p.back ? `${rs(p.back, true)} back to the client` : ''].filter(Boolean).join(', ') || 'Nothing moved'
 
 // ------------------------------------------------------------------------------------------------ work on paper
 
@@ -853,10 +806,9 @@ function StepRecord({ m, cast }: { m: Milestone; cast: Cast }) {
   const steps = m.steps ?? []
   if (!steps.length) return null
   return (
-    <details className="er-wide er-hist">
-      <summary>Every step on record ({steps.length})</summary>
+    <Fold className="er-wide er-hist" summary={<>Every step on record ({steps.length})</>}>
       <ol>{steps.map((s, i) => <li key={i}><span className="er-hist-when">{fmt.dayTime(s.ts)}</span><span className="er-hist-who">{s.person ? `${s.person}, as ${PART_NOUN[s.actor as Part] ?? 'a part'}` : partWords(s.actor, cast)}</span><span className="er-hist-what">{stepWords(s)}</span></li>)}</ol>
-    </details>
+    </Fold>
   )
 }
 
@@ -1029,6 +981,8 @@ function TermsRead({ preview, now, roleNames, empty }: { preview: ReturnType<typ
       <h4 id={id}>The terms, in full</h4>
       {preview.read ? <TermsList terms={preview.read.terms} hash={preview.read.hash} now={now} roleNames={roleNames} />
         : preview.reading ? <p className="loading-line">Reading the terms…</p>
+        // a refusal that is not about one field (this part is closed to the household's currency) is said here, in the server's words
+        : preview.error && Object.keys(preview.error.fields).length === 0 ? <p className="small void" role="alert">{preview.error.message}</p>
         : <p className="small faint">{empty}</p>}
     </section>
   )
@@ -1178,9 +1132,8 @@ function NewJob({ policy, business, members, onDone }: { policy: Policy; busines
   )
 }
 
-function PaperWork({ earn, receipts, primary, onDecided }: { earn: Resource<EarnView>; receipts: Map<string, string>; primary: string | null; onDecided: () => void }) {
+function PaperWork({ earn, receipts, primary, onDecided, adding, setAdding }: { earn: Resource<EarnView>; receipts: Map<string, string>; primary: string | null; onDecided: () => void; adding: boolean; setAdding: (b: boolean) => void }) {
   const now = useNow(30_000)
-  const [adding, setAdding] = useState(false)
   const [submitting, setSubmitting] = useState<{ m: Milestone; t: TermsDoc | null } | null>(null)
   const [evidence, setEvidence] = useState('')
   const [ask, setAsk] = useState<Ask | null>(null)
@@ -1200,35 +1153,35 @@ function PaperWork({ earn, receipts, primary, onDecided }: { earn: Resource<Earn
     done(decision === 'accept' ? `The client released ${m.title} to you.` : `The client asked for the money for ${m.title} back. You have time to answer.`)
   })
   // jobs paid through the escrow on the chain share these records; they are shown in their own section below
-  const jobs = paperJobs(earn.data)
+  const jobs = [...paperJobs(earn.data)].sort((a, b) => jobRank(isDone(a), a.milestones.some(mineNext)) - jobRank(isDone(b), b.milestones.some(mineNext)))
   const v = earn.data
   const business = !!v?.business
   const members = v?.members ?? []
-  const open = <Btn onClick={() => setAdding(true)}><Plus aria-hidden="true" />Open a job</Btn>
+  // no practice job and none being started: the section has nothing to say (the choice above it starts one)
+  if (v && jobs.length === 0 && !adding) return null
   return (
     <section className="er-kind paper-work" aria-labelledby="escrow-h">
       <div className="er-kind-head">
-        <div><h2 id="escrow-h">Work held in escrow on paper</h2><p>{business
-          ? 'Practice money. Each job names three members: the earner, the paper client and a simulated mediator. The client\'s member accepts the job\'s terms, which puts the money in escrow; every deadline, and what happens when it passes, is in those terms.'
-          : 'Practice money. The paper client, whose part you play, puts the money in escrow once both sides have accepted the job\'s terms. Every deadline, and what happens when it passes, is in those terms. A dispute is decided by a simulated mediator, which you play too.'}</p></div>
-        {v && jobs.length && !adding ? open : null}
+        <div><h3 id="escrow-h">Practice jobs</h3><p>{business
+          ? 'Practice money. Each job names an earner, a paper client and a simulated mediator.'
+          : 'Practice money: you play the client and the mediator too.'}</p></div>
       </div>
       {adding && v?.policy ? <Composer title="A new job, on paper" onClose={() => setAdding(false)}><NewJob policy={v.policy} business={business} members={members} onDone={(s) => { setAdding(false); done(s) }} /></Composer> : null}
       {jobs.length ? (
-        <details className="er-how small">
-          <summary>How the paper escrow decides</summary>
+        <Fold className="er-how small" summary="How the paper escrow decides">
           <p>Every job states its terms before it is opened, and both sides accept them by their fingerprint{business ? '' : ': on paper you accept for the client too'}. They say how long the client's review lasts, how long you have to answer the client asking for the money back, how long each side has for evidence in a dispute and by when the mediator decides, and what happens when each runs out: released to you, back to the client, a stated split, or locked until both sides agree. Every deadline is worked out from those terms and the step that started it, never from QED's settings, so updating or restarting QED moves none of them.</p>
           <p>A dispute is decided by a simulated mediator{business ? ', played by a member' : ' that you play'}: not an arbitrator, a court or a regulated dispute service. Work opened before QED recorded terms keeps the terms it was opened on: nothing happens to it on its own until both sides agree terms. These deadlines run whether or not QED is paused: a pause stops QED's instructions, not an escrow's terms.</p>
-        </details>
+        </Fold>
       ) : null}
       {!v ? (earn.error ? <div className="er-problem"><Problem error={earn.error} /><Btn small onClick={earn.reload}>Try again</Btn></div> : <WorkSkeleton what="Reading the jobs" />)
-        : jobs.length === 0 ? (adding ? null : <div className="panel er-empty"><p>No job on paper. Open one to see how escrowed pay is delivered, accepted or disputed, and released, on terms you choose and read in full first: a paper client puts the money in escrow, and you play its part.</p>{open}</div>)
+        : jobs.length === 0 ? null
         : jobs.map((j) => {
           const jt = j.terms ?? null
           const proposed = j.milestones.some((m) => m.state === 'proposed')
           const clientMayAccept = proposed && (j.milestones[0]?.you ?? []).includes('client')
           const playedBy = business && jt ? `played by ${jt.roleNames.client}` : 'a paper client you play'
-          return (
+          const finished = j.milestones.every((m) => ['released', 'refunded', 'split'].includes(m.state))
+          const card = (
             <JobCard key={j.id} id={j.id} kind="paper" role="provider" title={j.title} test={false} items={j.milestones.flatMap(paperItems)} count={j.milestones.length}
               who={`For ${j.client}, ${playedBy}; opened ${fmt.day(j.created_at)}`}
               terms={jt ? `${termsSummary(jt.terms, now)}${jt.agreedAt ? ` Accepted by both sides ${fmt.day(jt.agreedAt)}.` : ''}` : j.milestones.some((m) => m.legacy) ? 'Opened before QED recorded terms: no deadlines and no defaults, until both sides agree terms for a milestone.' : undefined}
@@ -1240,9 +1193,9 @@ function PaperWork({ earn, receipts, primary, onDecided }: { earn: Resource<Earn
                     {clientMayAccept ? <div className="er-legacy-acts"><Btn small tone="fill" onClick={() => setJobTerms(j)}>Read and accept the terms, as the paper client</Btn></div> : null}
                   </div>
                 ) : null}
-                <details className="er-jterms"><summary>The terms of this job, in full</summary><TermsList terms={jt.terms} hash={jt.hash} now={now} roleNames={business ? jt.roleNames : null} accepts={jt.accepts} /></details>
+                <Fold className="er-jterms" summary="The terms of this job, in full"><TermsList terms={jt.terms} hash={jt.hash} now={now} roleNames={business ? jt.roleNames : null} accepts={jt.accepts} /></Fold>
               </> : undefined}>
-              {j.milestones.map((m) => {
+              {withFold(j.milestones, paperMsDone, (fin) => outcomeLine(partsOf(fin.flatMap(paperItems))), (m) => {
                 const t = m.terms?.terms ?? jt?.terms ?? null
                 const cast: Cast = { names: business ? m.terms?.roleNames ?? jt?.roleNames ?? null : null, you: m.you ?? [] }
                 const place = paperPlace(m)
@@ -1260,8 +1213,8 @@ function PaperWork({ earn, receipts, primary, onDecided }: { earn: Resource<Earn
                 return (
                   <MsRow key={m.id} id={m.id} kind="paper" place={place} title={m.title} stamp={M_STATE[m.state] ?? 'In escrow'} whoseMove={whoseMoveWords(m.next, cast)} amount={m.amount}
                     say={<><PaperNextLine m={m} cast={cast} now={now} />{m.evidence_hash ? <p className="er-ms-proof"><Seal /> The earner's evidence is on record.</p> : null}
-                      {m.evidence_hash ? <details className="er-tech small"><summary>Technical details</summary><p>Fingerprint of the evidence submitted (SHA-256): <span className="code">{m.evidence_hash}</span>. QED keeps only this, so it can later be shown that what was submitted has not changed.</p></details> : null}
-                      {m.terms && !jt ? <details className="er-tech small"><summary>The terms agreed for it</summary><TermsList terms={m.terms.terms} hash={m.terms.hash} now={now} roleNames={business ? m.terms.roleNames : null} accepts={m.terms.accepts} /></details> : null}</>}
+                      {m.evidence_hash ? <Fold className="er-tech small" summary="Technical details"><p>Fingerprint of the evidence submitted (SHA-256): <span className="code">{m.evidence_hash}</span>. QED keeps only this, so it can later be shown that what was submitted has not changed.</p></Fold> : null}
+                      {m.terms && !jt ? <Fold className="er-tech small" summary="The terms agreed for it"><TermsList terms={m.terms.terms} hash={m.terms.hash} now={now} roleNames={business ? m.terms.roleNames : null} accepts={m.terms.accepts} /></Fold> : null}</>}
                     actions={earnerActs ? <>
                       {plays('earner', 'submit') ? <Btn small tone={m.id === primary ? 'fill' : undefined} onClick={() => { setEvidence(''); setSubmitting({ m, t }) }}>Submit the work</Btn> : null}
                       {plays('earner', 'dispute') ? <Btn small onClick={asking('dispute-refund')}>Dispute it</Btn> : null}
@@ -1303,6 +1256,7 @@ function PaperWork({ earn, receipts, primary, onDecided }: { earn: Resource<Earn
               })}
             </JobCard>
           )
+          return foldJob(finished, { id: j.id, title: j.title, who: `For ${j.client}`, outcome: outcomeLine(partsOf(j.milestones.flatMap(paperItems))), amount: j.milestones.reduce((t, m) => t + m.amount, 0), date: fmt.day(j.created_at) }, card)
         })}
       {client.error && !jobs.some((j) => j.milestones.some((m) => m.id === deciding)) ? <Problem error={client.error} /> : null}
       <p className="sr" role="status">{said}</p>
@@ -1371,7 +1325,7 @@ function MoneyIn({ splitInForce, onDone, onClose }: { splitInForce: boolean; onD
   const [amount, setAmount] = useState<number | null>(null), [kind, setKind] = useState<'earned' | 'topup'>('earned'), [memo, setMemo] = useState('')
   const go = useAction(async () => {
     await api('POST', '/api/money-in', { amount: amount ?? 0, kind, memo })
-    onDone(`${rs(amount ?? 0, true)} is in your bank account${kind === 'earned' ? (splitInForce ? '. Your income instruction acts on it within a few seconds.' : ', recorded as earnings.') : ', recorded as a top-up, not as income.'}`)
+    onDone(`${fmt.money(amount ?? 0, true)} is in your bank account${kind === 'earned' ? (splitInForce ? '. Your income instruction acts on it within a few seconds.' : ', recorded as earnings.') : ', recorded as a top-up, not as income.'}`)
   })
   return (
     <form className="er-in-form" aria-label="Record money in" onSubmit={(e) => { e.preventDefault(); void go.run() }}>
@@ -1412,8 +1366,10 @@ export function releasedHow(meta: Record<string, unknown>): string {
   return meta.disputeId ? 'Released from escrow when the client, played by you, gave way in the dispute' : 'Released from escrow when the client (played by you) accepted the work'
 }
 
-/** One line of the day book: when, from whom, for what, how it was verified, how much, and where it went. */
-interface InLine { key: string; at: number; time: boolean; from: string; what: ReactNode; how: ReactNode; amount: number; where: string; income: boolean; entryId: string | null }
+/** One line of the ledger: when, from whom, for what, how it was verified, how much, and where it went. */
+interface InLine { key: string; at: number; time: boolean; from: string; what: ReactNode; how: ReactNode; amount: number; where: string; income: boolean; entryId: string | null
+  /** true: test rupees paid into the blockchain wallet by the escrow on the chain; otherwise the household's bank money, in its home currency */
+  test?: boolean }
 
 /**
  * What an instruction did with one income, from its run: QED's hand, in its colour. A refusal names its check with its
@@ -1432,6 +1388,7 @@ function MoneyInBook({ home, book, salary, earned, topups, paper, chain, receipt
   home: Resource<Home>; book: Resource<PassbookView>; salary: Resource<{ entries: Entry[] }>; earned: Resource<{ entries: Entry[] }>; topups: Resource<{ entries: Entry[] }>
   paper: Resource<{ jobs: Job[] }>; chain: Resource<ChainView>; receipts: Map<string, string>
 }) {
+  const features = useFeatures()
   const now = useNow(30_000)
   const [recording, setRecording] = useState(false)
   const [said, setSaid] = useState<string | null>(null)
@@ -1441,7 +1398,7 @@ function MoneyInBook({ home, book, salary, earned, topups, paper, chain, receipt
   for (const r of splitRuns.data?.runs ?? []) if (typeof r.trigger.entryId === 'string') byEntry.set(r.trigger.entryId, r)
   const p = home.data?.profile
 
-  // what arrived: the ledger's income and top-ups, and payments through the escrow on the chain (into the on-chain wallet)
+  // what arrived: the ledger's income and top-ups, and payments through the escrow on the chain (into the blockchain wallet)
   const jobsById = new Map((paper.data?.jobs ?? []).map((j) => [j.id, j]))
   const arrived: InLine[] = []
   for (const e of salary.data?.entries ?? []) arrived.push({ key: e.id, at: e.effective_ts, time: true, from: 'Your employer', what: e.memo, how: `Your paper bank showed it${e.meta.recordedLate ? '; recorded late' : ''}`, amount: bankIn(e), where: 'Into your bank', income: true, entryId: e.id })
@@ -1450,25 +1407,22 @@ function MoneyInBook({ home, book, salary, earned, topups, paper, chain, receipt
     const ms = job?.milestones.find((m) => m.id === e.meta.milestoneId)
     const receipt = typeof e.meta.milestoneId === 'string' ? receipts.get(e.meta.milestoneId) : undefined
     if (e.meta.milestoneId) arrived.push({ key: e.id, at: e.effective_ts, time: true, from: job?.client ?? 'Your client', what: ms ? <>{ms.title}<small>{job!.title}</small></> : e.memo,
-      how: <>{releasedHow(e.meta)}{e.meta.evidenceHash ? '; your evidence\'s fingerprint is kept' : ''}.{receipt ? <> <Link to={`/receipts/${receipt}`}><Seal /> Receipt</Link></> : null}</>, amount: bankIn(e), where: 'Into your bank', income: true, entryId: e.id })
+      how: <>{releasedHow(e.meta)}.{receipt ? <> <Link to={`/receipts/${receipt}`}><Seal /> Receipt</Link></> : null}</>, amount: bankIn(e), where: 'Into your bank', income: true, entryId: e.id })
     else arrived.push({ key: e.id, at: e.effective_ts, time: true, from: 'You, by hand', what: e.memo, how: 'Entered by you; nothing checked it', amount: bankIn(e), where: 'Into your bank', income: true, entryId: e.id })
   }
   for (const e of topups.data?.entries ?? []) arrived.push({ key: e.id, at: e.effective_ts, time: true, from: 'You, by hand', what: e.memo, how: 'Entered by you. Not income: no instruction acts on it', amount: bankIn(e), where: 'Into your bank', income: false, entryId: null })
   for (const j of chain.data?.asProvider ?? []) for (const m of j.milestones) {
     if (m.state !== 'chain-released') continue
     arrived.push({ key: m.id, at: m.since, time: true, from: j.client?.name ?? `@${j.client?.handle ?? ''}`, what: <>{m.title}<small>{j.title}</small></>,
-      how: `The verifier on the chain accepted the certificate and the escrow paid${m.txs.settled ? `; ${m.txs.settled.confirmations} confirmation${m.txs.settled.confirmations === 1 ? '' : 's'}` : ''}`, amount: m.amount, where: 'Into your on-chain wallet, test rupees', income: true, entryId: null })
+      how: `The verifier on the chain accepted the certificate and the escrow paid${m.txs.settled ? `; ${m.txs.settled.confirmations} confirmation${m.txs.settled.confirmations === 1 ? '' : 's'}` : ''}`, amount: m.amount, where: 'Into your blockchain wallet, test rupees', income: true, entryId: null, test: true })
   }
   arrived.sort((a, b) => b.at - a.at)
   const shown = arrived.slice(0, 12)
   const loaded = !!salary.data && !!earned.data && !!topups.data
   const failed = salary.error ?? earned.error ?? topups.error
 
-  // what is expected: the salary as recorded (an estimate), on the day the server expects it; and what escrow holds for you
+  // what is expected: the salary as recorded (an estimate), on the day the server expects it (what escrow holds is the next panel's)
   const expected = (book.data?.expected ?? []).filter((x) => x.kind === 'income' && x.amount > 0)
-  const heldPaper = partsOf(paperJobs(paper.data).flatMap((j) => j.milestones.flatMap(paperItems))).held
-  const heldChain = partsOf((chain.data?.asProvider ?? []).flatMap((j) => j.milestones.map((m) => ({ amount: m.amount, place: chainPlace(m) })))).held
-  const held = [heldPaper ? `${fmt.inr(heldPaper, true)} on paper` : '', heldChain ? `${fmt.inr(heldChain, true)} in test rupees through the escrow on the chain` : ''].filter(Boolean)
 
   const record = (): void => { setSaid(null); setRecording(true) }
   const row = (l: InLine, coming: boolean) => (
@@ -1476,14 +1430,14 @@ function MoneyInBook({ home, book, salary, earned, topups, paper, chain, receipt
       <span className="er-in-when">{nearDay(l.at, now)}{l.time ? <small>{fmt.time(l.at)}</small> : null}</span>
       <span className="er-in-what">{l.what}<small className="er-in-from">{l.from}</small></span>
       <div className="er-in-how">{l.how}{l.entryId && byEntry.has(l.entryId) && split ? <SplitOf run={byEntry.get(l.entryId)!} title={split.title} /> : null}</div>
-      <span className={`er-in-amt ${l.income && !coming ? 'in' : ''}`}>+{rs(l.amount, true)}</span>
+      <span className={`er-in-amt ${l.income && !coming ? 'in' : ''}`}>+{l.test ? rs(l.amount, true) : fmt.money(l.amount, true)}</span>
       <small className="er-in-where">{l.where}</small>
     </li>
   )
   return (
     <section className="panel er-book" aria-labelledby="inc-h">
       <div className="er-book-head">
-        <div><h2 id="inc-h">Money in</h2><p>Counted only once it is on record: QED never assumes money has arrived.</p></div>
+        <div><h2 id="inc-h">Money in</h2><p>Counted once it has arrived.</p></div>
         {shown.length && !recording ? <Btn small onClick={record}><Plus aria-hidden="true" />Record money in</Btn> : null}
       </div>
       {recording ? <MoneyIn splitInForce={split?.state === 'active'} onClose={() => setRecording(false)} onDone={(s) => { setSaid(s); setRecording(false); earned.reload(); topups.reload(); salary.reload(); home.reload(); book.reload() }} /> : null}
@@ -1493,27 +1447,26 @@ function MoneyInBook({ home, book, salary, earned, topups, paper, chain, receipt
       {!book.data || !p ? (book.error ?? home.error ? <div className="er-problem"><Problem error={book.error ?? home.error} /><Btn small onClick={() => { book.reload(); home.reload() }}>Try again</Btn></div> : <span className="skel er-skel-line" />)
         : expected.length ? (
           <ul className="er-days" aria-labelledby="exp-h">{expected.map((x, i) => row({ key: `exp-${i}`, at: x.dueAt, time: false, from: 'Your employer', what: x.label,
-            how: <>Expected: the salary you recorded, an estimate. <Link to="/safeguards#household">Change it</Link></>, amount: x.amount, where: 'Into your bank', income: true, entryId: null }, true))}</ul>
-        ) : <p className="er-line small faint">{p.income > 0 ? `Your salary of ${rs(p.income, true)} is expected on day ${p.incomeDay} of the month, after the days shown here.` : 'No salary is recorded for this household.'} <Link to="/safeguards#household">Change them</Link></p>}
-      {held.length ? <p className="er-line small">Also held in escrow for you: {listed(held)}. It comes in only when it is released; until then it is not yours.</p> : null}
+            how: <>Expected: the salary you recorded, an estimate. <Link to="/accounts#acc-hh-h">Change it</Link></>, amount: x.amount, where: 'Into your bank', income: true, entryId: null }, true))}</ul>
+        ) : <p className="er-line small faint">{p.income > 0 ? `Your salary of ${fmt.money(p.income, true)} is expected on day ${p.incomeDay} of the month, after the days shown here.` : 'No salary is recorded for this household.'} <Link to="/accounts#acc-hh-h">Change them</Link></p>}
 
       <p className="er-today" aria-hidden="true"><span>Today</span></p>
 
-      <h3 className="er-col-h" id="arr-h">Arrived, newest first</h3>
+      <h3 className="er-col-h" id="arr-h">Arrived</h3>
       {!loaded ? (failed ? <div className="er-problem"><Problem error={failed} /><Btn small onClick={() => { salary.reload(); earned.reload(); topups.reload() }}>Try again</Btn></div> : <span className="skel er-skel-line" />)
         : shown.length === 0 ? (
           <div className="er-in-empty">
-            <p className="small faint">Nothing has arrived yet. Salary appears here when your paper bank shows it; earnings when a client releases a milestone or the escrow on the chain pays one. You can also record money that came in yourself.</p>
+            <p className="small faint">Nothing has arrived yet.</p>
             {!recording ? <Btn small onClick={record}><Plus aria-hidden="true" />Record money in</Btn> : null}
           </div>
         ) : <ul className="er-days" aria-labelledby="arr-h">{shown.map((l) => row(l, false))}</ul>}
       {arrived.length > shown.length ? <p className="er-line small"><span className="faint">{arrived.length - shown.length} earlier.</span> <Link to="/passbook">The passbook has every entry</Link></p> : null}
 
       <div className="er-book-foot">
-        <h3 id="split-h">When income arrives</h3>
+        <h3 id="split-h">Do something when you get paid</h3>
         {!home.data ? <span className="skel er-skel-line" /> : split
           ? <p className="small"><Link to={`/instructions/${split.id}`}>{split.title}</Link><span className="faint"> <Suspense fallback={null}><SplitStatus p={split} now={now} /></Suspense></span></p>
-          : <p className="small faint">Nothing happens on its own. An instruction can move a share of each salary or earning into a fund or onto your card as soon as it is recorded. <Link to="/instructions/new?kind=split">Write one</Link></p>}
+          : <p className="small faint">For example, move 10% of each salary into a fund.{kindOpen('split', features) ? <> <Link to="/instructions/new?kind=split">Set it up</Link></> : null}</p>}
       </div>
     </section>
   )
@@ -1522,6 +1475,7 @@ function MoneyInBook({ home, book, salary, earned, topups, paper, chain, receipt
 // ------------------------------------------------------------------------------------------------ the screen
 
 export function EarnScreen() {
+  const features = useFeatures()
   const home = useData<Home>('/api/home', ['program', 'profile', 'earn'])
   const earn = useData<EarnView>('/api/earn', ['earn'])
   const chain = useData<ChainView>('/api/earn/chain', ['earn', 'vault'])
@@ -1541,7 +1495,7 @@ export function EarnScreen() {
   // head is drawn before any of it (M11): it is the largest thing on a phone's first screen.
   const settled = (r: { data: unknown; error: unknown }) => r.data !== null || r.error !== null
   const ready = settled(earn) && settled(chain)
-  useEffect(() => { void loadChain() }, [])
+  useEffect(() => { void loadChain(); void import('../ui/earn-directory.tsx') }, [])
   // A link to one milestone (Home's "Needs you": /earn#ms-<id>) lands on it once the work has drawn. The router looks for
   // a link's target for two seconds after it navigates; the work here draws only once the chain's view is read, which can
   // take longer, and a page opened at that address directly has no navigation to look for it.
@@ -1553,25 +1507,163 @@ export function EarnScreen() {
     return () => clearInterval(t)
   }, [ready])
   const wait = <div className="page-wait"><Loading what="Opening your work and earnings" /></div>
+  // starting a job: which kind (the choice), and which form is open
+  const [mode, setMode] = useState<'practice' | 'chain'>('practice')
+  const [starting, setStarting] = useState<null | 'practice' | 'chain'>(null)
+  // closing the form (Close, or the job opened) puts focus back on the button that opened it, not on the page's top
+  const startBtn = useRef<HTMLButtonElement>(null)
+  const was = useRef<null | 'practice' | 'chain'>(null)
+  useEffect(() => {
+    if (was.current && !starting && (document.activeElement === document.body || !document.activeElement?.isConnected)) startBtn.current?.focus({ preventScroll: false })
+    was.current = starting
+  }, [starting])
+  const nexts = nextMoves(paper, chain.data)
+  // R16: the page is a summary row, the escrow in four steps, then one of four panels (your jobs, find work, your
+  // listings, money in). Only the chosen panel is drawn; a link to a milestone or a section opens its panel first.
+  const [tab, setTab] = useState<EarnTab>(() => tabOfHash(decodeURIComponent(location.hash.slice(1))))
+  const pick = (t: EarnTab): void => { setStarting(null); setTab(t) }
+  useEffect(() => {
+    const on = (): void => { const h = decodeURIComponent(location.hash.slice(1)); if (h) setTab(tabOfHash(h)) }
+    window.addEventListener('hashchange', on)
+    return () => window.removeEventListener('hashchange', on)
+  }, [])
+  const tabKey = (e: KeyboardEvent<HTMLDivElement>): void => {
+    const i = EARN_TABS.findIndex(([t]) => t === tab)
+    const to = e.key === 'ArrowRight' ? (i + 1) % EARN_TABS.length : e.key === 'ArrowLeft' ? (i + EARN_TABS.length - 1) % EARN_TABS.length : e.key === 'Home' ? 0 : e.key === 'End' ? EARN_TABS.length - 1 : -1
+    if (to < 0) return
+    e.preventDefault()
+    pick(EARN_TABS[to]![0])
+    document.getElementById(`er-tab-${EARN_TABS[to]![0]}`)?.focus()
+  }
+  const startJob = (): void => { setTab('jobs'); setStarting(mode) }
   return (
     <div className="earn">
       <header className="page-head er-head">
         <div>
           <h1>Earn</h1>
-          <p>Work you are paid for, followed from the offer to the money arriving. What is held in escrow is not yours until it is paid.</p>
-          <p className="er-ccy">Earn works in test rupees, on paper and on the test chain, whatever your home currency is{inRupeeHome() ? '' : `: it never converts them into ${homeCurrency()}`}. They are practice money.</p>
+          <p>Your income, your freelance work and the escrow that pays for it.</p>
         </div>
-        <Link to="/earn/bounties" className="btn">Refutation bounties</Link>
       </header>
       {/* the work draws once, when its data and the chain's code are both in: nothing below is pushed down as each arrives */}
       {!ready ? wait : <Suspense fallback={wait}>
-        <Position jobs={paper} chain={chain.data} />
-        <NextMoves moves={nextMoves(paper, chain.data)} business={!!earn.data?.business} work={paper.length + (chain.data?.asProvider.length ?? 0) + (chain.data?.asClient.length ?? 0) > 0} onRetry={chain.reload} />
-        <PaperWork earn={earn} receipts={receipts} primary={primary} onDecided={() => { earned.reload(); home.reload(); rcpts.reload() }} />
-        <ChainWork v={chain} primary={primary} />
-        <Directory onChosen={chain.reload} />
-        <MoneyInBook home={home} book={book} salary={salary} earned={earned} topups={topups} paper={earn} chain={chain} receipts={receipts} />
+        <Summary salary={salary.data?.entries ?? []} earned={earned.data?.entries ?? []} jobs={paper} chain={chain.data} nexts={nexts} onTab={pick} />
+        <EscrowSteps />
+        <div className="er-tabs seg" role="tablist" aria-label="Earn" onKeyDown={tabKey}>
+          {EARN_TABS.map(([t, label]) => <button key={t} type="button" role="tab" id={`er-tab-${t}`} aria-selected={tab === t} aria-controls="er-panel" tabIndex={tab === t ? 0 : -1} onClick={() => pick(t)}>{label}</button>)}
+        </div>
+        <div className="er-panel" id="er-panel" role="tabpanel" aria-labelledby={`er-tab-${tab}`}>
+          {tab === 'jobs' ? (
+            <section className="er-freelance" aria-labelledby="freelance-h">
+              <h2 id="freelance-h" className="sr">Your jobs</h2>
+              {/* paper escrow and the chain's test rupees are closed to a household in another currency (server/api.ts RUPEE_ONLY): say so, and offer no form that would be refused */}
+              {features.rupeeHome ? <FreelanceStart mode={mode} setMode={setMode} onStart={startJob} chainReady={chain.data?.reachable !== false} btn={startBtn} />
+                : <Note tone="wait" title="Not offered for your home currency">{closedSentence('Freelance work through escrow', features)}</Note>}
+              <PaperWork earn={earn} receipts={receipts} primary={primary} onDecided={() => { earned.reload(); home.reload(); rcpts.reload() }} adding={starting === 'practice'} setAdding={(b) => setStarting(b ? 'practice' : null)} />
+              <ChainWork v={chain} primary={primary} adding={starting === 'chain'} setAdding={(b) => setStarting(b ? 'chain' : null)} nexts={nexts} />
+            </section>
+          ) : tab === 'income' ? <MoneyInBook home={home} book={book} salary={salary} earned={earned} topups={topups} paper={earn} chain={chain} receipts={receipts} />
+            : <Suspense fallback={<WorkSkeleton what="Opening the listings" />}><Directory view={tab} onChosen={chain.reload} /></Suspense>}
+        </div>
       </Suspense>}
+      {/* two side doors, at the foot of the page: the bounties and Settle up, each one compact link from Earn */}
+      <div className="er-more">
+        {features.closed.includes('bounties') ? null : <LinkRows rows={[['/earn/bounties', 'Refutation bounties', 'Paid for proving a QED theorem false. Test chain', FlaskConical]]} />}
+        <SettleUpLink words="net what you owe each other, on the test chain." />
+      </div>
+    </div>
+  )
+}
+
+/** A disclosure whose body is drawn only once it is opened: detail is there when asked for and not in the page before. */
+export function Fold({ className, summary, children }: { className?: string; summary: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return <details className={className} onToggle={(e) => setOpen(e.currentTarget.open)}><summary>{summary}</summary>{open ? children : null}</details>
+}
+
+/** The four panels of Earn, and the panel a link's fragment belongs to (a milestone, a job and the escrow are "Your jobs"). */
+type EarnTab = 'jobs' | 'find' | 'mine' | 'income'
+const EARN_TABS: [EarnTab, string][] = [['jobs', 'Your jobs'], ['find', 'Find work'], ['mine', 'Your listings'], ['income', 'Money in']]
+const tabOfHash = (h: string): EarnTab => (['dir-h', 'open-now', 'demo-listings', 'find'].includes(h) ? 'find' : h === 'listings' ? 'mine' : ['inc-h', 'split-h', 'income'].includes(h) ? 'income' : 'jobs')
+
+/**
+ * The first row of Earn: income arrived this month (the ledger's salary and earnings, in the household's currency), what
+ * escrow holds for you (practice money: rupees on paper, never converted), and the jobs still running with how many wait
+ * on you. Each figure opens its panel. Held in escrow is not income: the two are separate figures and are never added.
+ */
+function Summary({ salary, earned, jobs, chain, nexts, onTab }: { salary: Entry[]; earned: Entry[]; jobs: Job[]; chain: ChainView | null; nexts: Move[]; onTab: (t: EarnTab) => void }) {
+  const now = useNow(60_000)
+  // this month, in the household's own zone: what has arrived (never what is expected, and never what escrow holds)
+  const month = zoneDay(now).slice(0, 7)
+  const income = [...salary, ...earned].filter((e) => e.effective_ts <= now && zoneDay(e.effective_ts).slice(0, 7) === month).reduce((s, e) => s + bankIn(e), 0)
+  const s = standingOf(jobs.flatMap((j) => j.milestones.flatMap(paperItems)))
+  const held = s.you + s.them + s.disputed
+  const cp = chain ? partsOf(chain.asProvider.flatMap((j) => j.milestones.map((m) => ({ amount: m.amount, place: chainPlace(m) })))) : null
+  const chainOpen = chain ? [...chain.asProvider, ...chain.asClient].filter((j) => j.milestones.some((m) => m.state !== 'chain-released' && m.state !== 'chain-refunded')).length : 0
+  const open = jobs.filter((j) => !isDone(j)).length + chainOpen
+  const yours = nexts.filter((m) => m.who !== 'other' && m.who !== 'unknown').length
+  return (
+    <section className="er-glance" aria-label="Earn at a glance">
+      <button type="button" className="tile er-glance-t" onClick={() => onTab('income')}>
+        <span className="k">Income this month</span>{' '}
+        <span className="v" data-resolve="">{fmt.money(income, true)}</span>{' '}
+        <span className="s">Arrived in your bank<span className="sr">. Opens Money in</span></span>
+      </button>
+      <button type="button" className="tile er-glance-t" onClick={() => onTab('jobs')}>
+        <span className="k">Locked for you in escrow</span>{' '}
+        <span className="v">{fmt.inr(held, true)}<TestUnit /></span>{' '}
+        <span className="s">Practice money, not yours until released{cp && cp.held ? `; ${rs(cp.held, true)} more on the test chain` : ''}<span className="sr">. Opens Your jobs</span></span>
+      </button>
+      <button type="button" className="tile er-glance-t" onClick={() => onTab('jobs')}>
+        <span className="k">Jobs in progress</span>{' '}
+        <span className="v">{open}</span>{' '}
+        <span className="s">{yours ? `${yours} ${yours === 1 ? 'step waits' : 'steps wait'} on you` : 'Nothing waits on you'}<span className="sr">. Opens Your jobs</span></span>
+      </button>
+    </section>
+  )
+}
+
+/** Escrow, said once: one line, four steps, and the chain's words behind a disclosure labelled simulated. */
+function EscrowSteps() {
+  return (
+    <section className="er-esc" aria-labelledby="er-esc-h">
+      <p className="er-esc-line"><strong id="er-esc-h">Escrow</strong>{' '}The client's money is locked before you start, and paid when the work is accepted.{inRupeeHome() ? null : <span className="er-esc-ccy"> Escrow is in test rupees, never converted into {homeCurrency()}.</span>}</p>
+      <ol className="er-steps" aria-label="How escrow pays">
+        <li><b>Agree</b> <span>the terms</span></li>
+        <li><b>Locked</b> <span>by the client</span></li>
+        <li><b>Deliver</b> <span>the work</span></li>
+        <li><b>Paid</b> <span>or returned</span></li>
+      </ol>
+      <Fold className="er-esc-more small" summary="Practice money and the test chain (simulated)">
+        <p>Nothing here is real money. Freelance work and its escrow use test rupees, on paper and on the test chain, whatever your home currency is{inRupeeHome() ? '' : `: they are never converted into ${homeCurrency()}`}. A job with another QED user is paid in test tokens when a verifier on the chain accepts the certificate you deliver.</p>
+      </Fold>
+    </section>
+  )
+}
+
+/**
+ * Starting a job, as one choice and one action: practice (you play both sides, on paper) or with another QED user
+ * (through the escrow on the chain, which needs a blockchain wallet on both sides). The choice only picks which form
+ * opens; each form shows its terms in full before anything is accepted. This is a convenience for finding the form: it
+ * authorises nothing, and nothing moves until the passkey signs what the form leads to.
+ */
+function FreelanceStart({ mode, setMode, onStart, chainReady, btn }: { mode: 'practice' | 'chain'; setMode: (m: 'practice' | 'chain') => void; onStart: () => void; chainReady: boolean; btn: RefObject<HTMLButtonElement | null> }) {
+  const name = useId()
+  const opts: { v: 'practice' | 'chain'; t: string; d: string }[] = [
+    { v: 'practice', t: 'Practice', d: 'You play both sides, to see how it works.' },
+    { v: 'chain', t: 'With another QED user', d: chainReady ? 'Needs a blockchain wallet on both sides.' : 'The wallet service is not answering now. Practice works.' },
+  ]
+  return (
+    <div className="panel er-start">
+      <fieldset className="er-start-choice">
+        <legend className="sr">Who plays the client</legend>
+        {opts.map((o) => (
+          <label key={o.v} className={`er-start-opt${mode === o.v ? ' on' : ''}`}>
+            <input type="radio" name={name} checked={mode === o.v} onChange={() => setMode(o.v)} />
+            <span><b>{o.t}</b><small>{o.d}</small></span>
+          </label>
+        ))}
+      </fieldset>
+      <div className="er-start-go"><Btn tone="fill" ref={btn} onClick={onStart}><Plus aria-hidden="true" />Start a job</Btn></div>
     </div>
   )
 }

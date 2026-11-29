@@ -22,7 +22,7 @@
  * own passkey and wallet), so Earn's states the plain fixture never reaches can be read (see "Earn's states" below):
  * an offer that lapses, a step waiting for the owner's signature, one waiting for the other side's, work in escrow
  * waiting on the owner, and work the owner pays for; and the paper escrow's deadlines and disputes (a refund to answer,
- * a dispute for the mediator to decide, a split, a delivery date). Sending the fixture SIGUSR2 stops the on-chain wallet's service
+ * a dispute for the mediator to decide, a split, a delivery date). Sending the fixture SIGUSR2 stops the blockchain wallet's service
  * (Earn then says what it last read and that the service is not answering); SIGUSR2 again starts it on the same data.
  *
  * The landlord is added on the day and paid ₹25,000 at once, so the rent waits (a large first-day payment to a new payee,
@@ -35,16 +35,14 @@
  * for any service. Stop the stack with Ctrl-C (or kill the process): the scratch folder is left for inspection.
  */
 import { writeFileSync } from 'node:fs'
-import { DatabaseSync } from 'node:sqlite'
 import { join } from 'node:path'
 import { startExtraStack } from '../browser/support/stack.ts'
-import { approve, authenticatorFor, signUp, signVault, stepUp } from './lib/passkey-client.ts'
+import { actorFor, makeSession, sleep, type J } from './lib/demo-kit.ts'
+import { earnStatesOnChain, paperActivity, paperEscrowStates, vaultActivity } from './lib/demo-steps.ts'
+import { authenticatorFor, signUp } from './lib/passkey-client.ts'
 
-type J = Record<string, any>
 const port = Number(process.argv[2] ?? 5701)
 const app = join(import.meta.dirname, '..')
-const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
-const DAY = 86_400_000
 
 const scripted = process.env.QED_FIXTURE_ASK === 'scripted'
 // QED_FIXTURE_WEB_PORT: a development server (Vite) on another port that proxies to this stack; the API then accepts
@@ -58,134 +56,26 @@ const earnEnv: Record<string, string> = process.env.QED_FIXTURE_EARN_STATES === 
 const sessionEnv: Record<string, string> = { QED_SESSION_IDLE_MINUTES: '720', QED_SESSION_MAX_MINUTES: '10080' }
 const s = await startExtraStack(port, { ...askEnv, ...web, ...earnEnv, ...sessionEnv }, { rail: true })
 const base = s.base
-let cookie = '', csrf = ''
-async function call(method: string, path: string, body?: unknown): Promise<{ status: number; json: J }> {
-  const res = await fetch(base + path, { method, headers: { ...(cookie ? { cookie } : {}), ...(method !== 'GET' ? { 'content-type': 'application/json', 'x-qed-client': 'web', 'x-qed-csrf': csrf } : {}) }, ...(method !== 'GET' ? { body: JSON.stringify(body ?? {}) } : {}) })
-  const set = res.headers.get('set-cookie')
-  if (set) cookie = set.split(';')[0]!
-  const json = (await res.json().catch(() => ({}))) as J
-  if (typeof json.csrf === 'string') csrf = json.csrf
-  return { status: res.status, json }
-}
-async function ok(method: string, path: string, body?: unknown): Promise<J> {
-  const r = await call(method, path, body)
-  if (r.status < 200 || r.status > 299) throw new Error(`${method} ${path} -> ${r.status} ${JSON.stringify(r.json).slice(0, 300)}`)
-  return r.json
-}
 const auth = authenticatorFor(port)
+const main = makeSession(base)
+const { ok } = main
+const asha = actorFor(base, auth, main)
 const log = (m: string) => console.log(`[fixture] ${m}`)
 async function tryStep(name: string, fn: () => Promise<unknown>): Promise<void> {
   try { await fn(); log(`ok    ${name}`) } catch (e) { log(`FAIL  ${name}: ${e instanceof Error ? e.message : String(e)}`) }
 }
 
-const asha = await signUp(ok, auth, 'asha.rao', 'Asha Rao')
+const ashaAccount = await signUp(ok, auth, 'asha.rao', 'Asha Rao')
 // A salary of 1,80,000 and 9,00,000 in the bank, as the review household: the instructions below fit inside it.
 await ok('POST', '/api/household', { opening: { bank: 90_000_000 }, profile: { income: 18_000_000 } })
 log(`account created on ${base}`)
 
-async function byHand(what: J): Promise<void> {
-  const p = await ok('POST', '/api/actions/preview', what)
-  if (!p.approvalId) throw new Error(`no approval: ${JSON.stringify(p).slice(0, 200)}`)
-  await approve(ok, auth, String(p.approvalId), String(p.docHash))
-  await ok('POST', '/api/actions', { approvalId: p.approvalId })
-}
-async function instruction(kind: string, params: J, authority: J): Promise<string> {
-  const d = await ok('POST', '/api/programs', { kind, params, authority })
-  const a = await ok('POST', `/api/programs/${String(d.programId)}/approval`, {})
-  await approve(ok, auth, String(a.approvalId), String(a.docHash))
-  await ok('POST', `/api/programs/${String(d.programId)}/activate`, { approvalId: a.approvalId })
-  return String(d.programId)
-}
-/**
- * Add a payee as a person would: the paper bank's name check answers before it is saved, and anything but a match is
- * confirmed with the answer shown, as ticking "I checked this address with the payee myself" does (server/name-check.ts).
- */
-async function payee(name: string, handle: string, category: string): Promise<string> {
-  const first = await call('POST', '/api/payees', { name, handle, category })
-  if (first.status === 200) return String(first.json.id)
-  const said = first.json.error?.fields?.nameCheck
-  if (first.status !== 409 || typeof said !== 'string') throw new Error(`POST /api/payees -> ${first.status} ${JSON.stringify(first.json).slice(0, 300)}`)
-  return String((await ok('POST', '/api/payees', { name, handle, category, nameCheckAccepted: said })).id)
-}
-/** How much of an instrument the household holds, as its ledger account reads through the public API (base units). */
-const held = async (instrumentId: string): Promise<bigint> => BigInt(String(((await ok('GET', '/api/accounts')).accounts as J[]).find((a) => a.code === `pos:${instrumentId}`)?.raw ?? 0))
-
 const now = Date.now()
-let power = '', fibre = '', landlord = ''
-await tryStep('payees', async () => {
-  power = await payee('City Power', 'citypower@upi', 'utility')
-  fibre = await payee('Fibre Broadband', 'fibre@upi', 'utility')
-  landlord = await payee('Meera Nair', 'meera.nair@upi', 'rent')
-})
-await tryStep('bought bitcoin by hand', () => byHand({ kind: 'order', instrumentId: 'coindcx:BTCINR', side: 'buy', amount: 300_000 }))
-await tryStep('bought an index fund by hand', () => byHand({ kind: 'order', instrumentId: 'amfi:120716', side: 'buy', amount: 500_000 }))
-await tryStep('paid the rent by hand', () => byHand({ kind: 'payment', purpose: 'spend', payeeId: landlord, amount: 2_500_000, memo: 'Rent for November' }))
-if (process.env.QED_FIXTURE_PAYEE_STATES === '1') await tryStep('a payment the rail leaves pending, then settles', async () => {
-  const slow = await payee('Slow Test Account', 'slow@paper', 'other')
-  await byHand({ kind: 'payment', purpose: 'spend', payeeId: slow, amount: 80_000, memo: 'Pending for 90 seconds' })
-})
-await tryStep('bills', async () => {
-  await ok('POST', '/api/bills', { payeeId: power, amount: 245_000, dueAt: now + 26 * 3600_000, memo: 'Electricity, November' })
-  await ok('POST', '/api/bills', { payeeId: fibre, amount: 99_900, dueAt: now + 2 * DAY, memo: 'Broadband, December' })
-  await ok('POST', '/api/bills', { payeeId: power, amount: 612_000, dueAt: now + 5 * DAY, memo: 'Electricity arrears' })
-})
-/** Open a paper job as the household does: read its complete terms, then accept them by their fingerprint, as earner and as client. */
-async function openPaperJob(terms: J): Promise<J> {
-  const read = await ok('POST', '/api/earn/terms/preview', terms)
-  return ok('POST', '/api/earn/jobs', { ...terms, termsHash: read.hash, accept: { earner: true, client: true } })
-}
-await tryStep('earning work with a submitted milestone', async () => {
-  const job = await openPaperJob({ title: 'Quarterly accounts for Lakeview Studio', client: 'Lakeview Studio', milestones: [{ title: 'Books closed for the quarter', amount: 1_800_000 }, { title: 'Filing prepared', amount: 1_200_000 }] })
-  const earn = await ok('GET', '/api/earn')
-  const first = (earn.jobs as J[]).find((j) => j.id === job.id)?.milestones?.[0]
-  if (first) await ok('POST', `/api/earn/milestones/${String(first.id)}/submit`, { evidence: 'Trial balance and ledger export for July to September, shared with the client on 19 November.' })
-})
-// Since R12 (task comparison, gap 14) an instruction asks each time unless the owner chooses; these protective and
-// certified ones were seeded to run on their own, and say so.
-await tryStep('floor instruction', () => instruction('floor', { buffer: 0 }, { expiresAt: now + 60 * DAY, runMode: 'auto' }))
-await tryStep('bills instruction', () => instruction('bills', { payeeHandles: ['citypower@upi', 'fibre@upi'], capPerBill: 300_000, leadMinutes: 0 }, { expiresAt: now + 90 * DAY, runMode: 'notify', noticeSec: 3600, maxPerRun: 300_000, maxPerMonth: 1_000_000 }))
-// ₹200 a run (a bitcoin order needs about that: the venue's ₹100 minimum in whole steps, and its fee) every six hours
-// asks about ₹24,000 a month, inside its ₹25,000 limit. Every hour asked about ₹1,44,000, and the contradiction check
-// (rightly) held the draft. The first run is at the next whole minute.
-await tryStep('bitcoin every six hours', () => instruction('invest', { instrumentId: 'coindcx:BTCINR', amount: 20_000, schedule: { type: 'every', minutes: 360 } }, { expiresAt: now + 5 * DAY, runMode: 'auto', maxPerRun: 20_000, maxPerMonth: 2_500_000 }))
-await tryStep('index fund daily, asks first', () => instruction('invest', { instrumentId: 'amfi:120716', amount: 100_000, schedule: { type: 'daily', at: '10:30' } }, { expiresAt: now + 30 * DAY, runMode: 'approve', maxPerRun: 100_000, maxPerMonth: 3_100_000 }))
-// It protects the bitcoin bought by hand above, which the engine fills on its own tick: until then there is nothing to
-// protect, and the exit is refused. Wait (at most a minute) until the ledger holds it.
-await tryStep('protective sale', async () => {
-  for (let i = 0; i < 120 && (await held('coindcx:BTCINR')) <= 0n; i++) await sleep(500)
-  await instruction('exit', { instrumentId: 'coindcx:BTCINR', mode: 'trail', trailPct: 4, sellBps: 10_000 }, { expiresAt: now + 14 * DAY, runMode: 'auto' })
-})
-
-// Saving for goals (R12 task comparison, gap 5): one on track at QED's monthly figure, and one signed at a monthly
-// figure below what reaches it, so Save and Home show a goal that is behind with its remedies in figures.
-const isoIn = (days: number): string => new Date(now + days * DAY + 19_800_000).toISOString().slice(0, 10)
-await tryStep('a goal on track, with ₹5,000 set aside by hand', async () => {
-  const id = await instruction('goal', { name: 'Holiday in Goa', target: 5_000_000, date: isoIn(127) }, {})
-  await byHand({ kind: 'payment', purpose: 'goal', goalId: id, amount: 500_000 })
-})
-await tryStep('a goal behind', () => instruction('goal', { name: 'School fees', target: 12_000_000, date: isoIn(215), amount: 1_200_000 }, {}))
+const { landlord: _landlord } = await paperActivity(asha, tryStep, now)
+void _landlord
 
 // The on-chain vault: set up (a fresh passkey confirmation), accepted, then exact terms signed digest by digest.
-async function job(id: string): Promise<J> { for (let i = 0; i < 240; i++) { const j = await ok('GET', `/api/vault/jobs/${id}`); if (j.status !== 'accepted' && j.status !== 'running') return j; await sleep(500) } throw new Error(`job ${id} did not finish`) }
-async function act(kind: string, params: J = {}): Promise<J> {
-  const p = await ok('POST', '/api/vault/proposals', { kind, params })
-  if ((p.sign as unknown[]).length) await signVault(ok, auth, String(p.approvalId), String(p.docHash))
-  else await approve(ok, auth, String(p.approvalId), String(p.docHash))
-  const a = await ok('POST', `/api/vault/proposals/${String(p.proposal.id)}/execute`, { approvalId: p.approvalId })
-  const j = await job(String(a.jobId))
-  return j
-}
-await tryStep('vault set up and accepted', async () => {
-  await stepUp(ok, auth)
-  await ok('POST', '/api/vault/setup', { origin: base })
-  const j = await act('provision')
-  if (j.result?.outcome !== 'executed') throw new Error(`provision ${String(j.status)} ${String(j.error ?? '')}`)
-})
-await tryStep('vault mandate', () => act('mandate', { maxPerPayment: '2500', maxPerPeriod: '6000', maxTotal: '20000', validDays: 30 }))
-await tryStep('vault payment', () => act('pay', { payee: 'CloudCo', amount: '3' }))
-await tryStep('vault promise and money set aside', async () => { await act('pay', { payee: 'CloudCo', amount: '2', dueInDays: 30 }); await act('ring-fence', { creditor: 'CloudCo', amount: '4', dueInDays: 30 }) })
-await tryStep('vault conversion', () => act('convert', { amount: '10' }))
-await tryStep('vault standing policy', () => act('policy', { targetFree: '5' }))
+await vaultActivity(asha, tryStep, base)
 
 // ------------------------------------------------------------------------------------------------ Earn's states (opt-in)
 /*
@@ -199,86 +89,59 @@ await tryStep('vault standing policy', () => act('policy', { targetFree: '5' }))
  *  - "Quarterly check": funded by Rohan from his wallet; Asha's move is to deliver the work.
  * And one job from Rohan to Asha ("Tax-lot review"), offered and signed: Asha's move as the client is to fund it.
  * A request waiting for a signature lapses after ten minutes (the vault service's proposals do); the fixture asks
- * again within a minute of it lapsing, while it runs, so both stay open. SIGUSR2 stops and starts the on-chain wallet's service.
+ * again within a minute of it lapsing, while it runs, so both stay open. SIGUSR2 stops and starts the blockchain wallet's service.
  */
-type Ok = (method: string, path: string, body?: unknown) => Promise<J>
-/** A session of its own (its own cookie and CSRF token), for the second household. */
-function session(): Ok {
-  let jar = '', token = ''
-  return async (method, path, body) => {
-    const res = await fetch(base + path, { method, headers: { ...(jar ? { cookie: jar } : {}), ...(method !== 'GET' ? { 'content-type': 'application/json', 'x-qed-client': 'web', 'x-qed-csrf': token } : {}) }, ...(method !== 'GET' ? { body: JSON.stringify(body ?? {}) } : {}) })
-    const set = res.headers.get('set-cookie')
-    if (set) jar = set.split(';')[0]!
-    const json = (await res.json().catch(() => ({}))) as J
-    if (typeof json.csrf === 'string') token = json.csrf
-    if (res.status < 200 || res.status > 299) throw new Error(`${method} ${path} -> ${res.status} ${JSON.stringify(json).slice(0, 300)}`)
-    return json
-  }
-}
-/** Ask for a step, sign its exact terms with the household's own passkey, send it, and wait until the vault service has done it. */
-async function signed(o: Ok, a: ReturnType<typeof authenticatorFor>, path: string, body: J = {}): Promise<J> {
-  const p = await o('POST', path, body)
-  if ((p.sign as unknown[]).length) await signVault(o, a, String(p.approvalId), String(p.docHash))
-  else await approve(o, a, String(p.approvalId), String(p.docHash))
-  const x = await o('POST', `/api/vault/proposals/${String(p.proposal.id)}/execute`, { approvalId: p.approvalId })
-  for (let i = 0; i < 240; i++) {
-    const jb = await o('GET', `/api/vault/jobs/${String(x.jobId)}`)
-    if (jb.status !== 'accepted' && jb.status !== 'running') {
-      if (jb.result?.outcome !== 'executed') throw new Error(`${path}: ${String(jb.status)} ${String(jb.result?.outcome ?? '')} ${String(jb.error ?? '')}`)
-      return jb
-    }
-    await sleep(500)
-  }
-  throw new Error(`${path} did not finish`)
-}
-const earnStates = process.env.QED_FIXTURE_EARN_STATES === '1'
 const earn: J = {}
 let reaskWaiting: (() => Promise<void>) | null = null
+const earnStates = process.env.QED_FIXTURE_EARN_STATES === '1'
 if (earnStates) await tryStep('earn states on the chain, with a second household', async () => {
-  const rohan = session(), rAuth = authenticatorFor(port)
-  await signUp(rohan, rAuth, 'rohan.mehta', 'Rohan Mehta')
-  await stepUp(rohan, rAuth)
-  await rohan('POST', '/api/vault/setup', { origin: base })
-  await signed(rohan, rAuth, '/api/vault/proposals', { kind: 'provision', params: {} })
-  await stepUp(ok, auth)
-  const created = await ok('POST', '/api/earn/chain/jobs', {
-    key: 'fixture-earn-states-family-fund', title: 'Lowest-risk mix for the family fund', clientHandle: 'rohan.mehta',
-    problem: { kind: 'custom', assets: [{ name: 'Index fund', volatilityBps: 1500 }, { name: 'Gold', volatilityBps: 1600 }, { name: 'Bitcoin', volatilityBps: 6000 }] },
-    milestones: [
-      { title: 'Certified weights', amount: 25_075, deliverWithinHours: 1, validForHours: 1 },
-      { title: 'Second opinion', amount: 4_000, deliverWithinHours: 48, validForHours: 24 },
-      { title: 'Rebalancing note', amount: 9_000, deliverWithinHours: 48, validForHours: 24 },
-      { title: 'Quarterly check', amount: 12_000, deliverWithinHours: 72, validForHours: 24 },
-    ],
-  })
-  const [lapsing, mine, theirs, funded] = (created.milestones as { id: string }[]).map((m) => m.id)
-  const step = (id: string, what: string) => `/api/earn/chain/milestones/${id}/${what}`
-  // the shortest offer first, so its 45 minutes start as early as they can
-  await signed(ok, auth, step(lapsing!, 'quote'))
-  await signed(ok, auth, step(theirs!, 'quote'))
-  await signed(ok, auth, step(funded!, 'quote'))
-  await rohan('GET', '/api/earn/chain') // read back from the chain: the three are offered
-  await stepUp(rohan, rAuth)
-  await signed(rohan, rAuth, step(funded!, 'fund'))
-  await rohan('GET', '/api/earn/chain')
-  await rohan('POST', step(theirs!, 'fund'), {}) // asked for, never signed: waits for Rohan's signature
-  await ok('POST', step(mine!, 'quote'), {}) // asked for, never signed: waits for Asha's own
-  // the other way round: Rohan offers work to Asha, who funds it as the client
-  const back = await rohan('POST', '/api/earn/chain/jobs', { key: 'fixture-earn-states-tax-lots', title: 'Tax-lot review', clientHandle: 'asha.rao', problem: { kind: 'helix' }, milestones: [{ title: 'Lots matched to the statement', amount: 15_000, deliverWithinHours: 48, validForHours: 24 }] })
-  await signed(rohan, rAuth, step((back.milestones as { id: string }[])[0]!.id, 'quote'))
-  const view = await ok('GET', '/api/earn/chain')
-  const lapse = ((view.asProvider as J[]).flatMap((x) => x.milestones as J[]).find((m) => m.id === lapsing)?.offerValidUntil ?? null) as string | null
-  Object.assign(earn, { lapsing, mine, theirs, funded, lapsesAt: lapse })
-  log(`the offer on "Certified weights" lapses at ${lapse ?? '(unknown)'} (45 minutes after it was signed)`)
+  const rohanSession = makeSession(base), rAuth = authenticatorFor(port)
+  await signUp(rohanSession.ok, rAuth, 'rohan.mehta', 'Rohan Mehta')
+  const rohan = actorFor(base, rAuth, rohanSession)
+  await rohan.stepUp()
+  await rohan.ok('POST', '/api/vault/setup', { origin: base })
+  await rohan.signed('/api/vault/proposals', { kind: 'provision', params: {} })
+  await asha.stepUp()
+  const r = await earnStatesOnChain(asha, rohan, { ashaHandle: 'asha.rao', rohanHandle: 'rohan.mehta', slug: 'fixture-earn-states' })
+  Object.assign(earn, { ...r.ids, lapsesAt: r.lapsesAt, rohan })
+  log(`the offer on "Certified weights" lapses at ${r.lapsesAt ?? '(unknown)'} (45 minutes after it was signed)`)
   // keep both requests for a signature open while the fixture runs: they lapse after ten minutes, so ask again
-  reaskWaiting = async () => {
-    const a = await ok('GET', '/api/earn/chain')
-    const m2 = (a.asProvider as J[]).flatMap((x) => x.milestones as J[]).find((m) => m.id === mine)
-    if (m2 && !m2.pending && (m2.actions as string[]).includes('quote')) await ok('POST', step(mine!, 'quote'), {})
-    const r = await rohan('GET', '/api/earn/chain')
-    const m3 = (r.asClient as J[]).flatMap((x) => x.milestones as J[]).find((m) => m.id === theirs)
-    if (m3 && !m3.pending && (m3.actions as string[]).includes('fund')) await rohan('POST', step(theirs!, 'fund'), {})
+  reaskWaiting = r.reask
+})
+
+/*
+ * R15 (UX-B): finished work, so Earn's folds can be read and measured. Paper: one job whose two milestones were accepted, one
+ * whose only milestone was accepted, and one part-finished (two of three accepted, one still in escrow on the earner's move).
+ * On the chain (Rohan's household): a job whose three milestones were each offered, funded and then released back by Asha,
+ * and one part-finished (one released, one funded and waiting for Asha to deliver). Added after every state other specs
+ * read; none of those is changed.
+ */
+if (earnStates) await tryStep('finished paper jobs and a part-finished one', async () => {
+  const accept = async (id: string) => { await ok('POST', `/api/earn/milestones/${id}/submit`, { evidence: 'Delivered as a shared folder.' }); await ok('POST', `/api/earn/milestones/${id}/client`, { decision: 'accept' }) }
+  const idsOf = async (jobId: string) => (((await ok('GET', '/api/earn')).jobs as J[]).find((j) => j.id === jobId)!.milestones as J[]).map((m) => String(m.id))
+  const a = await asha.openPaperJob({ title: 'Brand guidelines for Kapoor and Co', client: 'Kapoor and Co', milestones: [{ title: 'Logo rules', amount: 800_000 }, { title: 'Colour and type', amount: 500_000 }] })
+  for (const id of await idsOf(String(a.id))) await accept(id)
+  const b = await asha.openPaperJob({ title: 'Social posts for Studio Nine', client: 'Studio Nine', milestones: [{ title: 'Twelve posts', amount: 350_000 }] })
+  for (const id of await idsOf(String(b.id))) await accept(id)
+  const c = await asha.openPaperJob({ title: 'Product catalogue for Sagar Traders', client: 'Sagar Traders', milestones: [{ title: 'Cover and contents', amount: 400_000 }, { title: 'Pages 1 to 20', amount: 700_000 }, { title: 'Pages 21 to 40', amount: 700_000 }] })
+  const cids = await idsOf(String(c.id))
+  await accept(cids[0]!); await accept(cids[1]!)
+})
+if (earnStates) await tryStep('finished chain jobs and a part-finished one', async () => {
+  const { rohan } = earn as unknown as { rohan: typeof asha }
+  const path = (id: string, what: string) => `/api/earn/chain/milestones/${id}/${what}`
+  const problem = { kind: 'custom', assets: [{ name: 'Index fund', volatilityBps: 1500 }, { name: 'Gold', volatilityBps: 1600 }] }
+  const make = async (key: string, title: string, titles: string[]) => (await asha.ok('POST', '/api/earn/chain/jobs', { key, title, clientHandle: 'rohan.mehta', problem, milestones: titles.map((t) => ({ title: t, amount: 5_000, deliverWithinHours: 48, validForHours: 24 })) })).milestones as { id: string }[]
+  const fund = async (id: string) => {
+    await asha.stepUp(); await asha.signed(path(id, 'quote')); await rohan.ok('GET', '/api/earn/chain')
+    await rohan.stepUp(); await rohan.signed(path(id, 'fund')); await rohan.ok('GET', '/api/earn/chain')
   }
+  const finish = async (id: string) => { await fund(id); await asha.stepUp(); await asha.signed(path(id, 'release')); await asha.ok('GET', '/api/earn/chain') }
+  const done = await make('fixture-r15-finished-chain', 'Early review notes', ['Notes on the first mix', 'Notes on the second mix', 'Notes on the third mix'])
+  for (const m of done) await finish(m.id)
+  const part = await make('fixture-r15-part-chain', 'Second-year review', ['Review of the first year', 'Review of the second year'])
+  await finish(part[0]!.id)
+  await fund(part[1]!.id)
 })
 
 // ------------------------------------------------------------------------------------------------ fund states (opt-in)
@@ -296,7 +159,7 @@ const fundStates = process.env.QED_FIXTURE_FUND_STATES === '1'
 if (fundStates) await tryStep('fund states: a liquid fund bought, allotted at its published NAV, and part of it redeemed', async () => {
   const navFile = process.env.QED_TEST_SYNTHETIC_NAV_FILE
   if (!navFile || process.env.QED_TEST_STACK !== '1') throw new Error('needs QED_TEST_STACK=1 and QED_TEST_SYNTHETIC_NAV_FILE (and QED_PRESENTATION=1)')
-  await byHand({ kind: 'order', instrumentId: 'amfi:118701', side: 'buy', amount: 2_000_000 })
+  await asha.byHand({ kind: 'order', instrumentId: 'amfi:118701', side: 'buy', amount: 2_000_000 })
   let day = ''
   for (let i = 0; i < 120 && !day; i++) {
     const a = ((await ok('GET', '/api/activity?limit=20')).actions as J[]).find((x) => x.params?.instrumentId === 'amfi:118701' && x.params?.side === 'buy' && x.result?.navEntitledFrom)
@@ -313,9 +176,9 @@ if (fundStates) await tryStep('fund states: a liquid fund bought, allotted at it
     writeFileSync(clockFile, String(Math.max(0, Date.parse(`${day}T21:00:00+05:30`) - Date.now())))
   }
   writeFileSync(navFile, day)
-  for (let i = 0; i < 120 && (await held('amfi:118701')) <= 0n; i++) await sleep(500)
-  if ((await held('amfi:118701')) <= 0n) throw new Error(`no units allotted at the NAV for ${day}`)
-  await byHand({ kind: 'order', instrumentId: 'amfi:118701', side: 'sell', qty: '50' })
+  for (let i = 0; i < 120 && (await asha.held('amfi:118701')) <= 0n; i++) await sleep(500)
+  if ((await asha.held('amfi:118701')) <= 0n) throw new Error(`no units allotted at the NAV for ${day}`)
+  await asha.byHand({ kind: 'order', instrumentId: 'amfi:118701', side: 'sell', qty: '50' })
   log(`fund states: liquid fund allotted at the NAV for ${day}; 50 units being redeemed; write a later day into ${navFile} to publish its NAV once that day has come (bring the clock there through QED_TEST_CLOCK_FILE)`)
 })
 
@@ -328,32 +191,7 @@ if (fundStates) await tryStep('fund states: a liquid fund bought, allotted at it
  * wallet recorded it before terms were recorded, written directly into this fixture's own database (its one direct
  * write), so the page can be read with a milestone that has no agreed deadline.
  */
-if (earnStates) await tryStep('paper escrow states: a refund to answer, a dispute to decide, a split, a delivery date, money locked, a record from before terms', async () => {
-  const job = await openPaperJob({ title: 'Website copy for Meera Nair', client: 'Meera Nair', reviewDays: 3, milestones: [{ title: 'Home page draft', amount: 450_000 }, { title: 'About page', amount: 250_000 }, { title: 'Product pages', amount: 900_001 }, { title: 'Final edit', amount: 300_000 }] })
-  const ids = (((await ok('GET', '/api/earn')).jobs as J[]).find((j) => j.id === job.id)!.milestones as J[]).map((m) => String(m.id))
-  const [draft, about, product, final] = ids as [string, string, string, string]
-  const step = (id: string, what: string, body: J) => ok('POST', `/api/earn/milestones/${id}/${what}`, body)
-  await step(draft, 'submit', { evidence: 'Draft shared with the client on 24 November.' })
-  await step(about, 'client', { decision: 'refund' })
-  for (const id of [product, final]) {
-    await step(id, 'submit', { evidence: 'Pages delivered as a shared document.' })
-    await step(id, 'client', { decision: 'dispute', reason: 'Two product pages still carry last year\'s prices.' })
-    await step(id, 'evidence', { side: 'earner', text: 'The prices came from the sheet the client sent on 18 November.' })
-  }
-  await step(final, 'decide', { outcome: 'split', earnerPaise: 200_000 })
-  await openPaperJob({ title: 'Annual report layout', client: 'Lakeview Studio', reviewDays: 7, deliverBy: new Date(now + 5 * DAY + 19_800_000).toISOString().slice(0, 10), milestones: [{ title: 'Layout and type', amount: 1_500_000 }] })
-  const lockedJob = await openPaperJob({ title: 'Product photographs', client: 'Kavya Iyer', testSeconds: { review: 5 }, onTimeout: { review: { kind: 'locked' } }, milestones: [{ title: 'Retouched set', amount: 600_001 }] })
-  const shoot = String((((await ok('GET', '/api/earn')).jobs as J[]).find((j) => j.id === lockedJob.id)!.milestones as J[])[0]!.id)
-  await step(shoot, 'submit', { evidence: 'Forty retouched photographs, shared as a folder.' })
-  await sleep(9000) // the 5-second review runs out and the engine leaves the money locked, as the terms say
-  await step(shoot, 'settle', { side: 'earner', outcome: 'split', earnerPaise: 450_000 })
-  const db = new DatabaseSync(s.db)
-  try {
-    db.exec('PRAGMA busy_timeout = 5000')
-    db.prepare(`INSERT INTO earn_jobs (id, user_id, title, client, state, created_at, meta_json) VALUES ('job_fixture_before_terms', ?, 'Bookkeeping for Lakeview Studio', 'Lakeview Studio', 'open', ?, '{"paperClient":true}')`).run(asha.userId, now - 30 * DAY)
-    db.prepare(`INSERT INTO earn_milestones (id, job_id, user_id, title, amount, state, evidence_hash, updated_at) VALUES ('mil_fixture_before_terms', 'job_fixture_before_terms', ?, 'Books closed for October', 1800000, 'submitted', ?, ?)`).run(asha.userId, 'ab'.repeat(32), now - 20 * DAY)
-  } finally { db.close() }
-})
+if (earnStates) await tryStep('paper escrow states: a refund to answer, a dispute to decide, a split, a delivery date, money locked, a record from before terms', () => paperEscrowStates(asha, now, { testStack: true, db: { path: s.db, userId: ashaAccount.userId } }))
 
 await sleep(4000)
 const home = await ok('GET', '/api/home')
@@ -361,7 +199,7 @@ if (scripted) {
   await tryStep('ask: invest and park', async () => { const r = await ok('POST', '/api/ask', { question: 'Invest ₹2,000 every month in the Nifty 50 index fund, and park my idle cash.' }); await ok('POST', '/api/ask', { question: 'Keep 10 test dollars in my dollar reserve', conversationId: r.conversationId }) })
 }
 log(`home: bank ${String(home.overview?.bank)} paise; free ${String(home.overview?.freeToUse)}; programs ${(home.programs as J[]).length}; needs you ${(home.needsYou as J[]).length}`)
-writeFileSync(process.env.QED_FIXTURE_FILE ?? join(app, 'data', 'design-fixture.json'), `${JSON.stringify({ base, port, dir: s.dir, cookie, csrf, at: new Date().toISOString(), ...(earnStates ? { earn } : {}), note: 'Session of a throwaway local fixture account on an isolated stack. Not a credential for any service.' }, null, 1)}\n`, { mode: 0o600 })
+writeFileSync(process.env.QED_FIXTURE_FILE ?? join(app, 'data', 'design-fixture.json'), `${JSON.stringify({ base, port, dir: s.dir, cookie: main.cookie(), csrf: main.csrf(), at: new Date().toISOString(), ...(earnStates ? { earn } : {}), note: 'Session of a throwaway local fixture account on an isolated stack. Not a credential for any service.' }, null, 1)}\n`, { mode: 0o600 })
 log(`ready: ${base} (scratch ${s.dir}). Ctrl-C to stop.`)
 const stop = async () => { await s.stop(); process.exit(0) }
 process.on('SIGINT', () => { void stop() }); process.on('SIGTERM', () => { void stop() })
@@ -371,7 +209,7 @@ if (earnStates) {
   process.on('SIGUSR2', () => {
     if (toggling) return
     toggling = true
-    void (serviceDown ? s.railUp() : s.railDown()).then(() => { serviceDown = !serviceDown; log(serviceDown ? 'the on-chain wallet\'s service is stopped (SIGUSR2 starts it again)' : 'the on-chain wallet\'s service is running again') }, (e: unknown) => log(`SIGUSR2 failed: ${e instanceof Error ? e.message : String(e)}`)).finally(() => { toggling = false })
+    void (serviceDown ? s.railUp() : s.railDown()).then(() => { serviceDown = !serviceDown; log(serviceDown ? 'the blockchain wallet\'s service is stopped (SIGUSR2 starts it again)' : 'the blockchain wallet\'s service is running again') }, (e: unknown) => log(`SIGUSR2 failed: ${e instanceof Error ? e.message : String(e)}`)).finally(() => { toggling = false })
   })
 }
 setInterval(() => {}, 1 << 30)

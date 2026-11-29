@@ -14,6 +14,7 @@ import { previewAction, submitApprovedAction } from './owner.ts'
 import { amountText } from './programs.ts'
 import { type Kit, makeKit, T0 } from './testkit.ts'
 import { TERMINAL_ORDER, PaperCryptoVenue } from './venues.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 const BANK = BigInt(DEFAULT_OPENING.bank)
 const ID = 'coindcx:BTCINR'
@@ -25,7 +26,7 @@ type Doc = { action: { params: Record<string, unknown> } }
 
 async function rest(k: Kit, extra: Record<string, unknown> = {}, amount = 500_000) {
   const pv = await previewAction(k.ctx, k.userId, { ...LIMIT, amount, ...extra })
-  confirmApproval(k.db, k.userId, pv.approvalId, { method: 'passkey', docHash: pv.docHash }, k.clock.now())
+  approveWithPasskey(k.db, k.userId, pv.approvalId, k.clock.now())
   return { pv, act: submitApprovedAction(k.ctx, k.userId, pv.approvalId) }
 }
 /** What the engine does in one pass (engine.ts): act on what is due, tick the venue, act on what the venue says. */
@@ -54,7 +55,7 @@ describe('the validity an owner chooses', () => {
     const b = await previewAction(k.ctx, k.userId, { ...LIMIT, ...UNTIL_11, untilTime: '12:00' })
     const c = await previewAction(k.ctx, k.userId, LIMIT)
     expect(new Set([a.docHash, b.docHash, c.docHash]).size).toBe(3)
-    confirmApproval(k.db, k.userId, a.approvalId, { method: 'passkey', docHash: a.docHash }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, a.approvalId, k.clock.now())
     const d = JSON.parse(a.document) as Doc
     d.action.params.validity = { kind: 'gtc' }
     k.db.run('UPDATE approvals SET document = ? WHERE id = ?', JSON.stringify(d), a.approvalId)
@@ -154,13 +155,13 @@ describe('an order that stands until a time', () => {
     const k = makeKit({ opening: { ...DEFAULT_OPENING } }); k.btc(6_600_000)
     // buy first so there is something to sell
     const buy = await previewAction(k.ctx, k.userId, { kind: 'order', instrumentId: ID, side: 'buy', type: 'market', amount: 2_000_000 })
-    confirmApproval(k.db, k.userId, buy.approvalId, { method: 'passkey', docHash: buy.docHash }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, buy.approvalId, k.clock.now())
     submitApprovedAction(k.ctx, k.userId, buy.approvalId)
     await pass(k); await pass(k)
     const held = balance(k.db, k.userId, `pos:${ID}`)
     expect(held).toBeGreaterThan(0n)
     const pv = await previewAction(k.ctx, k.userId, { kind: 'order', instrumentId: ID, side: 'sell', type: 'limit', qty: '0.001', limitPrice: '7000000', ...UNTIL_11 })
-    confirmApproval(k.db, k.userId, pv.approvalId, { method: 'passkey', docHash: pv.docHash }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, pv.approvalId, k.clock.now())
     const act = submitApprovedAction(k.ctx, k.userId, pv.approvalId)
     await pass(k)
     expect(available(k.db, k.userId, `pos:${ID}`)).toBe(held - 100_000n)
@@ -307,7 +308,7 @@ describe('orders from before this existed stay good until cancelled', () => {
     // as an older document would have been: the term absent
     const { createAction } = await import('./execute.ts')
     const params = { ...d.action.params }; delete params.validity
-    const act = createAction(k.ctx, { userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-crypto', economicId: 'old-doc', params: params as never, approvalId: k.approveOwner('action:old-doc') })
+    const act = k.ownerAction({ userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-crypto', economicId: 'old-doc', params: params as never })
     await pass(k)
     k.clock.advance(200 * 86_400_000)
     await k.venues.crypto.tick()

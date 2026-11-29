@@ -38,8 +38,7 @@ export function OwnershipPanel({ col }: { col: string }) {
   const claims = d.claims.filter((c) => c.yours && c.status === 'open')
   return (
     <section data-col={col} className="panel vt-own" aria-labelledby="wo-h">
-      <div className="panel-head"><h2 id="wo-h">Ownership, and money owed to you</h2><p>Each change here waits {delay} after your passkey approves it</p></div>
-      <p className="vt-panel-say">Until the delay ends, any one of your passkeys can cancel it under "Changes waiting out the delay". After it, the wallet service applies it.</p>
+      <div className="panel-head"><h2 id="wo-h">Ownership, and money owed to you</h2><p>Each change waits {delay} after your passkey approves it; any of your passkeys can cancel it meanwhile</p></div>
 
       <h3 className="vt-sub-h">Who owns this wallet</h3>
       <ul className="vt-rows">{d.mine.map((m) => (
@@ -50,7 +49,7 @@ export function OwnershipPanel({ col }: { col: string }) {
       {!transferred && open !== 'transfer' ? <div><Btn small tone="quiet" onClick={() => { setOpen('transfer'); setHandle('') }}>Transfer this wallet to another household</Btn></div> : null}
       {open === 'transfer' ? (
         <form className="vt-own-form" aria-label="Transfer this wallet" onSubmit={(e) => { e.preventDefault(); start('/api/vault/ownership/transfer', { handle }, 'Approve: offer this wallet to another household', `Both vaults, with everything in them and every owner power over them, are offered to @${handle.replace(/^@/, '')}. Nothing changes for ${delay}; any one of your passkeys can cancel it until then. After that it is an offer: the wallet changes hands only when they accept with their own passkeys, and from then on your passkeys no longer control it.`) }}>
-          <Field label="The household's handle" hint="It needs its own on-chain wallet on this QED installation.">{(p) => <input {...p} className="input" autoCapitalize="none" maxLength={40} value={handle} onChange={(e) => setHandle(e.target.value)} />}</Field>
+          <Field label="The household's handle" hint="It needs its own blockchain wallet on this QED installation.">{(p) => <input {...p} className="input" autoCapitalize="none" maxLength={40} value={handle} onChange={(e) => setHandle(e.target.value)} />}</Field>
           <div className="vt-own-go"><Btn tone="fill" type="submit" busy={va.busy}>See the terms</Btn><Btn tone="quiet" onClick={() => setOpen(null)}>Not now</Btn></div>
         </form>
       ) : null}

@@ -21,11 +21,12 @@ interface Found { rule: string; cannotCancel: string; subscriptions: Sub[] }
 
 export function Subscriptions() {
   const { data, error, reload } = useData<Found>('/api/subscriptions', ['action', 'program'])
+  const [how, setHow] = useState(false)
   const [stopped, setStopped] = useState<{ handle: string; nothing: boolean; stopped: RevocationRecord[] } | null>(null)
   const stop = useAction(async (handle: string) => { const r = await api<{ nothing: boolean; stopped: RevocationRecord[] }>('POST', '/api/subscriptions/stop', { payeeHandle: handle }); setStopped({ handle, ...r }); reload() })
   const mine = useAction(async (handle: string) => { await api('POST', '/api/subscriptions/cancel-myself', { payeeHandle: handle }); reload() })
   return (
-    <section className="panel pay-subs" aria-labelledby="subs-h">
+    <section className="panel pay-subs" id="spend-subs" aria-labelledby="subs-h">
       <div className="pay-subs-in">
       <div className="pay-sec-head"><div><h2 id="subs-h">Subscriptions</h2><p>Payments that repeat on a schedule, found in what you have paid.{data?.subscriptions.length ? ` ${data.cannotCancel}` : ''}</p></div></div>
       <div className="pay-subs-body">
@@ -59,7 +60,7 @@ export function Subscriptions() {
         </ul>
       )}
       <Problem error={stop.error ?? mine.error} />
-      {data ? <details className="disclose sub-rule"><summary>How a subscription is found</summary><p>{data.rule}</p>{data.subscriptions.length ? null : <p>{data.cannotCancel}</p>}</details> : null}
+      {data ? <details className="disclose sub-rule" onToggle={(e) => setHow(e.currentTarget.open)}><summary>How a subscription is found</summary>{how ? <><p>{data.rule}</p>{data.subscriptions.length ? null : <p>{data.cannotCancel}</p>}</> : null}</details> : null}
       </div>
       </div>
     </section>

@@ -55,6 +55,12 @@ function removeSigners(bytes32[] ids) returns (bytes32 changeId)    // scheduled
 function setThresholds(uint256 threshold, uint256 adminThreshold) returns (bytes32 changeId) // scheduled if either decreases
 function setDelays(uint64 delay, uint64 recoveryDelay) returns (bytes32 changeId)            // scheduled if either shortens
 function scheduleCalls(Call[] calls) returns (bytes32 changeId)     // the delayed path; no calls to the account itself
+// setDelays is ONE change (R15 review F-4, behaviour kept: the bytecode is pinned): if either delay shortens, both new
+// values are scheduled together, so a longer `delay` asked beside a shorter `recoveryDelay` also waits the current delay.
+// To have a lengthening at once, make it a change of its own first (setDelays(longer, currentRecoveryDelay)), then ask
+// for the shortening (setDelays(longer, shorter)), which waits. setThresholds has the same shape. The wallet service has
+// no request that changes the delays (chain/rail sends no setDelays), so nothing in QED sends such a pair today;
+// test/R15Review.t.sol test_r15_pin_F4_a_mixed_delay_change_is_one_scheduled_change pins the behaviour (it passes).
 
 // After the delay, anyone:
 function applyChange(bytes32 changeId)                    // removals, thresholds, delays; re-checks everything

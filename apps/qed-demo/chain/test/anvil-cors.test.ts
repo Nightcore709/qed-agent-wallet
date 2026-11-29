@@ -18,7 +18,7 @@ import { dirname, join } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { freshDir } from "./helpers.ts";
 import { Anvil } from "../rail/anvil.ts";
-import { BROWSER_BLOCKED_PORTS, isBrowserBlocked, routeChain } from "../rail/chain-socket.ts";
+import { BROWSER_BLOCKED_PORTS, isBrowserBlocked, NOT_BLOCKED_BY_BROWSERS, routeChain } from "../rail/chain-socket.ts";
 
 const BIN = join(homedir(), ".foundry", "bin", "anvil");
 /** The port of the control Anvil: an ordinary one (QED_CHAIN_TEST_CONTROL_PORT, else 18761). */
@@ -33,12 +33,18 @@ async function wsDrive(url: string): Promise<{ opened: boolean; answers: string[
     let ws: WebSocket;
     try { ws = new WebSocket(url); } catch (e) { done({ opened, answers: [String(e)] }); return; }
     const t = setTimeout(() => { try { ws.close(); } catch { /* closed */ } done({ opened, answers }); }, 4_000);
+    // The second call is sent only once the first is answered. Sent back to back, Anvil runs the two side by side, and on a
+    // loaded machine it mined before the clock had moved: both calls were answered and the control's clock "moved 0 s"
+    // (checkpoints 6 and 8, 28 Nov 2026; the test passed whenever it ran alone).
     ws.onopen = () => {
       opened = true;
       ws.send(JSON.stringify({ jsonrpc: "2.0", id: 1, method: "evm_increaseTime", params: [YEAR] }));
-      ws.send(JSON.stringify({ jsonrpc: "2.0", id: 2, method: "evm_mine", params: [] }));
     };
-    ws.onmessage = (m) => { answers.push(String(m.data)); if (answers.length === 2) { clearTimeout(t); ws.close(); done({ opened, answers }); } };
+    ws.onmessage = (m) => {
+      answers.push(String(m.data));
+      if (answers.length === 1) ws.send(JSON.stringify({ jsonrpc: "2.0", id: 2, method: "evm_mine", params: [] }));
+      if (answers.length === 2) { clearTimeout(t); ws.close(); done({ opened, answers }); }
+    };
     ws.onerror = () => { /* onclose follows */ };
     ws.onclose = () => { clearTimeout(t); done({ opened, answers }); };
   });
@@ -56,7 +62,14 @@ function rawPost(port: number, host: string, body: string): Promise<string> {
 const clock = async (rpc: (m: string, p?: unknown[]) => Promise<unknown>) => Number(((await rpc("eth_getBlockByNumber", ["latest", false])) as { timestamp: string }).timestamp);
 
 test("every port the rail may give Anvil is one the Fetch standard blocks: Node's fetch refuses each before connecting, whatever the host name", async () => {
-  assert.ok(BROWSER_BLOCKED_PORTS.length >= 17);
+  assert.ok(BROWSER_BLOCKED_PORTS.length >= 15);
+  // 28 Nov 2026 (FIN-B F-7): the Fetch standard lists 4190 and 6679 and Node refuses them, but Chrome's WebSocket does not, so a
+  // chain must never be given one; scripts/blocked-ports-check.ts is the check against the browsers themselves
+  for (const p of NOT_BLOCKED_BY_BROWSERS) {
+    assert.ok(!isBrowserBlocked(p), `${p} is not a port every browser refuses`);
+    assert.throws(() => new Anvil({ bin: BIN, stateFile: "/nonexistent/s.hex", pidFile: "/nonexistent/anvil.pid", port: p }), /can be reached by a web page/);
+    assert.throws(() => routeChain(`http://127.0.0.1:${p}`, "/nonexistent.ipc"), /refused to route/);
+  }
   for (const p of BROWSER_BLOCKED_PORTS) {
     for (const host of ["127.0.0.1", "localhost", "rebind.evil.example"]) {
       const e = (await fetch(`http://${host}:${p}/`, { method: "POST" }).then(() => null, (x: unknown) => x)) as { cause?: { message?: string } } | null;

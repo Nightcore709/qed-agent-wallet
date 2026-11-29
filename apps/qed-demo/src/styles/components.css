@@ -57,6 +57,8 @@
 @keyframes qed-turn { to { transform: rotate(360deg); } }
 .linkish { background: none; border: 0; padding: 0; color: var(--brand); text-decoration: underline; text-underline-offset: .22em; text-decoration-thickness: 1px; text-decoration-color: color-mix(in oklab, currentColor 45%, transparent); cursor: pointer; font: inherit; font-weight: 560; }
 .linkish:hover { text-decoration-color: currentColor; }
+/* a link set in a sentence reaches a 24 px target without moving a line: padding and an equal negative margin (WCAG 2.5.8; R15 UX-B) */
+.linkish { padding-block: 10px; margin-block: -10px; }
 .icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: var(--r-pill); border: 1px solid transparent; background: transparent; color: var(--ink-2); cursor: pointer; transition: background-color var(--d1) var(--ease-out), color var(--d1) var(--ease-out), border-color var(--d1) var(--ease-out); }
 .icon-btn:hover { background: var(--pane-2); border-color: var(--rim); color: var(--ink); }
 .icon-btn svg { width: 18px; height: 18px; stroke-width: 1.8; }
@@ -104,7 +106,7 @@ select.input option { background: var(--sheet); color: var(--ink); }
 .money[data-sign=""] { --sign-n: 0; --sign-gap: 1px; }
 .money .input { padding-left: calc(var(--sign-left) + var(--sign-n) * var(--sign-em) + var(--sign-gap)); font-variant-numeric: tabular-nums lining-nums; font-weight: 600; letter-spacing: -.01em; }
 .money::before { content: attr(data-sign); position: absolute; left: var(--sign-left); top: 50%; transform: translateY(-50%); line-height: 1; color: var(--ink-3); font-weight: 560; letter-spacing: var(--track-body); white-space: nowrap; pointer-events: none; }
-/* a bare wrapper is an amount of test rupees on the on-chain wallet (WalletInline, Vault), the one place the rupee's
+/* a bare wrapper is an amount of test rupees on the blockchain wallet (WalletInline, Vault), the one place the rupee's
    sign is a fixture and not the household's currency; another test token names its own sign in data-sign, or none */
 .money:not([data-sign])::before { content: "₹"; }
 .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: var(--s4) var(--s5); }
@@ -117,7 +119,8 @@ select.input option { background: var(--sheet); color: var(--ink); }
 .form-grid.cols-2, .form-grid.cols-3 { --gap: var(--s5); column-gap: var(--gap); grid-template-columns: repeat(auto-fill, minmax(min(100%, max((var(--min) - 100%) * 999, (100% - (var(--cols) - 1) * var(--gap)) / var(--cols))), 1fr)); }
 input[type="checkbox"], input[type="radio"] { accent-color: var(--act); width: 18px; height: 18px; margin: 0; flex: none; }
 label.check { display: flex; gap: var(--s3); align-items: flex-start; cursor: pointer; line-height: 1.45; }
-label.check input { margin-top: 2px; }
+/* the box itself is a 24 px target (WCAG 2.5.8): axe measured the browser's 13 px box in Earn's dispute form and Bounties (R15, UX-B) */
+label.check input { flex: none; width: 24px; height: 24px; margin: -1px 0 0; accent-color: var(--brand); }
 fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 fieldset > legend.group { font-size: var(--t-h3); font-weight: 620; padding: 0; margin-bottom: var(--s3); }
 fieldset.group-set { border: 0; padding: 0; margin: 0; } .stack > * + fieldset.group-set { margin-top: var(--s6); }
@@ -178,14 +181,19 @@ button.basis { font-family: inherit; line-height: 16px; background: none; border
 button.basis:hover, button.basis[aria-expanded="true"] { color: var(--ink); }
 .src { display: inline-block; font-size: var(--t-micro); font-weight: 600; letter-spacing: .02em; color: var(--ink-2); border: 1px solid var(--edge-lo); border-radius: var(--r-sm); padding: 1px 6px; white-space: nowrap; }
 .src[data-source="chain"] { border-style: dashed; }
-/* the page's footnote: each kind of figure on the page and what it comes from, as a table of two columns (the kind's
-   label, then its words), so the words start on one line whatever the label's length; two such columns on a wide page */
-.source-note { margin: var(--s10) 0 0; padding-top: var(--s5); border-top: 1px solid var(--rule-2); color: var(--ink-2); font-size: var(--t-small); line-height: 1.45; }
-.source-note-h { font-size: var(--t-small); font-weight: 650; color: var(--ink-2); letter-spacing: .01em; margin: 0 0 var(--s3); }
-.source-note ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: var(--s2) var(--s8); }
+.source-note { margin: var(--s8) 0 0; padding-top: var(--s3); color: var(--ink-2); font-size: var(--t-small); line-height: 1.45; border-top: 1px solid var(--rule-2); }
+.source-note > summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); min-height: 44px; cursor: pointer; list-style: none; }
+.source-note > summary::-webkit-details-marker { display: none; }
+.source-note-h { font-size: var(--t-small); font-weight: 600; color: var(--ink-3); margin: 0; }
+.source-note > summary::after { content: 'Details'; margin-left: auto; font-size: var(--t-micro); color: var(--ink-3); text-decoration: underline; text-underline-offset: .2em; }
+.source-note[open] > summary::after { content: 'Hide'; }
+.source-note-kinds { display: inline-flex; flex-wrap: wrap; gap: var(--s2); }
+.source-note > ul { list-style: none; margin: var(--s3) 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: var(--s2) var(--s8); }
 .source-note li { display: grid; grid-template-columns: 6.5rem minmax(0, 1fr); gap: var(--s3); align-items: baseline; }
 .source-note li .src { justify-self: start; }
 @media (max-width: 479px) { .source-note li { grid-template-columns: minmax(0, 1fr); gap: 2px; } }
+/* the page's footnote: each kind of figure on the page and what it comes from, as a table of two columns (the kind's
+   label, then its words), so the words start on one line whatever the label's length; two such columns on a wide page */
 /* the statement of what the reserve counts, under a screen's own figures (reserve.tsx): a footnote with air above it and
    a hairline, never set against the cards it explains (R14: it sat jammed under Home's three figures) */
 .reserve-basis { margin-top: var(--s4); padding-top: var(--s3); border-top: 1px solid var(--rule); line-height: 1.5; }
@@ -478,7 +486,7 @@ line.cv-mark { stroke: var(--ink-3); stroke-width: 2; stroke-linecap: round; } l
 /* the runway on a sheet (Save) */
 .runway.sheet .rw-line { fill: none; stroke: var(--c2); stroke-width: 2.25; stroke-linejoin: round; }
 .runway.sheet .rw-area-top { stop-color: var(--c2); stop-opacity: .2; } .runway.sheet .rw-area-bottom { stop-color: var(--c2); stop-opacity: 0; }
-.runway.sheet .rw-free { fill: color-mix(in oklab, var(--due-mark) 16%, transparent); }
+.runway.sheet .rw-free { fill: color-mix(in oklab, var(--part-free) 9%, transparent); } /* R15: was a yellow wash */
 .runway.sheet .rw-free-label { fill: var(--due); font-weight: 650; font-size: var(--t-micro); paint-order: stroke; stroke: var(--sheet); stroke-width: 4px; stroke-linejoin: round; }
 .runway.sheet .rw-short { fill: color-mix(in oklab, var(--loss) 14%, transparent); }
 .runway.sheet .rw-zero { stroke: var(--ink-3); stroke-width: 1; }
@@ -625,3 +633,60 @@ aside.margin > section > h2:first-child { font-size: var(--t-h3); }
 .empty-state.guided.across p { max-width: 84ch; }
 .empty-state.guided.across .es-act { flex: 0 1 auto; min-width: 0; max-width: 100%; } /* may shrink and wrap on a narrow panel: it once ran 22 px past a 320 px window */
 .empty-state.guided .es-act .btn { max-width: 100%; }
+
+/* ------------------------------------------------------------------------------------------------ R15 (lane UX-B):
+   section tabs with a "More" tab, and tabs that are 44 px high where a finger or a coarse pointer is the input */
+.secnav-wrap { display: grid; gap: var(--s2); margin: 0 0 var(--s6); min-width: 0; }
+.secnav-wrap > .secnav { margin: 0; }
+.secnav-more-btn { flex: none; display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 12px 0 14px; border: 0; border-radius: var(--r-pill); background: none; color: var(--ink-2); font: inherit; font-size: var(--t-small); font-weight: 580; cursor: pointer; }
+.secnav-more-btn:hover { color: var(--ink); background: var(--pane-2); }
+.secnav-more-btn svg { width: 16px; height: 16px; transition: transform var(--d2, .2s) var(--ease-out, ease); }
+.secnav-more-btn[aria-expanded="true"] svg { transform: rotate(180deg); }
+.secnav-more-btn.on { color: var(--on-act); font-weight: 650; background: var(--act); }
+.secnav-more { display: flex; flex-wrap: wrap; gap: var(--s1) var(--s2); padding-inline: var(--s2); }
+.secnav-more[hidden] { display: none; }
+.secnav-more a { display: inline-flex; align-items: center; min-height: 36px; padding: 0 var(--s3); border-radius: var(--r-pill); border: 1px solid var(--rim); color: var(--ink-2); font-size: var(--t-small); font-weight: 580; text-decoration: none; }
+.secnav-more a:hover { color: var(--ink); background: var(--pane-2); }
+.secnav-more a[aria-current="page"] { color: var(--on-act); background: var(--act); border-color: transparent; font-weight: 650; }
+@media (pointer: coarse), (max-width: 759px) {
+  .secnav a, .secnav-more-btn, .secnav-more a { min-height: 44px; }
+}
+@media (prefers-reduced-motion: reduce) { .secnav-more-btn svg { transition: none; } }
+/* on a phone the tabs wrap to a second line instead of scrolling sideways out of sight (R15: "Evidence" and "More" were
+   cut off at 390 px and could only be found by swiping); reflow without horizontal scrolling, WCAG 1.4.10 */
+@media (max-width: 759px) {
+  /* R16: one row that scrolls sideways inside itself (the R15 wrap stacked up to four rows of tabs above a page at 390 px).
+     The current tab is scrolled into view and an edge with more beyond it fades (kit.tsx SectionNav, data-more); the
+     row "More" opens is one sideways row too, so a section never shows more than two rows. */
+  .secnav { flex-wrap: nowrap; overflow-x: auto; }
+  .secnav-more { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; padding-block: 2px; }
+  .secnav-more::-webkit-scrollbar { display: none; }
+  .secnav-more a { flex: none; white-space: nowrap; }
+}
+
+/* ------------------------------------------------------------------------------------------------ R15 (UX-A): shortcuts to a page's parts (ui/jump.tsx)
+   Pills under a page's head, as in the owner's mock-ups (Overview, Goals, Currencies; Pay, Bills, Subscriptions ...).
+   They wrap onto more rows on a phone rather than scroll sideways, every one a 44 px target, the current part marked by
+   the filled pill and by aria-current, not by colour alone (the filled pill is also bolder). */
+.jump { min-width: 0; max-width: 100%; contain: inline-size; } /* its row may be wider than the page: that must never widen the head around it */
+.jump ul { min-width: 0; display: flex; flex-wrap: wrap; gap: var(--s2); }
+.jump a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--s4); border-radius: var(--r-pill); border: 1px solid var(--rim-out, var(--rim)); background: color-mix(in oklab, var(--well) 60%, transparent); color: var(--ink-2); font-size: var(--t-small); font-weight: 580; text-decoration: none; transition: background-color var(--d2) var(--ease-out), color var(--d1) var(--ease-out); }
+.jump a:hover { color: var(--ink); }
+.jump a[aria-current="location"] { background: var(--act); color: var(--on-act); border-color: transparent; font-weight: 680; box-shadow: var(--shadow-btn); }
+@media (forced-colors: active) { .jump a { border: 1px solid ButtonText; } .jump a[aria-current="location"] { border-width: 3px; } }
+/* on a phone the shortcuts are one row that scrolls sideways (a focused one scrolls into view), so the figure the page leads with is not pushed down by three rows of pills */
+@media (max-width: 719px) { .jump ul { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; -webkit-overflow-scrolling: touch; padding-bottom: 2px; } .jump a { flex: none; white-space: nowrap; } }
+
+/* R15 (UX-B): links in a panel's foot and the commerce service boxes reach 24 px (WCAG 2.5.8; axe-measured 20 px and 18 px) */
+.panel-foot > a { display: inline-flex; align-items: center; min-height: 24px; padding-block: 10px; margin-block: -10px; }
+
+/* R15 (UX-B): a table marked stack-table becomes labelled rows on a phone (labels from useStackedTables in kit.tsx) */
+@media (max-width: 759px) {
+  table.stack-table, table.stack-table tbody, table.stack-table tr, table.stack-table td, table.stack-table tbody th { display: block; width: 100%; min-width: 0; }
+  table.stack-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  table.stack-table tr { padding: var(--s3) 0; border-bottom: 1px solid var(--rule); }
+  table.stack-table td, table.stack-table tbody th { display: grid; grid-template-columns: minmax(0, 42%) minmax(0, 1fr); gap: var(--s3); padding: 3px var(--s4) !important; box-shadow: none !important; text-align: left; white-space: normal !important; overflow-wrap: anywhere; }
+  table.stack-table td[data-label]::before, table.stack-table th[data-label]::before { content: attr(data-label); color: var(--ink-3); font-size: var(--t-small); font-weight: 560; }
+  table.stack-table tbody th[scope="row"] { font-weight: 650; }
+  table.stack-table td:first-child, table.stack-table th:first-child { padding-left: var(--s4) !important; }
+}

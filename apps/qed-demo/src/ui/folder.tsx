@@ -1,6 +1,6 @@
 /**
  * Glass folders (DESIGN.md M1, "Glass Folder Cards", adapted for QED's records): a shelf of folders, one per kind of
- * record (receipts, evidence cases, signed instructions, the on-chain wallet's records), each an object of three
+ * record (receipts, evidence cases, signed instructions, the blockchain wallet's records), each an object of three
  * layers: a back panel holding generated art (folder-art.ts), the files themselves, and a frosted glass front on a
  * bottom hinge. The files are real links to real records, frosted by the glass until the folder is opened.
  *

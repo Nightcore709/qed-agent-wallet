@@ -14,7 +14,9 @@ import { chromium, type Page } from '@playwright/test'
 
 const app = join(import.meta.dirname, '..')
 const fx = JSON.parse(readFileSync(join(app, process.env.QED_FIXTURE_FILE ?? 'data/design-fixture.json'), 'utf8')) as { base: string; cookie: string; dir: string }
-const base = process.env.QED_UI ?? fx.base
+import { fixtureBase } from './lib/target.ts'
+// D-268: never the review build, whatever QED_UI or the fixture file says
+const base = fixtureBase(process.env.QED_UI ?? fx.base)
 const label = process.argv[2] ?? 'shots'
 const widths = (process.argv[3] ?? '1440,1024,768,390').split(',')
 const themes = (process.argv[4] ?? 'dark').split(',') as ('dark' | 'light')[]

@@ -16,11 +16,17 @@
  * the terms read. Kraken, NSE, BSE, Yahoo Finance, Google Finance, Stooq and WazirX are deliberately not used: their
  * terms forbid or do not clearly allow automated access.
  */
+import { boundaryContextFrom, deniedProviders, providerAllowedHere } from './deployment.ts'
+import { canonicalProvider, providerRecord } from '../shared/price-rights.ts'
 import { type Clock, type Db, emit, ist, j } from './core.ts'
 import { type Instrument, instruments } from './registry.ts'
 
 export type PriceType = 'bid' | 'ask' | 'last' | 'nav' | 'reference' | 'rate'
 export type Precision = 'ms' | 's' | 'day' | 'none'
+/** The provider of observed US prices (us-prices.ts): its prices are aged from the source's own time, not from when QED received them. */
+export const OBSERVED_US_PROVIDER = 'finnhub'
+/** How old a price is: from its source time for the observed US feed (unknown time: never fresh), else from when QED received it. */
+export const tickAgeMs = (t: { provider: string; sourceTs: number | null; recvTs: number }, now: number): number => (t.provider === OBSERVED_US_PROVIDER ? (t.sourceTs === null ? Infinity : Math.max(0, now - t.sourceTs)) : Math.max(0, now - t.recvTs))
 export interface Tick { instrumentId: string; type: PriceType; price: string; size?: string | null; sourceTs: number | null; precision: Precision; recvTs: number; provider: string }
 export interface BookLevel { price: string; qty: string }
 export interface Book { instrumentId: string; bids: BookLevel[]; asks: BookLevel[]; sourceTs: number | null; recvTs: number; provider: string }
@@ -178,24 +184,39 @@ export class Market {
   /** Minimum spacing of history samples for streaming values. Daily values are always recorded. */
   historyEveryMs = 15_000
 
-  constructor(db: Db, clock: Clock) { this.db = db; this.clock = clock }
+  /** Providers whose prices this deployment may not display or store (server/deployment.ts): their ticks are never stored, read or shown. */
+  readonly denied: ReadonlySet<string>
+  private readonly bc = boundaryContextFrom(process.env)
+  private readonly explicitDeny: ReadonlySet<string> | null
+  constructor(db: Db, clock: Clock, opts: { denied?: ReadonlySet<string> } = {}) { this.db = db; this.clock = clock; this.explicitDeny = opts.denied ?? null; this.denied = opts.denied ?? deniedProviders(this.bc) }
+  /**
+   * Fails closed: on a public installation a provider id passes only if it is positively allowed (an id with no rights row never is), on the owner's
+   * own local review every id does. This is the one question the store, the readers, the pollers and the backfill ask.
+   */
+  allows(provider: string): boolean {
+    // an explicit set (a test's, or a caller's) is a PUBLIC-style set: only a canonical id that is not in it passes, so an unknown string never does
+    if (this.explicitDeny) { const id = canonicalProvider(provider); return id !== null && !this.explicitDeny.has(id) }
+    return providerAllowedHere(this.bc, provider)
+  }
 
   update(t: Tick): void {
+    if (!this.allows(t.provider)) return // a provider this deployment may not use stores nothing
     const k = key(t.instrumentId, t.type)
     const prev = this.latest.get(k)
     if (prev && prev.price === t.price && prev.sourceTs === t.sourceTs && t.recvTs - prev.recvTs < 1000) { prev.recvTs = t.recvTs; this.dirty.add(k); return }
     this.latest.set(k, t)
     this.dirty.add(k)
   }
-  setBook(b: Book): void { this.books.set(b.instrumentId, b) }
-  book(id: string): Book | undefined { return this.books.get(id) }
+  setBook(b: Book): void { if (this.allows(b.provider)) this.books.set(b.instrumentId, b) }
+  book(id: string): Book | undefined { const b = this.books.get(id); return b && this.allows(b.provider) ? b : undefined }
 
   /** Latest tick: this process's memory first (the engine), then the database (the API process). */
   get(id: string, type: PriceType): Tick | undefined {
     const m = this.latest.get(key(id, type))
-    if (m) return m
+    if (m) return this.allows(m.provider) ? m : undefined
     const r = this.db.get<Record<string, unknown>>('SELECT * FROM quotes WHERE instrument_id = ? AND price_type = ?', id, type)
-    return r ? rowToTick(r) : undefined
+    const t = r ? rowToTick(r) : undefined
+    return t && this.allows(t.provider) ? t : undefined // a stored price from a provider this deployment may not use is not read
   }
 
   /** Persist what changed since the last flush. Called about once a second by the engine. */
@@ -214,8 +235,9 @@ export class Market {
                      source_precision = excluded.source_precision, recv_ts = excluded.recv_ts, provider = excluded.provider, seq = excluded.seq`,
           t.instrumentId, t.type, t.price, t.size ?? null, t.sourceTs, t.precision, t.recvTs, t.provider, this.seq)
         const last = this.lastHistory.get(k) ?? 0
-        if (t.precision === 'day' || now - last >= this.historyEveryMs) {
-          this.db.run('INSERT INTO quote_history (instrument_id, price_type, price, source_ts, recv_ts) VALUES (?, ?, ?, ?, ?)', t.instrumentId, t.type, t.price, t.sourceTs, t.recvTs)
+        // Finnhub's terms: no accumulating history of its data; only the latest quote (the quotes table) is kept
+        if (t.provider !== OBSERVED_US_PROVIDER && (t.precision === 'day' || now - last >= this.historyEveryMs)) {
+          this.db.run('INSERT INTO quote_history (instrument_id, price_type, price, source_ts, recv_ts, provider) VALUES (?, ?, ?, ?, ?, ?)', t.instrumentId, t.type, t.price, t.sourceTs, t.recvTs, t.provider)
           this.lastHistory.set(k, now)
         }
       }
@@ -249,19 +271,28 @@ export interface Freshness { ageMs: number; stale: boolean; usableForExecution: 
 /** How old a value is and whether an execution may rely on it. Daily values are judged against their publication cycle. */
 export function freshness(t: Tick | undefined, inst: Instrument, now: number): Freshness {
   if (!t) return { ageMs: Infinity, stale: true, usableForExecution: false, label: 'No value received yet' }
-  const ageMs = Math.max(0, now - t.recvTs)
+  const ageMs = tickAgeMs(t, now)
   const staleAfter = inst.meta.staleAfterMs ?? 60_000
   const execMax = inst.meta.execMaxAgeMs ?? staleAfter
   if (t.precision === 'day') {
     const dayAge = t.sourceTs === null ? Infinity : now - t.sourceTs
     return { ageMs: dayAge, stale: dayAge > staleAfter, usableForExecution: dayAge <= staleAfter, label: 'Published once a day' }
   }
-  return { ageMs, stale: ageMs > staleAfter, usableForExecution: ageMs <= execMax, label: ageMs > staleAfter ? 'Stale' : 'Live' }
+  return { ageMs, stale: ageMs > staleAfter, usableForExecution: ageMs <= execMax, label: ageMs > staleAfter ? 'Stale' : providerRecord(t.provider)?.class === 'synthetic' ? 'Synthetic' : 'Live' } // a generated price is never labelled Live
 }
 
 // ---------------------------------------------------------------------------------------------- providers
 
 export interface Provider { name: string; start(): void; stop(): void }
+
+/**
+ * RISK-046, the last line before the network: a request to a provider this installation may not use is refused, whoever asks and however the caller came to be built.
+ * The wiring already keeps a denied provider's pollers and book fetch from being built (buildProviders below; synthetic.ts bookFetcher); this holds if a caller forgets.
+ * `allowed` is the answer of the one rule (Market.allows, which is deployment.ts providerAllowedHere): the question the store asks before it keeps a tick or a book.
+ */
+/** The refusal, as a kind of its own, so a desk can tell "the only book on offer is a denied provider's" from a network failure and say it in plain words (venues.ts). */
+export class DeniedProvider extends Error {}
+const refuseDenied = (provider: string, allowed: boolean): void => { if (!allowed) throw new DeniedProvider(`this installation may not use ${provider}: nothing was requested`) }
 
 abstract class WsProvider implements Provider {
   abstract name: string
@@ -282,6 +313,7 @@ abstract class WsProvider implements Provider {
   constructor(market: Market) { this.market = market }
 
   start(): void {
+    if (!this.market.allows(this.name)) return // RISK-046: a denied provider is not contacted, however this stream came to be built
     this.stopped = false
     this.connect()
     this.watchdog = setInterval(() => {
@@ -358,7 +390,7 @@ abstract class Poller implements Provider {
   private stopped = false
   private failures = 0
   constructor(market: Market) { this.market = market }
-  start(): void { this.stopped = false; this.market.status(this.name, 'connecting'); void this.loop() }
+  start(): void { if (!this.market.allows(this.name)) return; this.stopped = false; this.market.status(this.name, 'connecting'); void this.loop() } // RISK-046: a denied provider is not polled, however this poller came to be built
   stop(): void { this.stopped = true; if (this.timer) clearTimeout(this.timer); this.market.status(this.name, 'idle') }
   private async loop(): Promise<void> {
     if (this.stopped) return
@@ -400,6 +432,7 @@ export class CoindcxPoller extends Poller {
 
 /** Fetch one order book now. Used on the polling cycle and again at the moment an order executes. */
 export async function fetchCoindcxBook(market: Market, inst: Instrument): Promise<Book> {
+  refuseDenied('coindcx', market.allows('coindcx'))
   const r = await httpGet(`https://public.coindcx.com/market_data/orderbook?pair=${encodeURIComponent(inst.meta.pair ?? '')}`, { timeoutMs: 5000 })
   if (r.status !== 200) throw new Error(`order book HTTP ${r.status}`)
   const book = parseCoindcxBook(r.text, inst.id, market.clock.now())
@@ -410,6 +443,7 @@ export async function fetchCoindcxBook(market: Market, inst: Instrument): Promis
 
 /** Read the venue's own trading rules (step sizes, minimum order, market-order cap) and keep them with the instrument. */
 export async function refreshCoindcxRules(db: Db, insts: Instrument[], now: number): Promise<number> {
+  refuseDenied('coindcx', providerAllowedHere(boundaryContextFrom(process.env), 'coindcx'))
   const r = await httpGet('https://api.coindcx.com/exchange/v1/markets_details', { timeoutMs: 10_000 })
   if (r.status !== 200) throw new Error(`markets_details HTTP ${r.status}`)
   const arr = JSON.parse(r.text) as Record<string, unknown>[]
@@ -435,7 +469,7 @@ export class AmfiPoller extends Poller {
   constructor(market: Market, insts: Instrument[]) { super(market); this.codes = new Set(insts.map((i) => i.meta.schemeCode!).filter((c) => Number.isInteger(c))) }
   protected async poll(): Promise<number> {
     const db = this.market.db
-    if (!this.backfilled) { await this.backfill(); this.backfilled = true }
+    if (!this.backfilled) { if (this.market.allows('mfapi-history')) await this.backfill(); this.backfilled = true }
     const r = await httpGet('https://portal.amfiindia.com/spages/NAVAll.txt', { timeoutMs: 30_000, headers: this.etag ? { 'if-none-match': this.etag } : {} })
     if (r.status === 304) return 0
     if (r.status !== 200) throw new Error(`NAVAll HTTP ${r.status}`)
@@ -534,6 +568,7 @@ export class NyFedPoller extends Poller {
 
 /** Compare this machine's clock with an exchange's server time. The uncertainty is half the round trip. */
 export async function checkClock(db: Db, clock: Clock): Promise<{ offsetMs: number; uncertaintyMs: number }> {
+  refuseDenied('binance', providerAllowedHere(boundaryContextFrom(process.env), 'binance'))
   // Several samples on one connection; the one with the shortest round trip bounds the offset most tightly.
   let best: { offsetMs: number; uncertaintyMs: number } | null = null
   for (let i = 0; i < 4; i++) {
@@ -555,13 +590,16 @@ export async function checkClock(db: Db, clock: Clock): Promise<{ offsetMs: numb
 export function buildProviders(market: Market): Provider[] {
   const all = instruments(market.db)
   const by = (provider: string) => all.filter((i) => i.provider === provider)
+  // A provider this deployment may not display or store (server/deployment.ts: a public address without the owner's recorded permission) is not
+  // contacted at all: its market shows independently generated synthetic prices instead (engine.ts adds the synthetic feed for exactly those).
+  const may = (p: string): boolean => market.allows(p)
   return [
-    new BinanceStream(market, by('binance').map((i) => i.symbol)),
-    new CoinbaseStream(market, by('coinbase').map((i) => i.symbol)),
-    new CoindcxPoller(market, by('coindcx')),
-    new AmfiPoller(market, by('amfi')),
-    new FrankfurterPoller(market),
-    new NyFedPoller(market),
+    ...(may('binance') ? [new BinanceStream(market, by('binance').map((i) => i.symbol))] : []),
+    ...(may('coinbase') ? [new CoinbaseStream(market, by('coinbase').map((i) => i.symbol))] : []),
+    ...(may('coindcx') ? [new CoindcxPoller(market, by('coindcx'))] : []),
+    ...(may('amfi') ? [new AmfiPoller(market, by('amfi'))] : []),
+    ...(may('frankfurter') ? [new FrankfurterPoller(market)] : []),
+    ...(may('nyfed') ? [new NyFedPoller(market)] : []),
   ]
 }
 

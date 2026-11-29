@@ -24,7 +24,7 @@
 .hz-glow { fill: none; stroke: var(--c2); stroke-width: 5; opacity: .22; }
 .hz-line { fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
 .hz-low-line { stroke: var(--due); stroke-width: 1; stroke-dasharray: 2 4; opacity: .8; }
-.hz-low-halo { fill: color-mix(in oklab, var(--due-mark) 26%, transparent); animation: halo 2.6s var(--ease-move) infinite; transform-box: fill-box; transform-origin: center; }
+.hz-low-halo { fill: none; stroke: var(--due-mark); stroke-width: 1.5; stroke-opacity: .55; animation: none; }
 .hz-low-dot { fill: var(--due-mark); stroke: var(--sheet); stroke-width: 2.5; }
 @keyframes halo { 50% { transform: scale(1.35); opacity: .4; } }
 .hz-svg .hz-today { fill: var(--ink-2); font-weight: 700; }

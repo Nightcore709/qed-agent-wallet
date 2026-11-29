@@ -3,13 +3,16 @@
  * whose order-book fetch is the test's own book. No network is used. Prices in tests are fixtures, used only to
  * exercise the arithmetic and the state machines.
  */
-import { confirmApproval, createApproval } from './approvals.ts'
+import { createApproval } from './approvals.ts'
+import { expectRelyingParty } from './approval-proof.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 import { FakeClock, openDb, type Db } from './core.ts'
 import { DEFAULT_OPENING, openHousehold, type OpeningBalances, type Profile } from './household.ts'
 import { type Book, Market, type PriceType } from './market.ts'
 import { type Instrument, instrument, seedRegistry } from './registry.ts'
-import type { Ctx } from './types.ts'
-import { PaperCryptoVenue, PaperDebtVenue, PaperExchangeVenue, PaperFundVenue, PaperRail, type Venues } from './venues.ts'
+import type { ActionRow, Ctx } from './types.ts'
+import { createAction, type NewAction } from './execute.ts'
+import { PaperCryptoVenue, PaperDebtVenue, PaperExchangeVenue, PaperFundVenue, PaperRail, PaperUsExchangeVenue, type Venues } from './venues.ts'
 
 export interface Kit {
   db: Db; clock: FakeClock; market: Market; venues: Venues; ctx: Ctx; userId: string
@@ -20,6 +23,11 @@ export interface Kit {
   /** Fresh, mutually consistent BTC prices on every source, so cross-checks pass. */
   btc(inrMid: number): void
   approveOwner(subject: string, document?: string): string
+  /**
+   * An owner's order or payment as the API makes one (R15, review F-1): a document stating exactly this action, signed by the
+   * owner's software passkey, then the action under that approval. What the engine carries out must be what was signed.
+   */
+  ownerAction(n: Omit<NewAction, 'approvalId'>): ActionRow
   inst(id: string): Instrument
 }
 
@@ -28,6 +36,8 @@ export const T0 = Date.parse('2026-11-18T05:00:00Z')
 
 export function makeKit(opts: { start?: number; opening?: OpeningBalances; profile?: Partial<Profile>; user?: boolean } = {}): Kit {
   const db = openDb(':memory:')
+  // the relying party the kit's passkeys sign for, as the API's own would be on its default port
+  expectRelyingParty(db, { id: 'localhost', name: 'QED', origins: ['http://localhost:5175'] })
   seedRegistry(db)
   const clock = new FakeClock(opts.start ?? T0)
   const market = new Market(db, clock)
@@ -40,7 +50,7 @@ export function makeKit(opts: { start?: number; opening?: OpeningBalances; profi
     m.setBook(fresh)
     return fresh
   }
-  const venues: Venues = { crypto: new PaperCryptoVenue(db, market, clock, fetchBook), funds: new PaperFundVenue(db, clock), rail: new PaperRail(db, clock), exchange: new PaperExchangeVenue(db, market, clock), debt: new PaperDebtVenue(db, market, clock) }
+  const venues: Venues = { crypto: new PaperCryptoVenue(db, market, clock, fetchBook), funds: new PaperFundVenue(db, clock), rail: new PaperRail(db, clock), exchange: new PaperExchangeVenue(db, market, clock), debt: new PaperDebtVenue(db, market, clock), usExchange: new PaperUsExchangeVenue(db, market, clock) }
   const userId = 'usr_test'
   if (opts.user !== false) {
     db.run('INSERT INTO users (id, handle, display_name, pw_hash, created_at) VALUES (?, ?, ?, ?, ?)', userId, 'tester', 'Test Owner', 'x', clock.now())
@@ -67,9 +77,14 @@ export function makeKit(opts: { start?: number; opening?: OpeningBalances; profi
       kit.quote('binance:BTCUSDT', 'bid', String(inrMid / usdtInr - 1)); kit.quote('binance:BTCUSDT', 'ask', String(inrMid / usdtInr + 1))
     },
     approveOwner(subject: string, document = `Test approval for ${subject}`) {
+      // R15 (review F-1): signed by the owner's software passkey through the API's own path, not written as 'session'
       const a = createApproval(db, userId, { purpose: 'action', subject, document, requiresStepUp: false }, clock.now())
-      confirmApproval(db, userId, a.id, { method: 'session', docHash: a.doc_hash }, clock.now())
+      approveWithPasskey(db, userId, a.id, clock.now())
       return a.id
+    },
+    ownerAction(n: Omit<NewAction, 'approvalId'>) {
+      const document = JSON.stringify({ v: 1, economicId: n.economicId, action: { kind: n.kind, venue: n.venue, params: n.params } })
+      return createAction(kit.ctx, { ...n, approvalId: kit.approveOwner(`action:${n.economicId}`, document) })
     },
     inst(id: string) { return instrument(db, id)! },
   })
@@ -81,7 +96,7 @@ export async function settle(kit: Kit, rounds = 6, stepMs = 1000): Promise<void>
   const { stepAllActions } = await import('./execute.ts')
   for (let i = 0; i < rounds; i++) {
     await stepAllActions(kit.ctx)
-    await kit.venues.crypto.tick(); await kit.venues.funds.tick(); await kit.venues.rail.tick(); await kit.venues.exchange!.tick(); await kit.venues.debt!.tick()
+    await kit.venues.crypto.tick(); await kit.venues.funds.tick(); await kit.venues.rail.tick(); await kit.venues.exchange!.tick(); await kit.venues.debt!.tick(); await kit.venues.usExchange!.tick()
     await stepAllActions(kit.ctx)
     kit.clock.advance(stepMs)
   }

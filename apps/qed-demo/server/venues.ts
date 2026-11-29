@@ -13,13 +13,19 @@
  *   PaperRail         a payment rail model with per-rail limits and timings. Failure paths are reached by naming a
  *                     test payee (decline@paper, slow@paper, timeout@paper, reverse@paper), as provider sandboxes do.
  */
+import { householdHome, withHome } from './home-currency.ts'
 import { withAgentIdentity } from './agent-identity.ts'
 import { addDays, type Clock, type Db, ist, istInstant, j, newId, parse, whenIst } from './core.ts'
-import { type Book, fetchCoindcxBook, type Market } from './market.ts'
+import { type Book, DeniedProvider, fetchCoindcxBook, freshness, type Market, tickAgeMs } from './market.ts'
 import { type Instrument, instrument, term, termValue } from './registry.ts'
 import { fromAmountText } from '../shared/amount-text.ts'
-import { closedText, matured, securityCosts, sessionOf, settlementInstant } from './securities.ts'
+import { closedText, IN_PART_FILL_PAISE, matured, securityCostsFor, sessionOf, settlementBasis, settlementInstant } from './securities.ts'
+import { US_VENUE, US_ZONE, usSettlementInstant } from './us-equities.ts'
+import { isHeldForChecking, usPriceState } from './us-prices.ts'
+import { zonedParts } from '../shared/zone.ts'
 import { floorToStep, fraction, mulDiv, notional, parseDec, parsePrice, pow10, PRICE_SCALE, quantityFor, toNum } from '../shared/fixed.ts'
+import { allowedSql } from './deployment.ts'
+import { fundStamp } from './valuation.ts'
 
 export type Side = 'buy' | 'sell'
 export type OrderType = 'market' | 'limit' | 'stop' | 'nav'
@@ -103,7 +109,11 @@ export abstract class OrderVenue {
   cancel(clientRef: string): VenueOrder | undefined {
     const o = this.get(clientRef)
     if (!o) return undefined
-    if (!TERMINAL_ORDER.has(o.state)) this.setState(o.id, o.filledQty > 0n ? 'partially_filled' : 'cancelled', o.filledQty > 0n ? 'Cancelled after a partial fill' : 'Cancelled before any fill')
+    // One guarded change: it applies only while the order is still open, so a cancel can never end an order a fill has just closed.
+    if (!TERMINAL_ORDER.has(o.state)) {
+      this.db.run(`UPDATE pv_orders SET state = ?, reject_reason = ?, updated_at = ? WHERE id = ? AND state IN ('new', 'accepted')`,
+        o.filledQty > 0n ? 'partially_filled' : 'cancelled', o.filledQty > 0n ? 'Cancelled after a partial fill' : 'Cancelled before any fill', this.clock.now(), o.id)
+    }
     return this.get(clientRef)
   }
   /**
@@ -129,10 +139,17 @@ export abstract class OrderVenue {
   /** Expire every open order of this venue whose time has come (the tick, and the first tick after a restart). */
   expireDue(): number {
     const now = this.clock.now()
-    const due = this.db.all<{ client_ref: string }>(`SELECT client_ref FROM pv_orders WHERE venue = ? AND state IN ('new', 'accepted') AND json_extract(meta_json, '$.expiresAt') <= ?`, this.name, now)
+    const due = this.db.all<{ client_ref: string; user_id: string }>(`SELECT client_ref, user_id FROM pv_orders WHERE venue = ? AND state IN ('new', 'accepted') AND json_extract(meta_json, '$.expiresAt') <= ?`, this.name, now)
     let n = 0
-    for (const d of due) if (this.expire(d.client_ref, now)) n++
+    for (const d of due) if (withHome(this.db, d.user_id, () => this.expire(d.client_ref, now))) n++ // D-265: in the order's own household
     return n
+  }
+  /**
+   * Mark the money of this venue's own fills as due once its time has come. Only this venue's: each desk has its own settlement day and
+   * hour, so one desk's pass must never mark another's cash as done before it moves (found by the China and Hong Kong lane, R15).
+   */
+  protected markCashDue(now: number): void {
+    this.db.run(`UPDATE pv_fills SET cash_done = 1 WHERE cash_done = 0 AND cash_at IS NOT NULL AND cash_at <= ? AND order_id IN (SELECT id FROM pv_orders WHERE venue = ?)`, now, this.name)
   }
   protected snapshot(instrumentId: string, kind: string, body: unknown): string {
     const id = newId('snap', this.clock.now())
@@ -217,6 +234,8 @@ export function fitBudget(m: MatchResult, budget: bigint | null, feeRate: string
   return { ...m, pieces, filledQty: pieces.reduce((s, p) => s + p.qty, 0n), filledAmount: pieces.reduce((s, p) => s + p.amount, 0n) }
 }
 
+/** What a waiting order says, where a person reads it (the action's venueNote), when the only book on offer is a denied provider's (RISK-046; the review's Low item): plain words, no provider's name. */
+export const WAITING_FOR_A_BOOK_IT_MAY_USE = 'Waiting for an order book this installation may use: the one on offer is from a source it may not use, so nothing is filled at it.'
 export class PaperCryptoVenue extends OrderVenue {
   name = 'paper-crypto'
   private readonly market: Market
@@ -230,7 +249,13 @@ export class PaperCryptoVenue extends OrderVenue {
   constructor(db: Db, market: Market, clock: Clock, fetchBook: (market: Market, inst: Instrument) => Promise<Book> = fetchCoindcxBook) {
     super(db, clock)
     this.market = market
-    this.fetchBook = fetchBook
+    // RISK-046, in depth: whatever fetcher this desk was given, the book of a provider this installation may not use is not a book it has (the question market.setBook
+    // asks). No preview is priced on it and no order fills at it or stores it: the order waits for a book it may use, and a market order is then refused in words (work).
+    // R15 (the mandate: a preview and the gate agree on the same state): the book this desk gives is the book on record in this process, so what
+    // prices the sheet and what the floor's figure walks (valuation.ts buyAtRisk, through decide) are one book. The API process holds no book of its
+    // own in presentation mode (the generated book was returned, never kept): the sheet then judged a buy larger than the book as filling whole, and
+    // the engine refused the same order on the same state. A live book was kept already (market.ts fetchCoindcxBook); a denied one never is.
+    this.fetchBook = async (m, i) => { const b = await fetchBook(m, i); if (!m.allows(b.provider)) throw new DeniedProvider(`this installation may not use ${b.provider}'s order book`); m.setBook(b); return b }
   }
 
   /** The order book this venue would fill against now, from the same source its fills use. A preview must not look at a different book. */
@@ -276,6 +301,22 @@ export class PaperCryptoVenue extends OrderVenue {
     return this.insert(req, req.type === 'market' ? 'new' : 'accepted', null, { tif: req.type === 'market' ? 'IOC' : req.expiresAt !== undefined ? 'GTD' : 'GTC', ...(req.expiresAt !== undefined ? { expiresAt: req.expiresAt } : {}) }, req.qty ?? null)
   }
 
+  /**
+   * What this desk fills of an order against `book` now: inside its price bound, inside the all-in budget of a purchase by amount (its
+   * consideration and the fee on each piece), less the depth this desk's own recent fills took, with the fee, and the tax on a sale, as a
+   * fill charges them: on each piece, rounded up. One computation, for the fill (work) and for the sheet's estimate (owner.ts buildOrder),
+   * so on the same book the sheet's figures are the fill's to the paisa (R15, the mandate: a preview and the gate agree on the same state).
+   */
+  fillOf(inst: Instrument, book: Book, o: { side: Side; bound: bigint | null; qty: bigint | null; budget: bigint | null }, now: number): { m: MatchResult; fees: bigint; taxes: bigint } {
+    const r = this.rules(inst)
+    const forConsideration = o.budget !== null ? mulDiv(o.budget, pow10(12), pow10(12) + parseDec(r.feeRate, 12), 'down') : null
+    const want = o.qty !== null ? { qty: o.qty } : { amount: forConsideration! }
+    const m = fitBudget(matchBook(o.side, o.side === 'buy' ? book.asks : book.bids, want, o.bound, inst.baseScale, inst.quoteScale, r.step, this.used(inst.id, o.side, now)), o.budget, r.feeRate, r.step, inst.baseScale, inst.quoteScale)
+    const fees = m.pieces.reduce((t, p) => t + fraction(p.amount, r.feeRate, 'up'), 0n)
+    const taxes = o.side === 'sell' ? m.pieces.reduce((t, p) => t + fraction(p.amount, r.tdsRate, 'up'), 0n) : 0n
+    return { m, fees, taxes }
+  }
+
   private used(instId: string, side: Side, now: number): (price: string) => bigint {
     return (price) => {
       const k = `${instId}|${side}|${price}`
@@ -293,7 +334,7 @@ export class PaperCryptoVenue extends OrderVenue {
     const open = this.db.all<Record<string, unknown>>(`SELECT * FROM pv_orders WHERE venue = ? AND state IN ('new', 'accepted') ORDER BY created_at`, this.name)
     for (const row of open) {
       const o = loadOrder(this.db, row)
-      try { await this.work(o) } catch (e) { this.note(o, `Not evaluated: ${e instanceof Error ? e.message : String(e)}`) }
+      await withHome(this.db, o.userId, async () => { try { await this.work(o) } catch (e) { this.note(o, `Not evaluated: ${e instanceof Error ? e.message : String(e)}`) } }) // D-265
     }
   }
 
@@ -321,7 +362,7 @@ export class PaperCryptoVenue extends OrderVenue {
       book = cached && now - cached.recvTs <= 1500 ? cached : await this.fetchBook(this.market, inst)
     } catch (e) {
       if (o.type === 'market' && now - o.createdAt > this.giveUpMs) this.setState(o.id, 'rejected', 'No fresh order book could be obtained; the order was not filled on stale prices.')
-      else this.note(o, `Waiting for a fresh order book (${e instanceof Error ? e.message : 'unavailable'}).`)
+      else this.note(o, e instanceof DeniedProvider ? WAITING_FOR_A_BOOK_IT_MAY_USE : `Waiting for a fresh order book (${e instanceof Error ? e.message : 'unavailable'}).`)
       return
     }
     const bookAge = this.clock.now() - book.recvTs
@@ -339,9 +380,7 @@ export class PaperCryptoVenue extends OrderVenue {
     const remainingQty = o.qty !== null ? o.qty - o.filledQty : null
     // A buy by amount is an all-in budget: consideration plus the fee must fit inside it.
     const budget = o.amount !== null ? o.amount - o.filledAmount - o.fees : null
-    const forConsideration = budget !== null ? mulDiv(budget, pow10(12), pow10(12) + parseDec(r.feeRate, 12), 'down') : null
-    const want = remainingQty !== null ? { qty: remainingQty } : { amount: forConsideration! }
-    const m = fitBudget(matchBook(o.side, levels, want, bound, inst.baseScale, inst.quoteScale, r.step, this.used(inst.id, o.side, now)), budget, r.feeRate, r.step, inst.baseScale, inst.quoteScale)
+    const { m } = this.fillOf(inst, book, { side: o.side, bound, qty: remainingQty, budget }, now)
 
     if (m.pieces.length === 0) {
       if (o.type === 'market' || o.type === 'stop') this.setState(o.id, o.filledQty > 0n ? 'partially_filled' : 'rejected', m.stoppedBy === 'price_limit' ? 'No size was available inside the slippage limit.' : 'No size was available in the book.')
@@ -349,6 +388,18 @@ export class PaperCryptoVenue extends OrderVenue {
     }
     if (o.filledQty === 0n && m.filledAmount < r.minNotional && (o.type !== 'limit')) { this.setState(o.id, 'rejected', `The fill would be below the venue minimum of ₹${inst.meta.minNotional ?? '100'}.`); return }
 
+    // D-236 (b), R15-FA-26: a crypto buy's fill is decided again by the engine with its own figures, as on every other desk: what it pays,
+    // its fee on each piece, and the units at the best bid. A market order the engine stops ends here with the reason (its money is then
+    // released by the engine); a limit order keeps resting with it.
+    if (fillGate) {
+      const fees = m.pieces.reduce((t, p) => t + fraction(p.amount, r.feeRate, 'up'), 0n)
+      const bestBid = book.bids[0] ? parsePrice(book.bids[0].price) : 0n
+      const valueAtBid = notional(m.filledQty, inst.baseScale, bestBid, inst.quoteScale, 'down')
+      const restAfter = o.type === 'limit' && !m.complete && budget !== null ? budget - m.filledAmount - fees : 0n
+      const why = withHome(this.db, o.userId, () => fillGate!(this.db, this.market, o, now, { gross: m.filledAmount, charges: fees, valueAtBid, restAfter: restAfter > 0n ? restAfter : 0n }))
+      if (why && typeof why === 'object') { this.setState(o.id, o.filledQty > 0n ? 'partially_filled' : 'cancelled', why.withdraw); return }
+      if (why) { if (o.type === 'limit') this.note(o, why); else this.setState(o.id, o.filledQty > 0n ? 'partially_filled' : 'rejected', why); return }
+    }
     const execTs = this.clock.now()
     this.db.tx(() => {
       // The order was read before the book was fetched: read it again under the write lock. If it was ended meanwhile (an expiry,
@@ -431,7 +482,7 @@ export class PaperFundVenue extends OrderVenue {
     if (req.type !== 'nav') return reject('Fund orders execute at NAV only.')
     let qty = req.qty ?? null
     if (req.side === 'buy') {
-      if (req.amount === undefined || req.qty !== undefined) return reject('A purchase states an amount in rupees.')
+      if (req.amount === undefined || req.qty !== undefined) return reject(`A purchase states an amount in ${inst.quote_asset === 'INR' ? 'rupees' : 'US dollars'}.`)
       if (req.amount < parseDec(inst.meta.minAmount ?? '100', 2, 'up')) return reject(`Below the scheme minimum of ₹${inst.meta.minAmount ?? '100'}.`)
     } else {
       const free = venueHolding(this.db, req.userId, inst.id) - venueOpenSells(this.db, req.userId, inst.id)
@@ -471,15 +522,14 @@ export class PaperFundVenue extends OrderVenue {
       const inst = instrument(this.db, o.instrumentId)!
       const minDate = String(o.meta.minNavDate ?? '')
       const nav = this.db.get<{ value_date: string; value: string; recv_ts: number; source: string }>(
-        'SELECT value_date, value, recv_ts, source FROM daily_values WHERE instrument_id = ? AND value_date >= ? AND value_date <= ? ORDER BY value_date LIMIT 1', inst.id, minDate, today)
+        'SELECT value_date, value, recv_ts, source FROM daily_values WHERE instrument_id = ? AND ' + allowedSql('source') + ' AND value_date >= ? AND value_date <= ? ORDER BY value_date LIMIT 1', inst.id, minDate, today)
       if (!nav) continue
       const price = parsePrice(nav.value)
       const snapshotId = this.snapshot(inst.id, 'nav', { navDate: nav.value_date, nav: nav.value, source: nav.source, receivedAt: nav.recv_ts, entitledFrom: minDate, rule: o.meta.rule })
-      this.db.tx(() => {
+      withHome(this.db, o.userId, () => this.db.tx(() => { // D-265: in the order's own household
         if (o.side === 'buy') {
-          const stampRate = termValue(this.db, 'mf.stamp', 'rate', '0.00005')
-          // Stamp duty is charged on the amount invested net of the duty itself.
-          const stamp = mulDiv(o.amount!, parseDec(stampRate, 12), pow10(12) + parseDec(stampRate, 12), 'half')
+          // Stamp duty is charged on the amount invested net of the duty itself: the one figure the manual sheet shows (valuation.ts fundStamp)
+          const stamp = fundStamp(this.db, o.amount!, 'half')
           const net = o.amount! - stamp
           const units = quantityFor(net, inst.quoteScale, price, inst.baseScale, 'down')
           if (units <= 0n) { this.setState(o.id, 'rejected', 'The amount buys less than one thousandth of a unit.'); return }
@@ -491,9 +541,9 @@ export class PaperFundVenue extends OrderVenue {
           this.addFill(o, { ts: now, effectiveDate: nav.value_date, qty: o.qty!, price: nav.value, amount: gross, fee: load, tax: 0n, cashAt: Math.max(due, now), snapshotId, note: 'Paper redemption at the published NAV; not processed by the fund house.' })
         }
         this.setState(o.id, 'filled')
-      })
+      }))
     }
-    this.db.run('UPDATE pv_fills SET cash_done = 1 WHERE cash_done = 0 AND cash_at IS NOT NULL AND cash_at <= ?', now)
+    this.markCashDue(now)
   }
 
   /** Exit load on a redemption, applied first-in-first-out to this customer's earlier allotments at the venue. */
@@ -525,16 +575,37 @@ export class PaperFundVenue extends OrderVenue {
 /**
  * The paper exchange (ETFs and shares) and the paper government-securities desk (a Treasury bill and a bond). Both fill a
  * market order, in whole lots, at the desk's one displayed price on the side taken (the ask to buy, the bid to sell),
- * only while the desk is open, and refuse it out of hours rather than hold it. Costs and the settlement date come from the
- * terms table when the order fills (securities.ts). A purchase takes its money at once and the units are the customer's at
- * once; the money from a sale reaches the bank at the settlement date and hour. The prices are synthetic (securities.ts).
- * Nothing here was executed by an exchange, a broker, or the Reserve Bank.
+ * only while the desk is open, and refuse it out of hours rather than hold it. Both also take limit orders (R15), which rest
+ * until they fill, expire or are cancelled: every attempt to fill reads the price again and fills only on a usable price, with the
+ * desk open, the instrument tradable and the limit met; a fill is at most IN_PART_FILL_PAISE of value, so a larger order fills in
+ * parts, each with its own charges and its own settlement. They take no stop orders (a stop needs a trigger watched on every price,
+ * and nothing here would hold a price that is held, stale or delayed to the same standard; see docs/ORDERS-R15.md). Costs and the
+ * settlement date come from the terms table when a fill is made (securities.ts). A purchase takes its money as each part fills and
+ * the units are the customer's at once; the money from a sale reaches the bank at the settlement date and hour. The prices are
+ * synthetic (securities.ts). Nothing here was executed by an exchange, a broker, or the Reserve Bank.
  */
+/**
+ * D-236 (b), R15-L1: the engine's decision on one fill of a buy, asked by the securities desks before every fill (null: it may fill;
+ * otherwise the reason it keeps resting). The engine registers it (execute.ts); the desk does not restate the rule. A desk run with no
+ * engine (a venue's own unit test) has no gate and fills by its own rules alone.
+ */
+/** Null: it may fill. A string: it keeps resting with that reason (a market order ends with it). `withdraw`: the order ends now with the reason (D-225: its signature no longer counts). */
+export type FillGate = (db: Db, market: Market, o: VenueOrder, now: number, fill: { gross: bigint; charges: bigint; valueAtBid: bigint; restAfter: bigint }) => string | { withdraw: string } | null
+let fillGate: FillGate | null = null
+export function setFillGate(g: FillGate | null): void { fillGate = g }
+
 abstract class PaperSecuritiesDesk extends OrderVenue {
   protected readonly market: Market
   /** A market order that cannot get a fresh price within this time is rejected rather than filled on an old one. */
   giveUpMs = 30_000
+  /** Whether this desk also takes limit orders, which rest until they fill, expire or are cancelled (all three securities desks do). */
+  protected readonly takesLimit: boolean = true
+  /** The most value one pass fills of a resting order, in paise at the displayed price (a test lowers or raises it). */
+  partFillPaise: bigint = IN_PART_FILL_PAISE
   constructor(db: Db, market: Market, clock: Clock) { super(db, clock); this.market = market }
+  /** The desk's own calendar day, and when the money from a sale made on it is final. India's for the Indian desks. */
+  protected localDate(_inst: Instrument, now: number): string { return ist(now).date }
+  protected cashInstant(_inst: Instrument, date: string, days: number): number { return settlementInstant(date, days, this.name === 'paper-gsec' ? 'gsec' : 'exchange') }
 
   rules(inst: Instrument): { step: bigint } { return { step: BigInt(inst.meta.qtyStep ?? '1') } }
 
@@ -544,14 +615,23 @@ abstract class PaperSecuritiesDesk extends OrderVenue {
     const inst = instrument(this.db, req.instrumentId)
     const reject = (why: string) => this.insert(req, 'rejected', why, {})
     if (!inst || inst.venue !== this.name || !inst.tradable) return reject('This desk does not trade that instrument.')
-    if (req.type !== 'market') return reject('This desk takes market orders only: an order fills at the price shown when it is placed, or is refused.')
     const now = this.clock.now()
-    if (!sessionOf(inst, now).open) return reject(closedText(inst, now))
+    const resting = this.takesLimit && req.type === 'limit'
+    if (req.type !== 'market' && !resting) return reject('This desk takes market and limit orders only. A market order fills at the price shown when it is placed, or is refused; a limit order rests until your price.')
+    if (resting) {
+      let limit = 0n
+      try { limit = req.limitPrice ? parsePrice(req.limitPrice) : 0n } catch { limit = 0n }
+      if (limit <= 0n || !/^\d+(\.\d{1,2})?$/.test(req.limitPrice ?? '')) return reject('A limit order needs a limit price above zero, to the paisa.')
+      if (req.expiresAt !== undefined && req.expiresAt <= now) return reject('The time you chose for it to stand until had already passed when it was placed.')
+    } else {
+      if (req.expiresAt !== undefined) return reject('Only a resting order can have a time it stands until.')
+      if (!sessionOf(inst, now).open) return reject(closedText(inst, now))
+    }
     if (req.side === 'buy' && matured(inst, ist(now).date)) return reject('This bill has matured, so it can no longer be bought.')
     const { step } = this.rules(inst)
     let qty: bigint | null = null
     if (req.side === 'buy') {
-      if (req.amount === undefined || req.qty !== undefined || req.amount <= 0n) return reject('A purchase states an amount in rupees.')
+      if (req.amount === undefined || req.qty !== undefined || req.amount <= 0n) return reject('A purchase states an amount in rupees.') // rupee-ok: the paper exchange's rupee-quoted instruments
     } else {
       const free = venueHolding(this.db, req.userId, inst.id) - venueOpenSells(this.db, req.userId, inst.id)
       qty = req.sellAll ? floorToStep(free, step) : req.qty ?? null
@@ -559,64 +639,163 @@ abstract class PaperSecuritiesDesk extends OrderVenue {
       if (qty % step !== 0n) return reject(`A sale is in multiples of ${step} unit${step === 1n ? '' : 's'}.`)
       if (qty > free) return reject('The desk does not hold that many units for you.')
     }
-    return this.insert(req, 'new', null, { tif: 'IOC', hours: inst.meta.hours ?? null, placedIst: `${ist(now).date} ${ist(now).hm}` }, qty, now)
+    const local = inst.meta.zone ? zonedParts(now, inst.meta.zone) : ist(now)
+    return this.insert(req, 'new', null, { tif: resting ? (req.expiresAt !== undefined ? 'GTD' : 'GTC') : 'IOC', ...(req.expiresAt !== undefined ? { expiresAt: req.expiresAt } : {}), hours: inst.meta.hours ?? null, placedIst: `${ist(now).date} ${ist(now).hm}`, placedLocal: `${local.date} ${local.hm}`, ...(inst.meta.zone ? { zone: inst.meta.zone } : {}) }, qty, now)
   }
 
   async tick(): Promise<void> {
+    // a resting order whose time has come ends first (also the catch-up after a restart), so nothing past its time is worked
+    if (this.takesLimit) this.expireDue()
     for (const row of this.db.all<Record<string, unknown>>(`SELECT * FROM pv_orders WHERE venue = ? AND state = 'new' ORDER BY created_at`, this.name)) {
       const o = loadOrder(this.db, row)
-      try { this.work(o) } catch (e) { this.db.run('UPDATE pv_orders SET meta_json = ? WHERE id = ?', j({ ...o.meta, lastNote: `Not evaluated: ${e instanceof Error ? e.message : String(e)}`, lastNoteAt: this.clock.now() }), o.id) }
+      withHome(this.db, o.userId, () => { try { this.work(o) } catch (e) { this.db.run('UPDATE pv_orders SET meta_json = ? WHERE id = ?', j({ ...o.meta, lastNote: `Not evaluated: ${e instanceof Error ? e.message : String(e)}`, lastNoteAt: this.clock.now() }), o.id) } }) // D-265: in the order's own household
     }
-    this.db.run('UPDATE pv_fills SET cash_done = 1 WHERE cash_done = 0 AND cash_at IS NOT NULL AND cash_at <= ?', this.clock.now())
+    this.markCashDue(this.clock.now())
   }
+
+  /**
+   * Why the instrument's price cannot be filled on now, or null. The desk's own rule (the US desk reads the price state the kernel reads,
+   * us-prices.ts): both sides must have been published within the instrument's own freshness rule (execMaxAgeMs), not once a day, the book
+   * must not be crossed, and the price must not be held for checking. The Indian desks are fed by the synthetic feed only.
+   */
+  protected priceUnusable(inst: Instrument, now: number): string | null {
+    const no = (label: string, text: string): string => `The price is not usable for a fill now (${label}): ${text}`
+    const bid = this.market.get(inst.id, 'bid'), ask = this.market.get(inst.id, 'ask')
+    if (!bid || !ask) return no('Unavailable', 'no price has been received.')
+    for (const t of [bid, ask]) {
+      const f = freshness(t, inst, now)
+      if (t.precision === 'day') return no('Delayed', 'it is published once a day, not as it trades.')
+      if (!f.usableForExecution) return no('Stale', `it is ${Math.round(f.ageMs / 1000)} s old; at most ${Math.round((inst.meta.execMaxAgeMs ?? 15_000) / 1000)} s is used.`)
+    }
+    if (parsePrice(bid.price) <= 0n || parsePrice(ask.price) <= 0n) return no('Unavailable', 'a price is not above zero.')
+    if (parsePrice(bid.price) > parsePrice(ask.price)) return no('Crossed', `buyers offer ${bid.price}, more than sellers ask, ${ask.price}.`)
+    if (isHeldForChecking(this.market, inst.id)) return no('Held for checking', 'the price moved too far at once and is being checked.')
+    return null
+  }
+
+  /** End an order that can fill no more: nothing filled is refused; what filled stays and the order is done in part. */
+  private endOrder(o: VenueOrder, why: string): void { this.setState(o.id, o.filledQty > 0n ? 'partially_filled' : 'rejected', why) }
 
   private work(o: VenueOrder): void {
     const inst = instrument(this.db, o.instrumentId)!
     const now = this.clock.now()
-    const today = ist(now).date
-    if (!sessionOf(inst, now).open) { this.setState(o.id, 'rejected', closedText(inst, now)); return }
-    if (o.side === 'buy' && matured(inst, today)) { this.setState(o.id, 'rejected', 'This bill has matured, so it can no longer be bought.'); return }
+    const today = this.localDate(inst, now)
+    const resting = o.type === 'limit'
+    const wait = (text: string): void => { if (o.meta.lastNote !== text) this.db.run('UPDATE pv_orders SET meta_json = ? WHERE id = ?', j({ ...o.meta, lastNote: text, lastNoteAt: now }), o.id) }
+    if (resting && typeof o.meta.expiresAt === 'number' && now >= o.meta.expiresAt) { this.expire(o.clientRef, now); return }
+    if (!inst.tradable) { if (resting) wait('This instrument cannot be traded now.'); else this.setState(o.id, 'rejected', 'This instrument cannot be traded now.'); return }
+    if (!sessionOf(inst, now).open) { if (resting) wait(sessionOf(inst, now).holiday ? `The exchange is shut today for a trading holiday (${sessionOf(inst, now).holiday}). Waiting for it to open.` : 'Waiting for the exchange to open.'); else this.setState(o.id, 'rejected', closedText(inst, now)); return }
+    if (o.side === 'buy' && matured(inst, today)) { this.endOrder(o, 'This bill has matured, so it can no longer be bought.'); return }
     const ask = this.market.get(inst.id, 'ask'), bid = this.market.get(inst.id, 'bid')
     const t = o.side === 'buy' ? ask : bid
     const maxAge = inst.meta.execMaxAgeMs ?? 15_000
-    if (!t || !bid || !ask || now - t.recvTs > maxAge) {
-      if (now - o.createdAt > this.giveUpMs) this.setState(o.id, 'rejected', 'No fresh price could be obtained; the order was not filled on an old one.')
+    if (!t || !bid || !ask || tickAgeMs(t, now) > maxAge) {
+      if (resting) wait('Waiting for a fresh price.')
+      else if (now - o.createdAt > this.giveUpMs) this.setState(o.id, 'rejected', 'No fresh price could be obtained; the order was not filled on an old one.')
       else this.db.run('UPDATE pv_orders SET meta_json = ? WHERE id = ?', j({ ...o.meta, lastNote: 'Waiting for a fresh price.', lastNoteAt: now }), o.id)
       return
     }
+    // A fill needs a price whose state is usable for filling at this moment, whatever it was when the order was decided (R15-FA-14): a held,
+    // stale, unavailable or delayed price never fills. A resting order stays resting and says why; a market order is not filled.
+    const unusable = this.priceUnusable(inst, now)
+    if (unusable) {
+      if (resting) wait(unusable)
+      // a market order waits briefly, as for a stale price, and then is refused: nothing fills late
+      else if (now - o.createdAt > this.giveUpMs) this.setState(o.id, 'rejected', `No usable price could be had, so the order was not filled. ${unusable}`)
+      else this.db.run('UPDATE pv_orders SET meta_json = ? WHERE id = ?', j({ ...o.meta, lastNote: unusable, lastNoteAt: now }), o.id)
+      return
+    }
     const price = parsePrice(t.price)
+    const limit = resting ? parsePrice(o.limitPrice!) : null
+    if (limit !== null && (o.side === 'buy' ? price > limit : price < limit)) { wait(`Waiting for the price to reach your limit of ${o.limitPrice}.`); return }
     const { step } = this.rules(inst)
+    // what this order may still use: a purchase's budget less every charge already taken; a sale's units not yet sold
+    const left = o.side === 'buy' ? o.amount! - o.filledAmount - o.fees - o.taxes : o.qty! - o.filledQty
+    // a resting order fills at most partFillPaise of value in one pass (and at least one lot), so a larger one fills in parts
+    const partQty = resting ? floorToStep(quantityFor(this.partFillPaise, inst.quoteScale, price, inst.baseScale, 'down'), step) || step : null
     let qty: bigint, gross: bigint
     if (o.side === 'buy') {
-      const budget = o.amount!
-      qty = floorToStep(quantityFor(budget, inst.quoteScale, price, inst.baseScale, 'down'), step)
+      qty = floorToStep(quantityFor(left, inst.quoteScale, price, inst.baseScale, 'down'), step)
+      if (partQty !== null && qty > partQty) qty = partQty
       gross = notional(qty, inst.baseScale, price, inst.quoteScale, 'up')
       // the amount is an all-in budget: the price and every cost must fit inside it, so steps come off until they do
-      while (qty > 0n) { const c = securityCosts(this.db, inst, 'buy', gross); if (gross + c.fee + c.tax <= budget) break; qty -= step; gross = notional(qty, inst.baseScale, price, inst.quoteScale, 'up') }
-      if (qty <= 0n) { this.setState(o.id, 'rejected', `The amount buys less than the smallest lot of ${step} unit${step === 1n ? '' : 's'} once its costs are taken from it.`); return }
+      while (qty > 0n) { const c = securityCostsFor(this.db, inst, 'buy', o.filledAmount, gross, false); if (gross + c.fee + c.tax <= left) break; qty -= step; gross = notional(qty, inst.baseScale, price, inst.quoteScale, 'up') }
+      if (qty <= 0n) {
+        const why = `The amount${o.filledQty > 0n ? ' left' : ''} buys less than the smallest lot of ${step} unit${step === 1n ? '' : 's'} once its costs are taken from it.`
+        if (resting) wait(why); else this.setState(o.id, 'rejected', why)
+        return
+      }
     } else {
-      qty = o.qty!
+      qty = partQty !== null && left > partQty ? partQty : left
       gross = notional(qty, inst.baseScale, price, inst.quoteScale, 'down')
     }
-    const costs = securityCosts(this.db, inst, o.side, gross)
+    if (o.side === 'sell' && venueHolding(this.db, o.userId, inst.id) < qty) { if (resting) wait('The desk does not hold that many units for you.'); else this.setState(o.id, 'rejected', 'The desk does not hold that many units for you.'); return }
+    // charged on the order's cumulative value, less what its earlier fills paid; the depository charge once per security per day (securityCostsFor)
+    const dpDue = o.side === 'sell' && !this.db.get(`SELECT 1 FROM pv_fills WHERE user_id = ? AND instrument_id = ? AND side = 'sell' AND effective_date = ? LIMIT 1`, o.userId, inst.id, today)
+    const costs = securityCostsFor(this.db, inst, o.side, o.filledAmount, gross, dpDue)
+    // D-236 (b), D-243 (b), D-225: every fill is decided again by the engine, now: a buy with this fill's own figures (what it pays, its
+    // charges, and what the units are worth at the bid); a sale only for its signature (D-236 (c))
+    if (fillGate) {
+      // what will still be set aside after this fill: nothing for a market order (it ends with this fill and releases the rest), else
+      // the budget left, unless one more lot no longer fits it at the limit price (the order then ends, as below)
+      let restAfter = 0n
+      if (resting && o.side === 'buy') { // a sale's `left` is units, not money; the gate reads a sale only for its signature
+        const after = left - (gross + costs.fee + costs.tax)
+        const lotGross = notional(step, inst.baseScale, limit!, inst.quoteScale, 'up'), lc = securityCostsFor(this.db, inst, 'buy', o.filledAmount + gross, lotGross, false)
+        restAfter = after < lotGross + lc.fee + lc.tax ? 0n : after
+      }
+      const why = withHome(this.db, o.userId, () => fillGate!(this.db, this.market, o, now, { gross, charges: costs.fee + costs.tax, valueAtBid: notional(qty, inst.baseScale, parsePrice(bid.price), inst.quoteScale, 'down'), restAfter }))
+      if (why && typeof why === 'object') { this.setState(o.id, o.filledQty > 0n ? 'partially_filled' : 'cancelled', why.withdraw); return }
+      if (why) { if (resting) wait(why); else this.setState(o.id, 'rejected', why); return }
+    }
     const snapshotId = this.snapshot(inst.id, 'quote', {
-      provider: t.provider, sourceTs: t.sourceTs, recvTs: t.recvTs, ageMsAtExecution: now - t.recvTs, side: o.side,
+      provider: t.provider, sourceTs: t.sourceTs, recvTs: t.recvTs, ageMsAtExecution: now - t.recvTs, side: o.side, currency: inst.quote_asset,
       bids: [{ price: bid.price, qty: '' }], asks: [{ price: ask.price, qty: '' }], costs: costs.parts.map((p) => ({ label: p.label, paise: p.amount.toString(), kind: p.kind })),
     })
     const days = inst.meta.settlementDays ?? 1
     this.db.tx(() => {
-      this.addFill(o, { ts: now, effectiveDate: today, qty, price: t.price, amount: gross, fee: costs.fee, tax: costs.tax, cashAt: o.side === 'sell' ? settlementInstant(today, days) : null, snapshotId,
-        note: `Paper fill at the desk's displayed price (${t.provider}); not executed by an exchange or a broker. ${o.side === 'sell' ? `Money reaches the bank ${days} business day${days === 1 ? '' : 's'} later (T+${days}).` : 'The money left at once; units are yours at once.'}` })
-      this.setState(o.id, 'filled')
+      // The order was read before the fill: read it again under the write lock, as the crypto venue does. A cancel or an expiry
+      // that landed meanwhile (here or in another process) stands, and nothing is filled.
+      const cur = this.db.get<{ state: string; filled_qty: number }>('SELECT state, filled_qty FROM pv_orders WHERE id = ?', o.id)
+      if (!cur || !OPEN_ORDER.has(cur.state) || big(cur.filled_qty) !== o.filledQty) return
+      this.addFill(o, { ts: now, effectiveDate: today, qty, price: t.price, amount: gross, fee: costs.fee, tax: costs.tax, cashAt: o.side === 'sell' ? this.cashInstant(inst, today, days) : null, snapshotId,
+        note: `Paper fill${resting ? ` ${o.fills.length + 1}` : ''} at the desk's displayed price (${t.provider}); not executed by an exchange or a broker. ${o.side === 'sell' ? `Money reaches the bank ${days} business day${days === 1 ? '' : 's'} later (T+${days}). ${this.name === US_VENUE ? 'US exchange holidays are skipped.' : settlementBasis(today, days, this.name === 'paper-gsec' ? 'gsec' : 'exchange').text}` : 'The money left at once; units are yours at once.'}` })
+      // is anything left to fill? a sale: units; a purchase: whether one more lot fits the budget at the order's own limit price
+      let done = true
+      if (resting) {
+        if (o.side === 'sell') done = left - qty <= 0n
+        else {
+          const lotGross = notional(step, inst.baseScale, limit!, inst.quoteScale, 'up'), lc = securityCostsFor(this.db, inst, 'buy', o.filledAmount + gross, lotGross, false)
+          done = left - (gross + costs.fee + costs.tax) < lotGross + lc.fee + lc.tax
+        }
+      }
+      if (done) this.setState(o.id, 'filled')
+      else { const { lastNote: _a, lastNoteAt: _b, ...rest } = o.meta; this.db.run('UPDATE pv_orders SET meta_json = ? WHERE id = ?', j(rest), o.id) }
     })
   }
 }
 export class PaperExchangeVenue extends PaperSecuritiesDesk { name = 'paper-exchange' }
 export class PaperDebtVenue extends PaperSecuritiesDesk { name = 'paper-gsec' }
+/**
+ * The paper US exchange (R14): the same desk, for US shares and ETFs quoted in US dollars. New York's hours and holiday list
+ * (securities.ts sessionOf, us-equities.ts), T+1 settlement on US business days, a modelled commission, and limit orders that
+ * rest until they fill, expire or are cancelled. Market orders fill at the displayed price while the exchange is open, or are
+ * refused. The prices are synthetic unless the owner added an observed-price key (us-prices.ts); each fill's record says which.
+ * Nothing here was executed by an exchange or a broker.
+ */
+export class PaperUsExchangeVenue extends PaperSecuritiesDesk {
+  name = US_VENUE
+  /** A US order fills whole or not at all (its sheet says so): no pass cap. */
+  override partFillPaise = 10n ** 18n
+  protected override localDate(_inst: Instrument, now: number): string { return zonedParts(now, US_ZONE).date }
+  protected override priceUnusable(inst: Instrument, now: number): string | null { const ps = usPriceState(this.market, inst.id, now); return ps.usable ? null : `The price is not usable for a fill now (${ps.label}): ${ps.text}` }
+  protected override cashInstant(_inst: Instrument, date: string, days: number): number { return usSettlementInstant(date, days) }
+}
 
 // ---------------------------------------------------------------------------------------------- payment rail
 
-export type RailName = 'upi' | 'imps' | 'neft' | 'rtgs' | 'internal'
+/** `transfer` is the one simulated bank transfer of a household whose home currency is not the rupee (R15): India's rails are facts about rupee payments. */
+export type RailName = 'upi' | 'imps' | 'neft' | 'rtgs' | 'internal' | 'transfer'
 export type PaymentState = 'pending' | 'settled' | 'failed' | 'reversed' | 'unknown'
 export interface PaymentRequest { clientRef: string; userId: string; payeeHandle: string; amount: bigint; rail?: RailName }
 export interface VenuePayment { id: string; clientRef: string; userId: string; rail: RailName; payeeHandle: string; amount: bigint; state: PaymentState; reason: string | null; reference: string | null; createdAt: number; updatedAt: number; resolveAt: number | null; meta: Record<string, unknown> }
@@ -635,9 +814,14 @@ export class PaperRail {
       reason: (r.reason as string | null) ?? null, reference: (r.reference as string | null) ?? null, createdAt: Number(r.created_at), updatedAt: Number(r.updated_at), resolveAt: (r.resolve_at as number | null) ?? null, meta: parse<Record<string, unknown>>(r.meta_json, {}) }
   }
 
-  /** Which rail carries an amount, by the limits on record. */
-  chooseRail(amount: bigint, handle: string, preferred?: RailName): { rail: RailName; error?: string } {
+  /**
+   * Which rail carries an amount, by the limits on record. India's rails and their limits (in rupees) are facts about rupee payments: `home` is the household's
+   * home currency, and one that is not the rupee has the one simulated bank transfer, whatever rail was asked for. No rupee limit is ever compared with another
+   * currency's minor units (R15: a dollar payment was routed, refused and named by rupee thresholds applied to cents). A rupee household is routed as it always was.
+   */
+  chooseRail(amount: bigint, handle: string, preferred?: RailName, home: string = 'INR'): { rail: RailName; error?: string } {
     if (handle.endsWith('@paperbank')) return { rail: 'internal' }
+    if (home !== 'INR') return { rail: 'transfer' }
     const lim = (id: string, d: number): bigint => { const v = term(this.db, id)?.value.amount; return BigInt(typeof v === 'number' ? v : d) }
     const upi = lim('rail.upi.limit', 10_000_000), imps = lim('rail.imps.limit', 50_000_000), rtgsMin = lim('rail.rtgs.min', 20_000_000)
     if (preferred === 'upi' && amount > upi) return { rail: 'upi', error: 'Above the UPI limit for one payment.' }
@@ -666,7 +850,7 @@ export class PaperRail {
     const have = this.get(req.clientRef)
     if (have) return have
     const now = this.clock.now()
-    const choice = this.chooseRail(req.amount, req.payeeHandle, req.rail)
+    const choice = this.chooseRail(req.amount, req.payeeHandle, req.rail, householdHome(this.db, req.userId))
     const local = req.payeeHandle.split('@')[0]?.toLowerCase() ?? ''
     const test = req.payeeHandle.toLowerCase().endsWith('@paper') ? local : ''
     let state: PaymentState = 'pending', reason: string | null = null, resolveAt: number | null = null
@@ -697,13 +881,15 @@ export class PaperRail {
       }
       const outcome = meta.outcome === 'failed' ? 'failed' : 'settled'
       const next = outcome === 'settled' && typeof meta.thenReverseAfterMs === 'number' ? now + meta.thenReverseAfterMs : null
-      this.db.run('UPDATE pv_payments SET state = ?, reason = ?, updated_at = ?, resolve_at = ? WHERE id = ?', outcome, outcome === 'failed' ? 'No confirmation arrived; the rail reports the payment did not go through (test payee timeout@paper).' : null, now, next, String(r.id))
+      // R15-FA-10: the instant it settled is kept on the row (meta.settledAt), so a later reversal, which rewrites updated_at,
+      // cannot move the settlement to the reversal's day. A JSON field of the row: no schema step.
+      this.db.run('UPDATE pv_payments SET state = ?, reason = ?, updated_at = ?, resolve_at = ?, meta_json = ? WHERE id = ?', outcome, outcome === 'failed' ? 'No confirmation arrived; the rail reports the payment did not go through (test payee timeout@paper).' : null, now, next, j(outcome === 'settled' ? { ...meta, settledAt: now } : meta), String(r.id))
     }
   }
 }
 
 /** exchange and debt are the paper securities desks (securities.ts); optional so that a fixture that builds only the first three still works, and read through securitiesDesk() there. */
-export interface Venues { crypto: PaperCryptoVenue; funds: PaperFundVenue; rail: PaperRail; exchange?: PaperExchangeVenue; debt?: PaperDebtVenue }
+export interface Venues { crypto: PaperCryptoVenue; funds: PaperFundVenue; rail: PaperRail; exchange?: PaperExchangeVenue; debt?: PaperDebtVenue; usExchange?: PaperUsExchangeVenue }
 /**
  * `fetchBook` replaces the live order book (presentation mode passes syntheticBook, so that neither the engine's fills
  * nor the API's estimates contact CoinDCX).
@@ -711,5 +897,5 @@ export interface Venues { crypto: PaperCryptoVenue; funds: PaperFundVenue; rail:
 export function buildVenues(db: Db, market: Market, clock: Clock, fetchBook?: (market: Market, inst: Instrument) => Promise<Book>): Venues {
   // Every call to a simulated institution carries QED's agent identity and is recorded (agent-identity.ts; N-021).
   const id = <T extends object>(name: string, v: T): T => withAgentIdentity(name, v, () => clock.now())
-  return { crypto: id('paper-crypto', new PaperCryptoVenue(db, market, clock, fetchBook)), funds: id('paper-mf', new PaperFundVenue(db, clock)), rail: id('paper-rail', new PaperRail(db, clock)), exchange: id('paper-exchange', new PaperExchangeVenue(db, market, clock)), debt: id('paper-gsec', new PaperDebtVenue(db, market, clock)) }
+  return { crypto: id('paper-crypto', new PaperCryptoVenue(db, market, clock, fetchBook)), funds: id('paper-mf', new PaperFundVenue(db, clock)), rail: id('paper-rail', new PaperRail(db, clock)), exchange: id('paper-exchange', new PaperExchangeVenue(db, market, clock)), debt: id('paper-gsec', new PaperDebtVenue(db, market, clock)), usExchange: id(US_VENUE, new PaperUsExchangeVenue(db, market, clock)) }
 }

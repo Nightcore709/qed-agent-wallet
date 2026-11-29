@@ -51,6 +51,7 @@ export const COUNTRIES: Readonly<Record<string, { name: string; scheme: Scheme }
   AE: { name: 'the United Arab Emirates', scheme: 'iban' }, BH: { name: 'Bahrain', scheme: 'iban' },
   SG: { name: 'Singapore', scheme: 'bic-account' }, JP: { name: 'Japan', scheme: 'bic-account' },
   CH: { name: 'Switzerland', scheme: 'iban' }, CA: { name: 'Canada', scheme: 'bic-account' },
+  CN: { name: 'mainland China', scheme: 'bic-account' }, HK: { name: 'Hong Kong', scheme: 'bic-account' },
 }
 const countryName = (c: string): string => COUNTRIES[c]?.name ?? c
 
@@ -92,7 +93,7 @@ export const masked = (account: string): string => `•••• ${account.repla
 export function addAbroadPayee(db: Db, userId: string, raw: Raw, now: number): AbroadPayee {
   const name = typeof raw.name === 'string' ? raw.name.trim().replace(/\s+/g, ' ').slice(0, 60) : ''
   const country = compact(raw.country).slice(0, 2), currency = compact(raw.currency).slice(0, 3)
-  if (!isPaperCurrency(currency) || currency === 'INR') throw new AppError(400, 'currency_not_held', `The paper bank pays abroad in ${['USD', 'EUR', 'GBP', 'AED', 'SGD', 'JPY', 'BHD'].join(', ')}; it cannot pay in ${currency || 'that currency'}.`, { currency: 'Choose a currency the paper bank holds.' })
+  if (!isPaperCurrency(currency) || currency === 'INR') throw new AppError(400, 'currency_not_held', `The paper bank pays abroad in ${ROUTES.map((r) => r.currency).join(', ')}; it cannot pay in ${currency || 'that currency'}.`, { currency: 'Choose a currency the paper bank holds.' })
   const where = COUNTRIES[country]
   if (!where) throw bad(`Choose the payee's country from the list. ${country || 'That country'} is not one QED knows the account scheme of.`, { country: 'Choose a country from the list.' })
   if (name.length < 2) throw bad('Enter the payee\'s name.', { name: 'Enter the payee\'s name.' })
@@ -147,6 +148,11 @@ export const ROUTES: readonly Route[] = [
   route('paper-sgd-sg', 'Paper transfer to Singapore', 'SGD', ['SG'], 400, 1, 'SG'),
   route('paper-jpy-jp', 'Paper transfer to Japan', 'JPY', ['JP'], 600, 2, 'JP'),
   route('paper-bhd-bh', 'Paper transfer to Bahrain', 'BHD', ['BH'], 450, 2, 'BH'),
+  // R15: onshore renminbi to mainland China, offshore renminbi and Hong Kong dollars to Hong Kong. CNY and CNH are different money:
+  // there is no route that pays one into the other's country. Modelled paper routes: nothing here says a real remittance is allowed.
+  route('paper-cny-cn', 'Paper transfer to mainland China (onshore renminbi)', 'CNY', ['CN'], 500, 2, 'CN'),
+  route('paper-cnh-hk', 'Paper transfer to Hong Kong (offshore renminbi)', 'CNH', ['HK'], 500, 1, 'HK'),
+  route('paper-hkd-hk', 'Paper transfer to Hong Kong (Hong Kong dollars)', 'HKD', ['HK'], 450, 1, 'HK'),
 ]
 
 /** The purposes the paper routes carry: current-account purposes as the RBI text lists them (LRS Master Direction; "gift/donation" written out). */
@@ -313,7 +319,7 @@ export function prepareAbroad(ctx: Ctx, userId: string, raw: Raw): AbroadPreview
   if (look) guard.warnings.push(look)
   let lrs: Record<string, string> | null = null
   if (from === 'INR') {
-    const cents = usdCents(amt, referenceRates(ctx.market, now))
+    const cents = usdCents(amt, referenceRates(ctx.market, now), now)
     const st = assertWithinLrs(db, userId, cents, now)
     lrs = { after: moneyText(money('USD', st.usedCents + cents)), ceiling: moneyText(money('USD', st.ceilingCents)) }
     lines.push({ label: 'Liberalised Remittance Scheme', value: `${lrs.after} of ${lrs.ceiling} this financial year`, basis: 'rule', note: `${LRS.source}. ${LRS.label}` })
@@ -394,7 +400,7 @@ export function payAbroad(ctx: Ctx, userId: string, approvalId: string): Payment
     const memo = `Paid ${moneyText(money(c, amount))} to ${d.payee.name} abroad (paper route)`
     let entryId: string, fillId: string | null = null
     if (quote) {
-      assertWithinLrs(db, userId, usdCents(money(c, amount), referenceRates(ctx.market, now)), now)
+      assertWithinLrs(db, userId, usdCents(money(c, amount), referenceRates(ctx.market, now), now), now)
       const b = bookConversion(ctx, userId, quote, { approvalId, now, purpose: 'payment', ref: `xb:${pid}`, kind: 'xb-payment', memo, toAccount: `xb:${c}`, extraLines: tcsLines })
       entryId = b.entryId; fillId = b.fill.id
     } else {

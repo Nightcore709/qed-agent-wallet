@@ -10,7 +10,7 @@ export type Tone = 'ok' | 'wait' | 'void' | 'plain'
 /** One case as the evidence list gives it (server/evidence.ts listCases). */
 export interface CaseSummary { id: string; kind: 'vault-job' | 'standing-run' | 'model-call'; title: string; outcome: string; at: string | null; venue: 'local-chain' | 'ephemeral-chain' | 'paper' | 'none'; model: { label: string; provider: string; model: string } | null; standingAuthority: boolean }
 
-export const CASE_KIND: Record<string, string> = { 'vault-job': 'On-chain wallet', 'standing-run': 'Standing instruction', 'model-call': 'Ask' }
+export const CASE_KIND: Record<string, string> = { 'vault-job': 'Blockchain wallet', 'standing-run': 'Standing instruction', 'model-call': 'Ask' }
 export const CASE_OUTCOME: Record<string, [string, Tone]> = { executed: ['Completed', 'ok'], refused: ['Refused', 'void'], reverted: ['Reverted on the chain', 'void'], 'no-action': ['No action needed', 'plain'], invalid: ['Not valid', 'void'], done: ['Done', 'ok'], blocked: ['Refused', 'void'], failed: ['Failed', 'void'], drafted: ['Drafted', 'plain'], proposed: ['Proposed', 'plain'], answered: ['Answered', 'plain'] }
 export const caseOutcome = (outcome: string): [string, Tone] => CASE_OUTCOME[outcome] ?? [outcome, 'plain']
 

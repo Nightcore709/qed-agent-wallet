@@ -7,6 +7,7 @@ import { createApproval, openApprovals, signApproval } from './approvals.ts'
 import { type Db, openDb } from './core.ts'
 import { applyDueChanges, PROTECTION_DELAY_MS } from './passkeys.ts'
 import { actor, addMember, createBusiness, enforcementOf, policyOf, requiredFor, type Role, setPolicy } from './workspaces.ts'
+import { passkeySignature } from './test-passkey.ts'
 
 const T0 = Date.UTC(2026, 10, 20, 12, 0)
 function person(db: Db, handle: string): string {
@@ -15,7 +16,7 @@ function person(db: Db, handle: string): string {
   db.run(`INSERT INTO memberships (workspace_id, person_id, role, created_at) VALUES (?, ?, 'owner', ?)`, id, id, T0)
   return id
 }
-const sig = (personId: string, role: Role) => ({ personId, role, credentialId: `cred-${personId}`, evidence: { by: personId }, sessionHash: 'h'.repeat(64) })
+// R15 AUTHFIX: a signature is a member's real passkey assertion (server/test-passkey.ts passkeySignature); a fake one is refused
 const prepare = (db: Db, ws: string, by: string, role: Role, sizePaise: number, now = T0) =>
   actor.run({ personId: by, workspaceId: ws, role }, () => createApproval(db, ws, { purpose: 'action', subject: `action:${Math.random()}`, document: JSON.stringify({ pay: 'someone', sizePaise }) }, now))
 const owner = (p: string) => ({ personId: p, role: 'owner' as Role })
@@ -46,13 +47,13 @@ describe('amount bands', () => {
     const { db, ws, asha, ravi, meera, kiran } = firm()
     setPolicy(db, ws, owner(asha), { bands: [{ fromPaise: 5 * LAKH, signers: 2 }] }, T0)
     const a = prepare(db, ws, asha, 'owner', 6 * LAKH)
-    expect(signApproval(db, ws, a.id, sig(ravi, 'approver'), a.doc_hash, T0 + 1).complete).toBe(false)
-    expect(() => signApproval(db, ws, a.id, sig(ravi, 'approver'), a.doc_hash, T0 + 2)).toThrow(/already signed/)
-    const done = signApproval(db, ws, a.id, sig(meera, 'approver'), a.doc_hash, T0 + 3)
+    expect(signApproval(db, ws, a.id, passkeySignature(db, ws, a.id, ravi, 'approver', T0 + 1), a.doc_hash, T0 + 1).complete).toBe(false)
+    expect(() => signApproval(db, ws, a.id, passkeySignature(db, ws, a.id, ravi, 'approver', T0 + 2), a.doc_hash, T0 + 2)).toThrow(/already signed/)
+    const done = signApproval(db, ws, a.id, passkeySignature(db, ws, a.id, meera, 'approver', T0 + 3), a.doc_hash, T0 + 3)
     expect(done).toMatchObject({ complete: true, signed: 2, required: 2 })
     // and below the band one signature is enough
     const small = prepare(db, ws, asha, 'owner', 4 * LAKH)
-    expect(signApproval(db, ws, small.id, sig(kiran, 'approver'), small.doc_hash, T0 + 4).complete).toBe(true)
+    expect(signApproval(db, ws, small.id, passkeySignature(db, ws, small.id, kiran, 'approver', T0 + 4), small.doc_hash, T0 + 4).complete).toBe(true)
   })
 
   it('a band no signers could meet is refused; bands must rise with the amount and are limited in number', () => {
@@ -85,11 +86,11 @@ describe('delegated limits', () => {
     const { db, ws, asha, ravi, meera } = firm()
     setPolicy(db, ws, owner(asha), { limits: { [ravi]: 3 * LAKH } }, T0)
     const big = prepare(db, ws, asha, 'owner', 4 * LAKH)
-    expect(() => signApproval(db, ws, big.id, sig(ravi, 'approver'), big.doc_hash, T0 + 1)).toThrow(/above your limit of ₹3,00,000/)
+    expect(() => signApproval(db, ws, big.id, passkeySignature(db, ws, big.id, ravi, 'approver', T0 + 1), big.doc_hash, T0 + 1)).toThrow(/above your limit of ₹3,00,000/)
     const small = prepare(db, ws, asha, 'owner', 3 * LAKH)
-    expect(signApproval(db, ws, small.id, sig(ravi, 'approver'), small.doc_hash, T0 + 2).complete).toBe(true)
+    expect(signApproval(db, ws, small.id, passkeySignature(db, ws, small.id, ravi, 'approver', T0 + 2), small.doc_hash, T0 + 2).complete).toBe(true)
     // a member with no limit signs the large one
-    expect(signApproval(db, ws, big.id, sig(meera, 'approver'), big.doc_hash, T0 + 3).complete).toBe(true)
+    expect(signApproval(db, ws, big.id, passkeySignature(db, ws, big.id, meera, 'approver', T0 + 3), big.doc_hash, T0 + 3).complete).toBe(true)
     // the queue marks it for the limited member
     setPolicy(db, ws, owner(asha), { bands: [{ fromPaise: 2 * LAKH, signers: 2 }] }, T0)
     const two = prepare(db, ws, asha, 'owner', 5 * LAKH)

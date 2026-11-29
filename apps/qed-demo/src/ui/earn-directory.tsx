@@ -2,7 +2,7 @@
  * Earn's work directory (R13, audit item E4; server/directory.ts; design system "Meridian"). A household publishes an
  * offer of work it does or a request for work it needs; other households of this installation quote on a request or
  * take an offer; the requester compares the quotes and chooses one. Choosing creates the job on the chosen provider's
- * side under "Work paid through escrow on the chain", where the provider offers it with its passkey and the client funds
+ * side under "Jobs with another QED user", where the provider offers it with its passkey and the client funds
  * it: nothing moves and nothing is signed here.
  *
  * Simulated: a few listings, and two quotes on each request, stand for QED workspaces beyond this installation. They are
@@ -12,7 +12,7 @@
 import { Plus } from 'lucide-react'
 import { useState } from 'react'
 import { api, fmt, useData } from '../lib/core.ts'
-import { Composer, listed } from '../screens/Earn.tsx'
+import { Composer, Fold, listed } from '../screens/Earn.tsx'
 import { Btn, Field, MoneyInput, Note, Problem, Stamp, useAction } from './kit.tsx'
 
 type Problem_ = { kind: string; assets?: { name: string; volatilityBps: number }[] }
@@ -25,47 +25,58 @@ const workWords = (p: Problem_): string => (p.kind === 'helix' ? 'The lowest-ris
 const byWords = (b: By): string => (b.where ? `${b.name}, ${b.where}` : `@${b.handle}${b.name ? ` (${b.name})` : ''}`)
 const STATE: Record<string, string> = { open: 'Open', chosen: 'Chosen', 'not-chosen': 'Not chosen', withdrawn: 'Withdrawn', closed: 'Closed' }
 
-export function Directory({ onChosen }: { onChosen: () => void }) {
+export function Directory({ onChosen, view = 'find' }: { onChosen: () => void; view?: 'find' | 'mine' }) {
   const v = useData<DView>('/api/earn/directory', ['earn'])
   const [publishing, setPublishing] = useState(false)
   const [quoting, setQuoting] = useState<string | null>(null)
   const [said, setSaid] = useState<{ id: string; text: string } | null>(null)
   const choose = useAction(async (l: DListing, q: DQuote) => {
     await api('POST', `/api/earn/directory/quotes/${q.id}/choose`)
-    setSaid({ id: l.id, text: `You chose @${q.by.handle}'s quote. The job is ready under "Work paid through escrow on the chain": @${q.by.handle} offers it with their passkey, then you fund it from your wallet. Nothing has moved yet.` })
+    setSaid({ id: l.id, text: `You chose @${q.by.handle}'s quote. The job is ready under "Jobs with another QED user": @${q.by.handle} offers it with their passkey, then you fund it from your wallet. Nothing has moved yet.` })
     v.reload(); onChosen()
   })
   const take = useAction(async (l: DListing) => {
     await api('POST', `/api/earn/directory/listings/${l.id}/take`)
-    setSaid({ id: l.id, text: `You took @${l.by.handle}'s offer at ${fmt.inr(l.amount, true)}. The job is ready under "Work paid through escrow on the chain": @${l.by.handle} offers it with their passkey, then you fund it. Nothing has moved yet.` })
+    setSaid({ id: l.id, text: `You took @${l.by.handle}'s offer at ${fmt.inr(l.amount, true)}. The job is ready under "Jobs with another QED user": @${l.by.handle} offers it with their passkey, then you fund it. Nothing has moved yet.` })
     v.reload(); onChosen()
   })
   const close = useAction(async (l: DListing) => { await api('POST', `/api/earn/directory/listings/${l.id}/close`); v.reload() })
   const head = (
     <div className="er-kind-head">
-      <div><h2 id="dir-h">Find work, or someone to do it</h2><p>The directory of the QED households in this installation: the same deployment you are using, not a list from elsewhere. Publish an offer of work you do, or a request for work you need; compare the quotes and choose one. The job then goes through the escrow on the chain like any other: nothing moves until the provider offers it with their passkey and the client funds it.</p></div>
-      {v.data && !publishing ? <Btn onClick={() => setPublishing(true)}><Plus aria-hidden="true" />Publish an offer or a request</Btn> : null}
+      <div><h2 id="dir-h">{view === 'mine' ? 'Your listings' : 'Find work'}</h2><p>{view === 'mine' ? 'What you offer or ask for, and the quotes on it.' : 'Open listings from other households. Every job is paid through escrow.'}</p></div>
+      {v.data && !publishing ? <Btn tone={view === 'mine' ? 'fill' : undefined} onClick={() => setPublishing(true)}><Plus aria-hidden="true" />Post a listing</Btn> : null}
     </div>
   )
   if (!v.data) return <section aria-labelledby="dir-h" className="er-kind er-dir">{head}{v.error ? <Problem error={v.error} /> : <p className="small faint">Reading the directory.</p>}</section>
   const d = v.data
   const failed = choose.error ?? take.error ?? close.error
+  const real = d.listings.filter((l) => !l.simulated), demo = d.listings.filter((l) => l.simulated)
+  const listing = (l: DListing) => (
+        <article key={l.id} className={`panel er-dir-item${l.simulated ? ' sim' : ''}`} aria-label={l.title}>
+          <div className="er-dir-top"><Stamp tone="plain">{l.kind === 'request' ? 'Asks for work' : 'Offers work'}</Stamp>{l.simulated ? <Stamp tone="plain">Demo</Stamp> : null}<strong>{l.title}</strong></div>
+          <p className="er-dir-fig"><b>{fmt.inr(l.amount, true)}</b> <span className="small faint">test tINR, {l.kind === 'request' ? 'budget' : 'price'}; within {l.deliverWithinHours} hours</span></p>
+          <p className="small">{byWords(l.by)}. {workWords(l.problem)}.{l.detail ? ` ${l.detail}` : ''}</p>
+          {l.simulated ? null : l.kind === 'request' ? <>
+            {l.yourQuote ? <p className="small">You quoted {fmt.inr(l.yourQuote.amount, true)}, within {l.yourQuote.deliverWithinHours} hours. A new quote replaces it.</p> : null}
+            {quoting === l.id ? <QuoteForm l={l} onCancel={() => setQuoting(null)} onDone={() => { setQuoting(null); v.reload() }} /> : <div><Btn small onClick={() => setQuoting(l.id)}>{l.yourQuote ? 'Quote again' : 'Send a quote'}</Btn></div>}
+          </> : <div>{said?.id === l.id ? <Note tone="ok" title="Taken">{said.text}</Note> : <Btn small busy={take.busy} onClick={() => void take.run(l)}>Take it at {fmt.inr(l.amount, true)}</Btn>}</div>}
+        </article>
+  )
   return (
     <section aria-labelledby="dir-h" className="er-kind er-dir">
       {head}
       {publishing ? <Composer title="Publish in the directory" onClose={() => setPublishing(false)}><PublishForm hasWallet={d.hasWallet} onDone={() => { setPublishing(false); v.reload() }} /></Composer> : null}
-      <Note tone="wait" title="Some of this is simulated">{d.simulatedNote}</Note>
-      {failed ? <Problem error={failed} /> : null}
+            {failed ? <Problem error={failed} /> : null}
 
-      <h3 className="er-sub">Your listings</h3>
-      {d.mine.length === 0 ? <p className="small faint">You have published nothing. A request asks other households for quotes; an offer lets them take your work at its price.</p> : d.mine.map((l) => (
+      {view === 'mine' ? <div className="er-dir-list" id="listings">
+      {d.mine.length === 0 ? <p className="er-dir-empty small faint">Nothing posted yet. Post a request to get quotes, or an offer others can take.</p> : d.mine.map((l) => (
         <article key={l.id} className="panel er-dir-item" aria-label={l.title}>
           <div className="er-dir-top"><Stamp tone={l.state === 'open' ? 'info' : 'plain'}>{l.kind === 'request' ? 'Your request' : 'Your offer'}: {STATE[l.state] ?? l.state}</Stamp><strong>{l.title}</strong></div>
           <p className="small">{workWords(l.problem)}. {l.kind === 'request' ? 'Budget' : 'Price'} {fmt.inr(l.amount, true)} (test tINR), delivery within {l.deliverWithinHours} hours.{l.detail ? ` ${l.detail}` : ''}</p>
           {l.kind === 'request' ? (l.quotes?.length ? (
             <ul className="er-dir-quotes" aria-label={`Quotes on ${l.title}`}>{l.quotes.map((q) => (
               <li key={q.id} className={q.simulated ? 'sim' : ''}>
-                <span className="er-dir-q"><b>{fmt.inr(q.amount, true)}</b>, within {q.deliverWithinHours} hours, from {byWords(q.by)}{q.simulated ? <> <Stamp tone="plain">Simulated</Stamp></> : null}
+                <span className="er-dir-q"><b>{fmt.inr(q.amount, true)}</b>, within {q.deliverWithinHours} hours, from {byWords(q.by)}{q.simulated ? <> <Stamp tone="plain">Demo</Stamp></> : null}
                   {q.dispute ? <span className="small faint"> With a review and dispute step; @{q.dispute.deciderHandle} decides a dispute.</span> : null}
                   {q.note ? <span className="small faint"> “{q.note}”</span> : null}</span>
                 <span className="er-dir-act">{q.simulated ? <span className="small faint">Cannot be chosen</span> : q.state === 'open' && l.state === 'open' ? <Btn small busy={choose.busy} onClick={() => void choose.run(l, q)}>Choose @{q.by.handle}'s quote</Btn> : <span className="small">{STATE[q.state] ?? q.state}</span>}</span>
@@ -75,23 +86,22 @@ export function Directory({ onChosen }: { onChosen: () => void }) {
           {l.state === 'open' ? <div><Btn small tone="quiet" busy={close.busy} onClick={() => void close.run(l)}>Close it</Btn></div> : null}
         </article>
       ))}
+      </div> : <>
+      <div className="er-dir-list" id="open-now">
+        {real.length === 0 ? (demo.length ? null : <p className="er-dir-empty small faint">Nothing is open from other households yet.</p>) : real.map(listing)}
+      </div>
 
-      <h3 className="er-sub">Open in the directory</h3>
-      {d.listings.length === 0 ? <p className="small faint">Nothing is listed by other households yet.</p> : d.listings.map((l) => (
-        <article key={l.id} className={`panel er-dir-item${l.simulated ? ' sim' : ''}`} aria-label={l.title}>
-          <div className="er-dir-top"><Stamp tone="plain">{l.kind === 'request' ? 'Asks for work' : 'Offers work'}</Stamp>{l.simulated ? <Stamp tone="plain">Simulated</Stamp> : null}<strong>{l.title}</strong></div>
-          <p className="small">{byWords(l.by)}. {workWords(l.problem)}. {l.kind === 'request' ? 'Budget' : 'Price'} {fmt.inr(l.amount, true)} (test tINR), delivery within {l.deliverWithinHours} hours.{l.detail ? ` ${l.detail}` : ''}</p>
-          {l.simulated ? <p className="small faint">Simulated: it cannot be quoted on or taken.</p> : l.kind === 'request' ? <>
-            {l.yourQuote ? <p className="small">You quoted {fmt.inr(l.yourQuote.amount, true)}, within {l.yourQuote.deliverWithinHours} hours. A new quote replaces it.</p> : null}
-            {quoting === l.id ? <QuoteForm l={l} onCancel={() => setQuoting(null)} onDone={() => { setQuoting(null); v.reload() }} /> : <div><Btn small onClick={() => setQuoting(l.id)}>{l.yourQuote ? 'Quote again' : 'Send a quote'}</Btn></div>}
-          </> : <div>{said?.id === l.id ? <Note tone="ok" title="Taken">{said.text}</Note> : <Btn small busy={take.busy} onClick={() => void take.run(l)}>Take it at {fmt.inr(l.amount, true)}</Btn>}</div>}
-        </article>
-      ))}
+      {demo.length ? <>
+        <h3 className="er-sub er-dir-demo-h" id="demo-listings">Examples <span className="small faint">Demo listings: they cannot be booked.</span></h3>
+        <div className="er-dir-list">{demo.map(listing)}</div>
+        <Fold className="er-demo-why small" summary="What a demo listing is"><p>{d.simulatedNote}</p></Fold>
+      </> : null}
 
       {d.sent.length ? <>
         <h3 className="er-sub">Quotes you sent</h3>
-        <ul className="er-dir-quotes">{d.sent.map((q) => <li key={q.id}><span className="er-dir-q">{fmt.inr(q.amount, true)} for “{q.listing?.title}” (@{q.listing?.by.handle})</span><span className="er-dir-act small">{STATE[q.state] ?? q.state}{q.state === 'chosen' ? ': the job is under "Work paid through escrow on the chain"' : ''}</span></li>)}</ul>
+        <ul className="er-dir-quotes">{d.sent.map((q) => <li key={q.id}><span className="er-dir-q">{fmt.inr(q.amount, true)} for “{q.listing?.title}” (@{q.listing?.by.handle})</span><span className="er-dir-act small">{STATE[q.state] ?? q.state}{q.state === 'chosen' ? ': the job is under "Jobs with another QED user"' : ''}</span></li>)}</ul>
       </> : null}
+      </>}
     </section>
   )
 }
@@ -133,7 +143,7 @@ function PublishForm({ hasWallet, onDone }: { hasWallet: boolean; onDone: () => 
   const f = publish.error?.fields ?? {}
   return (
     <form className="er-form" aria-label="Publish in the directory" onSubmit={(e) => { e.preventDefault(); void publish.run() }}>
-      {!hasWallet ? <Note tone="wait" title="An on-chain wallet first">Work in the directory is paid through the escrow on the chain. Set up your on-chain wallet under Vault before you publish.</Note> : null}
+      {!hasWallet ? <Note tone="wait" title="A blockchain wallet first">Work in the directory is paid through the escrow on the chain. Set up your blockchain wallet under Vault before you publish.</Note> : null}
       <div className="field"><span className="legend">You</span>
         <div className="seg" role="group" aria-label="Offer or request">
           <button type="button" aria-pressed={kind === 'request'} onClick={() => setKind('request')}>Need this work done</button>

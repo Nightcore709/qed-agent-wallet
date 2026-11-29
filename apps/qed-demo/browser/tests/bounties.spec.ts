@@ -110,9 +110,9 @@ test('a household without a wallet: Earn links to the bounties; the statements e
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Refutation bounties')
   await expect(page.getByText('Test chain on this QED installation; tokens of no value')).toBeVisible()
   // what the household can do: set its wallet up (no claim form without one)
-  const note = page.getByText('Set up your on-chain wallet to claim')
+  const note = page.getByText('Set up your blockchain wallet to claim')
   await expect(note).toBeVisible({ timeout: 20_000 })
-  await expect(page.getByRole('link', { name: 'Set up your on-chain wallet' })).toHaveAttribute('href', '/vault')
+  await expect(page.getByRole('link', { name: 'Set up your blockchain wallet' })).toHaveAttribute('href', '/vault')
   await expect(make(page)).toHaveCount(0)
   // the statements and limits are the API's own text, every field, unchanged
   const api = (await (await page.request.get(`${s.base}/api/bounties`)).json()) as { originals: { name: string; theorem: string; invites: string; test: string; limits: string[]; pays: string; status: string; attempts: { step: string; error: { name: string; args: string[] } }[] }[] }

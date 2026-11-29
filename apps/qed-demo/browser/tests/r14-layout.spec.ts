@@ -127,8 +127,13 @@ test('L4, L2: a US dollar household reads its own sign in every amount field, an
   await page.goto(`${s.base}/holdings`)
   await expect(page.locator('main').first()).toBeVisible()
   await page.waitForLoadState('networkidle')
+  // R15: the floor card is headed "Room above your floor" (or "Below your floor") with the room as its first figure, and its sum lists the worst case and the floor
+  const card = page.locator('section[aria-labelledby="floor-h"]')
+  await expect(card.getByRole('heading', { name: /Room above your floor|Below your floor/ })).toBeVisible()
+  await expect(card.locator('.gr-lead'), 'Grow: the room above the floor').toContainText('USD')
+  await expect(card.locator('.gr-lead'), 'Grow: the room above the floor').not.toContainText('₹')
   for (const name of ['Your worst case', 'Your floor']) {
-    const dd = page.locator('dt', { hasText: name }).first().locator('xpath=following-sibling::dd[1]')
+    const dd = card.locator('dt', { hasText: name }).first().locator('xpath=following-sibling::dd[1]')
     await expect(dd, `Grow: ${name}`).toContainText('USD')
     await expect(dd, `Grow: ${name}`).not.toContainText('₹')
   }
@@ -200,8 +205,8 @@ test('L1, L5: nothing sits under the bars at five widths, and the balance chart\
   await expect.poll(async () => page.evaluate(() => { const t = document.getElementById('goals')!.getBoundingClientRect().top, bar = document.querySelector('.topbar')!.getBoundingClientRect().bottom; return t - bar }), { message: 'the anchor lands just under the top bar' }).toBeLessThanOrEqual(40)
   expect(await page.evaluate(() => document.getElementById('goals')!.getBoundingClientRect().top - document.querySelector('.topbar')!.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(0)
 
-  // ---- L5: Home's balance chart, and Save's
-  for (const [path, plotSel, chartSel] of [['/', '.hz-plot', '.horizon'], ['/save', '.sc-plot', '.sc']] as const) {
+  // ---- L5: Save's balance chart (R15 final: Home no longer draws it; Home has one line and a link to it)
+  for (const [path, plotSel, chartSel] of [['/save', '.sc-plot', '.sc']] as const) {
     await page.goto(`${s.base}${path}`)
     const plot = page.locator(plotSel)
     await plot.scrollIntoViewIfNeeded()

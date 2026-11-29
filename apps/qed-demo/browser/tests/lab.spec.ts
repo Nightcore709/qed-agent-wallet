@@ -19,7 +19,7 @@ test.afterAll(async () => { await s?.stop() })
 
 async function buy(page: Page, userId: string, instrumentId: string, rupees: string): Promise<void> {
   const before = s.query<{ n: number }>(`SELECT COUNT(*) n FROM actions WHERE user_id = ? AND kind = 'order' AND state = 'done'`, userId)[0]!.n
-  await page.goto(`${s.base}/holdings`)
+  await page.goto(`${s.base}/holdings?tab=trade`)
   await page.getByLabel('What', { exact: true }).selectOption(instrumentId)
   await page.getByLabel('With how much').fill(rupees)
   await page.getByRole('button', { name: 'See what this would do' }).click()
@@ -50,12 +50,17 @@ test('the lab: the mix and its tax, what can be promised, a dollar hedge, and a 
   await buy(page, u!.id, 'coindcx:ETHINR', '4000')
 
   // Grow links to the lab; the lab opens on the owner's own books
-  await page.goto(`${s.base}/holdings`)
-  await page.getByRole('link', { name: 'Portfolio lab' }).click()
+  await page.goto(`${s.base}/holdings?tab=research`)
+  await page.getByRole('link', { name: 'Portfolio research' }).click()
   await page.waitForURL(/\/holdings\/lab$/)
   await expect(page.getByRole('heading', { level: 1, name: /Portfolio lab/ })).toBeVisible()
-  await expect(page.getByText(/Not investment advice\. QED is not a registered investment adviser or portfolio manager/)).toBeVisible()
-  await expect(page.getByText(/every price here is synthetic \(presentation mode\)/)).toBeVisible()
+  // R15: the first screen says the three plain facts: past results after costs, no forecasts, not an order or advice
+  const first = page.getByRole('list', { name: 'Read this first' })
+  await expect(first.getByText(/^Past results\./)).toBeVisible()
+  await expect(first.getByText(/in this presentation every price is generated, not market data/)).toBeVisible()
+  await expect(first.getByText(/QED does not forecast returns, because no forecast we tested was reliably better than the past average/)).toBeVisible()
+  await expect(first.getByText(/QED is not a registered investment adviser or portfolio manager/)).toBeVisible()
+  { const b = (await first.boundingBox())!; expect(b.y + b.height, 'the three facts are on the first screen').toBeLessThanOrEqual(page.viewportSize()!.height) }
 
   // the mix: two thirds and one third against equal shares, out of the 5-point band; selling Ether is taxed as modelled
   const mix = page.getByRole('region', { name: 'Your mix' })
@@ -89,16 +94,31 @@ test('the lab: the mix and its tax, what can be promised, a dollar hedge, and a 
   // the request's block scrolls, so it is a named region a keyboard can reach (axe scrollable-region-focusable)
   await expect(bank.getByRole('region', { name: 'The request, as sent to the checker' })).toHaveAttribute('tabindex', '0')
 
-  // the simulation on recorded (synthetic) NAVs and the recorded study are labelled apart
-  const sim = page.getByRole('region', { name: 'Strategies on the prices this app recorded' })
+  // the simulation on recorded (synthetic) NAVs and the recorded study are two views, labelled apart and never merged (R15)
+  const sim = page.getByRole('region', { name: 'Strategies on the prices this app recorded', exact: true })
   await expect(sim.getByText('Simulation, recomputed now')).toBeVisible()
-  await expect(sim.getByText(/synthetic prices: it shows the method works, and says nothing about markets/)).toBeVisible()
-  for (const name of ['Equal weight (1/N)', 'Risk parity (equal risk contribution)', 'Minimum variance (long only)']) await expect(sim.getByRole('rowheader', { name: new RegExp(`^${name.replace(/[()/]/g, '\\$&')}`) })).toBeVisible()
+  await expect(sim.getByText(/^Generated prices, not market data: a simulation on past recorded prices, after the costs stated\./)).toBeVisible()
+  await expect(sim.getByRole('rowheader')).toHaveCount(6)
+  // each strategy's plain sentence comes before its technical name
+  await expect(sim.getByRole('rowheader', { name: /^The same amount in each fund\. Equal weight \(1\/N\)$/ })).toBeVisible()
+  for (const name of ['Risk parity (equal risk contribution)', 'Minimum variance (long only)', 'Inverse volatility', 'Market index, held (Nifty 50 index fund)']) await expect(sim.getByRole('rowheader', { name: new RegExp(`${name.replace(/[()/]/g, '\\$&')}$`) })).toBeVisible()
+  await sim.getByText('5 strategies left out here, and why').click()
+  await expect(sim.getByText(/Left out: in the 54-year study it did detectably worse than equal weight/)).toBeVisible()
+  await page.getByRole('button', { name: '54 years of US data, the study' }).click()
+  await expect(page.getByRole('button', { name: '54 years of US data, the study' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(sim).toHaveCount(0)
   const study = page.getByRole('region', { name: /The 54-year study/ })
   await expect(study.getByText('Research, recorded')).toBeVisible()
   await expect(study.getByText(/agrees with the study's own table/)).toBeVisible()
-  await study.getByText(/Where every research figure comes from/).click()
-  await expect(study.getByText('experiments/r11-portfolio/results/core_w120/net.csv')).toBeVisible()
+  await expect(study.getByRole('region', { name: 'The study\'s strategies against equal shares' }).getByRole('rowheader')).toHaveCount(17)
+  await expect(study.getByText('Known fault in this run: see below.')).toBeVisible()
+  // the method, once, on a page of its own; Back returns to the lab
+  await page.getByRole('link', { name: 'How this lab works' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: /How the Portfolio lab works/ })).toBeVisible()
+  await expect(page.getByText('experiments/r11-portfolio/results/core_w120/net.csv')).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: 'Why there is no forecast' })).toBeVisible()
+  await page.goBack()
+  await expect(page.getByRole('heading', { level: 1, name: /Portfolio lab/ })).toBeVisible()
 
   // a dollar liability: the bill hedge would hold by construction once its bills are bought (R13: not before), as an
   // illustration of what this app cannot buy

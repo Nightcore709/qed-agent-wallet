@@ -32,7 +32,7 @@ import type { Authority, Ctx, PaymentParams, PlannedAction } from './types.ts'
 import { worstCase } from './valuation.ts'
 import { type GoalRun, monthlyFor, project, type Remedies, remedies } from '../shared/goal-math.ts'
 import { canonical } from '../shared/sha256.ts'
-import { homeMoneyExact } from '../shared/home-money.ts'
+import { homeMinor, homeMoneyExact, homeUnit, homeUnits, minorPerUnit } from '../shared/home-money.ts'
 import { householdHome } from './home-currency.ts'
 
 const DAY = 86_400_000
@@ -110,7 +110,7 @@ export function parseGoal(db: Db, userId: string, raw: Record<string, unknown>, 
   const have = held(db, userId, self)
   let amount = 0
   if (raw.amount !== undefined && raw.amount !== null) {
-    if (typeof raw.amount !== 'number' || !Number.isSafeInteger(raw.amount) || raw.amount < 100 || raw.amount > (target as number)) err('amount', 'The monthly figure must be a whole number of paise, at least ₹1 and no more than the amount.')
+    if (typeof raw.amount !== 'number' || !Number.isSafeInteger(raw.amount) || raw.amount < 100 || raw.amount > (target as number)) err('amount', `The monthly figure must be a whole number of ${homeMinor()}, at least ${homeMoneyExact(minorPerUnit())} and no more than the amount.`)
     else amount = raw.amount
   } else if (runs.length) {
     const m = monthlyFor({ target: target as number, balance: have, growthBps: growthBps as number, today, date, runs: runs.map((d) => ({ date: d })), day, latest })
@@ -166,7 +166,7 @@ export function analyseGoal(db: Db, market: Market, userId: string, p: GoalParam
     tier: 'bounded', tierReason: 'Bounded by the goal: its monthly figure, once a month, until its date. It moves money only between your own accounts, into a set-aside no instruction can spend.',
     headline: pr.onTrack ? `${homeMoneyExact(p.amount)} a month reaches ${homeMoneyExact(p.target)} by ${dateText(p.date)}` : `${homeMoneyExact(pr.shortfall)} short on ${dateText(p.date)} at ${homeMoneyExact(p.amount)} a month`,
     figures: [
-      { label: 'Each month', value: homeMoneyExact(p.amount), basis: 'recorded', note: `Worked out by QED: what is left of ${homeMoneyExact(p.target)} over the ${runs.length} contribution${runs.length === 1 ? '' : 's'} before ${dateText(p.date)}, rounded up to the rupee. The last one moves only what is left` },
+      { label: 'Each month', value: homeMoneyExact(p.amount), basis: 'recorded', note: `Worked out by QED: what is left of ${homeMoneyExact(p.target)} over the ${runs.length} contribution${runs.length === 1 ? '' : 's'} before ${dateText(p.date)}, rounded up to the ${homeUnit()}. The last one moves only what is left` },
       { label: 'Set aside now', value: homeMoneyExact(have), basis: 'recorded', note: 'In the set-aside, or on its way to it' },
       { label: 'Still scheduled', value: homeMoneyExact(pr.scheduled), basis: 'recorded', note: first ? `${runs.length} contribution${runs.length === 1 ? '' : 's'} on the ${ordinal(p.schedule.day)}, ${dateText(first)}${last && last !== first ? ` to ${dateText(last)}` : ''}` : 'None before the date' },
       { label: `On ${dateText(p.date)}`, value: homeMoneyExact(pr.projected), basis: p.growthBps > 0 ? 'modelled' : 'recorded', note: pr.onTrack ? `On track for ${homeMoneyExact(p.target)}` : `${homeMoneyExact(pr.shortfall)} short of ${homeMoneyExact(p.target)}` },
@@ -347,7 +347,7 @@ export function prepareRelease(ctx: Ctx, userId: string, goalId: string, raw: { 
   const have = setAside(db, userId, goalId)
   if (have <= 0) throw refused('nothing_set_aside', `Nothing is set aside for ${g.name}.`)
   const amount = raw.amount === undefined || raw.amount === null ? have : raw.amount
-  if (typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount < 1) throw bad('Enter the amount to release.', { amount: 'Enter the amount to release, in rupees.' })
+  if (typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount < 1) throw bad('Enter the amount to release.', { amount: `Enter the amount to release, in ${homeUnits()}.` })
   if (amount > have) throw bad(`Only ${homeMoneyExact(have)} is set aside for ${g.name}.`, { amount: `Only ${homeMoneyExact(have)} is set aside.` })
   const economicId = newId('rel', now)
   const summary = `Release ${homeMoneyExact(amount)} from the set-aside for ${g.name}`

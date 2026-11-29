@@ -64,7 +64,7 @@ test('converts and pays across zero, two and three decimal places; refuses a rou
   const [me] = s.query<{ id: string }>('SELECT id FROM users WHERE handle = ?', handle)
 
   // ---- Save: change rupees into yen (0 places) and dinars (3 places) at executable quotes, each approved with the passkey
-  await page.goto(`${s.base}/save`)
+  await page.goto(`${s.base}/accounts`) // R15 final: the balances by currency and the paper FX desk are on My accounts, not Save
   const desk = page.locator('section.fx-desk')
   await expect(desk.getByRole('heading', { name: 'Change money between currencies' })).toBeVisible()
   for (const [code, amount, shown] of [['JPY', '50000', 'JPY 50,000'], ['BHD', '25.500', 'BHD 25.500']] as const) {
@@ -111,10 +111,10 @@ test('converts and pays across zero, two and three decimal places; refuses a rou
   await expect(stale.getByRole('button', { name: 'Approve and convert with your passkey' })).toBeDisabled()
   await stale.getByRole('button', { name: 'Not now' }).click()
 
-  // ---- Home: holdings by currency, with a total that names its rates and their time
-  await page.goto(`${s.base}/`)
-  const home = page.getByTestId('by-currency-home')
-  await expect(home.getByRole('heading', { name: 'Holdings by currency' })).toBeVisible()
+  // ---- My accounts (R15 final: the balances by currency moved off Home and Save to My accounts): with a total that names its rates and their time
+  await page.goto(`${s.base}/accounts`)
+  const home = page.getByTestId('by-currency-save')
+  await expect(home.getByRole('heading', { name: 'Balances by currency' })).toBeVisible()
   await expect(home.locator('[data-currency="INR"] .ccy-bal')).toHaveText(/^₹/)
   await expect(home.locator('[data-currency="JPY"] .ccy-bal')).toHaveText('JPY 50,000')
   await expect(home.getByTestId('ccy-total')).toHaveText(/^about ₹/)

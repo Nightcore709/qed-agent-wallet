@@ -22,6 +22,7 @@ import { sha256hex, verifyChain } from './receipts.ts'
 import { T0 } from './testkit.ts'
 import { startApi } from './api.ts'
 import type { Db } from './core.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 /** Leaves the database no room: its size is capped where it is, and its free pages are used up. */
 function fillDisk(db: Db): void {
@@ -55,7 +56,7 @@ describe('the engine on a full disk', () => {
       engine.ctx.market.update({ instrumentId: 'amfi:120716', type: 'nav', price: '178.8713', sourceTs: T0 - 86_400_000, precision: 'day', recvTs: T0, provider: 'test' })
       const d = saveDraft(engine.ctx, userId, { kind: 'invest', params: { instrumentId: 'amfi:120716', amount: 100_000, schedule: { type: 'every', minutes: 10 } }, authority: { expiresAt: T0 + 30 * 86_400_000 } })
       const req = requestProgramApproval(engine.ctx, userId, d.programId, ['schedule-over-limit'])
-      confirmApproval(db, userId, req.approvalId, { method: 'password', docHash: sha256hex(req.draft.document) }, clock.now())
+      approveWithPasskey(db, userId, req.approvalId, clock.now())
       activateProgram(engine.ctx, userId, d.programId, req.approvalId)
       await tick(engine)
       expect(incidentsView(db).open).toEqual([])

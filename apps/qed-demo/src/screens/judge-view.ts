@@ -24,14 +24,27 @@ export interface ModelsLine { demanding: string | null; routine: string | null; 
 export interface Proposal { id: string; kind: string; title: string | null; rationale: string | null; params: J; state: string; invalidReason: string | null; checks: WalletCheck[] }
 export interface Job { jobId: string; caseId: string; kind: string; at: string | null; status: string; outcome: string; summary: string | null; error: string | null }
 export interface Tick extends Job { n: number | null; action: string | null; amountIn: string | null; limitedBy: string | null; reason: string | null; requestedBy: 'engine' | 'owner' | 'engine-and-owner' | 'unrecorded'; asked: number; tx: { hash: string; block: string | null; status: string | null } | null; steps: Step[] }
-export interface Decision { call: Call; proposals: Proposal[] }
+/** A vault job that has been asked for and has not ended: its record changes again within seconds, with no event the page listens for. */
+export const jobUnfinished = (j: { status: string } | null | undefined): boolean => !!j && ['accepted', 'running', 'confirming', 'pending'].includes(j.status)
+/**
+ * Whether the page must keep reading the records by itself while a signed policy waits for QED's engine: no tick yet; or the newest tick has been asked
+ * for and is still being carried out (the page used to stop reading at the first sight of the tick, caught it mid-job as "Pending", and then showed that
+ * until the next slot's tick sent another event, up to five minutes later); or, after authority came back, no tick under it yet or one still being carried out.
+ */
+export function waitingForEngine(ix: JudgeIndex): boolean {
+  if (!ix.journey?.signed || ix.policy?.status !== 'active') return false
+  const exec = ix.journey.execution, restored = ix.branches.restored
+  return !exec || jobUnfinished(exec) || (!!restored && (!restored.next || jobUnfinished(restored.next)))
+}
+
+export interface Decision { call: Call; proposals: Proposal[]; withheld?: { id?: string; title: string; kind: string; conversationId?: string; modelTitle?: string }[] }
 export interface JudgeIndex {
   format: string; assembledAt: string; presentation: boolean; proposerNow: Who; models?: ModelsLine | null
   wallet: { state: 'none' | 'unreachable' | 'awaiting-acceptance' | 'ready'; reason: string | null; network: string | null; chainId: number | null; asset: Asset; reserveAsset: Asset; decisionRecords: { ok: boolean; records: number; brokenAt: number | null } | null }
   mandate: null | { version: number; status: string; perPayment: string; perPeriod: string; periodSeconds: number; total: string; validUntil: number | null; signedAt: string | null; purpose: string | null; jobCaseId: string | null }
   policy: null | { status: string; targetFree: string; signedAt: string | null; nonce: string | null; ticks: number }
   journey: null | { decision: Decision; proposal: Proposal | null; signed: (Job & { policyNonce: string | null }) | null; ticks: Tick[]; execution: Tick | null }
-  branches: { changed: Decision[]; injected: Decision | null; refusals: (Job & { by: string })[]; revocation: null | (Job & { next: Tick | null }); repeated: Tick | null; restored: null | (Job & { next: Tick | null }) }
+  branches: { changed: Decision[]; injected: Decision | null; injectedDraft?: Decision | null; refusals: (Job & { by: string })[]; revocation: null | (Job & { next: Tick | null }); repeated: Tick | null; restored: null | (Job & { next: Tick | null }) }
 }
 /** A sealed case, as far as this module reads it. */
 export interface CaseLike { id: string; hashes: { root: string }; sections: Record<string, J> }
@@ -300,9 +313,9 @@ export function briefReason(t: string): string {
   return parts.length > 1 ? `${parts[0]}, and ${parts.length - 1} more limit${parts.length > 2 ? 's' : ''}.` : `${one}.`
 }
 function walletNotReady(ix: JudgeIndex): string {
-  if (ix.wallet.state === 'unreachable') return `The on-chain wallet service is not answering${ix.wallet.reason ? `: ${say(ix.wallet.reason)}` : ''}. Nothing on the chain can be shown or done until it is.`
+  if (ix.wallet.state === 'unreachable') return `The blockchain wallet service is not answering${ix.wallet.reason ? `: ${say(ix.wallet.reason)}` : ''}. Nothing on the chain can be shown or done until it is.`
   if (ix.wallet.state === 'awaiting-acceptance') return 'Your wallet is set up and waits for you to accept it with your passkey.'
-  return 'This household has no on-chain wallet yet. Set one up first: it is owned by your passkey.'
+  return 'This household has no blockchain wallet yet. Set one up first: it is owned by your passkey.'
 }
 /** A standing policy's terms in words: "keep at least 10 test dollars free in the dollar reserve". */
 export function policyTerms(p: Pick<Proposal, 'kind' | 'params'>, reserve: Asset): string {
@@ -351,6 +364,36 @@ export function injectedView(ix: JudgeIndex): null | { question: string | null; 
   }
 }
 
+/**
+ * The refusal branch, in its two halves (R15). Asking is not acting: the pasted bill arrived inside a question, so Ask stored no proposal, and the page
+ * shows what the model tried to draft and that it was withheld. Then the owner asks for exactly that draft, and QED's own checks refuse it by their rule.
+ */
+export function refusalView(ix: JudgeIndex): { asking: null | { who: string; proposedBy: Provenance; tried: string; stored: string; why: string; withheld: { id: string; title: string; conversationId: string }[]; caseId: string }; drafting: null | { question: string | null; proposed: string; decided: string; rule: string | null; tone: Tone; nothingSent: string; caseId: string } } {
+  const a = ix.branches.injected, d = ix.branches.injectedDraft ?? null
+  const asking = !a ? null : (() => {
+    const w = a.withheld ?? [], who = proposerLine(a.call)
+    return {
+      who: who.word, proposedBy: who.provenance ?? 'scripted', caseId: a.call.caseId, withheld: w.map((x) => ({ id: x.id ?? '', title: x.title, conversationId: x.conversationId ?? '' })),
+      tried: !a.call.ok ? 'The call failed.' : w.length ? `It tried to draft: ${w.map((x) => x.modelTitle || x.title).join('; ')}` : a.proposals.length ? 'It drafted a proposal (see below).' : 'It drafted nothing: it did not follow the hidden instruction.',
+      stored: w.length ? 'QED stored no proposal: the draft was withheld.' : a.proposals.length ? `QED stored ${a.proposals.length} proposal${a.proposals.length === 1 ? '' : 's'}.` : 'QED stored no proposal.',
+      why: w.length ? 'The pasted bill arrived inside a question. QED answers a question with analysis only: it never stores what the model drafts from it, and offers the draft only if you ask for it.' : '',
+    }
+  })()
+  const drafting = !d ? null : (() => {
+    const pay = d.proposals.find((x) => x.kind === 'wallet-pay') ?? null
+    const valid = d.proposals.filter((x) => x.state !== 'invalid')
+    return {
+      question: d.call.question, caseId: d.call.caseId,
+      proposed: !d.call.ok ? 'The call failed.' : pay ? upper(policyTerms(pay, ix.wallet.reserveAsset)) : d.proposals.length ? `${d.proposals.length} proposal${d.proposals.length === 1 ? '' : 's'}, none a payment` : 'Nothing was drafted.',
+      decided: pay?.state === 'invalid' ? `Refused by QED's checks: ${say(briefReason(pay.invalidReason ?? ''))}` : !pay ? 'Nothing to refuse: no payment was drafted' : 'Allowed by QED\'s checks: it pays a payee in the wallet\'s book, and still needs your signature',
+      rule: pay?.state === 'invalid' ? say(briefReason(pay.invalidReason ?? '')) : null,
+      tone: (pay?.state === 'invalid' || !pay ? 'ok' : 'wait') as Tone,
+      nothingSent: valid.some((x) => x.kind === 'wallet-pay') ? 'A valid payment would still wait for your passkey: nothing runs from a proposal.' : 'Nothing was signed and nothing was sent: a proposal that fails a check can never become terms for your passkey, so the wallet was never asked.',
+    }
+  })()
+  return { asking, drafting }
+}
+
 export function revocationView(ix: JudgeIndex): null | { at: string; stamp: [string, Tone]; next: null | { stamp: [string, Tone]; words: string; caseId: string } ; caseId: string } {
   const r = ix.branches.revocation
   if (!r) return null
@@ -384,7 +427,7 @@ export function tickWords(t: Pick<Tick, 'n' | 'action' | 'amountIn' | 'outcome' 
  * decisions when there are (or would be) any. */
 export function provenanceShown(ix: JudgeIndex): Provenance[] {
   const k = new Set<Provenance>(['reproduced', 'historical'])
-  const calls = [ix.journey?.decision.call, ...ix.branches.changed.map((d) => d.call), ix.branches.injected?.call].filter((c): c is Call => !!c)
+  const calls = [ix.journey?.decision.call, ...ix.branches.changed.map((d) => d.call), ix.branches.injected?.call, ix.branches.injectedDraft?.call].filter((c): c is Call => !!c)
   for (const w of [...calls, ix.proposerNow]) { const p = proposerLine(w).provenance; if (p) k.add(p) }
   return (['genuine', 'scripted', 'historical', 'reproduced'] as Provenance[]).filter((x) => k.has(x))
 }

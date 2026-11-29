@@ -13,6 +13,7 @@ import { confirmApproval, createApproval } from './approvals.ts'
 import { Engine, EngineLocked } from './engine.ts'
 import { createAction, getAction } from './execute.ts'
 import { DEFAULT_OPENING, openHousehold } from './household.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 const dbPath = process.argv[2]
 const mode = process.argv[3] ?? 'hold'
@@ -28,9 +29,11 @@ if (mode === 'pay-unanswered') {
   const now = Date.now(), userId = 'usr_fixture'
   engine.db.run('INSERT INTO users (id, handle, display_name, pw_hash, created_at) VALUES (?, ?, ?, ?, ?)', userId, 'fixture', 'Fixture Owner', 'x', now)
   openHousehold(engine.db, userId, DEFAULT_OPENING, {}, now)
-  const ap = createApproval(engine.db, userId, { purpose: 'action', subject: 'action:unanswered', document: 'Pay the test payee that does not answer', requiresStepUp: false }, now)
-  confirmApproval(engine.db, userId, ap.id, { method: 'session', docHash: ap.doc_hash }, now)
-  const act = createAction(engine.ctx, { userId, origin: 'owner', kind: 'payment', venue: 'paper-rail', economicId: 'unanswered', params: { payeeHandle: 'timeout@paper', payeeName: 'Test timeout', amount: '100000', purpose: 'spend' }, approvalId: ap.id })
+  const params = { payeeHandle: 'timeout@paper', payeeName: 'Test timeout', amount: '100000', purpose: 'spend' } as const
+  // R15 AUTHFIX: the approved document states this payment, and the owner's software passkey signs it (the engine checks both)
+  const ap = createApproval(engine.db, userId, { purpose: 'action', subject: 'action:unanswered', document: JSON.stringify({ v: 1, economicId: 'unanswered', action: { kind: 'payment', venue: 'paper-rail', params } }), requiresStepUp: false }, now)
+  approveWithPasskey(engine.db, userId, ap.id, now)
+  const act = createAction(engine.ctx, { userId, origin: 'owner', kind: 'payment', venue: 'paper-rail', economicId: 'unanswered', params: { ...params }, approvalId: ap.id })
   // The engine's own ticks (every second) plan, reserve and submit it; the rail then gives no answer.
   const wait = setInterval(() => {
     const a = getAction(engine.db, act.id)

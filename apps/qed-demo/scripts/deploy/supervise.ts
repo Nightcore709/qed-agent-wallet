@@ -31,19 +31,28 @@
  *   QED_WALLET     "on" (default) or "off": start the wallet service
  *   QED_SECRETS_DIR  a private folder outside the volume for the key-encryption key's file (default /run/qed)
  * Output is one line per event, JSON when QED_LOG_FORMAT=json, every child's line passed through server/log.ts's redact.
+ *
+ * R15 (docs/research/qed-systems-architect/20261128-r15-key-isolation.md): in the container the API and the engine run as
+ * a user of their own (QED_API_UID, QED_API_GID, set by the entrypoint), which can read no key. So this supervisor, as the
+ * keys' user, migrates the database (with its sealed copy) before the engine starts (`server/main.ts migrate`), makes the
+ * wallet service's token and copies it where that user may read it (QED_API_TOKEN_DIR), refuses a wallet file in the
+ * shared data folder that is not its own, and probes as that user before the engine and the API start, and again once the
+ * wallet service runs (scripts/deploy/isolation-check.ts apiAttempts): a key it can open stops the start. Started in the
+ * image as one user (no QED_API_UID), it refuses to start unless QED_ALLOW_SHARED_USER=1.
  */
 import { type ChildProcess, spawn } from 'node:child_process'
-import { createHash } from 'node:crypto'
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { createHash, randomBytes } from 'node:crypto'
+import { chmodSync, chownSync, existsSync, lstatSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createServer, type Server } from 'node:http'
 import { homedir } from 'node:os'
 import { basename, delimiter, dirname, join, resolve } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { loadConfig } from '../../server/core.ts'
 import { initKeys } from '../../server/key-config.ts'
-import { withoutCaps } from '../../chain/rail/caps.ts'
+import { asApiUser, withoutCaps } from '../../chain/rail/caps.ts'
 import { reexecWithoutKek } from '../../server/kek-handoff.ts'
 import { type Level, log, redact } from '../../server/log.ts'
+import { apiAttempts, judgeAttempts, PROBE_SCRIPT, readProcs, runProbe } from './isolation-check.ts'
 
 // R13 review fix F3 (i): before anything else, QED_KEK goes to a private file and this process re-executes without it.
 try { reexecWithoutKek(process.env.QED_SECRETS_DIR ?? '/run/qed') } catch (e) { log('supervisor', 'error', 'key-encryption key refused', { reason: e instanceof Error ? e.message : String(e) }, process.env); process.exit(2) }
@@ -89,6 +98,17 @@ const DRILL_EVERY_HOURS = whole('QED_DRILL_EVERY_HOURS', 0, 8_760)
 const offsiteSecrets: NodeJS.ProcessEnv = {}
 for (const k of ['QED_OFFSITE_ACCESS_KEY_ID', 'QED_OFFSITE_SECRET_ACCESS_KEY']) { if (env[k] !== undefined) offsiteSecrets[k] = env[k]; delete env[k]; delete process.env[k] }
 const maintenanceFile = resolve(env.QED_MAINTENANCE_FILE ?? join(data ?? dirname(dbPath), 'MAINTENANCE'))
+
+// R15: the API's and the engine's own user (the entrypoint sets both ids when it starts as root, as Railway starts it).
+// In the image without them (a host that starts the container as one user) the API could read the wallet's keys: refused
+// unless the owner accepts that with QED_ALLOW_SHARED_USER=1. Outside the image (a checkout) everything is one user anyway.
+const apiUser = env.QED_API_UID || env.QED_API_GID ? asApiUser(process.execPath, [], env) && { uid: Number(env.QED_API_UID), gid: Number(env.QED_API_GID) } : null
+if (!apiUser && env.QED_IN_IMAGE === '1') {
+  if (env.QED_ALLOW_SHARED_USER !== '1') fatal('not starting: this container was started as one user, so the API and the engine would run as the wallet service\'s user and could read its keys', { user: process.getuid?.(), fix: 'start the container as root (the image\'s default; the entrypoint drops to unprivileged users itself), or set QED_ALLOW_SHARED_USER=1 to accept running without that isolation (docs/LEAST-PRIVILEGE.md, R15)' })
+  say('error', 'isolation: the container was started as one user; the API and the engine can read the wallet service\'s keys (QED_ALLOW_SHARED_USER=1)')
+}
+const apiTokenDir = apiUser ? resolve(env.QED_API_TOKEN_DIR ?? '/run/qed-api') : null
+const tokenCopy = apiTokenDir ? join(apiTokenDir, 'rail.token') : null
 
 // The configuration the API and the engine will read: refused here, with its reason, before anything starts.
 let cfg: ReturnType<typeof loadConfig>
@@ -203,7 +223,7 @@ async function archiveWallet(): Promise<boolean> {
 
 // -------------------------------------------------------------------------------------------------------- children
 /** keepCaps: the wallet service only, which starts the co-signer as its own user (R13 review fix F3, chain/rail/caps.ts). */
-interface Spec { name: string; args: string[]; cwd: string; extra?: NodeJS.ProcessEnv; keepCaps?: boolean }
+interface Spec { name: string; args: string[]; cwd: string; extra?: NodeJS.ProcessEnv; keepCaps?: boolean; asApi?: boolean; beforeStart?: () => string | null }
 class Child {
   proc: ChildProcess | null = null
   private exits: number[] = []
@@ -213,7 +233,10 @@ class Child {
   constructor(spec: Spec) { this.spec = spec }
   start(): void {
     this.wanted = true
-    const cmd = this.spec.keepCaps ? { file: process.execPath, args: this.spec.args } : withoutCaps(process.execPath, this.spec.args, env)
+    const refused = this.spec.beforeStart?.() ?? null
+    if (refused) { say('error', 'not starting the child', { child: this.spec.name, reason: refused }); void shutdown(2); return }
+    // keepCaps (the wallet service): CAP_SETUID and CAP_SETGID kept, CAP_KILL (the supervisor's, to stop the API's user) dropped
+    const cmd = this.spec.keepCaps ? (env.QED_API_UID ? { file: env.QED_SETPRIV || '/usr/bin/setpriv', args: ['--inh-caps=-kill', '--ambient-caps=-kill', '--', process.execPath, ...this.spec.args] } : { file: process.execPath, args: this.spec.args }) : this.spec.asApi ? asApiUser(process.execPath, this.spec.args, env) : withoutCaps(process.execPath, this.spec.args, env)
     const c = spawn(cmd.file, cmd.args, { cwd: this.spec.cwd, env: { ...env, ...this.spec.extra }, stdio: ['ignore', 'pipe', 'pipe'] })
     this.proc = c
     let partial = { out: '', err: '' }
@@ -256,8 +279,114 @@ class Child {
 }
 
 const wallet = new Child({ name: 'wallet', args: [join(APP, 'chain', 'serve.ts')], cwd: join(APP, 'chain'), extra: { QED_RAIL_SEAL: '1' }, keepCaps: true })
-const engine = new Child({ name: 'engine', args: [join(APP, 'server', 'main.ts'), 'engine'], cwd: APP })
-const api = new Child({ name: 'api', args: [join(APP, 'server', 'main.ts'), 'api'], cwd: APP })
+// R15: as their own user (asApi), reading the token's copy; with no user of their own, as before
+const apiExtra: NodeJS.ProcessEnv = tokenCopy ? { QED_RAIL_TOKEN_FILE: tokenCopy } : {}
+// R15 (FIN-B re-review K-2): every start of the wallet service, a restart after a crash included, first refuses a file in the
+// shared data folder that the wallet service did not make (fs.protected_regular below 2 would let the API's user plant one)
+wallet.spec.beforeStart = (): string | null => { const f = foreignFiles(); if (f.length) return `files in the shared data folder were not made by QED: ${f.join('; ')}`; clearStaleWalletLock(); return null }
+const engine = new Child({ name: 'engine', args: [join(APP, 'server', 'main.ts'), 'engine'], cwd: APP, extra: apiExtra, asApi: true })
+const api = new Child({ name: 'api', args: [join(APP, 'server', 'main.ts'), 'api'], cwd: APP, extra: apiExtra, asApi: true })
+
+// ------------------------------------------------------------------------------------- R15: the API's user and the keys
+const WALLET_NAMES = ['rail.db', 'rail.db-wal', 'rail.db-shm', 'rail.db-journal', 'rail.token', 'rail']
+const DB_NAMES = ['', '-wal', '-shm', '-journal', '.engine-lock'].map((x) => basename(dbPath) + x)
+/** The data folder is shared with the API's user (it may make new names there): a wallet file or folder that is not this
+ *  user's, or any link among the wallet's and the database's names, stops the start before anything reads it. */
+function foreignFiles(): string[] {
+  if (!apiUser) return []
+  const me = process.getuid?.()
+  const found: string[] = []
+  for (const n of WALLET_NAMES) {
+    const p = join(railData, n)
+    let st: ReturnType<typeof lstatSync>
+    try { st = lstatSync(p) } catch { continue }
+    if (st.isSymbolicLink() || st.uid !== me) found.push(`${p} (${st.isSymbolicLink() ? 'a symbolic link' : `owned by uid ${st.uid}, not the wallet service's`})`)
+  }
+  for (const n of DB_NAMES) {
+    const p = join(dirname(dbPath), n)
+    try { if (lstatSync(p).isSymbolicLink()) found.push(`${p} (a symbolic link with a database's name)`) } catch { /* absent */ }
+  }
+  return found
+}
+/**
+ * The wallet folder's lock (chain/rail/sealed-at-rest.ts lockFolder) records a process id. After the container was stopped
+ * with the wallet service killed, the next container reuses process ids, so that id may belong to another live process
+ * (the API's, which a kill(pid, 0) answers EPERM: "alive"), and the wallet service would refuse to start for ever (found
+ * by the image gate, 28 Nov; release 12 had the same exposure after a killed container). Before every start of the wallet
+ * service: a lock whose process is not a wallet service or its sealing command is moved aside (kept, never deleted).
+ */
+function clearStaleWalletLock(): void {
+  if (!apiUser) return
+  const p = join(railData, 'rail', 'sealing.lock')
+  let pid = 0
+  try { pid = Number(readFileSync(p, 'utf8').trim()) } catch { return }
+  let cmd = ''
+  try { cmd = readFileSync(`/proc/${pid}/cmdline`, 'utf8') } catch { cmd = '' }
+  let uid = -1
+  try { uid = Number((/^Uid:\s*(\d+)/m.exec(readFileSync(`/proc/${pid}/status`, 'utf8')) ?? [])[1] ?? -1) } catch { uid = -1 }
+  // held by a live wallet process of this user: lockFolder decides. Another user's process with such a command line (the
+  // API's user can name anything) does not hold it (reviewer's read of round 2: a pid-reuse denial of service)
+  if (/chain\/serve\.ts|wallet-sealing\.ts/.test(cmd) && uid === process.getuid?.()) return
+  const aside = `${p}.stale-${new Date().toISOString().replace(/[:.]/g, '-')}`
+  try { renameSync(p, aside); say('warn', 'a stale lock of the wallet folder moved aside', { pid, holder: cmd ? cmd.split('\0').slice(0, 2).join(' ').slice(0, 80) : 'no such process', kept: aside }) } catch { /* released meanwhile */ }
+}
+function refuseForeign(): void {
+  const found = foreignFiles()
+  if (found.length) fatal('not starting: files in the shared data folder were not made by QED; the wallet service and the database were not opened', { found, fix: 'stop the container, read and move these files aside (as root), start again' })
+}
+/** The database's files this user wrote (a restore decrypts into a private scratch folder, so its file does not take the
+ *  data folder's group), given the API's group and mode 660, so that the API and the engine can open them (R15). */
+function shareDbFiles(): void {
+  if (!apiUser) return
+  const me = process.getuid?.() ?? -1
+  for (const n of DB_NAMES) {
+    const p = join(dirname(dbPath), n)
+    let st: ReturnType<typeof lstatSync>
+    try { st = lstatSync(p) } catch { continue }
+    if (st.isSymbolicLink() || !st.isFile() || st.uid !== me) continue
+    if (st.gid !== apiUser.gid) chownSync(p, me, apiUser.gid)
+    chmodSync(p, 0o660)
+  }
+}
+/**
+ * One idle connection to the database, held by this process (the keys' user) from the migration until it exits, so that the
+ * database's -wal and -shm files are always made by this user, the data folder's owner, and are never deleted and made
+ * again by the API's user while it runs. In the sticky data folder Linux's fs.protected_regular (2 on the container host
+ * of 28 Nov) refuses an O_CREAT open of a file owned by neither the opener nor the folder's owner: a journal file the
+ * API's user made would make every read-write open by this user fail ("attempt to write a readonly database": ops.sh
+ * verify, a scheduled backup's snapshot, the next migration), found by the image gate. It holds no transaction, so it
+ * keeps no snapshot from a checkpoint. Closed last at shutdown, so this user removes the files.
+ */
+let dbKeeper: DatabaseSync | null = null
+function keepDbFiles(): void {
+  if (!apiUser || dbKeeper) return
+  dbKeeper = new DatabaseSync(dbPath, { timeout: 8000 })
+  dbKeeper.prepare("SELECT COUNT(*) AS n FROM meta").get() // a first read opens the -wal and the -shm
+  shareDbFiles()
+}
+/** The wallet service's bearer token, made here when missing (the form chain/rail/main.ts makes and checks), and its copy
+ *  for the API's user: in a folder of this user and that user's group (2750, made anew by the entrypoint), mode 640. */
+function shareToken(): void {
+  const own = env.QED_RAIL_TOKEN_FILE ?? join(railData, 'rail.token')
+  if (!existsSync(own)) writeFileSync(own, `${randomBytes(32).toString('base64url')}\n`, { mode: 0o600, flag: 'wx' })
+  if (!tokenCopy) return
+  const tmp = `${tokenCopy}.${process.pid}.partial`
+  rmSync(tmp, { force: true })
+  writeFileSync(tmp, readFileSync(own), { mode: 0o640, flag: 'wx' })
+  chmodSync(tmp, 0o640)
+  renameSync(tmp, tokenCopy)
+}
+/** The probe as the API's user (isolation-check.ts check 6): any key it opens, or the database or token it cannot, fails. */
+function probeApiUser(when: string, pids?: { supervisor?: number; wallet?: number; cosigner?: number }, chainSocket?: string | null): string[] {
+  if (!apiUser) return []
+  const kd = resolve(env.QED_KEY_DIR ?? join(env.HOME ?? homedir(), '.qed', 'keys'))
+  const attempts = apiAttempts({ keyFile: resolve(env.QED_KEY_FILE ?? join(kd, 'qed.kek')), keyDir: kd, railData, backupDir: resolve(env.QED_BACKUP_DIR ?? join(env.HOME ?? homedir(), '.qed', 'backups')), dbPath, tokenCopy: tokenCopy && existsSync(tokenCopy) ? tokenCopy : null, pids, chainSocket })
+  const cmd = asApiUser(process.execPath, ['-e', PROBE_SCRIPT, JSON.stringify(attempts.map(({ path, kind }) => ({ path, kind })))], env)
+  const results = judgeAttempts('the API\'s user', attempts, runProbe(attempts, cmd, { PATH: env.PATH ?? '/usr/bin:/bin' }))
+  const failed = results.filter((r) => !r.ok).map((r) => `${r.name}: ${r.detail}`)
+  say(failed.length ? 'error' : 'info', failed.length ? 'isolation probe FAILED' : 'isolation probe passed', { when, checks: results.length, failed })
+  return failed
+}
 
 let stopping = false
 let running = false
@@ -266,6 +395,7 @@ let backupTimer: NodeJS.Timeout | null = null
 let drillTimer: NodeJS.Timeout | null = null
 
 async function startServices(): Promise<void> {
+  refuseForeign() // R15: before anything here opens a wallet or database file the API's user could have placed
   if (walletOn) {
     const anvil = findAnvil()
     if (!anvil) fatal('anvil (Foundry v1.7.1) was not found; install it or set QED_WALLET=off', { looked: 'QED_RAIL_ANVIL, PATH, ~/.foundry/bin' })
@@ -273,11 +403,20 @@ async function startServices(): Promise<void> {
     // Archived exactly as the stopped service left them, then prepared for sealing (scripts/review-build.sh's order). On a
     // new volume the folders do not exist yet: made private first (sealing writes its keyring's copy into rail/).
     mkdirSync(join(railData, 'rail'), { recursive: true, mode: 0o700 })
+    clearStaleWalletLock()
     if (!(await archiveWallet())) fatal('not starting: the wallet service data could not be archived first')
     const p = await runOnce('wallet-sealing', [join(APP, 'scripts', 'wallet-sealing.ts'), 'prepare', '--rail-dir', join(railData, 'rail')])
     if (p.code !== 0) fatal('the wallet service secrets cannot be sealed; not starting it with them in plaintext', { exit: p.code })
+    shareToken()
     wallet.start()
   }
+  // R15: the migration (with its sealed copy) as the keys' user, before the engine: the engine and the API hold no key
+  shareDbFiles()
+  const m = await runOnce('migrate', [join(APP, 'server', 'main.ts'), 'migrate'])
+  if (m.code !== 0) fatal('the database could not be opened or migrated; the engine and the API were not started', { exit: m.code })
+  shareDbFiles()
+  keepDbFiles()
+  if (probeApiUser('before the engine and the API').length) fatal('not starting: the API\'s user can open a key (or cannot open the database or its token)')
   // The engine first: it opens (and if needed migrates, after a sealed copy) the database before the API does.
   const engineUp = new Promise<boolean>((resolveUp) => {
     const t = setTimeout(() => resolveUp(false), 120_000)
@@ -292,10 +431,26 @@ async function startServices(): Promise<void> {
   if (walletOn) void (async () => {
     const port = Number(env.QED_RAIL_PORT ?? 5176)
     for (let i = 0; i < 360 && running; i++) {
-      try { if ((await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(1500) })).status === 200) { say('info', 'wallet service ready', { afterS: Math.round(i / 2) }); return } } catch { /* not yet */ }
+      try {
+        if ((await fetch(`http://127.0.0.1:${port}/health`, { signal: AbortSignal.timeout(1500) })).status === 200) {
+          say('info', 'wallet service ready', { afterS: Math.round(i / 2) })
+          // R15: now that the wallet service, its co-signer and the chain run, the probe again, with their /proc entries
+          // and the chain's socket; a failure stops everything (the platform restarts the container, which stops again)
+          if (apiUser && wallet.proc?.pid) {
+            let co: ReturnType<typeof readProcs>[number] | undefined
+            for (let k = 0; k < 40 && !co && running; k++) { co = readProcs().find((x) => x.ppid === wallet.proc?.pid && x.cmd.includes('cosigner-main.ts')); if (!co) await sleep(500) }
+            let chainSocket: string | null = null
+            try { chainSocket = (JSON.parse(readFileSync(join(railData, 'rail', 'anvil.endpoint.json'), 'utf8')) as { socket?: string }).socket ?? null } catch { chainSocket = null }
+            const failed = probeApiUser('with the wallet service running', { supervisor: process.pid, wallet: wallet.proc.pid, ...(co ? { cosigner: co.pid } : {}) }, chainSocket)
+            if (!co || !chainSocket) failed.push(!co ? 'the co-signer was not found to probe' : 'the chain\'s socket is not named in rail/anvil.endpoint.json')
+            if (failed.length) { say('error', 'not running: isolation does not hold', { failed }); void shutdown(2) }
+          }
+          return
+        }
+      } catch { /* not yet */ }
       await sleep(500)
     }
-    if (running) say('error', 'the wallet service did not become ready within 180 s; the on-chain wallet is unavailable (its log says why)')
+    if (running) say('error', 'the wallet service did not become ready within 180 s; the blockchain wallet is unavailable (its log says why)')
   })()
 }
 
@@ -366,6 +521,7 @@ async function shutdown(code: number): Promise<void> {
   say('info', 'stopping', { graceMs: GRACE_MS })
   await stopServices()
   if (maintenance) await new Promise<void>((r) => maintenance!.close(() => r()))
+  try { dbKeeper?.close() } catch { /* already closed */ } // the last connection: this user removes the journal files
   say('info', 'stopped', { exit: code })
   process.exit(code)
 }
@@ -378,6 +534,9 @@ for (const sig of ['SIGTERM', 'SIGINT', 'SIGHUP'] as const) {
 }
 
 // --------------------------------------------------------------------------------------------------------- the start
+// R15: the kernel rule the shared data folder relies on (fs.protected_regular; 2 means no user may O_CREAT-open another
+// user's file in a group-writable sticky folder); logged, a warning below 2 (docs/LEAST-PRIVILEGE.md, R15)
+if (apiUser) { let pr = 'unreadable'; try { pr = readFileSync('/proc/sys/fs/protected_regular', 'utf8').trim() } catch { /* not Linux */ } say(pr === '2' ? 'info' : 'warn', 'fs.protected_regular', { value: pr, expected: '2' }) }
 say('info', 'starting', { revision: env.QED_REVISION ?? 'unrecorded', node: process.version, database: dbPath, walletData: railData, wallet: walletOn ? 'on' : 'off', publicOrigin: cfg!.publicOrigin ?? 'none (local build)', port: cfg!.apiPort })
 prepareKeys()
 if (env.QED_OFFSITE !== undefined || env.QED_BACKUP_RETENTION !== undefined) {

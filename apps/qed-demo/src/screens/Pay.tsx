@@ -3,7 +3,7 @@
  * steps on the left settle one figure each under a progress rail; the payment forms on the right as it is chosen (who,
  * how much, the route and when it arrives, what stays free after it), with the button that asks for the exact terms.
  * After the passkey signs, the same card follows the payment: sent to the rail, its answer, the receipt. It reads from the
- * top: where the money comes from (the bank account, or the on-chain wallet, which pays only the payee its mandate
+ * top: where the money comes from (the bank account, or the blockchain wallet, which pays only the payee its mandate
  * names); who it goes to (a payee, a bill on record or one of your own accounts; a look-alike payee is named as one in
  * the server's own words, lookalike.ts); how much; the route and when it arrives (the rail rule, read from the same
  * terms register the server reads); and what stays free after it (the bank's free and kept money at true scale, with
@@ -14,22 +14,25 @@
  * Below the journey: the bills on record, each with who pays it and what is left of that instruction's limit, and
  * every payment so far.
  */
+import { useFeatures } from '../ui/closed.tsx'
 import { ArrowDown, ArrowUpRight, CalendarClock, Check, CreditCard, Landmark, PiggyBank, Plus, Search, ShieldAlert, X } from 'lucide-react'
 import { lazy, type ReactNode, Suspense, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { fraction } from '../../shared/fixed.ts'
 import { lookalikeWarning } from '../../server/lookalike.ts'
 import { isNameOutcome, nameCheckAdvice, nameCheckWords, type NameOutcome } from '../../server/name-check.ts'
-import { api, type ApiError, fmt, useData, useLocation, useNow } from '../lib/core.ts'
-import { homeCurrency } from '../../shared/home-money.ts'
+import { api, type ApiError, fmt, navigate, useData, useLocation, useNow } from '../lib/core.ts'
+import { walletAmount } from '../lib/wallet-words.ts'
+import { homeCurrency, homeMoney } from '../../shared/home-money.ts'
 import type { ActionPreview, ActionView, AuthorityEnvelope, Dispute, Home, ProgramSummary } from '../lib/types.ts'
 import { ActionDoc, ApprovalSheet, Bound, type PendingApproval } from '../ui/instrument.tsx'
 import { Btn, EmptyState, Field, Link, MoneyBar, MoneyInput, Note, Problem, Seal, StateStamp, needsAttention, useAction, useSession, useStepUpWhenAsked, useStickySide } from '../ui/kit.tsx'
-import { ReserveBasis } from '../ui/reserve.tsx'
+import { SettleUpLink } from '../ui/settle-up-link.tsx'
 import { atTime, heldWords, MODE_WORD, monthLeft, nearDay, railBound } from '../lib/words.ts'
 import { awaitsRepeat, REPEAT_RULE, RepeatHeld } from '../ui/repeat.tsx'
-import { Commerce } from './Commerce.tsx'
+import { SpendingGlance } from './Spending.tsx'
+import type { SpendingView } from '../ui/spending.tsx'
 import { Subscriptions } from './Subscriptions.tsx'
-// the on-chain wallet's payment form, fetched only when the person chooses to pay from the wallet
+// the blockchain wallet's payment form, fetched only when the person chooses to pay from the wallet
 const WalletPay = lazy(async () => ({ default: (await import('./WalletInline.tsx')).WalletPay }))
 // R13: a payee abroad and a payment on a paper route with its quote (Abroad.tsx), below the checkout, loaded with it
 const PayAbroad = lazy(async () => ({ default: (await import('./Abroad.tsx')).PayAbroad }))
@@ -43,7 +46,7 @@ type Own = Exclude<Purpose, 'spend' | 'bill'>
 type Pick = { kind: 'payee'; id: string } | { kind: 'bill'; id: string } | { kind: 'own'; purpose: Own }
 type Kind = Pick['kind']
 interface Term { id: string; value: Record<string, unknown> }
-interface VaultBrief { setUp: boolean; available: boolean; state: { provisioned: boolean; treasury: { balance: string; paused: boolean } } | null }
+interface VaultBrief { setUp: boolean; available: boolean; state: { provisioned: boolean; treasury: { balance: string; paused: boolean; token?: string; decimals?: number } } | null }
 
 const CATEGORIES = ['housing', 'utilities', 'family', 'services', 'shopping', 'other']
 const OWN: [Own, string, string][] = [['card', 'My credit card', 'Pay what you owe on it'], ['loan:personal', 'My personal loan', 'Prepay part of it'], ['loan:home', 'My home loan', 'Prepay part of it'], ['fd', 'A fixed deposit', 'Move money into it']]
@@ -98,6 +101,14 @@ export function routeFor(amount: number, own: boolean, preferred: string, lim: R
 /** The rail as the terms name it ("Sent by"), and when the money arrives on it (server/owner.ts, buildPayment). */
 export const RAIL_NAME: Record<Rail, string> = { upi: 'UPI', imps: 'IMPS', neft: 'NEFT', rtgs: 'RTGS', internal: 'Your bank (internal)' }
 export const ARRIVES: Record<Rail, string> = { upi: 'Within seconds', imps: 'Within seconds', neft: 'In the next half-hourly batch', rtgs: 'Within seconds', internal: 'At once, inside your bank' }
+/**
+ * India's rails and their limits are facts about payments in rupees: they are named, and a limit is written, only for a
+ * household whose home currency is the rupee, and a limit is always written in the currency it was defined in. Any other
+ * household is told what the paper rail does for it and no more: one bank transfer on paper, with no rail to choose (every
+ * rail the server picks by itself answers "within seconds", PaperRail.submit).
+ */
+const railLimit = (minor: number): string => homeMoney(minor, 'INR')
+const railWord = (rail: Rail, rupees: boolean): string => rupees || rail === 'internal' ? RAIL_NAME[rail] : 'Bank transfer'
 /** The charge a payment carries on top of its amount: only prepaying the personal loan has one, at the rate on record. */
 export function chargeFor(purpose: Purpose, amount: number, terms: readonly Term[] | undefined): number {
   if (purpose !== 'loan:personal' || amount <= 0) return 0
@@ -127,6 +138,16 @@ export function PayScreen() {
   const vault = useData<VaultBrief>('/api/vault', ['vault'])
   const liq = useData<{ envelope: AuthorityEnvelope }>('/api/liquidity', ['action', 'run', 'program', 'bill', 'profile'])
   const [added, setAdded] = useState<string | null>(null)
+  // R15 final: where the spending glance stands is settled once, on arrival, and it never moves while the person is on the
+  // page. A household with nothing spent on record does not read "nothing to compare" above the pay flow: the same card
+  // stands below the checkout. A household with spending keeps it first, unchanged (the mandate's spending comparison).
+  const spending = useData<SpendingView>('/api/spending')
+  const [glance, setGlance] = useState<'first' | 'after' | null>(null)
+  useEffect(() => {
+    if (glance !== null || (!spending.data && !spending.error)) return
+    const v = spending.data
+    setGlance(v && !v.earlier && (v.current.amount === null || BigInt(v.current.amount) === 0n) ? 'after' : 'first')
+  }, [glance, spending.data, spending.error])
   // the page's head draws at once, before any data: it is the largest thing on the first screen (LCP on a phone)
   if (!home.data || !payees.data || !bills.data) return <div className="pay-page"><SpendHead />{home.error ?? payees.error ?? bills.error ? <Problem error={home.error ?? payees.error ?? bills.error} /> : <SpendSkeleton />}</div>
 
@@ -143,13 +164,56 @@ export function PayScreen() {
           width, or two halves), so no part stands beside a hole however long its neighbour's list grows */}
       <BillsOnRecord home={home.data} payees={payees.data.payees} bills={bills.data.bills} payers={payers} uncovered={uncovered} now={now} onChanged={() => { bills.reload(); home.reload() }} />
       <Subscriptions />
-      {homeCurrency() === 'INR' ? (
-      <Suspense fallback={<section className="panel ab" aria-busy="true"><p className="loading-line">Reading payees abroad…</p></section>}><PayAbroad /></Suspense>
-      ) : null}
-      <Commerce />
-      <PaymentsSoFar actions={activity.data?.actions ?? []} disputes={activity.data?.disputes ?? []} error={activity.error} loading={!activity.data && !activity.error} />
+      {/* R16: the history as a compact table on the wider side, the spending comparison (the Home lane's component) beside it at a level
+          height; a household with nothing spent on record has no comparison to draw */}
+      <div className="pay-history">
+        <PaymentsSoFar actions={activity.data?.actions ?? []} disputes={activity.data?.disputes ?? []} error={activity.error} loading={!activity.data && !activity.error} />
+        {glance === 'first' ? <SpendingGlance /> : null}
+      </div>
+      <PracticePayees />
     </div>
   )
+}
+
+/**
+ * The paper rail's test addresses (server/venues.ts PaperRail.submit, server/name-check.ts): practice tooling, so it is
+ * one closed disclosure at the foot of the page, outside the payment form. Any of them is added as a payee like any other.
+ */
+function PracticePayees() {
+  return (
+    <Disclose className="pay-test" summary="Practice: payees that fail on purpose">
+      <p>Add one of these addresses as a payee to see how a payment that goes wrong is handled.</p>
+      <dl>
+        <dt>decline@paper</dt><dd>Declined at once. The money comes straight back.</dd>
+        <dt>slow@paper</dt><dd>Stays pending for 90 seconds, then settles.</dd>
+        <dt>timeout@paper</dt><dd>The rail gives no answer for two minutes, then fails. QED does not resend; it waits and returns the money.</dd>
+        <dt>reverse@paper</dt><dd>Settles, then is reversed a minute later. Reconciliation finds it and books the money back.</dd>
+        <dt>refund…@…</dt><dd>Any address beginning with “refund” gives the money back when you dispute a payment. Other payments are upheld.</dd>
+        <dt>nocheck@paper</dt><dd>The paper bank's name check does not answer for it, so the name cannot be checked.</dd>
+      </dl>
+      <p>The paper bank knows each test address by a test name, such as Slow Test Account for slow@paper{homeCurrency() === 'INR' ? ', and ravi.kumar@upi as Ravi Kumar' : ''}; any other address it does not know.</p>
+    </Disclose>
+  )
+}
+
+/**
+ * A kind tile reached by the keyboard is brought whole into its row. On a phone the tiles are one row that scrolls, and a
+ * browser leaves a focused tile cut when part of it already shows (Chrome scrolls sideways only for one under 32 px wide in view).
+ */
+const revealTile = (e: { currentTarget: HTMLElement }): void => { if (e.currentTarget.matches(':focus-visible')) e.currentTarget.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }
+
+/**
+ * A link whose accessible name says which row it belongs to ("Pay it now: City Power, ₹2,450.00") while its visible words
+ * stay short. It behaves as kit's Link does (which passes no aria-label on): same-tab presses go through the router.
+ */
+function NamedLink({ to, label, className, children }: { to: string; label: string; className?: string; children: ReactNode }) {
+  return <a href={to} className={className} aria-label={label} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); navigate(to) }}>{children}</a>
+}
+
+/** A closed disclosure draws its words only once it is opened: nothing behind it is on the page until it is asked for. */
+function Disclose({ className, summary, children }: { className?: string; summary: ReactNode; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return <details className={`disclose ${className ?? ''}`} onToggle={(e) => setOpen(e.currentTarget.open)}><summary>{summary}</summary>{open ? children : null}</details>
 }
 
 /** One step of the journey: its number and name on the left (the name labels its control), what it settles on the right. */
@@ -169,12 +233,14 @@ function Journey({ home, payees, bills, terms, termsError, vault, actions, payer
   askedBill: string | null; askedPurpose: string | null; chosen: string | null
   onAdded: (id: string) => void; onDone: (actionId: string) => void; onWalletPaid: () => void
 }) {
+  const features = useFeatures()
+  const rupees = homeCurrency() === 'INR'
   const o = home.overview, lq = o.liquidity
   const { session } = useSession()
   const rule = newPayeeRule(home.profile, session.delays?.newPayeeHoldTestMs)
   const due = useMemo(() => bills.filter((b) => b.state === 'due' || b.state === 'failed').sort((a, b) => a.due_at - b.due_at), [bills])
-  // R7-045: the on-chain wallet is a place to pay from, chosen in the journey, not a separate area to visit
-  const [from, setFrom] = useState<'bank' | 'wallet'>('bank')
+  // R7-045: the blockchain wallet is a place to pay from, chosen in the journey, not a separate area to visit
+  const [from, setFrom] = useState<'bank' | 'wallet'>(() => (new URLSearchParams(location.search).get('from') === 'wallet' ? 'wallet' : 'bank'))
   // Nobody is chosen until the person chooses (R12 task comparison: Spend chose the first payee on load, so a person who
   // skipped the step paid whoever sorted first). A bill asked for in the address, one of the owner's own accounts asked
   // for, and a payee just added on this page are choices the person made, and are kept.
@@ -186,6 +252,8 @@ function Journey({ home, payees, bills, terms, termsError, vault, actions, payer
   const [amount, setAmount] = useState<number | null>(null)
   const [memo, setMemo] = useState('')
   const [rail, setRail] = useState('')
+  // R16: a payee is in India or abroad: one switch in the step that chooses the payee (a link to /pay#abroad opens that side)
+  const [abroad, setAbroad] = useState(() => location.hash === '#abroad' || new URLSearchParams(location.search).get('to') === 'abroad')
   const [pv, setPv] = useState<(PendingApproval & ActionPreview) | null>(null)
   const amountRef = useRef<HTMLDivElement>(null)
   const amountId = useId(), railId = useId()
@@ -233,7 +301,18 @@ function Journey({ home, payees, bills, terms, termsError, vault, actions, payer
   }
   const q = filter.trim().toLowerCase()
   const match = (s: string) => !q || s.toLowerCase().includes(q)
-  const shownPayees = payees.filter((p) => match(`${p.name} ${p.handle} ${p.category}`))
+  // R16: four payees at a glance, the most recently paid first (the chosen one always among them); a search, or "All payees",
+  // shows the rest in place
+  const [allPayees, setAllPayees] = useState(false)
+  const lastPaid = (handle: string): number => actions.reduce((t, a) => a.kind === 'payment' && a.params.payeeHandle === handle && a.createdAt > t ? a.createdAt : t, 0)
+  const matched = payees.filter((p) => match(`${p.name} ${p.handle} ${p.category}`))
+  const few = q || allPayees || matched.length <= 4 ? matched : (() => {
+    const top = [...matched].sort((a, b) => lastPaid(b.handle) - lastPaid(a.handle)).slice(0, 4)
+    const chosen = pick.kind === 'payee' ? matched.find((p) => p.id === pick.id) : undefined
+    if (chosen && !top.includes(chosen)) top[3] = chosen
+    return matched.filter((p) => top.includes(p))
+  })()
+  const shownPayees = few
   const shownBills = due.filter((b) => match(`${b.payee_name} ${b.memo} ${b.payee_handle}`))
   const key = pick.kind === 'own' ? `own:${pick.purpose}` : `${pick.kind}:${pick.id}`
   const radio = (k: string, p: Pick, body: ReactNode, label: string) => (
@@ -253,23 +332,32 @@ function Journey({ home, payees, bills, terms, termsError, vault, actions, payer
   const staysExact = purpose === 'spend' || purpose === 'card' || purpose === 'fd' || (purpose === 'bill' && !billKept)
 
   // where the journey stands, said on its rail: each step is done when its figure is settled
-  // From the on-chain wallet the next step is one form of its own (to, how much and the limit), signed there: the rail
+  // From the blockchain wallet the next step is one form of its own (to, how much and the limit), signed there: the rail
   // stands at "To" and claims nothing after it (R14: it showed every step ticked and Review lit, even with no wallet set up)
-  const settled = from === 'wallet' ? { from: true, to: false, amount: false, route: false } : { from: true, to: ready, amount: leaves > 0, route: !route.error && (!!terms || own) }
+  const abroadOn = from === 'bank' && kind === 'payee' && rupees && abroad
+  const settled = from === 'wallet' || abroadOn ? { from: true, to: false, amount: false, route: false } : { from: true, to: ready, amount: leaves > 0, route: !route.error && (!!terms || own) }
   const order = ['from', 'to', 'amount', 'route', 'review'] as const
   const now_ = order.find((k) => k !== 'review' && !settled[k as keyof typeof settled]) ?? 'review'
   const [sent, setSent] = useState<string | null>(null)
   const recipient = payee ? { name: payee.name, sub: payee.handle } : bill ? { name: bill.payee_name, sub: bill.memo || bill.payee_handle } : pick.kind === 'own' ? { name: OWN.find((x) => x[0] === pick.purpose)?.[1] ?? 'Your account', sub: 'Your own account at the bank' } : null
 
   return (
-    <div className="pay-checkout">
+    <div className="pay-checkout" id="spend-pay">
       <section className="panel pay-journey" aria-labelledby="pay-h">
-        <div className="pay-jhead"><h2 id="pay-h">Pay someone</h2>
+        <div className="pay-jhead"><h2 id="pay-h">{from === 'wallet' ? 'Pay from your wallet' : kind === 'bill' ? 'Pay a bill' : kind === 'own' ? (pick.kind === 'own' && pick.purpose === 'fd' ? 'Move between my accounts' : 'Repay a loan or card') : 'Pay someone'}</h2>
           <ol className="pay-progress" aria-label="Where you are">{order.map((k, i) => {
             // a step is shown settled only before the current one: a later step is never ahead of the person
             const done = i < order.indexOf(now_)
-            return <li key={k} className={k === now_ ? 'now' : done ? 'done' : ''} aria-current={k === now_ ? 'step' : undefined}><i aria-hidden="true">{done ? <Check /> : i + 1}</i><span>{k === 'from' ? 'From' : k === 'to' ? 'To' : k === 'amount' ? 'How much' : k === 'route' ? 'Route' : 'Review'}</span></li>
+            return <li key={k} className={k === now_ ? 'now' : done ? 'done' : ''} aria-current={k === now_ ? 'step' : undefined}><i aria-hidden="true">{done ? <Check /> : i + 1}</i><span>{k === 'from' ? 'From' : k === 'to' ? 'To' : k === 'amount' ? 'How much' : k === 'route' ? 'Send by' : 'Review'}</span></li>
           })}</ol>
+        </div>
+        <div className="pay-kinds" role="group" aria-label="What do you want to do?">
+          {([
+            ['someone', <ArrowUpRight />, 'Pay', rupees ? 'In India or abroad' : 'Anyone you add', kind === 'payee', () => choose('payee')],
+            ['bill', <CalendarClock />, 'Bill', due.length ? `${due.length} waiting` : 'On record', kind === 'bill', () => choose('bill')],
+            ['debt', <CreditCard />, 'Repay', 'A loan or card', kind === 'own' && pick.kind === 'own' && pick.purpose !== 'fd', () => { setKind('own'); setFilter(''); setPick({ kind: 'own', purpose: pick.kind === 'own' && pick.purpose !== 'fd' ? pick.purpose : 'card' }) }],
+            ['own', <PiggyBank />, 'Move', 'My own accounts', kind === 'own' && pick.kind === 'own' && pick.purpose === 'fd', () => { setKind('own'); setFilter(''); setPick({ kind: 'own', purpose: 'fd' }) }],
+          ] as [string, ReactNode, string, string, boolean, () => void][]).map(([k, icon, label, hint, on, go]) => <button key={k} type="button" aria-pressed={from === 'bank' && on} onClick={() => { setFrom('bank'); go() }}><i aria-hidden="true">{icon}</i><span><b>{label}</b><small>{hint}</small></span></button>)}
         </div>
         <ol className="pay-steps">
         <Step n={1} id="pay-from" title="Pay from">
@@ -277,52 +365,47 @@ function Journey({ home, payees, bills, terms, termsError, vault, actions, payer
             <button type="button" aria-pressed={from === 'bank'} onClick={() => setFrom('bank')}>
               <Landmark aria-hidden="true" /><span><b>Bank account</b><small>{fmt.money(o.bank, true)} in it, {fmt.money(free, true)} free to use</small></span>
             </button>
-            <button type="button" aria-pressed={from === 'wallet'} onClick={() => setFrom('wallet')}>
-              <CreditCard aria-hidden="true" /><span><b>On-chain wallet</b><small>{w ? `${fmt.money(Number(w.treasury.balance), true)} in test rupees${w.treasury.paused ? ', paused' : ''}` : vault ? (vault.setUp ? 'Being set up' : 'Not set up yet') : 'Test rupees on a chain on this QED installation'}</small></span>
-            </button>
+            {features.closed.includes('vault') ? null : (
+              <button type="button" aria-pressed={from === 'wallet'} onClick={() => setFrom('wallet')}>
+                <CreditCard aria-hidden="true" /><span><b>Blockchain wallet</b><small>{w ? `${walletAmount(w.treasury.balance, w.treasury.token, w.treasury.decimals)}${w.treasury.token && w.treasury.token !== 'tINR' ? '' : ' in test rupees'}${w.treasury.paused ? ', paused' : ''}` : vault ? (vault.setUp ? 'Being set up' : 'Not set up yet') : 'Test tokens on a chain on this QED installation'}</small></span>
+              </button>
+            )}
           </div>
         </Step>
         {from === 'wallet' ? (
           <Step n={2} id="pay-wallet" title="To, how much and the limit" wide>
-            <div className="pay-wallet"><Suspense fallback={<p className="loading-line">Opening the on-chain wallet…</p>}><WalletPay onPaid={onWalletPaid} /></Suspense></div>
+            <div className="pay-wallet"><Suspense fallback={<p className="loading-line">Opening the blockchain wallet…</p>}><WalletPay onPaid={onWalletPaid} /></Suspense></div>
           </Step>
         ) : <>
           <Step n={2} id="pay-to" title="To" wide>
-            <div className="pay-to-tools">
-              <div className="seg pay-seg" role="group" aria-label="Paying">
-                <button type="button" aria-pressed={kind === 'payee'} onClick={() => choose('payee')}>A payee</button>
-                <button type="button" aria-pressed={kind === 'bill'} onClick={() => choose('bill')}>A bill on record{due.length ? ` (${due.length})` : ''}</button>
-                <button type="button" aria-pressed={kind === 'own'} onClick={() => choose('own')}>Your own account</button>
-              </div>
-              {kind !== 'own' ? <div className="pay-search"><Search aria-hidden="true" /><input type="search" className="input" placeholder="Search payees and bills" aria-label="Search payees and bills" value={filter} onChange={(e) => setFilter(e.target.value)} /></div> : null}
-            </div>
+            {kind === 'payee' && rupees ? <div className="seg pay-where" role="group" aria-label="Where the payee is">
+              <button type="button" aria-pressed={!abroad} onClick={() => setAbroad(false)}>In India</button>
+              <button type="button" aria-pressed={abroad} onClick={() => setAbroad(true)}>Abroad</button>
+            </div> : null}
+            {abroadOn ? <Suspense fallback={<p className="loading-line">Reading payees abroad…</p>}><PayAbroad inline add={adding && payees.length > 0} /></Suspense> : <>
+            {/* the kind of payment is chosen once, on the tiles above: this step lists what that kind can pay and asks nothing again */}
+            {kind !== 'own' ? <div className="pay-to-tools">
+              <div className="pay-search"><Search aria-hidden="true" /><input type="search" className="input" placeholder={kind === 'bill' ? 'Search bills' : 'Search payees'} aria-label={kind === 'bill' ? 'Search bills' : 'Search payees'} value={filter} onChange={(e) => setFilter(e.target.value)} /></div>
+            </div> : null}
             <div className={`pay-list ${kind}`} role="radiogroup" aria-labelledby="pay-to-h">
               {kind === 'payee' ? (payees.length === 0 ? <p className="pay-none">No payee yet. Add one below to pay them.</p> : shownPayees.length === 0 ? <p className="pay-none">No payee matches “{filter}”.</p>
                 : shownPayees.map((y) => radio(`payee:${y.id}`, { kind: 'payee', id: y.id }, <><span className="avatar sm" aria-hidden="true">{initials(y.name)}</span><span className="pay-rc"><b>{y.name}<span className="pay-tag">{cap(y.category)}</span></b><small>{y.handle}</small></span></>, `${y.name} (${y.handle})`))) : null}
               {kind === 'bill' ? (due.length === 0 ? <p className="pay-none">No bill is waiting to be paid. Put one on record below and an instruction can pay it when it falls due.</p> : shownBills.length === 0 ? <p className="pay-none">No bill matches “{filter}”.</p>
                 : shownBills.map((b) => radio(`bill:${b.id}`, { kind: 'bill', id: b.id }, <><span className="avatar sm" aria-hidden="true">{initials(b.payee_name)}</span><span className="pay-rc"><b>{b.payee_name}</b><small>{b.memo || b.payee_handle}</small></span><span className="pay-rc-fig"><b>{fmt.money(b.amount, true)}</b><small className={uncovered.has(b.id) ? 'due' : ''}>{b.due_at < now ? 'was due' : 'due'} {fmt.day(b.due_at)}{uncovered.has(b.id) ? ', not covered' : ''}</small></span></>, `Bill from ${b.payee_name}, ${fmt.money(b.amount, true)}, due ${fmt.day(b.due_at)}`))) : null}
-              {kind === 'own' ? OWN.map(([p, t, d]) => radio(`own:${p}`, { kind: 'own', purpose: p }, <><span className="avatar sm own" aria-hidden="true">{p === 'fd' ? <PiggyBank /> : p === 'card' ? <CreditCard /> : <Landmark />}</span><span className="pay-rc"><b>{t}</b><small>{p === 'card' && o.card > 0 ? `You owe ${fmt.money(o.card, true)}` : d}</small></span></>, t)) : null}
+              {kind === 'own' ? OWN.filter(([p]) => (p === 'fd') === (pick.kind === 'own' && pick.purpose === 'fd')).map(([p, t, d]) => radio(`own:${p}`, { kind: 'own', purpose: p }, <><span className="avatar sm own" aria-hidden="true">{p === 'fd' ? <PiggyBank /> : p === 'card' ? <CreditCard /> : <Landmark />}</span><span className="pay-rc"><b>{t}</b><small>{p === 'card' && o.card > 0 ? `You owe ${fmt.money(o.card, true)}` : d}</small></span></>, t)) : null}
             </div>
             {kind === 'payee' ? (adding
               ? <div className="pay-add"><div className="pay-add-head"><h4>Add a payee</h4>{payees.length ? <button type="button" className="icon-btn" aria-label="Close adding a payee" onClick={() => setAdding(false)}><X aria-hidden="true" /></button> : null}</div><AddPayee focus={payees.length > 0} rule={rule} onAdded={(id) => { onAdded(id); setAdding(false); requestAnimationFrame(() => amountRef.current?.querySelector('input')?.focus()) }} /></div>
               : <div className="pay-add-row"><Btn onClick={() => setAdding(true)}><Plus aria-hidden="true" />Add a payee</Btn>
-                <details className="disclose pay-test"><summary>Payees that test a failure</summary>
-                  <dl>
-                    <dt>decline@paper</dt><dd>Declined at once. The money comes straight back.</dd>
-                    <dt>slow@paper</dt><dd>Stays pending for 90 seconds, then settles.</dd>
-                    <dt>timeout@paper</dt><dd>The rail gives no answer for two minutes, then fails. QED does not resend; it waits and returns the money.</dd>
-                    <dt>reverse@paper</dt><dd>Settles, then is reversed a minute later. Reconciliation finds it and books the money back.</dd>
-                    <dt>refund…@…</dt><dd>Any address beginning with “refund” gives the money back when you dispute a payment. Other payments are upheld.</dd>
-                    <dt>nocheck@paper</dt><dd>The paper bank's name check does not answer for it, so the name cannot be checked.</dd>
-                  </dl>
-                  <p>The paper bank knows each test address by a test name, such as Slow Test Account for slow@paper, and ravi.kumar@upi as Ravi Kumar; any other address it does not know.</p>
-                </details></div>) : null}
+                {!q && payees.length > 4 ? <button type="button" className="linkish pay-all-payees" aria-expanded={allPayees} onClick={() => setAllPayees(!allPayees)}>{allPayees ? 'Fewer payees' : `All payees (${payees.length})`}</button> : null}
+                </div>) : null}
             {pick.kind === kind ? <PickFacts pick={pick} payee={payee} bill={bill} payees={payees} due={due} actions={actions} payers={payers} uncovered={uncovered} home={home} now={now} rule={rule} onPayBill={(id) => { setKind('bill'); setPick({ kind: 'bill', id }) }} /> : null}
             {f.payeeId ? <p className="pay-err" role="alert">{f.payeeId}</p> : null}
+            </>}
           </Step>
         </>}
         </ol>
-        {from === 'bank' ? (
+        {from === 'bank' && !abroadOn ? (
           <form id="pay-form" className="pay-form" onSubmit={(e) => { e.preventDefault(); if (ready && !overOwed) void preview.run() }}>
             <ol className="pay-steps" start={3}>
               <Step n={3} id="pay-amount" title={bill ? 'How much' : <label htmlFor={amountId}>How much</label>}>
@@ -331,31 +414,32 @@ function Journey({ home, payees, bills, terms, termsError, vault, actions, payer
                       <MoneyInput id={amountId} value={amount} onChange={setAmount} aria-invalid={!!f.amount || overOwed || undefined} aria-describedby={f.amount || overOwed ? `${amountId}-e ${amountId}-say` : `${amountId}-say`} />
                       {f.amount || overOwed ? <p className="pay-err" id={`${amountId}-e`} role="alert">{f.amount ?? `You owe ${fmt.money(o.card, true)} on the card; you cannot pay more than that.`}</p> : null}
                     </>}
-                    {bill ? null : <p className="pay-say" id={`${amountId}-say`}>{purpose === 'card' ? `You owe ${fmt.money(o.card, true)} on the card. The paper bank asks for no minimum payment.`
+                    {bill ? null : <p className="pay-say" id={`${amountId}-say`}>{purpose === 'card' ? `You owe ${fmt.money(o.card, true)} on the card.`
                       : purpose === 'loan:personal' ? `Prepaying carries a charge of ${pctOf(terms)} of what you prepay, on top of it (modelled).${charge ? ` On this amount: ${fmt.money(charge, true)}.` : ''}`
                       : purpose === 'loan:home' ? 'Prepaying lowers what you owe and the instalments after it.'
                       : purpose === 'fd' ? 'Money in the deposit is not free to spend. Breaking it early costs interest.'
                       : lq.short > 0 ? `Your bank account is ${fmt.money(lq.short, true)} short of what is due${keptBy}: anything paid now comes out of money kept for it.`
-                      : <><span data-reserve="free">{fmt.money(free, true)}</span> is free to use. Up to that, nothing kept for what is due is touched.</>}</p>}
-                    {bill || purpose !== 'spend' ? null : <ReserveBasis l={lq} />}
+                      : null}</p>}
                   </div>
-                  {purpose === 'spend' ? <div className="form-grid fields pay-memo"><Field label="Note for your records" hint="Optional. Shown in the passbook.">{(p) => <input {...p} className="input" maxLength={80} value={memo} onChange={(e) => setMemo(e.target.value)} />}</Field></div> : null}
+                  {purpose === 'spend' ? <div className="form-grid fields pay-memo"><Field label="Note for your records" hint="Optional">{(p) => <input {...p} className="input" maxLength={80} value={memo} onChange={(e) => setMemo(e.target.value)} />}</Field></div> : null}
               </Step>
-              <Step n={4} id="pay-route" title={own ? 'Send by' : <label htmlFor={railId}>Send by</label>}>
-                  {own ? <p className="pay-fixed-route">Inside your bank</p> : (
+              <Step n={4} id="pay-route" title={own || !rupees ? 'Send by' : <label htmlFor={railId}>Send by</label>}>
+                  {own ? null : rupees ? (
                     <div className="pay-rail">
                       <select id={railId} className="input" value={rail} onChange={(e) => setRail(e.target.value)} aria-invalid={!!(f.rail || route.error) || undefined} aria-describedby={`${railId}-say`}>
-                        <option value="">Let QED choose</option><option value="upi">UPI</option><option value="imps">IMPS</option><option value="neft">NEFT (half-hourly batches)</option><option value="rtgs">RTGS (large payments)</option>
+                        <option value="">Let QED choose</option><option value="upi">UPI (up to {railLimit(railLimits(terms).upi)})</option><option value="imps">IMPS (up to {railLimit(railLimits(terms).imps)})</option><option value="neft">NEFT (half-hourly batches)</option><option value="rtgs">RTGS ({railLimit(railLimits(terms).rtgsMin)} or more)</option>
                       </select>
                     </div>
-                  )}
-                  <div className="pay-route" id={`${railId}-say`}>
+                  ) : null}
+                  {/* a household in another currency: no Indian rail, no limit; what the paper rail does for it, and no more */}
+                  {!own && !rupees ? <div className="pay-route" id={`${railId}-say`}>
+                    <p><b>Bank transfer</b>: within seconds.{f.rail ? <span className="pay-err"> {f.rail}</span> : null}</p>
+                  </div> : <div className="pay-route" id={`${railId}-say`}>
                     {!terms && !termsError ? <p className="pay-quiet">Reading the rail limits…</p>
-                      : route.error ? <p className="pay-err">{route.error} {route.rail === 'rtgs' ? `It takes ${fmt.money(railLimits(terms).rtgsMin)} or more.` : `It takes at most ${fmt.money(route.rail === 'upi' ? railLimits(terms).upi : railLimits(terms).imps)}.`} Choose another rail, or let QED choose.</p>
-                      : <p><b>{RAIL_NAME[route.rail]}</b>{leaves > 0 || own ? <>: {ARRIVES[route.rail].toLowerCase()}.</> : <>, once you enter how much.</>}{f.rail ? <span className="pay-err"> {f.rail}</span> : null}</p>}
-                    {own ? <p className="pay-quiet">A payment to your own account moves between your accounts at the bank, at once.</p>
-                      : <p className="pay-quiet">QED's choice: UPI up to {fmt.money(railLimits(terms).upi)}, IMPS up to {fmt.money(railLimits(terms).imps)}, RTGS above that. NEFT goes in half-hourly batches. On paper: no real payment is made.</p>}
-                  </div>
+                      : route.error ? <p className="pay-err">{route.error} {route.rail === 'rtgs' ? `It takes ${railLimit(railLimits(terms).rtgsMin)} or more.` : `It takes at most ${railLimit(route.rail === 'upi' ? railLimits(terms).upi : railLimits(terms).imps)}.`} Choose another rail, or let QED choose.</p>
+                      : own ? <p><b>Inside your bank</b>: at once.</p>
+                      : <p><b>{RAIL_NAME[route.rail]}</b>{leaves > 0 ? <>: {ARRIVES[route.rail].toLowerCase()}.</> : <>, once you enter how much.</>}{f.rail ? <span className="pay-err"> {f.rail}</span> : null}</p>}
+                  </div>}
               </Step>
               {/* R14: the fifth step is in the journey, at the steps' width: the bank at true scale with this payment in
                   it, and the subtraction. In the summary it made the card taller than a laptop's window, so the card could
@@ -363,7 +447,7 @@ function Journey({ home, payees, bills, terms, termsError, vault, actions, payer
                   keeps its one figure, and the button. */}
               <Step n={5} id="pay-free" title="Review">
                 {sent ? <p className="pay-quiet">This payment is signed. Follow it under “Your payment”; what is free now is on Home and Save.</p>
-                  : <StaysFree purpose={purpose} leaves={leaves} free={free} kept={kept} held={held} short={lq.short} keptBy={keptBy} bill={bill} billKept={billKept} qedMay={qedMay} />}
+                  : <><StaysFree purpose={purpose} leaves={leaves} free={free} kept={kept} held={held} short={lq.short} keptBy={keptBy} bill={bill} billKept={billKept} qedMay={qedMay} />{own ? null : <p className="pay-quiet pay-paper">On paper: no real payment is made.</p>}</>}
               </Step>
             </ol>
           </form>
@@ -374,17 +458,17 @@ function Journey({ home, payees, bills, terms, termsError, vault, actions, payer
           line pinned above the bottom navigation with who and how much, which leads to the summary below. It shows
           once there is someone or an amount to show, never an empty line over the steps. It is a way to the review,
           never an approval: the terms are asked for and signed in the summary and its sheet. */}
-      {from === 'bank' && !sent && (recipient || leaves > 0) ? <PaymentStrip to={recipient?.name ?? null} amount={leaves} /> : null}
+      {from === 'bank' && !abroadOn && !sent && (recipient || leaves > 0) ? <PaymentStrip to={recipient?.name ?? null} amount={leaves} /> : null}
 
       <aside id="pay-review" ref={side} className="panel pay-summary sticky-side" aria-labelledby="sum-h">
         {sent ? <Sent id={sent} actions={actions} now={now} paused={!!session.stop} onChanged={() => onDone(sent)} onAgain={() => { setSent(null); setAmount(null); setMemo('') }} /> : <>
-          <h2 id="sum-h">{from === 'wallet' ? 'From your on-chain wallet' : 'This payment'}</h2>
-          {from === 'wallet' ? <p className="pay-quiet">The wallet pays only the payee its mandate names, up to the mandate's limits; the contract refuses anything else.{w ? ' Choose the payee and amount on the left.' : ''}</p> : <>
+          <h2 id="sum-h">{from === 'wallet' ? 'From your blockchain wallet' : abroadOn ? 'A payment abroad' : 'This payment'}</h2>
+          {abroadOn ? <p className="pay-quiet">Choose the payee and the amount on the left. The route, its fee and the rate are in the review you sign.</p> : from === 'wallet' ? <p className="pay-quiet">The wallet pays only the payee its mandate names, up to its limits.</p> : <>
             <div className="ps-to">{recipient ? <><span className="avatar sm" aria-hidden="true">{initials(recipient.name)}</span><span><b>{recipient.name}</b><small>{recipient.sub}</small></span></> : <span className="pay-quiet">Choose who to pay</span>}</div>
             <p className={`ps-amount ${leaves > 0 ? '' : 'none'}`} data-resolve="">{leaves > 0 ? fmt.money(leaves, true) : fmt.money(0, true)}</p>
             <dl className="ps-lines">
               <div><dt>From</dt><dd>Bank account</dd></div>
-              <div><dt>Route</dt><dd>{route.error ? <span className="pay-err">{route.error}</span> : <>{RAIL_NAME[route.rail]}{leaves > 0 || own ? `, ${ARRIVES[route.rail].toLowerCase()}${willWait ? ' once its wait is over' : ''}` : ''}</>}</dd></div>
+              <div><dt>Send by</dt><dd>{route.error ? <span className="pay-err">{route.error}</span> : own ? 'Inside your bank, at once' : <>{railWord(route.rail, rupees)}{leaves > 0 ? `, ${ARRIVES[route.rail].toLowerCase()}${willWait ? ' once its wait is over' : ''}` : ''}</>}</dd></div>
               {willWait ? <div className="ps-wait"><dt>Sent</dt><dd>After a wait of {rule.short}: a new payee's first day, above {fmt.money(rule.above)}</dd></div> : null}
               {charge ? <div><dt>Prepayment charge</dt><dd>{fmt.money(charge, true)} <small>(modelled)</small></dd></div> : null}
               {/* the one figure of step 5, here beside the button: what is free, and after an amount is entered what stays free */}
@@ -394,7 +478,7 @@ function Journey({ home, payees, bills, terms, termsError, vault, actions, payer
             </dl>
             <div className="pay-go">
               <Btn tone="fill" className="lg block" type="submit" form="pay-form" busy={preview.busy} disabled={!ready || overOwed}>See what this would do</Btn>
-              <p className="pay-quiet">QED writes these figures into the terms. Your passkey signs them and nothing else; the payment is checked again as it is sent and kept with its receipt.</p>
+              <p className="pay-quiet">Your passkey signs exactly these figures.</p>
             </div>
             {preview.error && Object.keys(f).length === 0 ? <Problem error={preview.error} /> : null}
           </>}
@@ -492,8 +576,8 @@ function PickFacts({ pick, payee, bill, payees, due, actions, payers, uncovered,
     // what the paper bank's name check answered when the payee was added, in the words its payments' terms carry
     // (server/name-check.ts): shown before any payment, and marked when it was anything but a match
     const outcome = isNameOutcome(payee.name_check) ? payee.name_check : null
-    const named = nameCheckWords(outcome, payee.registered_name ?? null, payee.name)
-    lines.push(<p key="name" className={`pay-fact ${outcome === 'match' ? '' : 'heed'}`}><b>Name check:</b> {named.value}. <span className="pay-fact-note">{named.note}</span></p>)
+    const named = nameCheckWords(outcome, payee.registered_name ?? null, payee.name, homeCurrency())
+    lines.push(<p key="name" className={`pay-fact ${outcome === 'match' ? '' : 'heed'}`}><b>Name check:</b> {named.value}.</p>)
     const past = actions.filter((a) => a.kind === 'payment' && a.params.payeeHandle === payee.handle && a.state === 'done')
     const added = new Date(payee.created_at + 19_800_000).toISOString().slice(0, 10), today = new Date(now + 19_800_000).toISOString().slice(0, 10)
     lines.push(<p key="hist" className={`pay-fact ${past.length === 0 ? 'first' : ''}`}>{past.length === 0
@@ -502,7 +586,7 @@ function PickFacts({ pick, payee, bill, payees, due, actions, payers, uncovered,
     // a payee's first day: what goes to it above the household's amount waits (server/new-payee.ts)
     if (now - payee.created_at < DAY) lines.push(<p key="new" className="pay-fact">{rule.off
       ? <>Until {atTime(payee.created_at + DAY, now)} it is a new payee. Payments to it do not wait: you switched that off in Safeguards.</>
-      : <>Until {atTime(payee.created_at + DAY, now)} it is a new payee: a payment that takes what you send it above {fmt.money(rule.above)} waits {rule.wait} before it is sent, and you can cancel it meanwhile.{sentTo(actions, payee.handle) > 0 ? ` ${fmt.money(sentTo(actions, payee.handle), true)} has gone or is on its way to it so far.` : ''}</>}</p>)
+      : <>A new payee until {atTime(payee.created_at + DAY, now)}: above {fmt.money(rule.above)} a payment waits {rule.wait}, and you can cancel it meanwhile.{sentTo(actions, payee.handle) > 0 ? ` ${fmt.money(sentTo(actions, payee.handle), true)} has gone or is on its way to it so far.` : ''}</>}</p>)
     const open = due.filter((b) => b.payee_handle === payee.handle)
     if (open[0]) lines.push(<p key="bill" className="pay-fact">{payee.name} has {open.length === 1 ? `a ${fmt.money(open[0].amount, true)} bill` : `${open.length} bills`} on record, due {fmt.day(open[0].due_at)}{open.length > 1 ? ' first' : ''}. Paying by hand does not settle it: it stays due. <button type="button" className="linkish" onClick={() => onPayBill(open[0]!.id)}>Pay the bill instead</button></p>)
   }
@@ -511,7 +595,7 @@ function PickFacts({ pick, payee, bill, payees, due, actions, payers, uncovered,
     lines.push(<p key="when" className="pay-fact">{bill.due_at < now ? `Was due ${fmt.dayTime(bill.due_at)} (${fmt.rel(bill.due_at, now)}).` : `Due ${fmt.dayTime(bill.due_at)} (${fmt.rel(bill.due_at, now)}).`}{bill.state === 'failed' ? ' The last attempt to pay it failed and the money came back.' : ''}</p>)
     lines.push(uncovered.has(bill.id)
       ? <p key="who" className="pay-fact first">{uncovered.get(bill.id)} It stays unpaid unless you pay it.</p>
-      : <p key="who" className="pay-fact">{payer ? <>QED pays it when it falls due under <Link to={`/instructions/${payer.id}`}>{payer.title}</Link> ({(MODE_WORD[payer.authority?.runMode ?? 'auto'] ?? '').toLowerCase()}). Paying it now settles it early.</> : 'An instruction pays it when it falls due. Paying it now settles it early.'}</p>)
+      : <p key="who" className="pay-fact">{payer ? <>QED pays it when it falls due under <Link to={`/pay/repeat/${payer.id}`}>{payer.title}</Link> ({(MODE_WORD[payer.authority?.runMode ?? 'auto'] ?? '').toLowerCase()}). Paying it now settles it early.</> : 'An instruction pays it when it falls due. Paying it now settles it early.'}</p>)
   }
   if (pick.kind === 'own' && pick.purpose === 'card' && home.overview.card <= 0) lines.push(<p key="card" className="pay-fact">Nothing is owed on the card.</p>)
   return lines.length ? <div className="pay-facts">{lines}</div> : null
@@ -564,14 +648,8 @@ function StaysFree({ purpose, leaves, free, kept, held, short, keptBy, bill, bil
         {leaves > 0 && exact && a.fromKept > 0 ? <div className="over"><dt>More than is free, taken from what is kept</dt><dd>{fmt.money(a.fromKept, true)}</dd></div> : null}
         {leaves > 0 && exact ? <div className="total"><dt>Stays free after it</dt><dd>{fmt.money(a.free, true)}</dd></div> : null}
       </dl>}
-      {leaves <= 0 ? <p className="pay-quiet">{fmt.money(free, true)} free + {fmt.money(kept, true)} kept{held ? ` + ${fmt.money(held, true)} held` : ''} = {fmt.money(bank, true)} in your bank. Enter how much to see what stays free after it.</p>
-        : exact ? <p className="pay-quiet" aria-live="polite">After it: {fmt.money(a.free, true)} free + {fmt.money(a.kept, true)} kept{held ? ` + ${fmt.money(held, true)} held` : ''} = {fmt.money(bank - leaves, true)} in your bank.{short > 0 || a.fromKept > 0 ? ` ${fmt.money(short + a.fromKept, true)} would be missing from what is due${keptBy}.` : ''}</p>
-        : fromKeptOnly && bill ? <p className="pay-quiet" aria-live="polite">It is paid from money kept for it, not from what is free. The terms you sign give what stays in your bank to the paisa.</p>
-        : <p className="pay-quiet" aria-live="polite">Prepaying lowers the instalments counted in what is kept, so what is kept falls as well. The terms you sign give what stays in your bank to the paisa.</p>}
+      {leaves > 0 && !exact ? <p className="pay-quiet" aria-live="polite">The terms you sign give what stays in your bank.</p> : null}
       {leaves > 0 && exact && (a.fromKept > 0 || short > 0) ? <Note tone="wait" title="This takes money kept for what is due">You may do this yourself; QED's instructions may not take money kept for what is due. The terms you sign say so.</Note> : null}
-      {may > 0 && leaves > 0 && exact ? <p className="pay-quiet">{a.free >= may
-        ? `Your instructions may move at most ${fmt.money(may)} in 30 days, always from the free part: that much stays free after this.`
-        : `Your instructions may move at most ${fmt.money(may)} in 30 days, from the free part only. After this less than that is free, so a run that would need money kept for what is due is refused, not paid from it.`}</p> : null}
     </div>
   )
 }
@@ -627,7 +705,7 @@ function AddPayee({ onAdded, focus, rule }: { onAdded: (id: string) => void; foc
     <form className="pay-add-form" onSubmit={(e) => { e.preventDefault(); void add.run() }}>
       <div className="form-grid cols-3 fields pay-add-fields" ref={first}>
         <Field label="Name" error={f.name}>{(p) => <input {...p} className="input" value={name} maxLength={60} onChange={(e) => edit(setName)(e.target.value)} />}</Field>
-        <Field label="Payment address" hint="Such as name@bank. QED compares it with your payees for look-alikes." error={f.handle}>{(p) => <input {...p} className="input" autoCapitalize="none" spellCheck={false} value={handle} maxLength={80} onChange={(e) => edit(setHandle)(e.target.value)} />}</Field>
+        <Field label="Payment address" hint="Such as name@bank" error={f.handle}>{(p) => <input {...p} className="input" autoCapitalize="none" spellCheck={false} value={handle} maxLength={80} onChange={(e) => edit(setHandle)(e.target.value)} />}</Field>
         <Field label="Kind">{(p) => <select {...p} className="input" value={category} onChange={(e) => setCategory(e.target.value)}>{CATEGORIES.map((c) => <option key={c} value={c}>{cap(c)}</option>)}</select>}</Field>
       </div>
       {asked ? <Note tone="wait" title={asked.look ? 'This may be a look-alike payee' : asked.outcome ? ASKED_TITLE[asked.outcome] : undefined}>
@@ -638,17 +716,14 @@ function AddPayee({ onAdded, focus, rule }: { onAdded: (id: string) => void; foc
               <div><dt>You gave</dt><dd>{asked.name}</dd></div>
               <div><dt>The paper bank holds</dt><dd>{asked.registered ?? (asked.outcome === 'no_match' ? 'Another name. It does not say which.' : 'Nothing it could check')}</dd></div>
             </dl>
-            <p className="small">{nameCheckAdvice(asked.outcome)}</p>
+            <p className="small">{nameCheckAdvice(asked.outcome, homeCurrency())}</p>
           </div>
           {asked.outcome === 'close' && asked.registered ? <div><Btn small busy={add.busy} onClick={() => useRegistered(asked.registered!)}>Use the registered name</Btn></div> : null}
         </div> : null}
         <label className="check pay-check"><input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} /> I checked this address with the payee myself, not from a message or a call</label>
       </Note> : add.error && !fieldErrors ? <Problem error={add.error} /> : null}
       <div className="pay-add-go"><Btn type="submit" tone={asked ? undefined : 'fill'} busy={add.busy} disabled={!!asked && !checked}>{asked ? (asked.outcome === 'close' ? 'Add it with the name I gave' : 'Add it anyway') : 'Add this payee'}</Btn>
-        <p className="pay-quiet">The name is checked before the payee is saved. A match cannot tell who controls the account.</p></div>
-      <details className="disclose pay-add-more"><summary>What the name check is, and a new payee's first day</summary>
-        <p>Before a payee is saved, QED checks the name you give against the paper bank's own directory on this QED installation, not a real bank or NPCI. A match cannot tell who controls the account, or whether someone is pressing you to pay. {rule.off ? 'Payments to a new payee do not wait: you switched that off in Safeguards.' : `In a payee's first 24 hours, a payment that takes what you send it above ${fmt.money(rule.above)} waits ${rule.wait} before it is sent.`}</p>
-      </details>
+        <p className="pay-quiet">The name is checked before the payee is saved.</p></div>
     </form>
   )
 }
@@ -663,16 +738,16 @@ function BillsOnRecord({ home, payees, bills, payers, uncovered, now, onChanged 
   const settled = bills.filter((b) => b.state !== 'due' && b.state !== 'failed').slice(0, 8)
   const payerOf = (b: Bill) => payers.find((p) => p.state === 'active' && ((p.params.payeeHandles as string[] | undefined) ?? []).includes(b.payee_handle) && b.amount <= Number(p.params.capPerBill ?? 0))
   return (
-    <section className="panel pay-bills" aria-labelledby="bills-h">
+    <section className="panel pay-bills" id="spend-bills" aria-labelledby="bills-h">
       <div className="pay-sec-head">
-        <div><h2 id="bills-h">Bills on record</h2><p>{payers.length ? 'Each says who pays it. An instruction pays only the payees it names, up to its cap, inside its limit.' : 'No instruction pays bills for you: each stays unpaid until you pay it.'}</p></div>
-        {addingBill ? null : <Btn onClick={() => setAddingBill(true)}><CalendarClock aria-hidden="true" />Put a bill on record</Btn>}
+        <div><h2 id="bills-h">Bills</h2><p>“QED pays it” means a rule you signed pays the bill when it is due, within its limit.</p></div>
+        {addingBill ? null : <span className="pay-bills-acts">{payers.length ? null : <Link className="btn quiet" to="/pay/repeat/new">Let QED pay my bills</Link>}<Btn onClick={() => setAddingBill(true)}><CalendarClock aria-hidden="true" />Put a bill on record</Btn></span>}
       </div>
       {payers.length ? (
         <ul className="pay-payers" aria-label="Instructions that pay bills">
           {payers.map((p) => { const l = monthLeft(p); return (
             <li key={p.id} className={p.state === 'paused' ? 'paused' : ''}>
-              <span className="pay-payer"><Link to={`/instructions/${p.id}`}>{p.title}</Link><small>{p.state === 'paused' ? 'Paused: it pays nothing until you resume it' : `${MODE_WORD[p.authority?.runMode ?? 'auto'] ?? ''}. At most ${fmt.money(Number(p.params.capPerBill ?? 0))} for one bill`}</small></span>
+              <span className="pay-payer"><Link to={`/pay/repeat/${p.id}`}>{p.title}</Link><small>{p.state === 'paused' ? 'Paused: it pays nothing until you resume it' : `${MODE_WORD[p.authority?.runMode ?? 'auto'] ?? ''}. At most ${fmt.money(Number(p.params.capPerBill ?? 0))} for one bill`}</small></span>
               {l ? <Bound used={p.usedThisMonth ?? 0} limit={l.of} period="this month" /> : <span />}
               <StateStamp state={p.state} />
             </li>
@@ -687,17 +762,17 @@ function BillsOnRecord({ home, payees, bills, payers, uncovered, now, onChanged 
               <li key={b.id} className={open ? 'needs' : ''}>
                 <span className="when">{nearDay(b.due_at, now)}<small>{fmt.time(b.due_at)}</small></span>
                 <span className="what"><b>{b.payee_name}</b><small>{b.memo || b.payee_handle}</small></span>
-                <span className={`who ${open && !b.paying ? 'due' : ''}`}>{b.paying?.state === 'held' ? 'A payment for it is on hold, waiting to be sent; it is not offered again unless that payment is cancelled or fails. ' : b.paying ? 'A payment for it is on its way; it is not offered again unless that payment fails. ' : b.state === 'failed' ? 'The last attempt failed and the money came back. ' : ''}{open ? `${uncovered.get(b.id)} It stays unpaid unless you pay it.` : payer ? <>QED pays it when due, under <Link to={`/instructions/${payer.id}`}>{payer.title}</Link></> : 'An instruction pays it when it falls due.'}</span>
+                <span className={`who ${open && !b.paying ? 'due' : ''}`}>{b.paying?.state === 'held' ? 'A payment for it is on hold. ' : b.paying ? 'A payment for it is on its way. ' : b.state === 'failed' ? 'The last attempt failed. ' : ''}{open ? `${uncovered.get(b.id)} You pay this one.` : payer ? <><NamedLink to={`/pay/repeat/${payer.id}`} label={`QED pays it: under ${payer.title}`}>QED pays it</NamedLink> when due</> : 'You pay this one.'}</span>
                 <span className="amt">{fmt.money(b.amount, true)}</span>
                 <span className="acts">
                   {b.paying?.state === 'held'
                     ? <Link className="btn sm quiet" to={`/record/${b.paying.id}`}>Payment on hold<span className="sr">: {b.payee_name}, {fmt.money(b.amount, true)}; see it, or cancel it, on its record</span></Link>
                     : b.paying
                     ? <Link className="btn sm quiet" to="/activity">Payment on its way<span className="sr">: {b.payee_name}, {fmt.money(b.amount, true)}; follow it in Activity</span></Link>
-                    : <Link className="btn sm" to={`/pay?bill=${b.id}#pay-review`}>Pay it now<span className="sr">: {b.payee_name}, {fmt.money(b.amount, true)}</span></Link>}
+                    : <NamedLink className="btn sm" to={`/pay?bill=${b.id}#pay-review`} label={`Pay it now: ${b.payee_name}, ${fmt.money(b.amount, true)}`}>Pay it now</NamedLink>}
                   {b.removal
                     ? <Link className="btn sm quiet" to="/security">Removal waiting until {fmt.dayTime(b.removal.effectiveAt)}<span className="sr">: {b.payee_name}, {fmt.money(b.amount, true)}; any passkey can cancel it under Security and recovery</span></Link>
-                    : <Btn small tone="quiet" busy={removeBill.busy} onClick={() => void removeBill.run(b.id)}>Remove the bill<span className="sr">: {b.payee_name}, {fmt.money(b.amount, true)}</span></Btn>}
+                    : <Btn small tone="quiet" busy={removeBill.busy} onClick={() => void removeBill.run(b.id)} aria-label={`Remove the bill: ${b.payee_name}, ${fmt.money(b.amount, true)}`}>Remove</Btn>}
                 </span>
               </li>
             )
@@ -709,10 +784,9 @@ function BillsOnRecord({ home, payees, bills, payers, uncovered, now, onChanged 
       <Problem error={removeBill.error} />
       {addingBill ? <div className="pay-add-bill"><div className="pay-add-head"><h3>Put a bill on record</h3><button type="button" className="icon-btn" aria-label="Close putting a bill on record" onClick={() => setAddingBill(false)}><X aria-hidden="true" /></button></div><AddBill payees={payees} onAdded={() => { setAddingBill(false); onChanged() }} /></div> : null}
       {settled.length ? (
-        <details className="disclose pay-settled">
-          <summary>Bills already dealt with ({settled.length})</summary>
+        <Disclose className="pay-settled" summary={`Bills already dealt with (${settled.length})`}>
           <ul>{settled.map((b) => <li key={b.id}><span className="what"><b>{b.payee_name}</b><small>{b.state === 'paid' ? 'Paid' : cap(b.state)}, was due {fmt.day(b.due_at)}{b.action_id ? <>. <Link to={`/record/${b.action_id}`}>See the payment</Link></> : null}</small></span><span className="amt">{fmt.money(b.amount, true)}</span></li>)}</ul>
-        </details>
+        </Disclose>
       ) : null}
     </section>
   )
@@ -747,27 +821,27 @@ function AddBill({ payees, onAdded }: { payees: Payee[]; onAdded: () => void }) 
 // ------------------------------------------------------------------------------------------------ what has been paid
 
 function PaymentsSoFar({ actions, disputes, error, loading }: { actions: ActionView[]; disputes: Dispute[]; error: ApiError | null; loading: boolean }) {
-  const payments = actions.filter((a) => a.kind === 'payment').slice(0, 12)
+  const payments = actions.filter((a) => a.kind === 'payment').slice(0, 5)
   const byAction = new Map(disputes.map((d) => [d.action_id, d]))
   return (
     <section className="panel pay-paid" aria-labelledby="sent-h">
-      <div className="pay-sec-head"><div><h2 id="sent-h">Payments so far</h2><p>By you and by QED, newest first. Each opens its record and receipt.</p></div><Link className="pay-all" to="/activity">All activity</Link></div>
+      <div className="pay-sec-head"><div><h2 id="sent-h">Payments so far</h2></div><span className="pay-all-links"><SettleUpLink className="pay-all" /><Link className="pay-all" to="/activity">All activity</Link></span></div>
       {error ? <Problem error={error} /> : loading ? <p className="loading-line" aria-busy="true">Reading payments…</p> : payments.length === 0 ? <EmptyState across compact icon={<ArrowUpRight />} title="No payment has been made yet">The first one you send appears here, with its record and receipt.</EmptyState> : (
         <ul className="pay-paid-list">
           {payments.map((a) => {
             const d = byAction.get(a.id)
             return (
               <li key={a.id}>
-                <span className="when">{fmt.day(a.createdAt)}<small>{fmt.time(a.createdAt)}</small></span>
+                <span className="when">{fmt.day(a.createdAt)}</span>
                 <span className="what"><Link to={`/record/${a.id}`}>{a.what}</Link>
-                  <small><span className={a.origin === 'owner' ? 'by-you' : 'by-qed'}>{a.origin === 'owner' ? 'By you' : a.origin === 'commerce' ? 'By QED, within your mandate' : 'By QED'}</span>{a.params.memo ? `, ${a.params.memo}` : ''}{a.error ? `. ${a.error}` : ''}{d ? `. Dispute ${d.state === 'open' ? 'open' : d.state === 'resolved_refund' ? 'settled: refunded' : 'settled: the payment stands'}` : ''}{a.packReason ? <>. <Link to={`/record/${a.id}/pack`}>Dispute pack</Link></> : null}</small></span>
+                  <small><span className={a.origin === 'owner' ? 'by-you' : 'by-qed'}>{a.origin === 'owner' ? 'By you' : a.origin === 'commerce' ? 'By QED, within your mandate' : 'By QED'}</span>{a.params.memo ? `, ${a.params.memo}` : ''}{d ? `. Dispute ${d.state === 'open' ? 'open' : d.state === 'resolved_refund' ? 'settled: refunded' : 'settled: the payment stands'}` : ''}{a.packReason ? <>. <Link to={`/record/${a.id}/pack`}>Dispute pack</Link></> : null}</small></span>
                 <span className="state"><StateStamp state={a.state} recon={a.reconState} /></span>
               </li>
             )
           })}
         </ul>
       )}
-      <details className="disclose pay-repeat"><summary>When a payment that repeats an earlier one is held</summary><p>{REPEAT_RULE}</p></details>
+      <Disclose className="pay-repeat" summary="When a payment that repeats an earlier one is held"><p>{REPEAT_RULE}</p></Disclose>
     </section>
   )
 }
@@ -777,9 +851,9 @@ function SpendHead() {
     <header className="page-head pay-head">
       <div>
         <h1>Spend</h1>
-        <p>Pay someone yourself, once. Each step settles one figure; your passkey signs exactly those figures, and you follow the payment to its receipt here.</p>
+        <p>Pay in five steps. Your passkey signs exactly the figures you settle.</p>
       </div>
-      <Link className="btn" to="/instructions/new?kind=bills"><CalendarClock aria-hidden="true" />Set up a repeating payment</Link>
+      <Link className="btn" to="/pay/repeat/new"><CalendarClock aria-hidden="true" />Set up a repeating payment</Link>
     </header>
   )
 }

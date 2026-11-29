@@ -24,6 +24,7 @@ import { type Kit, makeKit, T0 } from './testkit.ts'
 import type { Authority } from './types.ts'
 import { overview, worstCase } from './valuation.ts'
 import { needsYou } from './views.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 const DAY = 86_400_000
 const HOLIDAY = { name: 'Holiday in Goa', target: 5_000_000, date: '2027-03-31' }
@@ -41,7 +42,7 @@ async function at(k: Kit, when: number): Promise<void> { k.clock.advance(Math.ma
 function sign(k: Kit, programId: string): void {
   // a test instruction that runs every few minutes under a small monthly limit: the owner accepts that contradiction here
   const req = requestProgramApproval(k.ctx, k.userId, programId, ['schedule-over-limit'])
-  confirmApproval(k.db, k.userId, req.approvalId, { method: 'passkey', docHash: sha256hex(req.draft.document) }, k.clock.now())
+  approveWithPasskey(k.db, k.userId, req.approvalId, k.clock.now())
   activateProgram(k.ctx, k.userId, programId, req.approvalId)
 }
 function goal(k: Kit, params: Record<string, unknown> = HOLIDAY, authority: Partial<Authority> = {}): string {
@@ -52,7 +53,7 @@ function goal(k: Kit, params: Record<string, unknown> = HOLIDAY, authority: Part
 async function approveWaiting(k: Kit, programId: string): Promise<void> {
   const r = k.db.get<{ id: string }>(`SELECT id FROM runs WHERE program_id = ? AND state = 'awaiting_approval'`, programId)!
   const req = requestRunApproval(k.ctx, k.userId, r.id)
-  confirmApproval(k.db, k.userId, req.approvalId, { method: 'passkey', docHash: req.docHash }, k.clock.now())
+  approveWithPasskey(k.db, k.userId, req.approvalId, k.clock.now())
   await cycle(k); await cycle(k)
 }
 const setAside = (k: Kit, id: string): bigint => balance(k.db, k.userId, goalAccount(id))
@@ -164,7 +165,7 @@ describe('contributions, and the set-aside no instruction can spend', () => {
     // spend everything that is free by hand; then an instruction's run finds nothing it may take, though the set-aside holds ₹12,500
     const payee = addPayee(k.db, k.userId, { name: 'Ravi Kumar', handle: 'ravi.kumar@upi', category: 'family' }, now)
     const pv = await previewAction(k.ctx, k.userId, { kind: 'payment', purpose: 'spend', payeeId: payee.id, amount: l.free })
-    confirmApproval(k.db, k.userId, pv.approvalId, { method: 'passkey', docHash: pv.docHash }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, pv.approvalId, k.clock.now())
     submitApprovedAction(k.ctx, k.userId, pv.approvalId)
     await cycle(k); k.clock.advance(3000); await cycle(k)
     k.nav('amfi:120716', '2026-12-01', '250.1234')
@@ -280,7 +281,7 @@ describe('on track, behind, and the remedies', () => {
     expect(pv.summary).toBe('Set aside ₹12,500 for Holiday in Goa')
     expect(pv.lines[0]).toMatchObject({ label: 'To', value: 'The set-aside for Holiday in Goa, inside your own bank' })
     expect(pv.worst.after).toBe(pv.worst.before) // moving money into one's own set-aside does not change the worst case
-    confirmApproval(k.db, k.userId, pv.approvalId, { method: 'passkey', docHash: pv.docHash }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, pv.approvalId, k.clock.now())
     submitApprovedAction(k.ctx, k.userId, pv.approvalId)
     await cycle(k); await cycle(k)
     expect(setAside(k, id)).toBe(1_250_000n)
@@ -309,7 +310,7 @@ describe('reached, date passed, stopped, and releasing the money', () => {
     const id = goal(k, HOLIDAY, { runMode: 'auto' })
     // ₹45,000 set aside by hand first: the December contribution then moves ₹5,000, not the monthly ₹12,500
     const pv = await previewAction(k.ctx, k.userId, { kind: 'payment', purpose: 'goal', goalId: id, amount: 4_500_000 })
-    confirmApproval(k.db, k.userId, pv.approvalId, { method: 'passkey', docHash: pv.docHash }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, pv.approvalId, k.clock.now())
     submitApprovedAction(k.ctx, k.userId, pv.approvalId)
     await cycle(k); await cycle(k)
     await at(k, DEC2 + 1000)
@@ -351,7 +352,7 @@ describe('reached, date passed, stopped, and releasing the money', () => {
     expect(p.requiresStepUp).toBe(true)
     // not confirmed: nothing moves
     expect(() => releaseSetAside(k.ctx, k.userId, id, p.approvalId)).toThrow(/Confirm the approval with your passkey first/)
-    confirmApproval(k.db, k.userId, p.approvalId, { method: 'passkey', docHash: p.docHash }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, p.approvalId, k.clock.now())
     const out = releaseSetAside(k.ctx, k.userId, id, p.approvalId)
     expect(out).toMatchObject({ released: 1_250_000, setAside: 0 })
     expect(setAside(k, id)).toBe(0n)
@@ -371,7 +372,7 @@ describe('reached, date passed, stopped, and releasing the money', () => {
     const id = goal(k, { name: 'School fees', target: 100_000, date: '2026-12-31' }, { runMode: 'auto' })
     await at(k, DEC2 + 1000) // reached: the instruction completes
     const p = prepareRelease(k.ctx, k.userId, id, {})
-    confirmApproval(k.db, k.userId, p.approvalId, { method: 'passkey', docHash: p.docHash }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, p.approvalId, k.clock.now())
     releaseSetAside(k.ctx, k.userId, id, p.approvalId)
     expect(goalView(k.db, k.userId, id, k.clock.now())).toMatchObject({ status: 'stopped', state: 'completed', ifNothing: 'Every contribution it was signed for has been made, and nothing is set aside. To save the rest, write a new goal.' })
   })

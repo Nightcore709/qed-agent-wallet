@@ -25,7 +25,9 @@
  * shown only for a holding held for at least ANNUAL_MIN_DAYS; over a shorter time a yearly rate is mostly a few days'
  * movement multiplied up. Nothing here forecasts anything: every figure is a record of what happened.
  */
+import { isUsVenue } from './us-equities.ts'
 import { type Db, parse } from './core.ts'
+import { openLotCost } from './ledger.ts'
 import { type Instrument, instrument } from './registry.ts'
 import type { HoldingView } from './valuation.ts'
 import { fromAmountText } from '../shared/amount-text.ts'
@@ -197,7 +199,7 @@ export function xirr(cfs: readonly CashFlow[]): Xirr {
 /** One open purchase: the lots one order made, with the units still held from it. */
 export interface PurchaseView { at: number; navDate: string | null; price: string; bought: string; held: string; cost: number }
 export interface WhyView { since: number; added: number; takenOut: number; buys: number; sells: number; flows: number; movement: number; costs: number; fees: number; stamp: number; taxes: number; rounding: number; change: number }
-export interface AnnualView { method: 'xirr'; minDays: number; heldDays: number; rate: number | null; reason: 'young' | 'one-sided' | 'none' | 'several' | 'no-price' | 'unreconciled' | null }
+export interface AnnualView { method: 'xirr'; minDays: number; heldDays: number; rate: number | null; reason: 'young' | 'one-sided' | 'none' | 'several' | 'no-price' | 'unreconciled' | 'foreign' | null }
 export interface HoldingStory { purchases: PurchaseView[]; boughtAt: { price: string; purchases: number; first: number; last: number } | null; why: WhyView | null; annual: AnnualView }
 
 const DAY_MS = 86_400_000
@@ -212,6 +214,9 @@ interface Row { id: string; seq: number; effective_ts: number; kind: string; met
  * its account holds it; `priceNow` the price it is valued at, or null when there is none.
  */
 export function holdingStory(db: Db, userId: string, inst: Instrument, qtyNow: bigint, priceNow: string | null, now: number): HoldingStory {
+  // A US holding's money is in US dollars, and this story counts in the home currency's units: it is not worked out here, and says so
+  // (Grow shows the dollars it cost and what it is worth, with the translation, in their own line).
+  if (isUsVenue(inst)) return { purchases: [], boughtAt: null, why: null, annual: { method: 'xirr', minDays: 365, heldDays: 0, rate: null, reason: 'foreign' } }
   const pos = `pos:${inst.id}`
   const rows = db.all<Row>(`SELECT e.id, e.seq, e.effective_ts, e.kind, e.meta_json FROM entries e WHERE e.user_id = ? AND e.id IN (
       SELECT p.entry_id FROM postings p JOIN accounts a ON a.id = p.account_id WHERE a.user_id = ? AND a.code = ?) ORDER BY e.seq`, userId, userId, pos)
@@ -285,7 +290,7 @@ function openPurchases(db: Db, userId: string, inst: Instrument): PurchaseView[]
     const key = meta.venueOrderId ?? meta.actionId ?? l.id
     const g = groups.get(key) ?? { at: l.opened_at, navDate: meta.navDate ?? null, bought: 0n, held: 0n, cost: 0n, worth: 0n }
     g.bought += qty; g.held += rem
-    g.cost += (cost * rem) / qty // as openCost counts it, so the purchases add up to the cost the holding shows
+    g.cost += openLotCost(cost, qty, rem) // as openCost counts it, so the purchases add up to the cost the holding shows
     g.worth += qty * parsePrice(meta.price ?? '0')
     groups.set(key, g)
   }
@@ -305,6 +310,9 @@ function averageOf(db: Db, userId: string, inst: Instrument, purchases: Purchase
 export function withStories(db: Db, userId: string, hs: HoldingView[], now: number): HoldingView[] {
   return hs.map((h) => {
     const inst = instrument(db, h.instrumentId)
+    // a holding priced by a source this installation may not display has no story: no purchase price, cost, change or annual rate is worked out from it (fill-provenance.ts)
+    // a figure that may not be shown is not SENT: the cost (paise and native) is removed from the holding at its source, not hidden by the screen
+    if (h.costHidden) { const { cost: _cost, nativeCost: _native, ...rest } = h; void _cost; void _native; return { ...rest, story: { purchases: [], boughtAt: null, why: null, annual: { method: 'xirr', minDays: 365, heldDays: 0, rate: null, reason: 'hidden' }, hidden: h.costHidden } } as unknown as HoldingView }
     return inst ? { ...h, story: holdingStory(db, userId, inst, BigInt(h.qtyAtomsText), h.price, now) } : h
   })
 }

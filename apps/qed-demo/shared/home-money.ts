@@ -8,7 +8,8 @@
  * no household, read exactly what `inr` and `inrExact` wrote before: for the rupee these functions ARE those functions.
  *
  * Another currency is written at its own ISO 4217 minor unit (JPY 0 places, USD 2, BHD 3), with its own sign where one is
- * unambiguous (pound, euro) and its ISO code otherwise, so "$" is never read for two dollars. Grouping is the locale's: the
+ * unambiguous (pound, euro) and its code otherwise (CNY, CNH, HKD, JPY: the yen or yuan sign is never written, so "¥" is never
+ * read for two currencies; CNH is a market convention, not an ISO code), so "$" is never read for two dollars. Grouping is the locale's: the
  * lakh and crore grouping is the rupee's alone.
  */
 import { currencyInstrument, type Currency, isPaperCurrency } from './currency.ts'
@@ -72,6 +73,14 @@ export function homeMoneyCompact(minor: Paise, currency: Currency = homeCurrency
 export const minorPerUnit = (currency: Currency = homeCurrency()): number => 10 ** currencyInstrument(currency).exponent
 
 /** The plural a person reads for whole units of the currency ("rupees", "pounds"). */
-export const UNITS_WORD: Readonly<Record<Currency, string>> = { INR: 'rupees', USD: 'dollars', EUR: 'euros', GBP: 'pounds', AED: 'dirhams', SGD: 'dollars', JPY: 'yen', BHD: 'dinars' }
+export const UNITS_WORD: Readonly<Record<Currency, string>> = { INR: 'rupees', USD: 'dollars', EUR: 'euros', GBP: 'pounds', AED: 'dirhams', SGD: 'dollars', JPY: 'yen', BHD: 'dinars', CNY: 'yuan', CNH: 'offshore yuan', HKD: 'Hong Kong dollars' }
+/** One unit of the currency in words, for a sentence ("a fixed amount in pounds", "rounded up to the dollar"). */
+export const UNIT_ONE: Readonly<Record<Currency, string>> = { INR: 'rupee', USD: 'dollar', EUR: 'euro', GBP: 'pound', AED: 'dirham', SGD: 'dollar', JPY: 'yen', BHD: 'dinar', CNY: 'yuan', CNH: 'offshore yuan', HKD: 'Hong Kong dollar' }
+/** The currency's smallest unit in words (paise, cents, pence, fils, fen); the yen, which has none, is counted in yen. */
+export const MINOR_WORD: Readonly<Record<Currency, string>> = { INR: 'paise', USD: 'cents', EUR: 'cents', GBP: 'pence', AED: 'fils', SGD: 'cents', JPY: 'yen', BHD: 'fils', CNY: 'fen', CNH: 'fen', HKD: 'cents' }
+/** The household's own currency in words: a sentence names this, never another currency's name (the rupee-only parts excepted). */
+export const homeUnits = (currency: Currency = homeCurrency()): string => UNITS_WORD[currency]
+export const homeUnit = (currency: Currency = homeCurrency()): string => UNIT_ONE[currency]
+export const homeMinor = (currency: Currency = homeCurrency()): string => MINOR_WORD[currency]
 /** The sign that stands in an empty amount field: the rupee's, the pound's, the euro's, otherwise the ISO code. */
 export const homeSign = (currency: Currency = homeCurrency()): string => (currency === 'INR' ? '₹' : currency === 'GBP' ? '£' : currency === 'EUR' ? '€' : currency)

@@ -2,7 +2,7 @@
  * Page helpers shared by Save, Grow and Safeguards: a region's shape while its data loads, and a link into the page that
  * brings its target into view. Kept outside any one screen so a screen that needs them does not download another
  * screen with them (R12 perf: Grow took these from Safeguards, which brought Instructions, Protect, Security and the
- * on-chain wallet). screens/Safeguards.tsx re-exports both for its other callers.
+ * blockchain wallet). screens/Safeguards.tsx re-exports both for its other callers.
  */
 import { useEffect, useRef } from 'react'
 

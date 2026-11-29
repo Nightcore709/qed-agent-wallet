@@ -50,7 +50,7 @@ test('a limit order placed to stand a few minutes expires, its money is freed on
   const ahead = new Date(stackNow() + 19_800_000 + 3 * 60_000)
   const date = ahead.toISOString().slice(0, 10), time = ahead.toISOString().slice(11, 16)
   const expiresAt = Date.parse(`${date}T${time}:00+05:30`)
-  await page.goto(`${s.base}/holdings`)
+  await page.goto(`${s.base}/holdings?tab=trade`)
   await page.getByLabel('What', { exact: true }).selectOption('coindcx:BTCINR')
   await page.getByLabel('With how much').fill('1000')
   await page.getByLabel('How', { exact: true }).selectOption('limit')
@@ -87,7 +87,7 @@ test('a limit order placed to stand a few minutes expires, its money is freed on
 
   // Grow and Activity say it, with the date, in the household's currency
   const words = /Expired at \d+ \w+ \d{4}, \d\d:\d\d IST, ₹0\.00 filled before, ₹1,000\.00 released/
-  await page.goto(`${s.base}/holdings`)
+  await page.goto(`${s.base}/holdings?tab=trade`)
   await expect(page.locator('.gr-fills').getByText(words)).toBeVisible()
   await page.goto(`${s.base}/activity?view=list`)
   await page.getByRole('button', { name: 'Every detail and time' }).first().waitFor() // the rows load after the page
@@ -120,7 +120,7 @@ test('a limit order that part-filled and then expired is a partly done order: th
   const ahead = new Date(stackNow() + 19_800_000 + 3 * 60_000)
   const date = ahead.toISOString().slice(0, 10), time = ahead.toISOString().slice(11, 16)
   const expiresAt = Date.parse(`${date}T${time}:00+05:30`)
-  await page.goto(`${s.base}/holdings`)
+  await page.goto(`${s.base}/holdings?tab=trade`)
   await page.getByLabel('What', { exact: true }).selectOption(USDT)
   await page.getByLabel('With how much').fill('90000')
   await page.getByLabel('How', { exact: true }).selectOption('limit')

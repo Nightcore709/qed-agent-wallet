@@ -4,7 +4,7 @@
  * provider prepares a job of two milestones for the client, then:
  *
  *  1. a step waiting for the owner's own signature: the offer asked for and the page left with the passkey's sheet
- *     open. The row and "Who acts next" say it waits for the owner's passkey, that nothing moves until it signs, and
+ *     open. The row and the job's "Next" line say it waits for the owner's passkey, that nothing moves until it signs, and
  *     when the request lapses by itself (the time compared with the API's). "Review and sign" withdraws the earlier
  *     request and asks again, so the passkey signs the terms as they stand; the database shows one cancelled, one used.
  *  2. a step waiting for the other side's signature: the client asks to fund and leaves; the provider is told whose
@@ -13,10 +13,10 @@
  *     and cannot fund it; offering it again signs a new offer. The shortest offer the product allows stands for 45
  *     minutes, so this journey moves the offer's recorded time limit into the past (the one write it makes to the
  *     database, named in lapse() below) rather than wait.
- *  4. the on-chain wallet's service not answering: whose move each milestone is is not claimed, no step can be taken,
- *     "Who acts next" counts the work on the chain instead of listing it; started again, "Try again" brings it back.
+ *  4. the blockchain wallet's service not answering: whose move each milestone is is not claimed, no step can be taken,
+ *     the work on the chain says its next move is not known; started again, "Try again" brings it back.
  *
- * Accessibility (axe, WCAG 2.0 to 2.2 A and AA) is checked over "Who acts next" and the work on the chain in states 1
+ * Accessibility (axe, WCAG 2.0 to 2.2 A and AA) is checked over the work on the chain in states 1
  * and 4.
  */
 import { DatabaseSync } from 'node:sqlite'
@@ -93,8 +93,9 @@ test('Earn\'s states in the browser: a step waiting for your signature (and sign
 
   // the provider prepares a job of two milestones for the client's handle
   await P.page.goto(`${s.base}/earn`)
-  const work = P.page.getByRole('region', { name: 'Work paid through escrow on the chain' })
-  await work.getByRole('button', { name: 'Prepare a job for another account' }).click()
+  const work = P.page.getByRole('region', { name: 'Jobs with another QED user' })
+  await P.page.getByRole('radio', { name: /With another QED user/ }).check()
+  await P.page.getByRole('button', { name: 'Start a job' }).click()
   const form = work.getByRole('form', { name: 'Prepare a job paid through the escrow' })
   await form.getByLabel('The work', { exact: true }).fill('Rebalancing review')
   await form.getByLabel('The client\'s handle').fill(client!.handle)
@@ -113,7 +114,6 @@ test('Earn\'s states in the browser: a step waiting for your signature (and sign
   const job = work.getByRole('article', { name: 'Rebalancing review' })
   const first = job.getByRole('listitem').filter({ hasText: 'First opinion' })
   const second = job.getByRole('listitem').filter({ hasText: 'Second opinion' })
-  const next = P.page.getByRole('region', { name: 'Who acts next' })
   await expect(job.getByText('Not offered yet', { exact: true })).toHaveCount(2)
 
   // 1 · waiting for the owner's own signature
@@ -124,11 +124,13 @@ test('Earn\'s states in the browser: a step waiting for your signature (and sign
   await expect(first.getByText(`lapses by itself at ${ist(expiresAt)}.`, { exact: false })).toBeVisible()
   const [open] = s.query<{ expires_at: number }>("SELECT expires_at FROM approvals WHERE user_id = ? AND subject LIKE 'rail:%' ORDER BY created_at DESC LIMIT 1", P.personId)
   expect(Date.parse(expiresAt)).toBe(open!.expires_at)
-  const sign = next.getByRole('listitem').filter({ hasText: 'Sign the offer' })
-  await expect(sign).toContainText('Awaiting your approval')
+  // who acts next is said on the job itself (R15: there is no standalone list): the actor, the move, its deadline and what follows
+  const sign = job.locator('.er-job-next')
+  await expect(sign).toContainText('You')
+  await expect(sign).toContainText('Sign the offer')
   await expect(sign).toContainText(`Lapses ${dayOf(expiresAt)}, ${ist(expiresAt)}`)
+  await expect(sign).toContainText('If not, the request lapses by itself')
   await expect(first.getByRole('button', { name: 'Withdraw it' })).toBeVisible()
-  await accessible(P.page, 'section.er-next')
   await accessible(P.page, 'section.chain-work')
   await still(P.page, 'earn-states-1-awaiting-your-signature')
   // signing it now: the earlier request is withdrawn and the offer asked for again, so the passkey signs current terms
@@ -140,15 +142,12 @@ test('Earn\'s states in the browser: a step waiting for your signature (and sign
 
   // 2 · waiting for the other side's signature: the client asks to fund the first milestone and leaves
   await C.page.goto(`${s.base}/earn`)
-  const cjob = C.page.getByRole('region', { name: 'Work paid through escrow on the chain' }).getByRole('article', { name: 'Rebalancing review' })
+  const cjob = C.page.getByRole('region', { name: 'Jobs with another QED user' }).getByRole('article', { name: 'Rebalancing review' })
   const cfirst = cjob.getByRole('listitem').filter({ hasText: 'First opinion' })
   await askAndLeave(C.page, () => cfirst.getByRole('button', { name: 'Fund it from your wallet' }).click())
   await expect(cfirst.getByText('You asked to fund it and have not signed yet.', { exact: false })).toBeVisible({ timeout: 30_000 })
   await P.page.reload()
   await expect(first.getByText(`@${client!.handle} has asked to fund it and has not signed yet. Nothing moves until they do.`)).toBeVisible({ timeout: 30_000 })
-  const theirs = next.getByRole('listitem').filter({ hasText: 'Signs the funding' })
-  await expect(theirs).toContainText(`@${client!.handle}`)
-  await expect(theirs).toContainText('Awaiting their approval')
   await expect(first.getByRole('button', { name: /Offer|Fund|Deliver|Review and sign|Release|Refund|Withdraw/ })).toHaveCount(0) // nothing for the provider to do but wait
   await still(P.page, 'earn-states-2-awaiting-their-signature')
   // the client withdraws it: nothing moved, and the offer can still be funded
@@ -169,33 +168,27 @@ test('Earn\'s states in the browser: a step waiting for your signature (and sign
   await P.page.reload()
   await expect(second.getByText('Offer lapsed', { exact: true })).toBeVisible({ timeout: 30_000 })
   await expect(second.getByText(/The offer lapsed on .+ without funding\. No money moved\. You can offer it again\./)).toBeVisible()
-  const again = next.getByRole('listitem').filter({ hasText: 'Offer it again' })
-  await expect(again).toContainText('Expired')
-  await expect(again).toContainText('Lapsed ')
   await still(P.page, 'earn-states-3-offer-lapsed')
   await C.page.reload()
   const csecond = cjob.getByRole('listitem').filter({ hasText: 'Second opinion' })
   await expect(csecond.getByText(`To go ahead, ask ${provider!.display_name} to offer it again: it cannot be funded until they do.`)).toBeVisible({ timeout: 30_000 })
   await expect(csecond.getByRole('button', { name: 'Fund it from your wallet' })).toHaveCount(0)
-  await expect(C.page.getByRole('region', { name: 'Who acts next' }).getByRole('listitem').filter({ hasText: 'Can offer it again' })).toContainText('Expired')
   // offering it again signs a new offer
   await second.getByRole('button', { name: 'Offer it again' }).click()
   await approveHere(P.page, /The offer above/)
   await expect(second.getByText('Offered', { exact: true })).toBeVisible({ timeout: 60_000 })
   expect(errors).toEqual([])
 
-  // 4 · the on-chain wallet's service not answering
+  // 4 · the blockchain wallet's service not answering
   outage = true
   await s.railDown()
   await P.page.reload()
-  const down = work.getByText('The on-chain wallet\'s service is not answering', { exact: true })
+  const down = work.getByText('The blockchain wallet\'s service is not answering', { exact: true })
   await expect(down).toBeVisible({ timeout: 30_000 })
   await expect(job.getByText('Whose move: not known', { exact: true })).toHaveCount(3) // the job's line and each milestone
   await expect(job.getByText(/The client's move|Your move/)).toHaveCount(0)
   await expect(job.getByRole('button', { name: /Offer|Fund|Deliver|Review and sign|Release|Refund/ })).toHaveCount(0)
-  await expect(next.getByText('Not known: the next move on 2 milestones paid through the escrow on the chain.', { exact: false })).toBeVisible()
-  await expect(next.getByRole('listitem')).toHaveCount(0)
-  await accessible(P.page, 'section.er-next')
+  await expect(job.locator('.er-job-next')).toContainText('Not known until the blockchain wallet\'s service answers')
   await accessible(P.page, 'section.chain-work')
   await still(P.page, 'earn-states-4-service-not-answering')
   await P.page.setViewportSize({ width: 390, height: 844 })
@@ -203,15 +196,16 @@ test('Earn\'s states in the browser: a step waiting for your signature (and sign
   await still(P.page, 'earn-states-4-service-not-answering-390')
   await P.page.setViewportSize({ width: 1280, height: 860 })
   // "Try again" while it is still down: the page asks again, and says so again
-  await next.getByRole('button', { name: 'Try again' }).click()
-  await expect(next.getByText('Not known: the next move on 2 milestones paid through the escrow on the chain.', { exact: false })).toBeVisible()
+  await work.getByRole('button', { name: 'Try again' }).click()
+  await expect(down).toBeVisible()
   // started again: the page reads it back, on its own (it asks every 4 s while work is open on the chain) or when
   // asked; whichever comes first, each milestone is the client's move again
   await s.railUp()
-  const retry = next.getByRole('button', { name: 'Try again' })
+  const retry = work.getByRole('button', { name: 'Try again' })
   if (await retry.isVisible()) await retry.click({ timeout: 5_000 }).catch(() => {}) // the page's own read may take it away first
   await expect(down).toHaveCount(0, { timeout: 30_000 })
-  await expect(next.getByRole('listitem').filter({ hasText: 'Funds it from their wallet' })).toHaveCount(2)
+  await expect(job.locator('.er-job-next')).toContainText('Funds it from their wallet')
+  await expect(job.locator('.er-job-next')).toContainText('1 more move')
   await expect(job.getByText('The client\'s move', { exact: true })).toHaveCount(3)
   // the page logged no error at any point, the outage included: an unanswered service is a state, not a fault
   expect(errors).toEqual([])

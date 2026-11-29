@@ -12,17 +12,21 @@ import { pausedFor } from './dispute-pause.ts'
 import { AppError, audit, type Db, emit, j, newId, parse, whenIst } from './core.ts'
 import { InsufficientFunds, available, consumeLots, ensureAccount, openLot, placeHold, post, releaseHold } from './ledger.ts'
 import { DUPLICATE_CONFIRM_BY_MS, repeatOf, repeatWords } from './duplicates.ts'
-import { decide } from './policy.ts'
+import { approvalState, decide, fillBlocker, type FloorSeen, floorSeen, unsignedReason } from './policy.ts'
 import { type Instrument, instrument } from './registry.ts'
 import { issueReceipt } from './receipts.ts'
 import { type ActionRow, type ActionState, actionFromRow, type Ctx, type Decision, type OrderParams, type PaymentParams, TERMINAL_ACTION } from './types.ts'
 import { ensureGoalAccount, goalAccount } from './setaside.ts'
-import { isSecurity } from './securities.ts'
-import { type OrderRequest, PaperDebtVenue, PaperExchangeVenue, TERMINAL_ORDER, TERMINAL_PAYMENT, type VenueFill, type VenueOrder } from './venues.ts'
+import { isSecurity, settlementBasis } from './securities.ts'
+import { type OrderRequest, PaperDebtVenue, PaperExchangeVenue, PaperUsExchangeVenue, setFillGate, TERMINAL_ORDER, TERMINAL_PAYMENT, type VenueFill, type VenueOrder } from './venues.ts'
 import { fromAmountText } from '../shared/amount-text.ts'
+import { unitsWord } from '../shared/unit-word.ts'
 import { floorToStep, fraction, mulDiv, notional, parseDec, parsePrice, pow10 } from '../shared/fixed.ts'
 import { withHome } from './home-currency.ts'
-import { homeMoney, homeMoneyExact } from '../shared/home-money.ts'
+import { usCashOf } from './us-money.ts'
+import { isUsVenue } from './us-equities.ts'
+import { moneyText, money } from '../shared/currency.ts'
+import { homeMinor, homeMoney, homeMoneyExact } from '../shared/home-money.ts'
 import { canonical } from '../shared/sha256.ts'
 
 const big = (s: string | undefined | null): bigint => BigInt(s ?? '0')
@@ -65,11 +69,22 @@ export function createAction(ctx: Ctx, n: NewAction): ActionRow {
     return existing
   }
   const id = newId('act', now)
-  db.run(`INSERT INTO actions (id, user_id, run_id, program_id, origin, kind, venue, economic_id, state, params_json, times_json, approval_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'planned', ?, ?, ?, ?, ?)`,
-    id, n.userId, n.runId ?? null, n.programId ?? null, n.origin, n.kind, n.venue, n.economicId, j(n.params), j({ created: now }), n.approvalId ?? null, now, now)
+  // R15-FA-35: an owner's approved buy or payment keeps, in its own stored decision, the price and the worst case as they stand when it is
+  // recorded, so a refusal on the floor after the state changed can say what changed (policy.ts floorSeen). Words only: no check reads
+  // them, and where they cannot be worked out the refusal reads as it did before.
+  let seen: FloorSeen | undefined
+  if (n.origin === 'owner' && n.approvalId && (n.kind === 'payment' || (n.params as OrderParams).side === 'buy')) {
+    try { seen = withHome(db, n.userId, () => floorSeen(db, ctx.market, n.userId, n.kind, n.params, now)) } catch { seen = undefined }
+  }
+  db.run(`INSERT INTO actions (id, user_id, run_id, program_id, origin, kind, venue, economic_id, state, params_json, policy_json, times_json, approval_id, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'planned', ?, ?, ?, ?, ?, ?)`,
+    id, n.userId, n.runId ?? null, n.programId ?? null, n.origin, n.kind, n.venue, n.economicId, j(n.params), j(seen ? { floor: seen } : {}), j({ created: now }), n.approvalId ?? null, now, now)
   emit(db, now, n.userId, 'action', { id, state: 'planned' })
   return getAction(db, id)!
 }
+
+// D-236 (b): the securities desks ask the engine before every fill of a buy; the engine answers by its own checks (policy.ts fillBlocker)
+// D-265: the gate's sentences (the floor's figures) are written in the ORDER's household's currency, whoever's tick asks
+setFillGate((db, market, o, now, fill) => withHome(db, o.userId, () => fillBlocker(db, market, o.clientRef, o.userId, now, fill)))
 
 export function getAction(db: Db, id: string): ActionRow | undefined {
   const r = db.get<Record<string, unknown>>('SELECT * FROM actions WHERE id = ?', id)
@@ -90,15 +105,26 @@ const posCode = (inst: Instrument) => `pos:${inst.id}`
 /** The venue an instrument trades on: the fund registrar, the paper exchange (ETFs, shares), the government-securities desk (a bill, a bond), or the crypto venue. */
 export function venueFor(ctx: Ctx, inst: Instrument): { get(ref: string): VenueOrder | undefined; submit(r: OrderRequest): VenueOrder; cancel(ref: string): VenueOrder | undefined } {
   if (inst.kind === 'mutual_fund') return ctx.venues.funds
+  if (isUsVenue(inst)) return (ctx.venues.usExchange ??= new PaperUsExchangeVenue(ctx.db, ctx.market, ctx.clock))
   if (inst.kind === 'etf' || inst.kind === 'equity') return (ctx.venues.exchange ??= new PaperExchangeVenue(ctx.db, ctx.market, ctx.clock))
   if (inst.kind === 'tbill' || inst.kind === 'gsec') return (ctx.venues.debt ??= new PaperDebtVenue(ctx.db, ctx.market, ctx.clock))
   return ctx.venues.crypto
 }
-const unitWord = (inst: Instrument): string => (inst.kind === 'equity' ? 'shares' : 'units')
+const unitWord = (inst: Instrument): string => unitsWord(inst.kind, 'units')
 function ensurePosition(db: Db, userId: string, inst: Instrument): void {
   ensureAccount(db, userId, posCode(inst), 'asset', inst.base_asset, inst.name, true, { instrumentId: inst.id })
-  ensureAccount(db, userId, `trade:${inst.base_asset}`, 'trading', inst.base_asset, `${inst.base_asset} exchanged for rupees`, false)
+  ensureAccount(db, userId, `trade:${inst.base_asset}`, 'trading', inst.base_asset, `${inst.base_asset} exchanged for ${isUsInst(inst) ? 'US dollars' : 'rupees'}`, false)
+  // US shares are paid for in US dollars: the dollars bought and sold, the fee, and the money from a sale on its way (T+1)
+  if (isUsInst(inst)) {
+    ensureAccount(db, userId, 'trade:USD', 'trading', 'USD', 'US dollars exchanged for US shares', false)
+    ensureAccount(db, userId, 'exp:fees:USD', 'expense', 'USD', 'Fees paid in US dollars', false)
+    ensureAccount(db, userId, 'recv:USD', 'asset', 'USD', 'US dollars from a sale, on their way', true)
+  }
 }
+/** A US share or ETF: quoted in US dollars, paid for and settled in them. */
+export const isUsInst = (inst: Instrument): boolean => isUsVenue(inst)
+/** Money in an instrument's quote currency, written for a person ("$1,234.50"). */
+const quoteMoney = (inst: Instrument, minor: bigint): string => moneyText(money(inst.quote_asset, minor))
 
 /** Worst-case rupees a buy by quantity could cost, so that the hold covers it: price bound plus the fee. */
 function buyCeiling(ctx: Ctx, inst: Instrument, p: OrderParams, qty: bigint): bigint | null {
@@ -134,11 +160,50 @@ async function stepActionInHome(ctx: Ctx, id: string): Promise<ActionRow> {
   // a payment waiting until its terms' time: released and decided in one transaction, so its money is never free between.
   // Read again under the write lock: the owner may have cancelled it from the API (another process) since it was read.
   if (a.state === 'held') a = ctx.db.tx(() => { const held = getAction(ctx.db, id)!; if (held.state !== 'held') return held; const r = release(ctx, held); return r.state === 'planned' ? plan(ctx, r) : r })
+  // R15-FA-44: a crypto buy is decided on the order book; where this process holds none for the pair yet, the desk's is obtained first
+  if (a.state === 'planned' && await bookToDecideOn(ctx, a)) a = getAction(ctx.db, id)!
   if (a.state === 'planned' || a.state === 'awaiting_approval') a = plan(ctx, a)
   if (a.state === 'submitting') a = submit(ctx, a)
+  // D-225 (R15): an order resting at the venue fills only while the signature behind it still counts; one whose passkey has
+  // since been suspended or removed is withdrawn (what filled before stays booked), with the reason on its record
+  if (a.state === 'working' && a.kind === 'order') a = withdrawIfUnsigned(ctx, a)
   if (a.state === 'working') a = a.kind === 'order' ? settleOrder(ctx, a) : settlePayment(ctx, a)
   if (TERMINAL_ACTION.has(a.state) && !a.receipt_id) a = finishWithReceipt(ctx, a)
   return a
+}
+
+/**
+ * R15-FA-44: the book a crypto buy is decided on. The engine's feed sets it on every tick, so a process holds none only before its
+ * first tick after a restart; a decision then would have passed on the missing book what the sheet refused. The desk's own fetcher is
+ * asked (it keeps the book on record, venues.ts, and never asks a provider this installation may not use); if none can be had, the
+ * decision holds the order on that (policy.ts book-can-fill, a wait that ends in a refusal) and the next step asks again. True when it
+ * waited for the desk, so the action is read again before it is decided.
+ */
+async function bookToDecideOn(ctx: Ctx, a: ActionRow): Promise<boolean> {
+  if (a.kind !== 'order' || (a.params as OrderParams).side !== 'buy') return false
+  const inst = instrument(ctx.db, (a.params as OrderParams).instrumentId)
+  if (!inst || inst.kind !== 'crypto_spot') return false
+  const held = ctx.market.book(inst.id)
+  if (held && held.asks.length && held.bids.length) return false
+  try { await ctx.venues.crypto.book(inst) } catch { /* no book can be had now: the decision holds the order, and the next step asks again */ }
+  return true
+}
+
+/** D-225: withdraw a resting order whose authority no longer rests on a signature that counts (a fund order cannot be). */
+function withdrawIfUnsigned(ctx: Ctx, a: ActionRow): ActionRow {
+  const inst = instrument(ctx.db, (a.params as OrderParams).instrumentId)
+  if (!inst || inst.kind === 'mutual_fund') return a
+  const vo = venueFor(ctx, inst).get(a.economic_id)
+  if (!vo || TERMINAL_ORDER.has(vo.state)) return a
+  // one copy of the rule (policy.ts unsignedReason), as the desks' fill gate uses it
+  const why = unsignedReason(ctx.db, a)
+  if (!why) return a
+  venueFor(ctx, inst).cancel(a.economic_id)
+  audit(ctx.db, ctx.clock.now(), a.user_id, 'system', 'action.withdraw-unsigned', a.id, { reason: why })
+  // what filled before stays booked (settleOrder); the reason it was withdrawn is the one on its record
+  const settled = settleOrder(ctx, a)
+  // a failure settleOrder found itself (a fill outside the terms, say) keeps its own reason; ours (policy.ts unsignedReason) is said beside it
+  return save(ctx, settled, { error: settled.state === 'failed' && settled.error ? `${settled.error} ${why}` : why })
 }
 
 /** Test seam only: runs between a decision and the write transaction that acts on it, to commit a competing change there. */
@@ -172,6 +237,11 @@ function plan(ctx: Ctx, a: ActionRow): ActionRow {
       // Read again under the write lock: a cancel from the API (another process) may have landed since it was decided.
       const current = getAction(db, a.id)!
       if (current.state !== a.state) return current
+      // R15 (review F-1): an owner's approval read again under the write lock, with its passkey proof, before its money moves
+      if (current.origin === 'owner') {
+        const ap = approvalState(db, current.user_id, current.approval_id, `action:${current.economic_id}`, now, current)
+        if (!ap.ok) throw new AppError(409, 'approval_unproven', ap.detail)
+      }
       // An instruction's action: everything it was decided on was read before this write lock, so a stop, a pause, a revoked or
       // expired authority, or a sale committed by another process since then is not in it. It is decided again here, in the
       // transaction that places the hold, and refused (no hold placed) on any check that now fails other than a transient one,
@@ -204,7 +274,8 @@ function plan(ctx: Ctx, a: ActionRow): ActionRow {
         } else {
           const need = p.amount ? big(p.amount) : buyCeiling(ctx, inst, p, big(p.qty))
           if (need === null) throw new AppError(409, 'no_price', 'No current price to size the order.')
-          placeHold(db, a.user_id, 'bank', need, 'Purchase in progress', `act:${a.id}`, now)
+          // a US share is paid for from the US-dollar balance (the bank account of a US-dollar household), never from rupees
+          placeHold(db, a.user_id, isUsInst(inst) ? usCashOf(db, a.user_id) : 'bank', need, 'Purchase in progress', `act:${a.id}`, now)
         }
         params = p
       } else {
@@ -375,6 +446,18 @@ function bookFill(ctx: Ctx, a: ActionRow, inst: Instrument, vo: VenueOrder, f: V
       const e = post(db, { userId: a.user_id, ts: now, effectiveTs: f.ts, kind: 'fund-units-allotted', ref, memo: `${qtyText(f.qty, inst)} units of ${inst.name} at NAV ₹${f.price} of ${f.effectiveDate}`, meta,
         lines: [{ account: pos, amount: f.qty }, { account: tradeBase, amount: -f.qty }, { account: 'trade:INR', amount: f.amount }, { account: 'exp:stamp', amount: f.tax }, { account: 'clear:mf', amount: -(f.amount + f.tax) }] })
       openLot(db, a.user_id, inst.id, f.qty, f.amount + f.tax, f.ts, e.id)
+    } else if (vo.side === 'buy' && isUsInst(inst)) {
+      // a US share: the price and the fee leave the US-dollar balance; the shares are the customer's at once
+      const cash = f.amount + f.fee + f.tax
+      const e = post(db, { userId: a.user_id, ts: now, effectiveTs: f.ts, kind: 'buy', ref, memo: `Bought ${qtyText(f.qty, inst)} ${unitWord(inst)} of ${inst.name} at ${quoteMoney(inst, BigInt(Math.round(Number(f.price) * 100)))}`, meta: { ...meta, currency: inst.quote_asset }, consumeHolds: [{ ref: `act:${a.id}`, amount: cash }],
+        lines: [{ account: pos, amount: f.qty }, { account: tradeBase, amount: -f.qty }, { account: 'trade:USD', amount: f.amount }, { account: 'exp:fees:USD', amount: f.fee + f.tax }, { account: usCashOf(db, a.user_id), amount: -cash }] })
+      openLot(db, a.user_id, inst.id, f.qty, cash, f.ts, e.id)
+    } else if (vo.side === 'sell' && isUsInst(inst)) {
+      // the money from a sale is due from the exchange until its settlement day (recv:USD), then reaches the US-dollar balance
+      const net = f.amount - f.fee - f.tax
+      const e = post(db, { userId: a.user_id, ts: now, effectiveTs: f.ts, kind: 'sell', ref, memo: `Sold ${qtyText(f.qty, inst)} ${unitWord(inst)} of ${inst.name} at ${quoteMoney(inst, BigInt(Math.round(Number(f.price) * 100)))}`, meta: { ...meta, currency: inst.quote_asset }, consumeHolds: [{ ref: `act:${a.id}`, amount: f.qty }],
+        lines: [{ account: tradeBase, amount: f.qty }, { account: pos, amount: -f.qty }, { account: 'recv:USD', amount: net }, { account: 'exp:fees:USD', amount: f.fee + f.tax }, { account: 'trade:USD', amount: -f.amount }] })
+      consumeLots(db, a.user_id, inst.id, f.qty, net, f.ts, e.id)
     } else if (vo.side === 'buy' && isSecurity(inst)) {
       // a share, an ETF unit, a bill or a bond: price, then the fee and the stamp duty, all out of the bank now
       const cash = f.amount + f.fee + f.tax
@@ -406,14 +489,37 @@ function bookFill(ctx: Ctx, a: ActionRow, inst: Instrument, vo: VenueOrder, f: V
   })
 }
 
-const paiseText = (p: bigint): string => homeMoney(Number(p), undefined, { paise: true })
+const rupeeText = (p: bigint): string => homeMoney(Number(p), undefined, { paise: true })
 
 /** An expired order, in plain words: what stood until when, what had filled before, and what is free again. */
 function expiryNotice(ctx: Ctx, a: ActionRow, inst: Instrument, vo: VenueOrder, moved: bigint, remaining: bigint, expiredAt: number): void {
   const filled = vo.filledQty > 0n
+  const paiseText = (p: bigint): string => (isUsInst(inst) ? quoteMoney(inst, p) : rupeeText(p))
   const before = filled ? `Before then ${qtyText(vo.filledQty, inst)} ${inst.base_asset} filled${vo.side === 'buy' ? `, which cost ${paiseText(moved)}` : `, which brought in ${paiseText(moved)}`}.` : 'Nothing had filled.'
   const freed = vo.side === 'buy' ? `${paiseText(remaining)} that was set aside for it is free again.` : `${qtyText(remaining, inst)} ${inst.base_asset} that was set aside for it is free to use again.`
   notice(ctx.db, a.user_id, { level: 'info', kind: 'order-expired', title: `${describe(ctx, a)}: expired`, body: `It stood until ${whenIst(expiredAt)}. ${before} ${freed}`, subject: a.id, dedupe: `expired:${a.id}` }, ctx.clock.now())
+}
+
+/**
+ * The first fill of a limit order that the signed terms do not allow, or null: a purchase's price above the signed limit, or its cost
+ * (price and every charge, over all its fills) above the signed amount; a sale's price below the signed limit, or more units sold in all
+ * than the signed quantity. Only fills not yet booked are judged against the running totals of the whole order, in the order they were made.
+ */
+function fillOutsideTerms(db: Db, a: ActionRow, inst: Instrument, vo: VenueOrder): { fillId: string; why: string } | null {
+  const p = a.params as OrderParams
+  if (p.type !== 'limit' || !p.limitPrice) return null
+  const limit = parsePrice(p.limitPrice)
+  let cost = 0n, qty = 0n
+  for (const f of vo.fills) {
+    cost += f.amount + f.fee + f.tax; qty += f.qty
+    if (entryExists(db, a.user_id, `fill:${f.id}`)) continue
+    const price = parsePrice(f.price)
+    if (vo.side === 'buy' && price > limit) return { fillId: f.id, why: `its price ${f.price} was above your limit of ${p.limitPrice}` }
+    if (vo.side === 'sell' && price < limit) return { fillId: f.id, why: `its price ${f.price} was below your limit of ${p.limitPrice}` }
+    if (vo.side === 'buy' && p.amount && cost > big(p.amount)) return { fillId: f.id, why: 'its cost with every charge was more than the amount you signed' }
+    if (vo.side === 'sell' && p.qty && qty > big(p.qty)) return { fillId: f.id, why: 'it sold more than the quantity you signed' }
+  }
+  return null
 }
 
 export function settleOrder(ctx: Ctx, a: ActionRow): ActionRow {
@@ -422,6 +528,20 @@ export function settleOrder(ctx: Ctx, a: ActionRow): ActionRow {
   const inst = instrument(db, p.instrumentId)!
   const vo = venueFor(ctx, inst).get(a.economic_id)
   if (!vo) return save(ctx, a, { state: 'submitting', error: 'The venue has no record of the order; submitting again with the same reference.' })
+  // R15: a resting order's fills are held to the terms that were signed. A fill the document does not allow is never booked: the desk's order is
+  // ended, what the order set aside is freed, and the action fails with the reason. Fills booked before it stay (they were inside the terms).
+  const outside = fillOutsideTerms(db, a, inst, vo)
+  if (outside) {
+    venueFor(ctx, inst).cancel(a.economic_id)
+    const t = ctx.clock.now()
+    return db.tx(() => {
+      const cur = getAction(db, a.id)
+      if (!cur || TERMINAL_ACTION.has(cur.state)) return cur ?? a
+      releaseHold(db, a.user_id, `act:${a.id}`, t)
+      audit(db, t, a.user_id, 'system', 'order.fill_outside_terms', a.id, { fillId: outside.fillId, why: outside.why })
+      return save(ctx, cur, { state: 'failed', error: `A fill was outside the terms you signed (${outside.why}), so it was not booked and the order was ended. What it had set aside is free again.`, time: 'finished' })
+    })
+  }
   for (const f of vo.fills) bookFill(ctx, a, inst, vo, f)
   const now = ctx.clock.now()
   let payoutPending = false
@@ -430,18 +550,33 @@ export function settleOrder(ctx: Ctx, a: ActionRow): ActionRow {
       if (!f.cashDone) { payoutPending = true; continue }
       const ref = `cash:${f.id}`
       if (!entryExists(db, a.user_id, ref)) post(db, { userId: a.user_id, ts: now, effectiveTs: f.cashAt ?? now, kind: inst.kind === 'mutual_fund' ? 'fund-redemption-paid' : 'sale-settled', ref, memo: inst.kind === 'mutual_fund' ? `Redemption of ${inst.name} paid out` : `Sale of ${inst.name} settled`, meta: { actionId: a.id, fillId: f.id, paper: true },
-        lines: [{ account: 'bank', amount: f.amount - f.fee }, { account: 'recv:mf', amount: -(f.amount - f.fee) }] })
+        lines: isUsInst(inst) ? [{ account: usCashOf(db, a.user_id), amount: f.amount - f.fee - f.tax }, { account: 'recv:USD', amount: -(f.amount - f.fee - f.tax) }] : [{ account: 'bank', amount: f.amount - f.fee }, { account: 'recv:mf', amount: -(f.amount - f.fee) }] })
     }
   }
   const moved = vo.side === 'buy' ? (inst.kind === 'mutual_fund' ? vo.filledAmount + vo.taxes : isSecurity(inst) ? vo.filledAmount + vo.fees + vo.taxes : vo.filledAmount + vo.fees) : vo.filledAmount - vo.fees - vo.taxes
   const result = {
-    venueState: vo.state, filledQty: vo.filledQty.toString(), filledAmount: vo.filledAmount.toString(), fees: vo.fees.toString(), taxes: vo.taxes.toString(), movedPaise: moved.toString(),
+    venueState: vo.state, filledQty: vo.filledQty.toString(), filledAmount: vo.filledAmount.toString(), fees: vo.fees.toString(), taxes: vo.taxes.toString(),
+    // a US order moved US dollars, not rupees: its figure is in `movedMinor` with its currency, and there is no `movedPaise` to be read as rupees
+    ...(isUsInst(inst) ? { movedMinor: moved.toString(), currency: inst.quote_asset } : { movedPaise: moved.toString() }),
     fills: vo.fills.length, rejectReason: vo.rejectReason, navEntitledFrom: vo.meta.minNavDate ?? null, venueNote: vo.meta.lastNote ?? null,
     payoutAt: vo.fills.find((f) => !f.cashDone)?.cashAt ?? null,
+    // an Indian sale's arrival day is said with what it rests on: an exchange list read on a stated day, or an estimate that counts weekdays only
+    ...(isSecurity(inst) && !isUsInst(inst) && vo.side === 'sell' && vo.fills.length ? (() => { const f = vo.fills.find((x) => !x.cashDone) ?? vo.fills[vo.fills.length - 1]!; return f.effectiveDate ? { payoutBasis: settlementBasis(f.effectiveDate, inst.meta.settlementDays ?? 1, inst.venue === 'paper-gsec' ? 'gsec' : 'exchange').text } : {} })() : {}),
     // a fund order's states with the registrar's own times: with the registrar, money received (a purchase), and the
     // units allotted or redeemed at the NAV for a day (R12 task comparison, T4-d)
     // (and the cut-off the money or the request met, which is why its NAV is for the day it is)
     ...(inst.kind === 'mutual_fund' ? { registrarAt: vo.createdAt, fundsAt: vo.fundsAt, allottedAt: vo.fills[0]?.ts ?? null, navDate: vo.fills[0]?.effectiveDate ?? null, navPrice: vo.fills[0]?.price ?? null, cutoff: vo.meta.cutoff ?? null, beforeCutoff: vo.meta.beforeCutoff ?? null } : {}),
+  }
+  if (TERMINAL_ORDER.has(vo.state) && payoutPending) {
+    // The order has ended at the desk but money from a sale is still on its way: what the order had set aside and did not use is free
+    // from the moment it ended, not from the settlement day. How much was freed is kept, so the final record can say it.
+    db.tx(() => {
+      const open = db.get<{ t: string }>('SELECT amount_text t FROM holds WHERE user_id = ? AND ref = ? AND released_at IS NULL', a.user_id, `act:${a.id}`)
+      if (!open) return
+      const freed = fromAmountText(open.t, `the reservation act:${a.id}`)
+      releaseHold(db, a.user_id, `act:${a.id}`, now)
+      a = save(ctx, a, { result: { ...a.result, heldReleased: freed.toString() } })
+    })
   }
   if (!TERMINAL_ORDER.has(vo.state) || payoutPending) {
     const changed = j(result) !== j(Object.fromEntries(Object.keys(result).map((k) => [k, a.result[k]])))
@@ -460,11 +595,12 @@ export function settleOrder(ctx: Ctx, a: ActionRow): ActionRow {
     // What the order still had reserved, read just before it is freed: after an expiry that is the unfilled remainder only
     // (every fill used up its own part of the reservation when it was booked), and it is freed, and said, exactly once.
     const open = db.get<{ t: string }>('SELECT amount_text t FROM holds WHERE user_id = ? AND ref = ? AND released_at IS NULL', a.user_id, `act:${a.id}`)
-    const remaining = open ? fromAmountText(open.t, `the reservation act:${a.id}`) : 0n
+    const remaining = open ? fromAmountText(open.t, `the reservation act:${a.id}`) : typeof a.result.heldReleased === 'string' ? fromAmountText(a.result.heldReleased, `the reservation act:${a.id}`) : 0n
     releaseHold(db, a.user_id, `act:${a.id}`, now)
     if (vo.state === 'expired') {
       const expiredAt = typeof vo.meta.expiredAt === 'number' ? vo.meta.expiredAt : now
-      Object.assign(result, { expired: true, expiredAt, ...(vo.side === 'buy' ? { releasedPaise: remaining.toString() } : { releasedQty: remaining.toString() }) })
+      Object.assign(result, { expired: true, expiredAt, // a field named for paise: for a US share's order it holds US cents (the name is stored in old records, so it is not changed)
+      ...(vo.side === 'buy' ? { releasedPaise: remaining.toString() } : { releasedQty: remaining.toString() }) })
       expiryNotice(ctx, a, inst, vo, moved, remaining, expiredAt)
     }
     if (inst.kind === 'mutual_fund' && vo.side === 'buy' && vo.filledQty === 0n) {
@@ -498,7 +634,11 @@ function settlePayment(ctx: Ctx, a: ActionRow): ActionRow {
     return db.tx(() => {
       // a contribution lands in its goal's set-aside, opened on the first one (server/setaside.ts)
       if (p.purpose === 'goal' && p.goalId) ensureGoalAccount(db, a.user_id, p.goalId, p.payeeName)
-      post(db, { userId: a.user_id, ts: now, effectiveTs: vp.updatedAt, kind: 'payment-settled', ref: `pay:${a.economic_id}:settle`, memo: p.purpose === 'goal' ? `Set aside for ${p.payeeName}` : `Paid ${p.payeeName}${p.memo ? `: ${p.memo}` : ''}`, meta: { actionId: a.id, payee: p.payeeHandle, purpose: p.purpose, rail: vp.rail, railReference: vp.reference, paper: true }, lines: paymentLines(p) })
+      // R15-FA-10: booked when the rail settled it (meta.settledAt, recorded by the rail as it settles), never at the row's last
+      // update, which a reversal rewrites. A row that settled before R15 has no settledAt: it keeps the reading it always had,
+      // its last update, and nothing is guessed for it (for a row later reversed that is the reversal's instant).
+      const settledAt = typeof vp.meta.settledAt === 'number' && Number.isFinite(vp.meta.settledAt) ? vp.meta.settledAt : vp.updatedAt
+      post(db, { userId: a.user_id, ts: now, effectiveTs: settledAt, kind: 'payment-settled', ref: `pay:${a.economic_id}:settle`, memo: p.purpose === 'goal' ? `Set aside for ${p.payeeName}` : `Paid ${p.payeeName}${p.memo ? `: ${p.memo}` : ''}`, meta: { actionId: a.id, payee: p.payeeHandle, purpose: p.purpose, rail: vp.rail, railReference: vp.reference, paper: true }, lines: paymentLines(p) })
       if (p.billId) db.run(`UPDATE bills SET state = 'paid', action_id = ? WHERE id = ? AND user_id = ?`, a.id, p.billId, a.user_id)
       const s = save(ctx, a, { result, time: 'executed' })
       return save(ctx, s, { state: 'done', time: 'finished' })
@@ -546,12 +686,14 @@ export function costsOf(db: Db, userId: string, inst: Instrument, vo: VenueOrder
   const slippageBps = reference.price > 0 ? Math.round(((vo.side === 'buy' ? avg - reference.price : reference.price - avg) / reference.price) * 100_000) / 10 : null
   // The money each kind of fill moves, as the fills say it should (the bookings in bookFill), and what the ledger moved.
   const sec = isSecurity(inst)
-  const cashAccount = fund ? (vo.side === 'buy' ? 'clear:mf' : 'recv:mf') : sec ? (vo.side === 'buy' ? 'bank' : 'recv:mf') : 'bank'
+  const us = isUsInst(inst)
+  const cashAccount = us ? (vo.side === 'buy' ? usCashOf(db, userId) : 'recv:USD') : fund ? (vo.side === 'buy' ? 'clear:mf' : 'recv:mf') : sec ? (vo.side === 'buy' ? 'bank' : 'recv:mf') : 'bank'
   const cashExpected = fund ? (vo.side === 'buy' ? -(amount + tax) : amount - fee) : sec ? (vo.side === 'buy' ? -(amount + fee + tax) : amount - fee) : (vo.side === 'buy' ? -(amount + fee) : amount - fee - tax)
   const taxAccount = fund || sec ? 'exp:stamp' : 'tds'
+  const feeAccount = us ? 'exp:fees:USD' : 'exp:fees'
   const refs = vo.fills.map((f) => `fill:${f.id}`)
   const booked = (code: string): bigint => fromAmountText(db.get<{ s: string }>(`SELECT amount_sum(p.amount_text) s FROM postings p JOIN entries e ON e.id = p.entry_id JOIN accounts ac ON ac.id = p.account_id WHERE e.user_id = ? AND ac.code = ? AND e.ref IN (${refs.map(() => '?').join(',')})`, userId, code, ...refs)?.s, `what the ledger booked to ${code}`)
-  const cashBooked = booked(cashAccount), feeBooked = booked('exp:fees'), taxBooked = (fund || sec) && vo.side === 'sell' ? 0n : booked(taxAccount)
+  const cashBooked = booked(cashAccount), feeBooked = us ? booked(feeAccount) - tax : booked(feeAccount), taxBooked = us ? tax : (fund || sec) && vo.side === 'sell' ? 0n : booked(taxAccount)
   const taxExpected = (fund || sec) && vo.side === 'sell' ? 0n : tax
   const feeExpected = fund && vo.side === 'buy' ? 0n : fee
   return {
@@ -582,13 +724,13 @@ export function reconcileAction(ctx: Ctx, a: ActionRow): { state: 'reconciled' |
     if (db.get('SELECT 1 FROM holds WHERE user_id = ? AND ref = ? AND released_at IS NULL', a.user_id, `act:${a.id}`)) breaks.push('A reservation for this order is still open.')
     // The money, fee and tax the ledger moved for these fills, against what the fills come to (R7-096).
     const c = vo.fills.every((f) => entryExists(db, a.user_id, `fill:${f.id}`)) ? costsOf(db, a.user_id, inst, vo) : null
-    if (c && !c.ledgerAgrees) breaks.push(`For this order the ledger moved ${c.cashBooked} paise in ${c.cashAccount}, ${c.feeBooked} in fees and ${c.taxBooked} in tax; its fills come to ${c.cashExpected}, ${c.fee} and ${c.tax}.`)
+    if (c && !c.ledgerAgrees) breaks.push(`For this order the ledger moved ${c.cashBooked} ${homeMinor()} in ${c.cashAccount}, ${c.feeBooked} in fees and ${c.taxBooked} in tax; its fills come to ${c.cashExpected}, ${c.fee} and ${c.tax}.`)
     const extra = inst.kind === 'mutual_fund' ? [`mf:${a.economic_id}:pay`, `mf:${a.economic_id}:refund`, ...vo.fills.map((f) => `cash:${f.id}`)] : isSecurity(inst) ? vo.fills.map((f) => `cash:${f.id}`) : []
     if (inst.kind === 'mutual_fund' && vo.side === 'buy') {
       const clr = fromAmountText(db.get<{ s: string }>(
         `SELECT amount_sum(p.amount_text) s FROM postings p JOIN entries e ON e.id = p.entry_id JOIN accounts ac ON ac.id = p.account_id WHERE e.user_id = ? AND ac.code = 'clear:mf' AND e.ref IN (${[...refs, ...extra].map(() => '?').join(',')})`,
         a.user_id, ...refs, ...extra)?.s, `fund clearing for ${a.id}`)
-      if (clr !== 0n) breaks.push(`Fund clearing for this order is off by ${clr} paise.`)
+      if (clr !== 0n) breaks.push(`Fund clearing for this order is off by ${clr} ${homeMinor()}.`)
     }
     return { state: breaks.length ? 'break' : 'reconciled', breaks, entries: entrySeqs([...refs, ...extra]) }
   }
@@ -602,7 +744,7 @@ export function reconcileAction(ctx: Ctx, a: ActionRow): { state: 'reconciled' |
   if (vp.state === 'reversed' && !has('reversal')) breaks.push('The rail reversed this payment; the ledger has not recorded the money coming back.')
   const clr = fromAmountText(db.get<{ s: string }>(
     `SELECT amount_sum(p.amount_text) s FROM postings p JOIN entries e ON e.id = p.entry_id JOIN accounts ac ON ac.id = p.account_id WHERE e.user_id = ? AND ac.code = 'clear:pay' AND e.ref IN (?, ?, ?, ?)`, a.user_id, ...refs)?.s, `payment clearing for ${a.id}`)
-  if (TERMINAL_PAYMENT.has(vp.state) && clr !== 0n) breaks.push(`Payment clearing for this payment is off by ${clr} paise.`)
+  if (TERMINAL_PAYMENT.has(vp.state) && clr !== 0n) breaks.push(`Payment clearing for this payment is off by ${clr} ${homeMinor()}.`)
   return { state: breaks.length ? 'break' : 'reconciled', breaks, entries: entrySeqs(refs) }
 }
 
@@ -610,7 +752,7 @@ function describe(ctx: Ctx, a: ActionRow): string {
   if (a.kind === 'payment') { const p = a.params as PaymentParams; return p.purpose === 'goal' ? `Set aside ${homeMoneyExact(big(p.amount))} for ${p.payeeName}` : `Pay ${p.payeeName} ${homeMoneyExact(big(p.amount))}` }
   const p = a.params as OrderParams
   const inst = instrument(ctx.db, p.instrumentId)
-  const size = p.amount ? `${homeMoneyExact(big(p.amount))} of` : `${p.qty ? (Number(p.qty) / 10 ** (inst?.baseScale ?? 0)).toString() : 'all'} ${inst?.base_asset.startsWith('MF:') ? 'units of' : inst?.base_asset ?? ''}`
+  const size = p.amount ? `${inst && isUsInst(inst) ? quoteMoney(inst, big(p.amount)) : homeMoneyExact(big(p.amount))} of` : `${p.qty ? (Number(p.qty) / 10 ** (inst?.baseScale ?? 0)).toString() : 'all'} ${inst?.base_asset.startsWith('MF:') ? 'units of' : inst?.base_asset ?? ''}`
   return `${p.side === 'buy' ? 'Buy' : 'Sell'} ${size} ${inst?.name ?? p.instrumentId}`.replace(/\s+/g, ' ')
 }
 

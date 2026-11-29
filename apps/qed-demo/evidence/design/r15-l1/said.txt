@@ -1,0 +1,6 @@
+Grow 1440: Worst case: your bank, deposits and holdings at their limits, less the card and what is due in 30 days; it includes ₹30,000.00 for an order waiting to fill, counted as if it had filled, at its worst.
+Ticket 1440: QED refuses a purchase that would take your worst case below your floor: ₹1,20,000.00 of room now (your worst case includes ₹30,000.00 for an order waiting to fill, counted as if it had filled, at its worst). The estimate shows the room after this order.
+Home 1440: (no floor lane on Home for this household: it has no floor instruction)
+Grow 390: Worst case: your bank, deposits and holdings at their limits, less the card and what is due in 30 days; it includes ₹30,000.00 for an order waiting to fill, counted as if it had filled, at its worst.
+Ticket 390: QED refuses a purchase that would take your worst case below your floor: ₹1,20,000.00 of room now (your worst case includes ₹30,000.00 for an order waiting to fill, counted as if it had filled, at its worst). The estimate shows the room after this order.
+Home 390: (no floor lane on Home for this household: it has no floor instruction)

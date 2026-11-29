@@ -37,6 +37,7 @@ import { goalAccount, onItsWay } from './setaside.ts'
 import { type Kit, makeKit } from './testkit.ts'
 import type { Authority } from './types.ts'
 import { overview } from './valuation.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 const DAY = 86_400_000
 
@@ -62,7 +63,7 @@ async function runUntil(k: Kit, when: number): Promise<void> {
 }
 function sign(k: Kit, programId: string): void {
   const req = requestProgramApproval(k.ctx, k.userId, programId, ['schedule-over-limit'])
-  confirmApproval(k.db, k.userId, req.approvalId, { method: 'passkey', docHash: sha256hex(req.draft.document) }, k.clock.now())
+  approveWithPasskey(k.db, k.userId, req.approvalId, k.clock.now())
   activateProgram(k.ctx, k.userId, programId, req.approvalId)
 }
 function goal(k: Kit, params: Record<string, unknown>, authority: Partial<Authority> = {}): string {
@@ -74,7 +75,7 @@ function goal(k: Kit, params: Record<string, unknown>, authority: Partial<Author
 async function byHand(k: Kit, what: Record<string, unknown>): Promise<boolean> {
   let pv: Awaited<ReturnType<typeof previewAction>>
   try { pv = await previewAction(k.ctx, k.userId, what) } catch { return false }
-  confirmApproval(k.db, k.userId, pv.approvalId, { method: 'passkey', docHash: pv.docHash }, k.clock.now())
+  approveWithPasskey(k.db, k.userId, pv.approvalId, k.clock.now())
   try { submitApprovedAction(k.ctx, k.userId, pv.approvalId) } catch { return false }
   await cycle(k); k.clock.advance(3000); await cycle(k)
   return true
@@ -84,7 +85,7 @@ async function release(k: Kit, goalId: string, amount: number): Promise<void> {
   // not confirmed, or confirmed without a passkey: nothing moves
   expect(() => releaseSetAside(k.ctx, k.userId, goalId, p.approvalId)).toThrow(/Confirm the approval with your passkey first/)
   expect(() => confirmApproval(k.db, k.userId, p.approvalId, { method: 'session', docHash: p.docHash }, k.clock.now())).toThrow(/password/)
-  confirmApproval(k.db, k.userId, p.approvalId, { method: 'passkey', docHash: p.docHash }, k.clock.now())
+  approveWithPasskey(k.db, k.userId, p.approvalId, k.clock.now())
   releaseSetAside(k.ctx, k.userId, goalId, p.approvalId)
   // once: the same approval releases nothing more
   expect(() => releaseSetAside(k.ctx, k.userId, goalId, p.approvalId)).toThrow(/already been used/)
@@ -199,7 +200,7 @@ describe('a household\'s goals over months: every invariant after every step', (
           else if (r) {
             try {
               const req = requestRunApproval(k.ctx, k.userId, r.id)
-              confirmApproval(k.db, k.userId, req.approvalId, { method: 'passkey', docHash: req.docHash }, k.clock.now())
+              approveWithPasskey(k.db, k.userId, req.approvalId, k.clock.now())
             } catch { /* lapsing: nothing is approved */ }
             await cycle(k); await cycle(k)
           }
@@ -346,7 +347,7 @@ describe('the net position reconciles with the parts the wallet shows', () => {
     expect(o.bank + o.deposits + o.setAside + o.holdingsValue + o.inTransit + o.paymentsInProgress + o.taxCredit - o.card - o.loans).toBe(o.netWorth)
   })
 
-  it("Home's sheet: what it lists as had, less what it lists as owed, is the net position, with the tax credit and a payment on the rail each in its own row (QA hand-back)", async () => {
+  it("My accounts' list: what it lists as had, less what it lists as owed, is the net position, with the tax credit and a payment on the rail each in its own row (QA hand-back)", async () => {
     const k = makeKit({ profile: { line: 0 } })
     k.btc(6_600_000)
     expect(await byHand(k, { kind: 'order', instrumentId: 'coindcx:BTCINR', side: 'buy', amount: 2_000_000 })).toBe(true)
@@ -358,10 +359,12 @@ describe('the net position reconciles with the parts the wallet shows', () => {
     expect(o.taxCredit).toBeGreaterThan(0)
     expect(o.paymentsInProgress).toBe(250_000)
     expect(haveTotal(o) - oweTotal(o)).toBe(o.netWorth)
-    // the sheet shows both rows exactly when they are non-zero
-    const home = readFileSync(new URL('../src/screens/Home.tsx', import.meta.url), 'utf8')
-    expect(home).toMatch(/o\.paymentsInProgress > 0 \? <SheetRow name=\{<Link to="\/activity">Payments in progress/)
-    expect(home).toMatch(/o\.taxCredit > 0 \? <SheetRow name="Tax already deducted"/)
-    expect(home).toContain('haveTotal(o)')
+    // the list shows both rows exactly when they are non-zero. R15 final: the full list of what the household has and owes lives on
+    // My accounts (Accounts.tsx), whose totals are haveTotal and oweTotal; Home keeps a short summary with the net worth
+    const accounts = readFileSync(new URL('../src/screens/Accounts.tsx', import.meta.url), 'utf8')
+    expect(accounts).toMatch(/o\.paymentsInProgress > 0 \? <Row name=\{<Link to="\/activity">Payments in progress/)
+    expect(accounts).toMatch(/o\.taxCredit \+ \(o\.taxCollected \?\? 0\) > 0 \? <Row name="Tax already deducted"/)
+    expect(accounts).toContain('haveTotal(o)')
+    expect(accounts).toContain('oweTotal(o)')
   })
 })

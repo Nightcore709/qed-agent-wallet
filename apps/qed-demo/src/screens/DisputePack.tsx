@@ -7,6 +7,7 @@ import { Download, Printer } from 'lucide-react'
 import { Fragment } from 'react'
 import { api, fmt, useData } from '../lib/core.ts'
 import { confirmWithPasskey } from '../lib/passkey.ts'
+import { railName } from '../lib/words.ts'
 import { Btn, Crumb, Link, Loading, Note, Problem, useAction, useSession } from '../ui/kit.tsx'
 
 interface Pack {
@@ -83,7 +84,7 @@ export function DisputePackScreen({ id }: { id: string }) {
       </section>
 
       <section className="panel" aria-labelledby="dp-bk"><div className="panel-head"><h2 id="dp-bk">The paper bank&rsquo;s reference</h2><p>Simulated: the paper rail is QED&rsquo;s local stand-in, not a real bank.</p></div>
-        {p.bank ? <dl className="kv"><dt>Rail</dt><dd>{(p.bank.rail ?? '').toUpperCase()}</dd><dt>Its state</dt><dd>{p.bank.state}{p.bank.reason ? `: ${p.bank.reason}` : ''}</dd><dt>Reference</dt><dd className="mono">{p.bank.reference ?? 'none was given'}</dd></dl> : <p>The payment never reached the rail.</p>}
+        {p.bank ? <dl className="kv"><dt>Rail</dt><dd>{railName(p.bank.rail ?? '').replace(/^./, (c) => c.toUpperCase())}</dd><dt>Its state</dt><dd>{p.bank.state}{p.bank.reason ? `: ${p.bank.reason}` : ''}</dd><dt>Reference</dt><dd className="mono">{p.bank.reference ?? 'none was given'}</dd></dl> : <p>The payment never reached the rail.</p>}
       </section>
 
       <section className="panel" aria-labelledby="dp-rc"><div className="panel-head"><h2 id="dp-rc">Receipts</h2><p>{p.receiptChain.verified ? `Your whole receipt chain (${p.receiptChain.count}) verifies.` : `Your receipt chain does not verify: it breaks at receipt ${p.receiptChain.brokenAt}.`}</p></div>

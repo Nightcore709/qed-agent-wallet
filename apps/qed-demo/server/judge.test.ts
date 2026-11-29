@@ -75,7 +75,7 @@ describe('the journey, linked record to record', () => {
     expect(fresh).toMatchObject({ mandate: null, policy: null, journey: null, branches: { changed: [], injected: null, revocation: null, repeated: null, restored: null } })
     expect(fresh.wallet.state).toBe('ready')
     const noVault = buildJudgeIndex({ ...judgeRecords({ stage: 'fresh' }), vault: null }, base)
-    expect(noVault.wallet).toMatchObject({ state: 'none', reason: 'This household has no on-chain wallet yet.' })
+    expect(noVault.wallet).toMatchObject({ state: 'none', reason: 'This household has no blockchain wallet yet.' })
     const down = buildJudgeIndex({ ...judgeRecords({ stage: 'fresh' }), vault: { unreachable: 'The on-chain vault service is not running.', overview: {}, jobs: [], decisions: [], ticks: [], verify: null } }, base)
     expect(down.wallet).toMatchObject({ state: 'unreachable', reason: 'The on-chain vault service is not running.' })
     const r = judgeRecords({ stage: 'fresh' })
@@ -178,7 +178,8 @@ describe('the walk-through\'s routes', () => {
     expect(theirs.journey).toBeNull()
     expect(JSON.stringify(theirs)).not.toContain(String(asked.callId))
     expect((await client().call('GET', '/api/judge')).status).toBe(401)
-    expect((await client().call('GET', '/api/judge/recorded')).status).toBe(401)
+    // R15: the recorded runs are committed files, public by design (server/judge-public.test.ts holds the public routes); the household's own walk-through is not
+    expect((await client().call('GET', '/api/judge/recorded')).status).toBe(200)
 
     // a shared workspace where B is a viewer: B sees A's journey there, but not A's question or the model's words
     await stepUp(a.ok, ka)

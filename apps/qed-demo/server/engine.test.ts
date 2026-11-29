@@ -8,6 +8,7 @@ import { DEFAULT_OPENING, openHousehold } from './household.ts'
 import { activateProgram, requestProgramApproval, saveDraft } from './programs.ts'
 import { sha256hex } from './receipts.ts'
 import { T0 } from './testkit.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 function boot(): { engine: Engine; clock: FakeClock; userId: string } {
   const clock = new FakeClock(T0)
@@ -25,7 +26,7 @@ describe('the engine is honest about time it did not run', () => {
     ctx.market.update({ instrumentId: 'amfi:120716', type: 'nav', price: '178.8713', sourceTs: T0 - 86_400_000, precision: 'day', recvTs: T0, provider: 'test' })
     const d = saveDraft(ctx, userId, { kind: 'invest', params: { instrumentId: 'amfi:120716', amount: 100_000, schedule: { type: 'every', minutes: 10 } }, authority: { expiresAt: T0 + 30 * 86_400_000 } })
     const req = requestProgramApproval(ctx, userId, d.programId, ['schedule-over-limit'])
-    confirmApproval(engine.db, userId, req.approvalId, { method: 'password', docHash: sha256hex(req.draft.document) }, clock.now())
+    approveWithPasskey(engine.db, userId, req.approvalId, clock.now())
     activateProgram(ctx, userId, d.programId, req.approvalId)
 
     await engine.tick()
@@ -72,7 +73,7 @@ describe('the engine finishes what an agent bought and left paying', () => {
     setSimServices(sim)
     try {
       const p = prepareMandate(engine.ctx, userId, { perPurchase: 5000, perMonth: 8000, services: ['sim-alpha', 'sim-beta'] })
-      confirmApproval(engine.db, userId, p.approvalId, { method: 'passkey', docHash: sha256hex(p.document) }, clock.now())
+      approveWithPasskey(engine.db, userId, p.approvalId, clock.now())
       activateMandate(engine.ctx, userId, p.approvalId)
       const made = await purchase(engine.ctx, userId, { sku: 'fund-digest', idempotencyKey: 'engine-test-0001' }, { waitMs: 0 })
       expect(made.state).toBe('paying')

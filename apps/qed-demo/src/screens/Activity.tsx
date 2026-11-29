@@ -1,11 +1,13 @@
 /**
  * Activity (design "Meridian", DESIGN.md M4): everything done in the owner's name, in the bank account and on the
- * on-chain wallet. The page opens on what happened (search, what it came to, the day book); the records QED keeps follow, filed by kind as glass folders (receipts, evidence cases,
- * the instructions signed, the wallet's own records; ui/folder.tsx), each with its figure and the check it carries;
- * then a way to find anything (words, amounts, a payee, an instruction, a check) and narrow it (account, who acted,
- * kind, state); what the rows found came to, per account, in figures that add up; and the day book itself, one line
- * per thing done, grouped by day, the same thing done again in a row folded into one line with each instance a press
- * away. Each row leads to its record, its receipt and its evidence case. What is shown downloads as a CSV file and
+ * blockchain wallet. Under the head is one bar: Records or Ledger, a way to find anything (words, amounts, a payee, an
+ * instruction, a check) and narrow it (who acted, account, kind, state). The page opens on the ledger (R15, the walk:
+ * the history itself comes first): one line per thing done, grouped by day, the same thing done again in a row folded
+ * into one line with each instance a press away; then how far back it was read; then what the rows found came to, per
+ * account, in figures that add up (the sums follow the history; they stood above it). Each row leads to its record,
+ * its receipt and its evidence case. The records QED keeps are one press away (Records, or the address's
+ * view=folders): filed by kind as glass folders (receipts, evidence cases, the instructions signed, the wallet's own
+ * records; ui/folder.tsx), each with its figure and the check it carries. What is shown downloads as a CSV file and
  * every receipt as one JSON file that can be checked offline.
  *
  * Every figure is a record's own figure, carried through: a bank row's money and the balance it left come from the bank
@@ -14,32 +16,66 @@
  * the missed runs of one instruction on one day are one row. The period shown is the span every list read covers in
  * full, so the rows and the summary never stop short in one account while running on in the other.
  */
+import { tokenBySymbol } from '../../shared/chain-assets.ts'
+import { orderCurrency, orderMoney } from '../lib/order-money.ts'
 import { ChevronDown, ChevronRight, Download, FileSearch, FolderOpen, List as ListIcon, ReceiptText, ScrollText, Search, SlidersHorizontal, Wallet, X } from 'lucide-react'
-import { type MouseEvent, type ReactNode, useCallback, useId, useRef, useState, useSyncExternalStore } from 'react'
+import { type MouseEvent, type ReactNode, useCallback, useEffect, useId, useRef, useState, useSyncExternalStore } from 'react'
 import type { Job as WalletJob } from '../../chain/types.ts'
 import { homeCurrency, homeSign, UNITS_WORD } from '../../shared/home-money.ts'
 import { api, fmt, navigate, rupeesToPaise, useData, useNow, zoneDay, zoneHead, zoneIso, zoneName } from '../lib/core.ts'
 import { fundLine } from '../lib/fund-stages.ts'
 import { expiredLine, standsUntilLine } from '../lib/order-expiry.ts'
+import { usStamp } from '../lib/us-order-state.ts'
 import { closeTo, nameWords } from '../lib/fuzzy.ts'
 import { useUrlState } from '../lib/url-state.ts'
+import { useFeatures } from '../ui/closed.tsx'
 import { checkDates, dayStartIst, isDate, istDate, nextDay, periodFileName, periodOf, periodWords } from '../../shared/period.ts'
 import { homeMoneyExact } from '../../shared/home-money.ts'
 import type { ActionView, ChainBooksView, ChainEntry, Dispute, PassbookLine, PassbookView, ProgramSummary, Receipt, RunView } from '../lib/types.ts'
 import { type Folder, FolderShelf } from '../ui/folder.tsx'
 import { Btn, Link, NEEDS_ATTENTION, needsAttention, Problem, Seal, Stamp, StateStamp, STATUS_GLOSSARY, stateWord, useAction } from '../ui/kit.tsx'
 import { CASE_KIND, caseOutcome, type CaseSummary, groupCases, receiptOutcome } from '../ui/records.ts'
-import { heldWords, IF_NO_ANSWER, railAnswerBy } from '../lib/words.ts'
+import { heldWords, IF_NO_ANSWER, railAnswerBy, railName } from '../lib/words.ts'
 import { unitsWord } from '../ui/prices.ts'
 
 // ------------------------------------------------------------------------------------------------ the shared head
+
+/**
+ * Export, one menu for everything that can be taken away (R15): the ledger as a file, every receipt, the on-chain
+ * wallet's own records, and the whole of your data. It opens in place under its button without moving focus, closes with
+ * Escape (focus returns to the button) and when a choice is made. Downloading changes nothing in QED.
+ */
+function ExportMenu({ csv, receipts, hasWallet }: { csv: { label: string; run: () => void; disabled: boolean }; receipts: { busy: boolean; disabled: boolean; run: () => void }; hasWallet: boolean }) {
+  const [open, setOpen] = useState(false)
+  const id = useId()
+  const btn = useRef<HTMLButtonElement>(null)
+  const box = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!open) return undefined
+    const away = (e: PointerEvent) => { if (!box.current?.contains(e.target as Node)) setOpen(false) }
+    document.addEventListener('pointerdown', away)
+    return () => document.removeEventListener('pointerdown', away)
+  }, [open])
+  const choose = (run?: () => void) => () => { setOpen(false); run?.() }
+  return (
+    <div className="ac-export" ref={box} onKeyDown={(e) => { if (e.key === 'Escape' && open) { e.stopPropagation(); setOpen(false); btn.current?.focus() } }}>
+      <button ref={btn} type="button" className="btn" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)}><Download aria-hidden="true" />Export<ChevronDown aria-hidden="true" /></button>
+      <ul id={id} className="ac-export-list" hidden={!open}>
+        <li><button type="button" disabled={csv.disabled} onClick={choose(csv.run)}><Download aria-hidden="true" />Download {csv.label}</button></li>
+        <li><button type="button" disabled={receipts.disabled || receipts.busy} aria-busy={receipts.busy || undefined} onClick={choose(receipts.run)}><Download aria-hidden="true" />Download every receipt (JSON)</button></li>
+        <li><Link to="/your-data#take-data" className="ac-export-link"><Download aria-hidden="true" />Download my data (JSON)</Link></li>
+        {hasWallet ? <li><Link to="/vault/records" className="ac-export-link"><ReceiptText aria-hidden="true" />The blockchain wallet's own records</Link></li> : null}
+      </ul>
+    </div>
+  )
+}
 
 /**
  * The head of the Activity pages: the page's title at display size, one sentence on what it shows, and the page's own
  * actions beside them. The pages' tabs (Activity, Statement, Evidence) are drawn once by the shell (`SectionNav`); `at`
  * names the page, and its title unless one is given. `aside` is kept for the pages that pass it and sits with the actions.
  */
-export function ActivityHead({ at, title = at === 'statement' ? 'Statement' : at === 'evidence' ? 'Evidence' : 'Activity', children, aside, actions }: { at?: 'actions' | 'statement' | 'evidence'; title?: string; children: ReactNode; aside?: ReactNode; actions?: ReactNode }) {
+export function ActivityHead({ at, title = at === 'statement' ? 'Statement' : at === 'evidence' ? 'Proof' : 'Activity', children, aside, actions }: { at?: 'actions' | 'statement' | 'evidence'; title?: string; children: ReactNode; aside?: ReactNode; actions?: ReactNode }) {
   return (
     <header className="page-head ac-head">
       <div className="ac-head-text"><h1>{title}</h1><p>{children}</p></div>
@@ -69,7 +105,7 @@ export function inProgressLine(a: ActionView, now = Date.now(), paused = false):
   if (a.state === 'held') return heldWords(a, now, paused)
   if (a.kind === 'payment') {
     const by = railAnswerBy(a, now)
-    return r.railState === 'unknown' ? `The rail has not answered. Do not send it again; QED checks every few seconds and will return the money if it failed.${by ? ` ${by}` : ''}` : `With the rail (${String(r.rail ?? '').toUpperCase() || 'being sent'}). ${r.railNote ? String(r.railNote) : 'It usually settles in seconds.'}${by ? ` ${by} ${IF_NO_ANSWER}` : ''}`
+    return r.railState === 'unknown' ? `The rail has not answered. Do not send it again; QED checks every few seconds and will return the money if it failed.${by ? ` ${by}` : ''}` : `With the rail (${railName(String(r.rail ?? '')) || 'being sent'}). ${r.railNote ? String(r.railNote) : 'It usually settles in seconds.'}${by ? ` ${by} ${IF_NO_ANSWER}` : ''}`
   }
   // a fund order's own states: with the registrar, money received (with its day), units allotted or redeemed (T4-d)
   if (a.instrument?.kind === 'mutual_fund') return a.state === 'planned' ? 'Being checked by QED; nothing has been sent.' : fundLine(a, now)
@@ -91,10 +127,11 @@ export function readable(t: string): string {
     .replace(/\s*\((?:(?:[A-Z]{1,3}\d*-\d{2,3}|R\d+|D\d+)[\s,;]*)+\)/g, '')
     .replace(/\s*[:;,]\s*(?:the )?(?:owner(?:'s)? )?decision [A-Z]{1,3}-\d{2,3}\b/g, '')
     .replace(/\b(\d{1,3}(?:,\d{3})+|\d{4,})(\.\d+)?(?= (?:test )?tINR\b)/g, (_, int: string, frac?: string) => `${Number(int.replace(/,/g, '')).toLocaleString('en-IN')}${frac ?? ''}`)
-    .replace(/(?<![A-Za-z])(?:test )?tINR\b/g, 'test rupees')
+    .replace(/(?<![A-Za-z])(?:test )?tINR\b/g, 'test rupees') // rupee-ok: tINR is the test rupee
     .replace(/(?<![A-Za-z])(?:test )?tUSD\b/g, 'test dollars')
     .replace(/(?<![A-Za-z])(?:test )?tEUR\b/g, 'test euros')
     .replace(/(?<![A-Za-z])(?:test )?tETH\b/g, 'test ether')
+    .replace(/(?<![A-Za-z])(?:test )?t(GBP|AED|SGD|JPY|BHD|CNY|CNH|HKD)\b/g, (x, c: string) => tokenBySymbol(`t${c}`)?.many ?? x)
     .replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/g, (x) => fmt.dayTime(Date.parse(x)))
 }
 
@@ -119,7 +156,7 @@ const whoClass = (w: Who): string => (w === 'qed' ? 'by-qed' : w === 'you' ? 'by
 const observedBy = (cp: { kind: string; label: string | null } | null): string =>
   cp?.label ?? (cp?.kind === 'escrow' ? 'The escrow contract' : cp?.kind === 'faucet' ? 'The local chain\'s faucet' : cp?.kind === 'conversion' ? 'The conversion venue' : cp?.kind === 'workspace' ? 'Another wallet on this QED installation' : 'The chain')
 
-/** One thing that happened, as the day book shows it. */
+/** One thing that happened, as the ledger shows it. */
 export interface DayEvent {
   key: string; ts: number
   account: Account; kind: Kind
@@ -159,14 +196,16 @@ const n = (v: unknown): number => Number(v ?? 0)
 const firstSentence = (t: string): string => { const k = t.indexOf('. '); return k > 0 ? t.slice(0, k + 1) : t }
 /**
  * A detail is a fragment: its words without closing punctuation, since detailText puts one full stop after each. A
- * record's own sentence ("Money sent.") once kept its stop and the day book file read "Money sent.. 7 of 7 checks passed"
+ * record's own sentence ("Money sent.") once kept its stop and the ledger file read "Money sent.. 7 of 7 checks passed"
  * (R12 task comparison, item 19). `whole` keeps every sentence of a text; `fragment` keeps only its first.
  */
 const whole = (t: string): string => t.trim().replace(/[\s.;,:]+$/, '')
 const fragment = (t: string): string => whole(firstSentence(t))
 const lower = (t: string): string => t.replace(/^./, (c) => c.toLowerCase())
 const qtyText = (atoms: unknown, scale: number): string => (n(atoms) / 10 ** scale).toLocaleString('en-IN', { maximumFractionDigits: scale })
-const RAIL: Record<string, string> = { upi: 'by UPI', imps: 'by IMPS', neft: 'by NEFT', rtgs: 'by RTGS', internal: 'inside your bank' }
+const RAIL: Record<string, string> = { upi: 'by UPI', imps: 'by IMPS', neft: 'by NEFT', rtgs: 'by RTGS', transfer: 'by bank transfer', internal: 'inside your bank' }
+// a rail's name as a person reads it has one definition, in lib/words.ts; re-exported for this page's tests
+export { railName } from '../lib/words.ts'
 const WAITING = new Set(['planned', 'awaiting_approval', 'held', 'submitting', 'working', 'due', 'objection_window', 'executing'])
 const TROUBLE = new Set(['blocked', 'failed', 'rejected', 'missed', 'expired', 'partial'])
 const IDLE = new Set(['missed', 'skipped', 'expired', 'cancelled', 'blocked', 'failed'])
@@ -192,7 +231,7 @@ function actionWhat(a: ActivityAction): string {
 /** What else the row needs: the note and the rail, what filled, where it stands, and its checks. */
 function actionDetail(a: ActivityAction): string[] {
   const d: string[] = []
-  const said = [a.kind === 'payment' && a.params.memo ? whole(String(a.params.memo)) : '', a.kind === 'payment' && (a.state === 'done' || a.state === 'partial') && a.result.rail ? RAIL[String(a.result.rail)] ?? `by ${String(a.result.rail).toUpperCase()}` : ''].filter(Boolean).join(', ')
+  const said = [a.kind === 'payment' && a.params.memo ? whole(String(a.params.memo)) : '', a.kind === 'payment' && (a.state === 'done' || a.state === 'partial') && a.result.rail ? RAIL[String(a.result.rail)] ?? `by ${railName(String(a.result.rail))}` : ''].filter(Boolean).join(', ')
   if (said) d.push(said)
   if (a.kind === 'order' && a.instrument && n(a.result.filledQty) > 0) d.push(`${qtyText(a.result.filledQty, a.instrument.baseScale)} ${unitsWord(a.instrument.kind, a.instrument.baseAsset)}`)
   if (WAITING.has(a.state) && a.state !== 'awaiting_approval') d.push(fragment(inProgressLine(a)))
@@ -228,7 +267,9 @@ export function toEvents(d: { actions: ActivityAction[]; runs: RunView[]; disput
   }
   const events: DayEvent[] = d.actions.map((a) => {
     const fund = a.instrument?.kind === 'mutual_fund', buy = a.params.side !== 'sell'
-    const asked = n(a.result.movedPaise) || n(a.params.amount) || null
+    // a US order moved US dollars, not rupees: its row carries no rupee figure and says what moved in dollars (src/lib/order-money.ts)
+    const usd = orderCurrency(a)
+    const asked = usd ? null : n(a.result.movedPaise) || n(a.params.amount) || null
     const outward = a.kind === 'payment' || buy
     const b = bank.get(a.id)
     let amount: number | null = asked, moved = false, after = 'Nothing moved'
@@ -238,12 +279,14 @@ export function toEvents(d: { actions: ActivityAction[]; runs: RunView[]; disput
     else if (a.state === 'awaiting_approval') after = 'Nothing has moved'
     else if (WAITING.has(a.state)) after = 'Not settled yet'
     else if (a.state === 'failed' && (a.kind === 'payment' || (fund && buy))) after = 'Returned to your bank'
+    if (usd && (a.state === 'done' || a.state === 'partial') && n(a.result.movedMinor) > 0) after = `${orderMoney(usd, n(a.result.movedMinor))} ${buy ? 'paid from' : 'reaches'} your US-dollar balance`
+    else if (usd && !WAITING.has(a.state)) after = 'No money moved'
     const waiting = WAITING.has(a.state), trouble = TROUBLE.has(a.state) || (a.reconState === 'break' && (a.state === 'done' || a.state === 'partial'))
     return {
       key: a.id, ts: a.createdAt, account: 'bank', kind: a.kind, who: a.origin === 'owner' ? 'you' : 'qed', what: actionWhat(a), detail: actionDetail(a),
       names: [a.kind === 'payment' ? String(a.params.payeeName ?? '') : a.instrument?.name ?? '', a.programTitle ?? ''].filter(Boolean),
       under: a.origin === 'owner' ? 'Your approval' : a.origin === 'commerce' ? 'Your commerce mandate' : a.programTitle ?? 'One of your instructions',
-      state: a.state, recon: a.reconState ?? null, stamp: null, amount, moved, unit: INR, received: null, after, receipt: !!a.receiptId, to: `/record/${a.id}`,
+      state: a.state, recon: a.reconState ?? null, stamp: needsAttention(a.state, a.reconState) ? null : usStamp(a), amount, moved, unit: INR, received: null, after, receipt: !!a.receiptId, to: `/record/${a.id}`,
       bucket: bucketOf(waiting, trouble, a.state === 'done'), waiting, trouble, receiptId: a.receiptId ?? null, caseId: a.runId ? `run.${a.runId}` : null,
     }
   })
@@ -292,9 +335,9 @@ export function toEvents(d: { actions: ActivityAction[]; runs: RunView[]; disput
 export type WalletJobLine = Pick<WalletJob, 'id' | 'kind' | 'status' | 'createdAt' | 'proposalId'> & { error?: string | null; result: { outcome: string; summary?: string; tx?: { block: string } | null; evidence?: Record<string, unknown> } | null }
 /** The wallet's two units: its main asset (test rupees) and its reserve (test dollars), as the workspace declares them. */
 export interface WalletUnits { asset: { symbol: string; decimals: number }; reserve: { symbol: string; decimals: number } | null }
-const TOKEN_WORDS: Record<string, string> = { tINR: 'test rupees', tUSD: 'test dollars', tEUR: 'test euros', tETH: 'test ether' }
+const wordsOfToken = (symbol: string): string | undefined => tokenBySymbol(symbol)?.many
 type TokenUnit = Extract<Unit, { kind: 'token' }>
-const tokenUnit = (a: { symbol: string; decimals: number }): TokenUnit => ({ kind: 'token', symbol: a.symbol, decimals: a.decimals, words: TOKEN_WORDS[a.symbol] ?? a.symbol })
+const tokenUnit = (a: { symbol: string; decimals: number }): TokenUnit => ({ kind: 'token', symbol: a.symbol, decimals: a.decimals, words: wordsOfToken(a.symbol) ?? a.symbol })
 /** A token amount in its smallest unit, written with its decimals (moved as digits, never through a float). */
 export function tokenFigure(raw: number, decimals: number, symbol = 'tINR'): string {
   const neg = raw < 0, s = String(Math.abs(Math.trunc(raw))).padStart(decimals + 1, '0')
@@ -321,7 +364,7 @@ const WALLET_DID: Record<string, [string, string]> = {
   economy: ['Ran a scripted economy', 'A scripted economy'], attack: ['Ran an attack test', 'An attack test'], scenario: ['Ran a scenario', 'A scenario'],
   'bounty-commit': ['Committed a bounty claim', 'Committing a bounty claim'], 'bounty-reveal': ['Revealed a bounty claim', 'Revealing a bounty claim'], 'bounty-settle': ['Settled a bounty', 'Settling a bounty'],
 }
-/** A wallet outcome as the day book's shared state words: the vault's own words stay in its record. */
+/** A wallet outcome as the ledger's shared state words: the vault's own words stay in its record. */
 const WALLET_STATE: Record<string, [string, Tone, Bucket]> = {
   executed: ['Completed', 'ok', 'done'], scheduled: ['Scheduled', 'wait', 'waiting'], refused: ['Refused by QED\'s checks', 'void', 'trouble'], reverted: ['Reverted on the chain', 'void', 'trouble'],
   'no-action': ['Nothing to do', 'plain', 'other'], error: ['Do not retry', 'void', 'trouble'],
@@ -335,7 +378,7 @@ function walletReason(summary: string): string {
 }
 
 /**
- * The on-chain wallet's rows, newest first, from the list of jobs its records page reads. Who acted: the owner when the
+ * The blockchain wallet's rows, newest first, from the list of jobs its records page reads. Who acted: the owner when the
  * job carries a proposal the owner's passkey signed, or asked for it from the session (a promise settled, a scheduled
  * change applied, a test in the lab); QED for the standing policy's ticks and runs, which its scheduler starts.
  * Amounts come from the job's own record where it states them: a payment, money set aside, a conversion, the opening
@@ -398,7 +441,7 @@ function holderDelta(e: ChainEntry): { raw: number; unit: TokenUnit } | null {
 }
 
 /**
- * The on-chain wallet's rows with what the books hold of them (server/chain-books.ts). Each booked entry says when it took
+ * The blockchain wallet's rows with what the books hold of them (server/chain-books.ts). Each booked entry says when it took
  * effect on the chain (its block's time) and when QED entered it in the books, and that its tokens are valueless test
  * tokens on a local chain, with its amount in words. An entry of a job listed here is told on that job's row; an entry with
  * no job here (an escrow paying in, a refund another sent, money from outside) is a row of its own. The books' amounts are
@@ -438,7 +481,7 @@ export function withBooks(rows: DayEvent[], books: ChainBooksView | null): DayEv
     const off = c.assets.filter((a) => a.difference !== '0')
     const u: TokenUnit | null = off[0] ? { kind: 'token', symbol: off[0].symbol, decimals: off[0].decimals, words: off[0].words } : null
     out.push({
-      key: `chainrecon:${c.at}`, ts: c.at, account: 'wallet', names: [], kind: 'run', who: 'qed', what: 'Your books and your on-chain wallet disagree',
+      key: `chainrecon:${c.at}`, ts: c.at, account: 'wallet', names: [], kind: 'run', who: 'qed', what: 'Your books and your blockchain wallet disagree',
       detail: [...(c.why ? [c.why] : []), ...off.map((a) => `${a.words}: the books hold ${tokenWords(Number(a.books), a.decimals, a.symbol, a.words)} with ${tokenWords(Number(a.inFlight), a.decimals, a.symbol, a.words)} in flight; the chain holds ${a.chain === null ? 'an amount not known' : tokenWords(Number(a.chain), a.decimals, a.symbol, a.words)}`), 'Nothing was corrected', label(u)],
       under: 'The comparison QED makes every half minute', state: 'disagrees', recon: null, stamp: { tone: 'void', word: 'Books and chain disagree' },
       amount: null, moved: false, unit: u ?? INR, received: null, after: 'Nothing was corrected', receipt: false, to: '/protect', bucket: 'trouble', waiting: false, trouble: true, receiptId: null, caseId: null,
@@ -504,7 +547,7 @@ export type Direction = 'in' | 'out'
 export interface Filters { account: 'all' | Account; who: 'all' | Who; kind: 'all' | Kind; state: 'all' | Bucket; direction: 'all' | Direction }
 export const NO_FILTER: Filters = { account: 'all', who: 'all', kind: 'all', state: 'all', direction: 'all' }
 export const FILTER_CHOICES: { [K in keyof Filters]: { label: string; options: [Filters[K], string][] } } = {
-  account: { label: 'Account', options: [['all', 'Both accounts'], ['bank', 'Bank account'], ['wallet', 'On-chain wallet']] },
+  account: { label: 'Account', options: [['all', 'Both accounts'], ['bank', 'Bank account'], ['wallet', 'Blockchain wallet']] },
   who: { label: 'Who acted', options: [['all', 'Anyone'], ['you', 'You'], ['qed', 'QED'], ['chain', 'The chain or another party']] },
   kind: { label: 'Kind', options: [['all', 'Everything'], ['payment', 'Payments'], ['order', 'Orders and conversions'], ['run', 'Runs with nothing sent'], ['authority', 'Changes of authority'], ['dispute', 'Disputes']] },
   state: { label: 'State', options: [['all', 'Any state'], ['done', 'Completed'], ['waiting', 'Not finished yet'], ['trouble', 'Refused, rejected or failed'], ['other', 'Other']] },
@@ -572,8 +615,12 @@ export function rangesFrom(t: RangeText): { ranges: Ranges; errors: Partial<Reco
 }
 
 /** What Activity is asked to find: the search, the filters and the four range fields as typed. */
-/** `view: 'list'` is the day book's list; absent is the folders (R14: the folders are what Activity opens on). */
-export interface Find { q: string; f: Filters; rt: RangeText; view?: 'list' }
+/**
+ * `view: 'folders'` is the records filed by kind; absent is the ledger, the history itself, which is what Activity opens on
+ * (R15, the walk: a first-time reader met four folders and two switches before any history). An address written before,
+ * `view=list`, still opens the ledger: it asks for what is now the page.
+ */
+export interface Find { q: string; f: Filters; rt: RangeText; view?: 'folders' }
 const FILTER_KEYS = ['account', 'who', 'state', 'kind', 'direction'] as const
 const RANGE_KEYS = ['min', 'max', 'first', 'last'] as const
 /** The search and filters a link asks for (?q=, ?direction=out, ?min=1000, ?first=2026-11-02 …); a value it does not know is left out. */
@@ -582,7 +629,7 @@ export function findFrom(q: URLSearchParams): Find {
   for (const k of FILTER_KEYS) { const v = q.get(k); if (v !== null && (FILTER_CHOICES[k].options as [string, string][]).some(([o]) => o === v)) (f as unknown as Record<string, string>)[k] = v }
   const rt: RangeText = { ...NO_RANGE_TEXT }
   for (const k of RANGE_KEYS) rt[k] = (q.get(k) ?? '').slice(0, 40)
-  return { q: (q.get('q') ?? '').slice(0, 200), f, rt, ...(q.get('view') === 'list' ? { view: 'list' as const } : {}) }
+  return { q: (q.get('q') ?? '').slice(0, 200), f, rt, ...(q.get('view') === 'folders' ? { view: 'folders' as const } : {}) }
 }
 /** The search and filters as the address writes them: only what differs from showing everything, in a fixed order. */
 export function findQuery(x: Find): string {
@@ -590,7 +637,7 @@ export function findQuery(x: Find): string {
   if (x.q) p.set('q', x.q)
   for (const k of FILTER_KEYS) if (x.f[k] !== 'all') p.set(k, x.f[k])
   for (const k of RANGE_KEYS) if (x.rt[k]) p.set(k, x.rt[k])
-  if (x.view === 'list') p.set('view', 'list')
+  if (x.view === 'folders') p.set('view', 'folders')
   return p.toString()
 }
 
@@ -627,7 +674,7 @@ export const stateText = (e: DayEvent): string => (e.stamp ? e.stamp.word : need
  */
 export function searchText(e: DayEvent): string {
   const amounts = [e.amount === null ? '' : amountText(e.amount, e.unit, e.moved), e.received ? amountText(e.received.amount, e.received.unit, true) : ''].filter(Boolean)
-  const words = [e.what, ...e.detail, e.under, e.after, e.who === 'you' ? 'you' : e.who === 'chain' ? `${e.by ?? 'the chain'} chain` : 'qed', e.account === 'bank' ? 'bank account' : 'on-chain wallet', KIND_WORD[e.kind], stateText(e), fmt.dayTime(e.ts), ...amounts, ...amounts.map((a) => a.replace(/[^\d.\s]/g, ''))]
+  const words = [e.what, ...e.detail, e.under, e.after, e.who === 'you' ? 'you' : e.who === 'chain' ? `${e.by ?? 'the chain'} chain` : 'qed', e.account === 'bank' ? 'bank account' : 'blockchain wallet', KIND_WORD[e.kind], stateText(e), fmt.dayTime(e.ts), ...amounts, ...amounts.map((a) => a.replace(/[^\d.\s]/g, ''))]
   return words.join(' \u0001 ').toLowerCase()
 }
 /** The words of a search: lower case, and a figure without its sign, rupee sign or separators ("₹25,000" is "25000"). */
@@ -715,10 +762,10 @@ export function detailItems(detail: string[]): string[] {
   return detail.map((d) => d.trim()).filter(Boolean).map((d) => d.replace(/^./, (c) => c.toUpperCase())).map((d) => (/[.!?…]$/.test(d) ? d : `${d}.`))
 }
 export function detailText(detail: string[]): string { return detailItems(detail).join(' ') }
-/** What a day book file says before its table: the days it covers, the rows chosen, and when it was read. */
+/** What a ledger file says before its table: the days it covers, the rows chosen, and when it was read. */
 export interface DayBookAbout { period: string; rows: string; readAt: string }
 /**
- * The order of the day book's rows, said on the screen and in the file (R13: the ordering is labelled): by when each was
+ * The order of the ledger's rows, said on the screen and in the file (R13: the ordering is labelled): by when each was
  * asked for (an order or payment), fell due (a run with nothing sent) or was raised (a dispute). Its money and the
  * balance after it are the bank statement's, entered when the money moved, which may be later (a redemption's payout).
  */
@@ -738,14 +785,14 @@ export function dayBookCsv(events: DayEvent[], about?: DayBookAbout): string {
   const unitName = (u: Unit) => (u.kind === 'inr' ? 'INR' : `${u.symbol} (${u.words} of no value)`)
   const head = [`Asked for, due or raised (${zoneHead()})`, 'Account', 'Who acted', 'What', 'Details', 'Under', 'Out', 'In', 'Asked, nothing moved', 'Unit', 'Came back', 'Came back unit', 'After', 'State', 'Record', 'Receipt']
   // the file says first which days it covers, which rows were chosen and when it was read; a blank line, then the table
-  const rows = about ? [['Day book', `${about.period} (${zoneName()})`], ['Rows', about.rows], ['Read at', about.readAt], ['Order', DAY_BOOK_ORDER], []].map((r) => r.map(cell).join(',')) : []
+  const rows = about ? [['Ledger', `${about.period} (${zoneName()})`], ['Rows', about.rows], ['Read at', about.readAt], ['Order', DAY_BOOK_ORDER], []].map((r) => r.map(cell).join(',')) : []
   rows.push(head.map(cell).join(','))
   for (const e of [...events].sort((a, b) => a.ts - b.ts)) {
     const a = e.amount, u = e.unit
     const out = a !== null && e.moved && a < 0 ? decimal(a, places(u)) : ''
     const inn = a !== null && e.moved && a > 0 ? decimal(a, places(u)) : ''
     const asked = a !== null && !e.moved ? decimal(a, places(u)) : ''
-    const text = [iso(e.ts), e.account === 'bank' ? 'Bank account' : 'On-chain wallet', whoName(e), e.what, detailText(e.detail), e.under]
+    const text = [iso(e.ts), e.account === 'bank' ? 'Bank account' : 'Blockchain wallet', whoName(e), e.what, detailText(e.detail), e.under]
     const tail = [a === null ? '' : unitName(u), e.received ? decimal(e.received.amount, places(e.received.unit)) : '', e.received ? unitName(e.received.unit) : '', e.after, stateText(e), e.to, e.receiptId ? `/receipts/${e.receiptId}` : '']
     // the three amount columns are numbers this code wrote; every other cell is text from a record and is escaped
     rows.push([...text.map(cell), out, inn, asked, ...tail.map(cell)].join(','))
@@ -788,14 +835,25 @@ export function useMedia(query: string): boolean {
 }
 
 /** Where a row can be followed: its receipt and its evidence case, when it has them. */
+/** A part of a page drawn only once it is opened: the detail is there when asked for, and not in the page before (R16). */
+export function Fold({ title, hint, className = '', id, children }: { title: string; hint?: ReactNode; className?: string; id?: string; children: ReactNode }) {
+  const [open, setOpen] = useState(false)
+  return (
+    <details id={id} className={`panel ac-fold ${className}`} onToggle={(e) => setOpen(e.currentTarget.open)}>
+      <summary><h2>{title}</h2>{hint ? <span className="ac-fold-hint">{hint}</span> : null}<ChevronDown aria-hidden="true" /></summary>
+      {open ? <div className="ac-fold-body">{children}</div> : null}
+    </details>
+  )
+}
+
 function Trace({ e, cases }: { e: DayEvent; cases: Set<string> }) {
   const receipt = e.receiptId ? <Link className="ac-trace-link" to={`/receipts/${e.receiptId}`}><Seal />Receipt kept</Link> : e.receipt ? <span className="ac-trace-link"><Seal />Receipt kept</span> : null
   const evidence = e.caseId && cases.has(e.caseId) ? <Link className="ac-trace-link" to={`/evidence/${encodeURIComponent(e.caseId)}`}><FileSearch aria-hidden="true" />Evidence case</Link> : null
   return receipt || evidence ? <span className="ac-trace">{receipt}{evidence}</span> : null
 }
 
-/** The cells of one row of the day book; more than one in `all` makes it the line for a fold. */
-function RowCells({ e, all, open, onToggle, toggleId, cols, cases }: { e: DayEvent; all: DayEvent[]; open: boolean; onToggle: () => void; toggleId: string; cols: Cols; cases: Set<string> }) {
+/** The cells of one row of the ledger; more than one in `all` makes it the line for a fold. */
+export function RowCells({ e, all, open, onToggle, toggleId, cols, cases }: { e: DayEvent; all: DayEvent[]; open: boolean; onToggle: () => void; toggleId: string; cols: Cols; cases: Set<string> }) {
   const many = all.length > 1
   const sum = many ? total(all) : e.amount
   const by = whoName(e)
@@ -812,11 +870,11 @@ function RowCells({ e, all, open, onToggle, toggleId, cols, cases }: { e: DayEve
       {!cols.when ? <span className="ac-when-in">{time}</span> : null}
       <span className="ac-what-line">
         <Link to={e.to}>{e.what}<span className="sr">{many ? `, the latest of ${all.length}, at ${fmt.time(e.ts)}` : `, at ${fmt.time(e.ts)}`}</span></Link>
-        {e.account === 'wallet' ? <span className="chip ac-acct">On-chain wallet</span> : null}
+        {e.account === 'wallet' ? <span className="chip ac-acct">Blockchain wallet</span> : null}
         {many ? <span className="ac-times">{all.length} times</span> : null}
       </span>
-      {items.length ? <span className="ac-more"><button type="button" className="linkish ac-each" aria-expanded={more} aria-controls={moreId} onClick={() => setMore((x) => !x)}>{more ? <ChevronDown aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}{more ? 'Hide the details' : 'Every detail and time'}</button></span> : null}
-      {items.length ? <ul id={moreId} className="ac-detail" hidden={!more}>{items.map((d, i) => <li key={i}>{d}</li>)}</ul> : null}
+      {items.length ? <span className="ac-more"><button type="button" className="linkish ac-each" aria-expanded={more} aria-controls={more ? moreId : undefined} onClick={() => setMore((x) => !x)}>{more ? <ChevronDown aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}{more ? 'Hide details' : 'Details'}<span className="sr"> of {e.what}</span></button></span> : null}
+      {items.length && more ? <ul id={moreId} className="ac-detail">{items.map((d, i) => <li key={i}>{d}</li>)}</ul> : null}
       {!cols.who ? <span className="ac-by"><b className={whoClass(e.who)}>{by}</b>, under {e.account === 'wallet' ? lower(e.under) : e.under === 'Your approval' ? 'your approval' : e.under === 'Your request' ? 'your own request' : `“${e.under}”`}</span> : null}
       {!cols.state ? <span className="ac-state-in">{state}{trace}</span> : null}
       {many ? <button type="button" className="linkish ac-each" aria-expanded={open} aria-controls={open ? toggleId : undefined} onClick={onToggle}>{open ? <ChevronDown aria-hidden="true" /> : <ChevronRight aria-hidden="true" />}{open ? 'Hide each' : `Show each of the ${all.length}`}</button> : null}
@@ -834,8 +892,8 @@ function RowCells({ e, all, open, onToggle, toggleId, cols, cases }: { e: DayEve
   </>
 }
 
-/** One line of the day book, or a fold of repeats with each one a press away. */
-function Line({ lead, all, cols, cases }: { lead: DayEvent; all: DayEvent[]; cols: Cols; cases: Set<string> }) {
+/** One line of the ledger, or a fold of repeats with each one a press away. */
+export function Line({ lead, all, cols, cases }: { lead: DayEvent; all: DayEvent[]; cols: Cols; cases: Set<string> }) {
   const [open, setOpen] = useState(false)
   const id = useId()
   const go = (to: string) => (ev: MouseEvent<HTMLTableRowElement>) => { if ((ev.target as HTMLElement).closest('a, button')) return; if (ev.metaKey || ev.ctrlKey || ev.shiftKey) return; navigate(to) }
@@ -849,6 +907,43 @@ function Line({ lead, all, cols, cases }: { lead: DayEvent; all: DayEvent[]; col
       </tr>
     )) : null}
   </>
+}
+
+/**
+ * One entry of the history as a compact row (R16): the time, what happened on one line, who decided under it, the amount
+ * and the outcome. The row is a button: pressing it opens its detail in place (the authority, what it left, the checks
+ * and the rest of what was recorded, the receipt and the record's link). Pressing it moves nothing and approves nothing.
+ */
+function Entry({ lead, all, cases }: { lead: DayEvent; all: DayEvent[]; cases: Set<string> }) {
+  const [open, setOpen] = useState(false)
+  const id = useId()
+  const e = lead
+  const many = all.length > 1
+  const sum = many ? total(all) : e.amount
+  const by = whoName(e)
+  const under = e.account === 'wallet' ? lower(e.under) : e.under === 'Your approval' ? 'your approval' : e.under === 'Your request' ? 'your own request' : `“${e.under}”`
+  const items = detailItems(e.detail)
+  return (
+    <li className={`ac-entry${e.trouble ? ' trouble' : ''}`}>
+      <button type="button" className="ac-entry-btn" aria-expanded={open} aria-controls={open ? id : undefined} onClick={() => setOpen((x) => !x)}>
+        <time className="ac-e-when" dateTime={new Date(e.ts).toISOString()}>{fmt.time(e.ts)}</time>
+        <span className="ac-e-main">
+          <span className="ac-e-title">{e.what}{many ? <span className="ac-times">{all.length} times</span> : null}</span>
+          <span className="ac-e-by">{e.who === 'you' ? 'By you' : <>By {by} under {under}</>}{e.account === 'wallet' ? ' · Blockchain wallet' : ''}</span>
+        </span>
+        <span className={`ac-e-amt ${sum === null ? 'none' : !e.moved ? 'unmoved' : sum > 0 ? 'in' : ''}`}>{sum === null ? null : <Amount amount={sum} unit={e.unit} moved={e.moved} />}</span>
+        <span className="ac-e-state">{e.stamp ? <Stamp tone={e.stamp.tone}>{e.stamp.word}</Stamp> : <StateStamp state={e.state} recon={e.recon} />}</span>
+        <ChevronDown aria-hidden="true" className="ac-e-chev" />
+      </button>
+      {open ? (
+        <div id={id} className="ac-e-detail">
+          <p className="small">{by}, under {under}.{e.after ? ` ${e.after}.` : ''}{many ? ` ${all.length} times, ${fmt.time(all[all.length - 1]!.ts)} to ${fmt.time(e.ts)}.` : ''}{e.received && !many ? <> Received <Amount amount={e.received.amount} unit={e.received.unit} moved />.</> : null}</p>
+          {items.length ? <ul className="ac-detail">{items.map((d, i) => <li key={i}>{d}</li>)}</ul> : null}
+          <div className="ac-e-links">{many ? all.map((m) => <Link key={m.key} className="btn sm" to={m.to}>Open the record of {fmt.time(m.ts)}</Link>) : <><Link className="btn sm" to={e.to}>Open the record</Link><Trace e={e} cases={cases} /></>}</div>
+        </div>
+      ) : null}
+    </li>
+  )
 }
 
 function LogSkeleton() {
@@ -873,7 +968,7 @@ type Chain = { ok: boolean; count: number; brokenAt: number | null; head?: strin
  * receipts (the chain the server verified), evidence cases (how each ended), the instructions signed (how many are in
  * force) and, with a wallet, the wallet's own requests and its chained decision records.
  */
-function recordFolders(p: { receipts: { list: Receipt[]; chain: Chain } | null; receiptsError: boolean; cases: CaseSummary[] | null; casesError: boolean; programs: ProgramSummary[] | null; programsError: boolean; hasWallet: boolean | null; wallet: DayEvent[] | null; walletError: boolean; decisions: { ok: boolean; records: number; brokenAt: number | null } | null }): Folder[] {
+function recordFolders(p: { receipts: { list: Receipt[]; chain: Chain } | null; receiptsError: boolean; cases: CaseSummary[] | null; casesError: boolean; programs: ProgramSummary[] | null; programsError: boolean; walletClosed: boolean; hasWallet: boolean | null; wallet: DayEvent[] | null; walletError: boolean; decisions: { ok: boolean; records: number; brokenAt: number | null } | null }): Folder[] {
   const plural = (k: number, one: string, many = `${one}s`) => `${k} ${k === 1 ? one : many}`
   const when = (iso: string | null) => (iso ? fmt.dayTime(Date.parse(iso)) : '')
   const folders: Folder[] = []
@@ -893,10 +988,10 @@ function recordFolders(p: { receipts: { list: Receipt[]; chain: Chain } | null; 
 
   const cs = p.cases
   const refused = (cs ?? []).filter((c) => caseOutcome(c.outcome)[1] === 'void').length
-  // a wallet case is named by what the wallet did, as its row in the day book is; cases alike in a row are one file
+  // a wallet case is named by what the wallet did, as its row in the ledger is; cases alike in a row are one file
   const did = new Map((p.wallet ?? []).map((e) => [e.caseId ?? '', e.what]))
   folders.push({
-    kind: 'evidence', name: 'Evidence', icon: FileSearch,
+    kind: 'evidence', name: 'Proof', icon: FileSearch,
     count: cs ? (cs.length ? plural(cs.length, 'case') : 'None yet') : p.casesError ? 'Could not be read' : 'Reading…',
     note: cs && cs.length ? (refused ? `${refused} refused` : 'None refused') : undefined, noteTone: refused ? 'void' : undefined,
     describe: 'Each case is one thing QED did or refused, assembled from its own records: who decided, what checked it, what executed and what reconciled.',
@@ -919,18 +1014,19 @@ function recordFolders(p: { receipts: { list: Receipt[]; chain: Chain } | null; 
     state: p.programs ? undefined : p.programsError ? 'error' : 'loading',
   })
 
-  // the wallet's folder is always on the shelf (so the shelf does not reflow when the wallet answers): its records, or
-  // that it is still being read, or that there is no wallet yet and where to set one up
-  {
+  // the wallet's folder is on the shelf from the first draw (so the shelf does not reflow when the wallet answers): its records, or
+  // that it is still being read, or that there is no wallet yet and where to set one up. Not for a household the wallet is closed
+  // to (known from the session at the first draw): no folder, no offer
+  if (!p.walletClosed) {
     const dv = p.decisions, none = p.hasWallet === false
     folders.push({
-      kind: 'wallet', name: 'On-chain wallet', icon: Wallet,
+      kind: 'wallet', name: 'Blockchain wallet', icon: Wallet,
       count: none ? 'Not set up' : p.wallet ? (p.wallet.length ? plural(p.wallet.length, 'request') : 'None yet') : p.walletError ? 'Could not be read' : 'Reading…',
       note: dv ? (dv.ok ? `${plural(dv.records, 'decision record')} intact` : `Records broken at no. ${dv.brokenAt}`) : undefined,
       noteTone: dv && !dv.ok ? 'void' : 'ok', sealed: !!dv?.ok,
-      describe: 'What the on-chain wallet was asked to do, in test tokens of no value, each with the decision record its co-signer chained to the one before.',
+      describe: 'What the blockchain wallet was asked to do, in test tokens of no value, each with the decision record its co-signer chained to the one before.',
       files: foldRepeats(p.wallet ?? []).map(({ lead: e, all }) => ({ id: e.key, name: e.what, meta: `${fmt.dayTime(e.ts)}, ${(e.stamp?.word ?? stateWord(e.state)).toLowerCase()}${all.length > 1 ? `, ${all.length} times` : ''}`, tone: e.stamp?.tone, to: e.to })),
-      all: none ? { to: '/vault', label: 'Set up the on-chain wallet' } : { to: '/vault/records', label: 'The on-chain wallet\'s own records' },
+      all: none ? { to: '/vault', label: 'Set up the blockchain wallet' } : { to: '/vault/records', label: 'The blockchain wallet\'s own records' },
       art: { palette: ['--well', '--ground', '--due', '--sheet-2', '--c3', '--ground', '--well'], warp: 3, scale: 0.85, angle: -1.2, gloss: 0.45 },
       state: none || p.wallet ? undefined : p.walletError ? 'error' : 'loading',
     })
@@ -940,17 +1036,22 @@ function recordFolders(p: { receipts: { list: Receipt[]; chain: Chain } | null; 
 
 export function ActivityScreen() {
   const now = useNow(30_000)
+  // R15: a household the blockchain wallet is closed to (another home currency) is shown no folder that offers one
+  const walletClosed = useFeatures().closed.includes('vault')
   const [limit, setLimit] = useState(100)
+  // R16: twenty entries are drawn, then twenty more at each press of "Show more"
+  const [rows, setRows] = useState(20)
   // the search, the filters and the range fields as typed, kept in the address; what the fields make is applied, and a
   // field that is wrong says so and is not (rangesFrom)
   const [find, setFind] = useUrlState<Find>('/activity', findFrom, findQuery)
   const { f, q, rt } = find
-  // finding or filtering opens the list: the folders are what the page opens on, and what is found is rows
-  const setF = (u: (x: Filters) => Filters) => setFind((v) => ({ ...v, f: u(v.f), view: 'list' }))
-  const setQ = (t: string) => setFind((v) => ({ ...v, q: t, ...(t ? { view: 'list' as const } : {}) }))
-  const setRt = (u: (x: RangeText) => RangeText) => setFind((v) => ({ ...v, rt: u(v.rt), view: 'list' }))
-  const list = find.view === 'list'
-  const setView = (to: 'folders' | 'list') => setFind((v) => { const { view: _v, ...rest } = v; return to === 'list' ? { ...v, view: 'list' } : rest })
+  // finding or filtering shows the ledger, also from the folders: what is found is rows
+  const ledger = <T extends Find>(v: T): Omit<T, 'view'> => { const { view: _v, ...rest } = v; return rest }
+  const setF = (u: (x: Filters) => Filters) => setFind((v) => ({ ...ledger(v), f: u(v.f) }))
+  const setQ = (t: string) => setFind((v) => ({ ...(t ? ledger(v) : v), q: t }))
+  const setRt = (u: (x: RangeText) => RangeText) => setFind((v) => ({ ...ledger(v), rt: u(v.rt) }))
+  const list = find.view !== 'folders'
+  const setView = (to: 'folders' | 'list') => setFind((v) => (to === 'folders' ? { ...v, view: 'folders' } : ledger(v)))
   const { ranges, errors: rangeErrors } = rangesFrom(rt)
   const ranged = ranges.first !== null || ranges.last !== null
   const searchRef = useRef<HTMLInputElement>(null)
@@ -963,9 +1064,7 @@ export function ActivityScreen() {
   const [filtersOpen, setFiltersOpen] = useState(false)
   const [moreOpen, setMoreOpen] = useState(() => !!(rt.min || rt.max || rt.first || rt.last))
   const moreId = useId()
-  const mid = useMedia('(max-width: 1099px)'), narrow = useMedia('(max-width: 759px)')
-  const cols: Cols = { when: !narrow, who: !mid, under: !mid, state: !narrow }
-  const span = 2 + Number(cols.when) + Number(cols.who) + Number(cols.under) + Number(cols.state)
+  const narrow = useMedia('(max-width: 759px)')
   // with dates chosen, the server reads what was done in those days (server/statement.ts spanFromQuery), not only the latest
   const days_ = `${ranges.first ? `&first=${ranges.first}` : ''}${ranges.last ? `&last=${ranges.last}` : ''}`
   const data = useData<{ actions: ActivityAction[]; runs: RunView[]; disputes?: Dispute[] }>(`/api/activity?limit=${limit}${days_}`, ['action', 'run', 'dispute', 'recon'])
@@ -975,7 +1074,7 @@ export function ActivityScreen() {
   const receipts = useData<{ receipts: Receipt[]; chain: Chain }>('/api/receipts?limit=8', ['action', 'receipt'])
   const cases = useData<{ cases: CaseSummary[] }>('/api/evidence/cases', ['action', 'run', 'vault'])
   const programs = useData<{ programs: ProgramSummary[] }>('/api/programs', ['program'])
-  // the on-chain wallet's own list of what it was asked to do, read only when there is a wallet (its records page reads the same)
+  // the blockchain wallet's own list of what it was asked to do, read only when there is a wallet (its records page reads the same)
   const vault = useData<VaultBrief>('/api/vault', ['vault'])
   const hasWallet = !!vault.data?.setUp
   const wallet = useData<{ jobs: WalletJob[] }>(hasWallet ? `/api/vault/jobs?limit=${WALLET_READ}` : null, ['vault'])
@@ -1005,14 +1104,14 @@ export function ActivityScreen() {
   const folders = recordFolders({
     receipts: receipts.data ? { list: receipts.data.receipts, chain: receipts.data.chain } : null, receiptsError: !!receipts.error && !receipts.data,
     cases: cases.data?.cases ?? null, casesError: !!cases.error && !cases.data, programs: programs.data?.programs ?? null, programsError: !!programs.error && !programs.data,
-    hasWallet: vault.data ? hasWallet : vault.error ? false : null, wallet: hasWallet ? (wallet.data ? walletRows : null) : null, walletError: (hasWallet && !!wallet.error && !wallet.data) || (!vault.data && !!vault.error), decisions: decisions.data ?? null,
+    walletClosed, hasWallet: vault.data ? hasWallet : vault.error ? false : null, wallet: hasWallet ? (wallet.data ? walletRows : null) : null, walletError: (hasWallet && !!wallet.error && !wallet.data) || (!vault.data && !!vault.error), decisions: decisions.data ?? null,
   })
-  const shelf = <FolderShelf title="Your records, filed" intro="Each kind of record QED keeps, with the check it carries. Open a folder for the latest; its corner leads to all of them." folders={folders} />
-  const records = <Link to="/vault/records">The on-chain wallet's own records</Link>
-  const sentence = 'Everything done in your name, by you and by QED under what you signed, in your bank account and on your on-chain wallet. Each row opens its record, with every check and its receipt. This is a record of what has happened: reading it moves no money.'
+  const shelf = <FolderShelf title="Your records, filed" intro="Open a folder for the latest; its corner leads to all of them." folders={folders} />
+  const records = <Link to="/vault/records">The blockchain wallet's own records</Link>
+  const sentence = 'Everything you and QED have done, each with a receipt.'
 
   const refocus = () => searchRef.current?.focus()
-  const everything = () => { setFind({ q: '', f: NO_FILTER, rt: NO_RANGE_TEXT, view: 'list' }); refocus() }
+  const everything = () => { setFind({ q: '', f: NO_FILTER, rt: NO_RANGE_TEXT }); refocus() }
   const clearOne = (x: InForce) => {
     if (x.clear.q !== undefined) setQ('')
     if (x.clear.filters) setF((v) => ({ ...v, ...x.clear.filters }))
@@ -1024,46 +1123,53 @@ export function ActivityScreen() {
   // the one bar under the heading: folders or list, the words to find, the filters. It needs no data, so it is the same
   // while the rows load (nothing below it moves when they arrive)
   const bar = (foot: ReactNode) => (
-    <form className="ac-find" role="search" aria-label="Find in the day book" onSubmit={(e) => e.preventDefault()}>
+    <form className="ac-find" role="search" aria-label="Find in the ledger" onSubmit={(e) => e.preventDefault()}>
       <div className="ac-bar">
-        <div className="ac-view" role="group" aria-label="What to show">
-          <button type="button" className="ac-view-btn" aria-pressed={!list} onClick={() => setView('folders')}><FolderOpen aria-hidden="true" />Records</button>
-          <button type="button" className="ac-view-btn" aria-pressed={list} onClick={() => setView('list')}><ListIcon aria-hidden="true" />Day book</button>
-        </div>
         <div className="ac-search">
-          <label htmlFor={searchId}>Search</label>
+          <label htmlFor={searchId} className="sr">Search</label>
           <div className="ac-search-box">
             <Search aria-hidden="true" />
             <input ref={searchRef} id={searchId} type="search" className="input" value={q} placeholder="Payee, amount, instruction, check" autoComplete="off" spellCheck={false} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape' && q) { e.preventDefault(); setQ('') } }} />
             {q ? <button type="button" className="icon-btn ac-search-clear" aria-label="Clear the search" onClick={() => { setQ(''); searchRef.current?.focus() }}><X aria-hidden="true" /></button> : null}
           </div>
         </div>
+        {/* who acted, one press away (the Filters panel also has it, with the chain as a fourth choice): a view of the list, no more */}
+        <div className="ac-doneby" role="group" aria-label="Done by">
+          <span className="ac-doneby-k" aria-hidden="true">Done by</span>
+          {([['all', 'Anyone'], ['you', 'You'], ['qed', 'QED']] as const).map(([v, w]) => (
+            <button key={v} type="button" className="ac-chip" aria-pressed={f.who === v} onClick={() => setF((x) => ({ ...x, who: v }))}>{w}</button>
+          ))}
+        </div>
         {/* the filters fold under one button that says how many are on; pressing it opens the list, where they apply */}
         <button type="button" className="btn sm ac-filters-toggle" aria-expanded={list && filtersOpen} aria-controls={filtersId} onClick={() => { if (!list) { setView('list'); setFiltersOpen(true) } else setFiltersOpen((x) => !x) }}>
           <SlidersHorizontal aria-hidden="true" />{filtersOn ? `Filters: ${filtersOn} on` : 'Filters'}<ChevronDown aria-hidden="true" />
         </button>
+        <div className="ac-view" role="group" aria-label="What to show">
+          <button type="button" className="ac-view-btn" aria-pressed={list} onClick={() => setView('list')}><ListIcon aria-hidden="true" />Ledger</button>
+          <button type="button" className="ac-view-btn" aria-pressed={!list} onClick={() => setView('folders')}><FolderOpen aria-hidden="true" />Records</button>
+        </div>
       </div>
-      <div id={filtersId} className="ac-panel" hidden={!list || !filtersOpen}>
-        <div className="ac-filters" role="group" aria-label="Filter the day book">
+      <div id={filtersId} className="ac-panel" hidden={!list || !filtersOpen}>{list && filtersOpen ? <>
+        <div className="ac-filters" role="group" aria-label="Filter the ledger">
           {(['account', 'who', 'state', 'kind', 'direction'] as (keyof Filters)[]).filter((k) => k !== 'account' || hasWallet).map((k) => (
             <FilterSelect key={k} name={k} value={f[k]} onChange={(v) => setF((x) => ({ ...x, [k]: v } as Filters))} />
           ))}
           <button type="button" className="btn sm ac-more-toggle" aria-expanded={moreOpen} aria-controls={rangesId} onClick={() => setMoreOpen((x) => !x)}>More filters<ChevronDown aria-hidden="true" /></button>
         </div>
         <div id={rangesId} className="ac-ranges" role="group" aria-label="Narrow by amount and dates" hidden={!moreOpen}>
-          <RangePair legend={`Amount, in ${UNITS_WORD[homeCurrency()]}`} hint="Test rupees on the on-chain wallet" kind="amount" text={rt} errors={rangeErrors} onChange={(k, v) => setRt((x) => ({ ...x, [k]: v }))} />
+          <RangePair legend={`Amount, in ${UNITS_WORD[homeCurrency()]}`} hint="Test tokens on the blockchain wallet" kind="amount" text={rt} errors={rangeErrors} onChange={(k, v) => setRt((x) => ({ ...x, [k]: v }))} />
           <RangePair legend="Dates, India time" kind="dates" text={rt} errors={rangeErrors} onChange={(k, v) => setRt((x) => ({ ...x, [k]: v }))} />
         </div>
-      </div>
-      {!list && (filtered || searching) ? <p className="ac-kept small muted">A search or filter is kept: <button type="button" className="linkish" onClick={() => setView('list')}>show {filtered && searching ? 'the rows it finds' : 'the rows'} in the day book</button>.</p> : null}
+      </> : null}</div>
+      {!list && (filtered || searching) ? <p className="ac-kept small muted">A search or filter is kept: <button type="button" className="linkish" onClick={() => setView('list')}>show {filtered && searching ? 'the rows it finds' : 'the rows'} in the ledger</button>.</p> : null}
       {foot}
     </form>
   )
-  const receiptsButton = <Btn busy={receiptFile.busy} disabled={!receipts.data?.chain.count} onClick={() => void receiptFile.run()}><Download aria-hidden="true" />Every receipt (JSON)</Btn>
+  const exportMenu = (csv: { label: string; run: () => void; disabled: boolean }) => <ExportMenu csv={csv} receipts={{ busy: receiptFile.busy, disabled: !receipts.data?.chain.count, run: () => void receiptFile.run() }} hasWallet={hasWallet} />
   if (!data.data) {
     return (
       <div className="ac">
-        <ActivityHead at="actions" actions={<><Btn disabled><Download aria-hidden="true" />Download the day book (CSV)</Btn>{receiptsButton}</>} aside={hasWallet ? <span className="ac-head-link">{records}</span> : null}>{sentence}</ActivityHead>
+        <ActivityHead at="actions" actions={exportMenu({ label: 'the ledger (CSV)', run: () => {}, disabled: true })}>{sentence}</ActivityHead>
         {bar(null)}
         {list ? (data.error ? <div className="ac-problem"><Problem error={data.error} /><Btn small onClick={data.reload}>Try again</Btn></div> : <LogSkeleton />) : shelf}
       </div>
@@ -1082,6 +1188,7 @@ export function ActivityScreen() {
   const shown = inPeriod.filter(matches(f)).filter(inRanges(ranges)).filter(matchesQuery(q))
   const close = searching ? closeSpellings(q, shown) : []
   const days = byDay(shown, now)
+  const entryCount = days.reduce((t, d) => t + foldRepeats(d.events).length, 0)
   const s = summarise(shown)
   const bankCut = periodStart(bankLists) !== null && from === periodStart(bankLists)
   const walletCut = walletLists.length > 0 && periodStart(walletLists) !== null && from === periodStart(walletLists)
@@ -1096,11 +1203,13 @@ export function ActivityScreen() {
   const periodText = `${periodWords(period, now)}${cut && from !== null ? `; rows before ${fmt.dayTime(from)} were not read` : ''}`
   const csv = () => save(periodFileName('qed-day-book', period, now).replace(/\.csv$/, filtered || searching ? '-selection.csv' : '.csv'), dayBookCsv(shown, { period: periodText, rows: forced.length ? forced.map((x) => x.words).join('; ') : 'Every row in the period', readAt: fmt.full(now) }), 'text/csv;charset=utf-8')
 
-  const actions_ = <><Btn onClick={csv} disabled={!shown.length}><Download aria-hidden="true" />Download {filtered || searching ? 'the rows found' : 'the day book'} (CSV)</Btn>{receiptsButton}</>
+  const actions_ = exportMenu({ label: `${filtered || searching ? 'the rows found' : 'the ledger'} (CSV)`, run: csv, disabled: !shown.length })
+  // a household with no history at all, and nothing searched, filtered or dated: the ledger says so with two ways to begin
+  const nothingYet = list && inPeriod.length === 0 && !ranged && !filtered && !searching
 
   return (
     <div className="ac">
-      <ActivityHead at="actions" actions={actions_} aside={hasWallet ? <span className="ac-head-link">{records}</span> : null}>{sentence}</ActivityHead>
+      <ActivityHead at="actions" actions={actions_}>{sentence}</ActivityHead>
       <Problem error={receiptFile.error} />
       {bar(list ? <>
         {/* the number found, announced as it changes (WCAG 4.1.3); the button that clears sits beside it, outside what is announced */}
@@ -1110,21 +1219,19 @@ export function ActivityScreen() {
           <button type="button" className="ac-states-toggle" aria-expanded={statesOpen} aria-controls={statesId} onClick={() => setStatesOpen((x) => !x)}>What the states mean<ChevronDown aria-hidden="true" /></button>
         </div>
         {/* every status word in one sentence, in the order an action moves (kit.tsx STATUS_GLOSSARY) */}
-        <dl id={statesId} className="ac-glossary" hidden={!statesOpen}>{STATUS_GLOSSARY.map(([w, m]) => <div key={w}><dt>{w}</dt><dd>{m}</dd></div>)}</dl>
+        <dl id={statesId} className="ac-glossary" hidden={!statesOpen}>{statesOpen ? <>{STATUS_GLOSSARY.map(([w, m]) => <div key={w}><dt>{w}</dt><dd>{m}</dd></div>)}<div><dt>Checks passed</dt><dd>The checks recorded when an action was decided. A refusal is a check that failed, and nothing was sent.</dd></div></> : null}</dl>
       </> : null)}
-      {/* the folders come first: the records filed by kind, each a press away (R14, owner: the folder view is the page) */}
+      {/* the records filed by kind, when asked for (R15: the history is what the page opens on; R14 opened on these) */}
       {!list ? shelf : null}
-      {!list && inPeriod.length === 0 && !ranged ? (
+      {nothingYet ? (
         <div className="empty-state ac-empty">
           <span className="glyph"><ReceiptText aria-hidden="true" /></span>
           <h2>Nothing has happened yet</h2>
-          <p>What you do, and what QED does under what you sign, appears here as it happens: each payment, order and change of authority with its checks, its receipt and what it left in your account.</p>
-          <div className="row"><Link className="btn fill" to="/pay">Pay someone</Link><Link className="btn" to="/instructions/new">Write an instruction</Link></div>
+          <p>Your payments and QED's actions will show up here, each with its checks and its receipt.</p>
+          <div className="row"><Link className="btn fill" to="/pay">Pay someone</Link><Link className="btn" to="/instructions/new">Give QED its first job</Link></div>
         </div>
       ) : null}
-      {list ? <>
-        <Totals s={s} from={start} period={ranged ? periodWords(period, now) : null} filtered={filtered || searching} receiptsChain={receipts.data?.chain ?? null} decisionChain={decisions.data ?? null} showBank={f.account !== 'wallet' && s.bank.rows > 0} showWallet={f.account !== 'bank' && s.wallet.rows > 0} narrow={narrow} />
-
+      {list && !nothingYet ? <>
         {days.length === 0 ? (
           <div className="panel ac-none">
             {/* what was asked for, named, each part removable on its own, and a way to clear them all */}
@@ -1134,29 +1241,35 @@ export function ActivityScreen() {
           </div>
         ) : (
           <section className="panel ac-book" aria-labelledby="ac-book-h">
-            <div className="panel-head ac-book-head"><h2 id="ac-book-h">Day book</h2><p>Newest first by when each was asked for, fell due or was raised, a day at a time; each row opens its record</p></div>
-            <table className="ledger ac-table">
-              <caption className="sr">Day book: what was done, newest first, grouped by day</caption>
-              <thead><tr>{cols.when ? <th scope="col" className="ac-when">When</th> : null}<th scope="col">{cols.when ? 'What' : 'When and what'}</th>{cols.who ? <th scope="col">Who acted</th> : null}{cols.under ? <th scope="col">Under</th> : null}<th scope="col" className="num">Amount</th>{cols.state ? <th scope="col" className="ac-state">State</th> : null}</tr></thead>
-              {days.map((d) => (
-                <tbody key={d.key}>
-                  <tr className="ac-day"><th scope="rowgroup" colSpan={span}><span className="ac-day-name">{d.name}</span>{d.date ? <span className="ac-day-date">{d.date}</span> : null}</th></tr>
-                  {foldRepeats(d.events).map(({ lead, all }) => <Line key={lead.key} lead={lead} all={all} cols={cols} cases={caseIds} />)}
-                </tbody>
-              ))}
-            </table>
+            <h2 id="ac-book-h" className="sr">Ledger, newest first</h2>
+            {(() => {
+              let left = rows
+              return days.map((d) => {
+                if (left <= 0) return null
+                const lines = foldRepeats(d.events).slice(0, left)
+                left -= lines.length
+                return (
+                  <div key={d.key} className="ac-daygroup">
+                    <h3 className="ac-day-h">{d.name}{d.date ? <span>{d.date}</span> : null}</h3>
+                    <ul className="ac-entries">{lines.map(({ lead, all }) => <Entry key={lead.key} lead={lead} all={all} cases={caseIds} />)}</ul>
+                  </div>
+                )
+              })
+            })()}
+            {entryCount > rows ? <div className="ac-showmore"><Btn small onClick={() => setRows((r) => r + 20)}>Show more</Btn><span className="small faint">{rows} of {entryCount} shown</span></div> : null}
           </section>
         )}
       </> : null}
       {book.error ? <p className="small faint">The bank statement could not be read just now, so the balance after each payment and order is not shown. {book.error.message}</p> : null}
-      {hasWallet && wallet.error ? <p className="small faint">The on-chain wallet's own list could not be read just now, so its rows are missing here. {wallet.error.message} {records}</p> : null}
+      {hasWallet && wallet.error ? <p className="small faint">The blockchain wallet's own list could not be read just now, so its rows are missing here. {wallet.error.message} {records}</p> : null}
       {list && from !== null && inPeriod.length > 0 ? (
         <div className="ac-earlier">
-          <p className="small muted">Shown from {fmt.dayTime(from)}, as far back as {bankCut && walletCut ? 'both accounts\' lists' : walletCut ? 'the on-chain wallet\'s list' : 'the bank account\'s lists'} were read.{walletCut && !bankCut ? <> Its earlier requests are in {records}; earlier bank rows show with Account set to Bank account.</> : null}</p>
+          <p className="small muted">Shown from {fmt.dayTime(from)}, as far back as {bankCut && walletCut ? 'both accounts\' lists' : walletCut ? 'the blockchain wallet\'s list' : 'the bank account\'s lists'} were read.{walletCut && !bankCut ? <> Its earlier requests are in {records}; earlier bank rows show with Account set to Bank account.</> : null}</p>
           {bankCut && limit < 300 ? <Btn onClick={() => setLimit(Math.min(300, limit + 100))}>Show earlier than {fmt.dayTime(from)}</Btn> : null}
         </div>
       ) : null}
-      {list && inPeriod.length > 0 ? <p className="ac-foot small faint">“Checks passed” counts the checks recorded for an action at the moment it was decided: the instruction in force and inside its limits, fresh and confirmed prices, the money there, the reserve and the floor. A refusal is a check that failed, and nothing was sent.</p> : null}
+      {/* R15: the history comes first, then how far back it was read; what its rows came to follows (it stood above the rows, a screen of sums before the first entry) */}
+      {list ? <Totals s={s} from={start} period={ranged ? periodWords(period, now) : null} filtered={filtered || searching} receiptsChain={receipts.data?.chain ?? null} decisionChain={decisions.data ?? null} showBank={f.account !== 'wallet' && s.bank.rows > 0} showWallet={f.account !== 'bank' && s.wallet.rows > 0} narrow={narrow} /> : null}
     </div>
   )
 }
@@ -1272,7 +1385,7 @@ function NetStatement({ b, narrow }: { b: BankSum; narrow: boolean }) {
 /**
  * What the rows shown came to, per account. The bank account: the statement of its net change (in, out, net, by who;
  * NetStatement), whose net is the lead figure; then how many orders and payments that was and the checks that hold over
- * them. The on-chain wallet, in its own units: what was paid out leads, beside its other figures on the same ruled lines.
+ * them. The blockchain wallet, in its own units: what was paid out leads, beside its other figures on the same ruled lines.
  */
 function Totals({ s, from, period, filtered, receiptsChain, decisionChain, showBank, showWallet, narrow }: { s: ReturnType<typeof summarise>; from: number | null; period: string | null; filtered: boolean; receiptsChain: Chain | null; decisionChain: { ok: boolean; records: number; brokenAt: number | null } | null; showBank: boolean; showWallet: boolean; narrow: boolean }) {
   const b = s.bank, w = s.wallet
@@ -1280,8 +1393,7 @@ function Totals({ s, from, period, filtered, receiptsChain, decisionChain, showB
   const tokText = (v: number, u: Unit | null): string => (u && u.kind === 'token' ? `${tokenFigure(v, u.decimals, u.symbol)} ${u.words}` : String(v))
   if (!showBank && !showWallet) return null
   return (
-    <section className="panel ac-sum" aria-labelledby="tot-h">
-      <div className="panel-head"><h2 id="tot-h">What this came to</h2><p>{period ?? (from ? `From ${fmt.dayTime(from)} to now` : 'Everything')}{filtered ? ', for the rows found' : ''}</p></div>
+    <Fold className="ac-sum" title="What this came to" hint={<>{period ?? (from ? `From ${fmt.dayTime(from)} to now` : 'Everything')}{filtered ? ', for the rows found' : ''}</>}>
       {showBank ? (
         <div className="ac-acct-block ac-bank">
           <h3 className="ac-acct-h">Bank account</h3>
@@ -1296,7 +1408,7 @@ function Totals({ s, from, period, filtered, receiptsChain, decisionChain, showB
       ) : null}
       {showWallet ? (
         <div className="ac-acct-block ac-wallet">
-          <h3 className="ac-acct-h">On-chain wallet, in test tokens of no value</h3>
+          <h3 className="ac-acct-h">Blockchain wallet, in test tokens of no value</h3>
           {/* what was paid out leads: on a phone above the other figures, on a computer as their first line, its figure at
               the same right edge as the bank's (R13: one column of figures per panel, the leads at one size) */}
           {narrow ? (
@@ -1319,6 +1431,6 @@ function Totals({ s, from, period, filtered, receiptsChain, decisionChain, showB
           </p>
         </div>
       ) : null}
-    </section>
+    </Fold>
   )
 }

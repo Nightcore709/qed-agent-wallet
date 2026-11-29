@@ -60,3 +60,35 @@ export function boardPlan(items: BoardItem[], opts: { snap: number; level: numbe
   if (last[0]! >= 0 && last[1]! >= 0 && end[0] !== end[1] && Math.abs(end[0]! - end[1]!) <= opts.level) lengthen(end[0]! < end[1]! ? 0 : 1, Math.max(end[0]!, end[1]!))
   return out
 }
+
+/**
+ * The order of a board's cards in the document on two columns (WCAG 2.4.3 Focus Order): where a sighted person reads. `cols`
+ * is each card's planned column, the cards in their order of importance; the result is the cards' indexes in document order.
+ *
+ * Between two cards that are not in one column (a card across both, or one the plan leaves to the grid), the left column's
+ * cards come first, top to bottom, then the right column's; then that card, and so on. It cannot simply be "every left card,
+ * every right card, then the rest": the grid places rows by document order (grid-auto-flow: row dense), so a card across both
+ * columns that was moved to the end of the document would be drawn at the foot of the page, under cards the plan put below
+ * it. Within one such stretch a card's place depends only on the cards of its own column before it, which this order keeps,
+ * so the board is drawn exactly as planned.
+ */
+export function readingOrder(cols: BoardPlaced['col'][]): number[] {
+  const out: number[] = []
+  let left: number[] = [], right: number[] = []
+  const flush = () => { out.push(...left, ...right); left = []; right = [] }
+  cols.forEach((c, k) => { if (c === 1) left.push(k); else if (c === 2) right.push(k); else { flush(); out.push(k) } })
+  flush()
+  return out
+}
+
+/**
+ * The place, in the order of importance, of a card that arrives after the board was first drawn: just before the card it was
+ * drawn in front of (`next`, that card's place) and after every card already before that one; or last when it was drawn at
+ * the end (`next` null). `ords` are the places already given. Halving the gap keeps two late cards in the order they were
+ * drawn in, whichever arrives first, where a fixed step back would give them the same place.
+ */
+export function ordFor(ords: number[], next: number | null): number {
+  if (next === null) return ords.length ? Math.max(...ords) + 1 : 0
+  const below = ords.filter((o) => o < next)
+  return ((below.length ? Math.max(...below) : next - 1) + next) / 2
+}

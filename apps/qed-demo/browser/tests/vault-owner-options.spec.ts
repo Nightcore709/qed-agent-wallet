@@ -65,7 +65,7 @@ test('the time-lock chosen at set-up, then "Require two of your devices": turnin
   await phone.load(first.map(({ userHandle: _u, ...c }) => ({ ...c, isResidentCredential: false })))
   await page.waitForTimeout(6500) // a new passkey's cool-off: 6 s on this stack (RISK-068)
   await page.reload()
-  const signers = page.getByRole('region', { name: 'Who can sign for your on-chain wallet' })
+  const signers = page.getByRole('region', { name: 'Who can sign for your blockchain wallet' })
   await signers.getByRole('button', { name: 'Make it a signer' }).click()
   await approveHere(page, /addSigner/)
   await expect(signers.getByText('Signs', { exact: true })).toHaveCount(2, { timeout: 60_000 })

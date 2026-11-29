@@ -1,5 +1,5 @@
 /**
- * The on-chain wallet, in design "Meridian" (DESIGN.md M1 to M11; the owner's R11 criterion for the wallet:
+ * The blockchain wallet, in design "Meridian" (DESIGN.md M1 to M11; the owner's R11 criterion for the wallet:
  * "straightforward ownership, provisioning, biometric access and recovery"). The page says, before anything else, who
  * owns the wallet and what each key may do; setting it up is a short guided checkout of three steps with the wallet
  * forming beside them; and every rule carries one of three marks (src/ui/enforced.tsx): what the wallet's contract on
@@ -23,7 +23,7 @@ import { api, fmt, navigate, useData, useNow } from '../lib/core.ts'
 import { CHAIN_CURRENCIES, CHAIN_TOKENS, DEFAULT_ASSET_SET, TEST_TOKEN_SYMBOLS, tokenBySymbol, type AssetSet } from '../../shared/chain-assets.ts'
 import { SavedCodes } from '../ui/SavedCodes.tsx'
 import { addFirstPasskey, confirmWithPasskey, deviceWords, passkeysAvailable, platformPasskeyAvailable, setUpVaultWithTokens, signForVault } from '../lib/passkey.ts'
-import { EnforcedBy, EnforcementKey, type Enforcer } from '../ui/enforced.tsx'
+import { EnforcedBy, EnforcementKey, type Enforcer, Fold, How } from '../ui/enforced.tsx'
 import { ApprovalSheet, type PendingApproval } from '../ui/instrument.tsx'
 import { Btn, Crumb, Field, Link, Loading, Mark, MoneyBar, Note, Problem, Src, Stamp, Swatch, useAction, useMasonry, useSession, useStickySide } from '../ui/kit.tsx'
 
@@ -195,7 +195,7 @@ const delay = (seconds: number): string => (seconds >= 3600 ? plural(Math.round(
 const during = (s: number): string => (s >= 86_400 ? plural(Math.round(s / 86_400), 'day') : delay(s))
 
 /** A contract's own name for one of its calls, said as what it does: "QEDVault (treasury).pause" is "pause the treasury". */
-const CONTRACT_WORDS: Record<string, string> = { QEDVault: 'vault', QEDExecution: 'conversion service', QEDTreasuryPolicy: 'policy contract', QEDOwnerAccount: 'owner account', ProofEscrow: 'escrow', QEDDisputeEscrow: 'dispute escrow' }
+const CONTRACT_WORDS: Record<string, string> = { QEDVault: 'vault', QEDExecution: 'conversion service', QEDTreasuryPolicy: 'policy contract', QEDOwnerAccount: 'owner account', ProofEscrow: 'escrow', QEDDisputeEscrow: 'dispute escrow', QEDClearing: 'clearing house' }
 const CALL_WORDS: Record<string, (on: string) => string> = {
   acceptOwnership: (on) => `accept ownership of the ${on}`, pause: (on) => `pause the ${on}`, unpause: (on) => `resume the ${on}`,
   withdraw: (on) => `withdraw from the ${on} to your own account`, deposit: (on) => `deposit into the ${on} from your own account`,
@@ -208,6 +208,8 @@ const CALL_WORDS: Record<string, (on: string) => string> = {
   accept: () => 'accept the work, so the dispute escrow pays the provider', dispute: () => 'dispute the work', addEvidence: () => 'add your evidence to the dispute', decide: () => 'rule on the dispute',
   giveWay: () => 'refund the client in full', reclaim: () => 'return the money to the client through the dispute escrow', refund: (on) => `refund the client from the ${on}`,
   transferOwnership: (on) => `offer the ${on} to a new owner`, release: () => 'forgive the money set aside for you', assign: () => 'move the claim to a new creditor',
+  // settling up between households (R15, the release's QEDClearing)
+  join: () => 'join the clearing house on its terms', issue: () => 'record the debt in the clearing house, with your household as the debtor', pay: (on) => `pay the debt in full through the ${on}`,
 }
 export function callWords(action: string): string {
   const sched = /^QEDOwnerAccount\.scheduleCalls\((.*)\)$/.exec(action)
@@ -222,9 +224,9 @@ export function callWords(action: string): string {
 /** One digest the passkey signs, in words: what the chain will do or check with that signature. The digest and the calls' own names are one step down. */
 function signsFor(t: ToSign): string {
   if (t.kind === 'cancel') return 'Cancelling the scheduled change named above. One of your passkeys is enough.'
-  if (t.kind === 'erc1271') return t.purpose === 'mandate' ? 'The mandate above. The wallet checks your signature through your owner account before it accepts the mandate.' : t.purpose === 'quote' ? 'The offer above: its price, deadline, the client and the work. The escrow checks your signature through your owner account when the client funds it. Nothing moves when you sign.' : 'The exact text above. QED\'s co-signer and the wallet check your signature through your owner account before anything runs.'
+  if (t.kind === 'erc1271') return t.purpose === 'mandate' ? 'The mandate above. The wallet checks your signature through your owner account before it accepts the mandate.' : t.purpose === 'quote' ? 'The offer above: its price, deadline, the client and the work. The escrow checks your signature through your owner account when the client funds it. Nothing moves when you sign.' : 'The exact text above. Your owner account confirms on the chain that you signed it, and whatever relies on it (QED\'s co-signer for a standing policy, the other household for a request for money) checks it there before anything runs.'
   const later = t.schedule ? ` Of these, ${andList(t.schedule.calls.map((c) => callWords(c.action)))} only take effect after your account's delay of ${delay(Number(t.schedule.delaySeconds))}; any of your passkeys can cancel them until then.` : ''
-  return `Your owner account runs ${t.calls.length === 1 ? 'this call' : `these ${t.calls.length} calls`}, once, before ${secs(t.deadline)}: ${andList(t.calls.map((c) => callWords(c.action)))}.${later}`
+  return `Your owner account runs ${t.calls.length === 1 ? 'this call' : `these ${t.calls.length} calls`}, once, before ${secs(t.deadline)}: ${andList(t.calls.map((c, i) => (c.action.endsWith('.approve') && t.calls[i + 1]?.action.startsWith('QEDClearing.') ? 'let the clearing house take exactly the amount owed' : c.action.endsWith('.approve') && t.calls[i - 1]?.action.startsWith('QEDClearing.') ? 'take back any allowance left to the clearing house' : callWords(c.action))))}.${later}`
 }
 /** What the passkey signs, each digest in words, with the digest, its standard and the calls as the chain names them folded beneath. */
 function SignsList({ toSign }: { toSign: ToSign[] }) {
@@ -297,7 +299,7 @@ function Terms({ p }: { p: Proposal }) {
   const show = (v: unknown): string => (typeof v === 'string' ? v : JSON.stringify(v))
   return (
     <article className="instrument vt-terms" aria-label={plain(p.summary)}>
-      <div className="i-head"><span>On-chain wallet: {KIND[p.kind] ?? p.kind}</span><span>Not signed yet</span></div>
+      <div className="i-head"><span>Blockchain wallet: {KIND[p.kind] ?? p.kind}</span><span>Not signed yet</span></div>
       <div className="i-body">
         <p className="i-pay">{plain(p.summary)}</p>
         <p className="vt-terms-where">{whereWords(p.terms as Record<string, unknown>)}</p>
@@ -327,7 +329,7 @@ export function VaultRequest({ document }: { document: string }) {
   const { message, toSign, ...rest } = d.terms ?? {}
   return (
     <article className="instrument vt-terms" aria-label={plain(String(d.summary ?? ''))}>
-      <div className="i-head"><span>On-chain wallet: {KIND[String(d.action)] ?? d.action}</span><span>Not signed by you yet</span></div>
+      <div className="i-head"><span>Blockchain wallet: {KIND[String(d.action)] ?? d.action}</span><span>Not signed by you yet</span></div>
       <div className="i-body">
         <p className="i-pay">{plain(String(d.summary ?? ''))}</p>
         <p className="vt-terms-where">{whereWords(d.terms)}</p>
@@ -343,7 +345,7 @@ export function VaultRequest({ document }: { document: string }) {
 
 type VaultPending = PendingApproval & { proposal: Proposal; sign: { item: number }[]; devices?: number }
 /** What the sheet says above the exact terms, for a feature that asks for a vault approval from its own page. */
-export interface VaultApprovalShown { title: string; intro?: ReactNode }
+export interface VaultApprovalShown { title: string; intro?: ReactNode; /** AR5-3: said from the prepared terms themselves, before the passkey. */ compare?: (p: Proposal) => ReactNode }
 /**
  * The vault's approval flow, for any route that prepares a vault approval (the generic proposals route, or a feature's
  * own: who signs for the wallet, its recovery key, work paid through the escrow). `start(path, body)` asks the route;
@@ -386,7 +388,7 @@ export function useVaultApproval(opts: { stay?: boolean; onDone?: (job: Job) => 
     <ApprovalSheet approval={pending} title={pending?.shown?.title ?? `Approve: ${KIND[pending?.proposal.kind ?? ''] ?? 'a wallet action'}`} action="Approve and send to the vault" signer={digests ? signForVault : undefined} prompts={Math.max(1, digests)} devices={pending?.devices ?? 1}
       onClose={(stillOpen) => { if (pending && !sent.current && !stillOpen) void api('POST', `/api/vault/proposals/${pending.proposal.id}/cancel`).catch(() => {}); setPending(null); if (!sent.current) closed.current?.(false) }}
       onApproved={async (approvalId) => { if (!pending) return; const a = await api<{ jobId: string }>('POST', `/api/vault/proposals/${pending.proposal.id}/execute`, { approvalId }); sent.current = true; setPending(null); closed.current?.(true); if (opts.stay) watch(a.jobId); else navigate(`/vault/job/${a.jobId}`) }}>
-      {pending ? <>{pending.shown?.intro ? <div className="vt-sheet-intro">{pending.shown.intro}</div> : null}<Terms p={pending.proposal} /></> : null}
+      {pending ? <>{pending.shown?.intro ? <div className="vt-sheet-intro">{pending.shown.intro}</div> : null}{pending.shown?.compare ? <div className="vt-sheet-intro">{pending.shown.compare(pending.proposal)}</div> : null}<Terms p={pending.proposal} /></> : null}
     </ApprovalSheet>
   )
   return { start: act.run, busy: act.busy, error: act.error, sheet, job, watch, clear: () => { watch(null); setJob(null); act.clear() } }
@@ -409,9 +411,9 @@ export function RevokeMandateSigner({ revocationId, onDone }: { revocationId: st
 }
 
 /** Propose a vault action, show its exact terms for approval, then execute once and open the job. */
-function useVaultAction(): { propose: (kind: ProposalKind, params?: Record<string, unknown>) => Promise<boolean>; busy: boolean; error: ReturnType<typeof useAction>['error']; sheet: ReactNode } {
+function useVaultAction(): { propose: (kind: ProposalKind, params?: Record<string, unknown>, shown?: VaultApprovalShown) => Promise<boolean>; busy: boolean; error: ReturnType<typeof useAction>['error']; sheet: ReactNode } {
   const v = useVaultApproval()
-  return { propose: (kind, params) => v.start('/api/vault/proposals', { kind, params: params ?? {} }), busy: v.busy, error: v.error, sheet: v.sheet }
+  return { propose: (kind, params, shown) => v.start('/api/vault/proposals', { kind, params: params ?? {} }, shown), busy: v.busy, error: v.error, sheet: v.sheet }
 }
 
 /** A vault amount as a person reads it, on every tab alike: test rupees with ₹ and Indian grouping, test dollars with $, test euros with €; the unit is said in words once, beside. */
@@ -438,7 +440,7 @@ export function headline(raw: string, a: Asset): { text: string; exact: string |
 }
 /** A venue's two reserves, each as a headline figure in its own currency: "₹84,00,000.00 and $1,00,000.00". */
 export const venueReserves = (v: { r0: string; token0: string; r1: string; token1: string }): string => `${headline(v.r0, { symbol: v.token0, decimals: dec(v.token0) }).text} and ${headline(v.r1, { symbol: v.token1, decimals: dec(v.token1) }).text}`
-const CURRENCY: Record<string, string> = { tINR: 'rupees', tUSD: 'dollars', tEUR: 'euros', tETH: 'ether', tGBP: 'pounds', tAED: 'dirhams', tSGD: 'Singapore dollars', tJPY: 'yen', tBHD: 'dinars' }
+const CURRENCY: Record<string, string> = { tINR: 'rupees', tUSD: 'dollars', tEUR: 'euros', tETH: 'ether', tGBP: 'pounds', tAED: 'dirhams', tSGD: 'Singapore dollars', tJPY: 'yen', tBHD: 'dinars', tCNY: 'onshore renminbi', tCNH: 'offshore renminbi', tHKD: 'Hong Kong dollars' }
 /** A venue as a person names it: "tINR/tUSD · 0.30% · deep" is "Rupees and dollars, 0.30% fee, deep". */
 export function venueName(v: { label: string; token0: string; token1: string; feeBps: number }): string {
   const [pair, , ...more] = v.label.split(' · ')
@@ -547,7 +549,7 @@ export function ownersLine(g: { shared: boolean; signers: number; threshold: num
   if (n === 1) return { parts: [{ b: 'Your passkey' }, ' owns it: nothing is done as its owner without your signature.'] }
   return { parts: [{ b: `Your ${n} passkeys` }, ` own it: ${t === 1 ? 'any one of them can sign' : `${t} of them must sign`} as its owner.`] }
 }
-/** The wallet's recovery key (Security, "Who can sign for your on-chain wallet"); null while it is read, 'unread' when the read failed. */
+/** The wallet's recovery key (Security, "Who can sign for your blockchain wallet"); null while it is read, 'unread' when the read failed. */
 export function recoveryLine(rec: { hasKey: boolean; delaySeconds: number } | null | 'unread'): Line {
   if (!rec) return { parts: ['Reading the wallet\'s recovery key from the chain.'] }
   if (rec === 'unread') return { parts: ['Its recovery key could not be read just now. Security shows it.'], tone: 'wait' }
@@ -626,18 +628,18 @@ function Head({ sub, state, stage, nav }: { sub: string; state?: RailState | nul
     <>
       <header className="page-head vt-head">
         <div className="vt-head-text">
-          <h1>On-chain wallet.<span className="dim"> Test money, owned by passkey.</span></h1><p><Src kind="chain" /></p>
-          <p>{cap(unitWords(main.symbol))} and {unitWords(reserve.symbol)} on a chain that runs on this QED installation; they have no value. QED may pay from it only inside the limits of a mandate you sign, and the wallet's own contract enforces them.{stage === 'owned' ? ' You can pause the wallet or revoke the mandate at any time under Stop or change it; each takes effect on the chain as soon as it is recorded.' : ''}</p>
+          <h1>Blockchain wallet.<span className="dim"> Test money, owned by passkey.</span></h1><p><Src kind="chain" /></p>
+          <p>{cap(unitWords(main.symbol))} and {unitWords(reserve.symbol)} of no value, on a chain on this QED installation. QED may pay from it only inside a mandate you sign; the wallet's contract enforces it.</p>
         </div>
         <div className="vt-head-state">
-          {stage === 'owned' && state ? <Stamp tone={paused ? 'wait' : 'ok'}>{paused ? 'Paused' : 'Running'} on a local test chain</Stamp>
+          {stage === 'owned' && state ? <><Stamp tone={paused ? 'wait' : 'ok'}>{paused ? 'Paused' : 'Running'} on a local test chain</Stamp><a className="btn sm vt-head-stop" href="#stop">{paused ? 'Resume' : 'Pause'} or change it</a></>
             : stage === 'offered' ? <Stamp tone="wait">Waiting for you to accept it</Stamp>
             : stage === 'none' ? <Stamp tone="plain">Not set up yet</Stamp>
             : stage === 'unavailable' ? <Stamp tone="wait">Vault service not reachable</Stamp> : null}
         </div>
       </header>
       {nav ? (
-        <nav ref={bar} className="vt-nav" aria-label="On-chain wallet sections">
+        <nav ref={bar} className="vt-nav" aria-label="Blockchain wallet sections">
           <div className="vt-tabs">{SUBS.map(([s, w]) => <Link key={s} to={s ? `/vault/${s}` : '/vault'} current={sub === s}>{w}</Link>)}</div>
           {/* the lab's own page is "page"; inside the lab on its other page, the entry is the current section ("true") */}
           <a className="vt-lab-link" href="/vault/lab" aria-current={sub === 'lab' ? 'page' : LAB.some(([s]) => s === sub) ? 'true' : undefined} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); navigate('/vault/lab') }}><FlaskConical aria-hidden="true" />Test lab</a>
@@ -817,7 +819,7 @@ function SetUp({ o, reload }: { o: Overview; reload: () => void }) {
       {!shared ? (
         <details className="vt-fold">
           <summary>Test tokens: {CHAIN_TOKENS[tokens.treasury].many}, {CHAIN_TOKENS[tokens.reserve].many} and {CHAIN_TOKENS[tokens.route].many}{chosen ? ', your choice' : ', the usual ones'}</summary>
-          <p className="vt-fold-p">The wallet holds valueless test tokens on the chain on this QED installation: its treasury one kind, its reserve another, and conversions may pass through a third. You may choose them from the eight currencies QED&apos;s paper bank holds. Nothing chooses them for you: other tokens than the usual ones are used only once your passkey signs them, as a second prompt, and they are fixed when the wallet is created. None of them is money, and choosing them opens no way to move real money.</p>
+          <p className="vt-fold-p">The wallet holds valueless test tokens on the chain on this QED installation: its treasury one kind, its reserve another, and conversions may pass through a third. You may choose them from the eleven currencies QED&apos;s paper bank holds. Nothing chooses them for you: other tokens than the usual ones are used only once your passkey signs them, as a second prompt, and they are fixed when the wallet is created. None of them is money, and choosing them opens no way to move real money.</p>
           {(['treasury', 'reserve', 'route'] as const).map((k) => (
             <Field key={k} label={k === 'treasury' ? 'The treasury holds' : k === 'reserve' ? 'The reserve holds' : 'Conversions may pass through'}>
               {(p) => <select {...p} className="input" value={tokens[k]} onChange={(e) => setTokens({ ...tokens, [k]: e.target.value as AssetSet['treasury'] })}>{CHAIN_CURRENCIES.map((c) => <option key={c} value={c}>{cap(CHAIN_TOKENS[c].many)} ({c})</option>)}</select>}
@@ -829,7 +831,7 @@ function SetUp({ o, reload }: { o: Overview; reload: () => void }) {
       <label className="row small vt-timelock"><input type="checkbox" checked={timeLock} onChange={(e) => setTimeLock(e.target.checked)} /> Time-lock withdrawals and resuming: withdrawing, setting money aside for a creditor, resuming after a pause and replacing the vault's guardian then wait the wallet's delay, and any signer can cancel them. You can change this later under Security; turning it off waits the delay.</label>
       <div><Btn tone="fill" className="lg" busy={go.busy} disabled={!ownerReady || !allowed || missing.length > 0 || !distinct} onClick={() => void go.run()}><Fingerprint aria-hidden="true" />{chosen ? 'Confirm with your passkey, sign the test tokens and set it up' : 'Confirm with your passkey and set it up'}</Btn></div>
       <Problem error={go.error} />
-      <details className="vt-fold"><summary>More about signers, and the address</summary><p className="vt-fold-p">{shared ? 'Each member\'s signer is the first passkey they registered that can sign today. A member or a passkey added later is not a signer until it is made one under Security, "Who can sign for your on-chain wallet". A larger number of signatures this workspace asks for above a size is checked by QED, not by the chain.' : 'A passkey you add later is not a signer until you make it one under Security, "Who can sign for your on-chain wallet".'} Signatures are accepted from <span className="code">{here}</span> only.</p></details>
+      <details className="vt-fold"><summary>More about signers, and the address</summary><p className="vt-fold-p">{shared ? 'Each member\'s signer is the first passkey they registered that can sign today. A member or a passkey added later is not a signer until it is made one under Security, "Who can sign for your blockchain wallet". A larger number of signatures this workspace asks for above a size is checked by QED, not by the chain.' : 'A passkey you add later is not a signer until you make it one under Security, "Who can sign for your blockchain wallet".'} Signatures are accepted from <span className="code">{here}</span> only.</p></details>
     </SetupFlow>
     </Units.Provider>
   )
@@ -845,7 +847,7 @@ function Accept({ o, shared, threshold }: { o: Overview; shared: boolean; thresh
         <Device />
         <div><Btn tone="fill" className="lg" busy={va.busy} onClick={() => void va.propose('provision')}><Fingerprint aria-hidden="true" />Review it and accept with your passkey</Btn></div>
         <Problem error={va.error} />
-        <details className="vt-fold"><summary>Who controls it, in technical terms</summary><p className="vt-fold-p">{o.custody}</p><Custody o={o} /></details>
+        <Fold className="vt-fold" summary={<>Who controls it, in technical terms</>}><p className="vt-fold-p">{o.custody}</p><Custody o={o} /></Fold>
       </SetupFlow>
       {va.sheet}
     </>
@@ -1005,7 +1007,7 @@ function MayDo({ st, room, col }: { st: RailState; room: { data: PaymentLimits |
       <span className="vt-worst-i" aria-hidden="true"><ShieldAlert /></span>
       <div className="vt-worst-t">
         <p>{m ? <><strong>If QED's two keys were stolen</strong>, at most</> : <>Even so, the contract's own upper bound <strong>if QED's two keys were stolen</strong> is</>} <strong className="vt-worst-v">{headline(t.worstCaseLoss24h, main).text}</strong> {m ? 'could leave in 24 hours' : 'in 24 hours'}{worst ? `: ${lowerFirst(worst)}` : '.'}</p>
-        <details className="vt-fold"><summary>What this figure covers</summary><p className="vt-fold-p">The contract's own figure for the worst case in which both keys QED's service uses, to pay and to check payments, are stolen: {scope} It counts the wallet's daily limit and its free balance, whether or not a mandate is in force, so it is an upper bound.</p></details>
+        <Fold className="vt-fold" summary={<>What this figure covers</>}><p className="vt-fold-p">The contract's own figure for the worst case in which both keys QED's service uses, to pay and to check payments, are stolen: {scope} It counts the wallet's daily limit and its free balance, whether or not a mandate is in force, so it is an upper bound.</p></Fold>
       </div>
     </div>
   )
@@ -1035,7 +1037,7 @@ function MayDo({ st, room, col }: { st: RailState; room: { data: PaymentLimits |
         <p className="vt-now-v" data-resolve="">{t.paused ? 'Nothing' : room.data ? <Figure text={money(room.data.maximum, main)} /> : room.error ? 'Not read' : <span className="skel vt-skel" aria-hidden="true" />}</p>
         <p className="vt-now-s">{t.paused ? 'Until you resume the wallet.' : room.data ? `Set by ${limitWords(binds)}.` : room.error ? 'What can be paid now could not be read just now.' : 'Reading what can be paid now.'}</p>
       </div>
-      <EnforcementKey />
+      <How title="What the marks mean"><EnforcementKey /></How>
       <ul className="vt-lims">
         {rows.map((r) => <LimitTile key={r.id} r={r} a={main} binds={!t.paused && bindsRow === r.id} />)}
         <li className="tile vt-lim vt-time">
@@ -1050,9 +1052,10 @@ function MayDo({ st, room, col }: { st: RailState; room: { data: PaymentLimits |
       <dl className="vt-scope">
         <div><dt>Only to</dt><dd><span>{cap(payeesInWords(m.payeeLabels))}.</span><EnforcedBy by="contract" /></dd></div>
         {policy ? (
-          <div><dt>On its own</dt><dd><span>Your standing policy keeps at least {headline(policy.targetFree, reserve).text} free in the {reserveWordsOf(reserve.symbol)}, converting {money(policy.minTranche, main)} to {money(policy.maxTranche, main)} at a time when it falls short{policy.targetMet ? '' : `, short by ${headline(policy.shortfall, reserve).text} now`}, inside the limits above. {policy.enforcement === 'contract' ? 'A policy contract on the chain refuses any other tranche.' : 'QED\'s co-signer works each tranche out again before it signs.'} Every five minutes while QED runs; pausing QED stops it. <Link to="/vault/policy">Automatic conversions</Link></span>
+          <div><dt>On its own</dt><dd><span>Your standing policy keeps at least {headline(policy.targetFree, reserve).text} free in the {reserveWordsOf(reserve.symbol)}{policy.targetMet ? '' : `, short by ${headline(policy.shortfall, reserve).text} now`}, inside the limits above. {policy.enforcement === 'contract' ? 'A policy contract on the chain refuses any other tranche.' : 'QED\'s co-signer works each tranche out again before it signs.'} Pausing QED stops it. <Link to="/vault/policy">Automatic conversions</Link></span>
             <EnforcedBy by={policy.enforcement === 'contract' ? 'contract' : 'qed'} /></dd></div>
         ) : null}
+        {policy && (st as { policyStopped?: string | null }).policyStopped ? <div><dt>Stopped</dt><dd><span>QED runs no automatic conversion under it: {(st as { policyStopped?: string | null }).policyStopped}. Sign it again in one step under <Link to="/vault/policy">Automatic conversions</Link>, with the passkey you use now. On the chain its signature stays valid until that passkey is removed from your owner account there.</span></dd></div> : null}
       </dl>
       {worstLine}
     </section>
@@ -1097,7 +1100,7 @@ function Owners({ o, st, signers, allows, col, flagged }: { o: Overview; st: Rai
   const warnings = (d?.warnings ?? []).filter((w) => !/no recovery key/i.test(w))
   return (
     <section data-col={col} className="panel vt-own" aria-labelledby="ww-h">
-      <div className="panel-head"><h2 id="ww-h">Who owns it</h2><p>Checked by the wallet's own account on the chain</p></div>
+      <div className="panel-head"><h2 id="ww-h">Who owns it</h2><p>Checked by the wallet's own account</p></div>
       <div className="vt-own-lead">
         <p className="vt-own-v" data-resolve="">{threshold}<small> of {count}</small></p>
         <p className="vt-own-k">{o.shared ? 'members must sign' : count === 1 ? 'passkey must sign' : 'passkeys must sign'} for anything it does as owner</p>
@@ -1114,8 +1117,7 @@ function Owners({ o, st, signers, allows, col, flagged }: { o: Overview; st: Rai
       {d ? <p className="vt-own-line">Changes that could weaken it, such as removing a signer, wait <strong>{delay(d.delaySeconds)}</strong>; any signer can stop them meanwhile.{d.adminThreshold !== d.threshold ? ` Changing who signs needs ${d.adminThreshold} signatures.` : ''}</p> : null}
       {notSigners.length ? <p className="vt-own-line" data-tone="wait">Not a signer: {notSigners.map((p) => `“${p.name}”`).join(', ')}, added after the wallet was set up. It can be made one under Security.</p> : null}
       {warnings.map((w) => <p key={w} className="vt-own-line" data-tone="wait">{w}</p>)}
-      <h3 className="vt-sub-h">Who may do what</h3>
-      <Roles o={o} st={st} keys={keys.length} recDelay={d?.recoveryDelaySeconds ?? null} allows={allows} />
+      <How title="Who may do what"><Roles o={o} st={st} keys={keys.length} recDelay={d?.recoveryDelaySeconds ?? null} allows={allows} /></How>
       <p className="vt-foot"><Link to="/security#wallet-signers">Change who signs, or set up a recovery key, in Security</Link></p>
     </section>
   )
@@ -1129,8 +1131,8 @@ function StopRows({ st, col }: { st: RailState; col: string }) {
   const [role, setRole] = useState('operator')
   const paused = st.treasury.paused
   return (
-    <section data-col={col} className="panel vt-stop" aria-labelledby="wc-h">
-      <div className="panel-head"><h2 id="wc-h">Stop or change it</h2><p>Each takes effect on the chain as soon as it is recorded there</p></div>
+    <section data-col={col} className="panel vt-stop" id="stop" aria-labelledby="wc-h">
+      <div className="panel-head"><h2 id="wc-h">Stop or change it</h2><p>Each takes effect once recorded on the chain</p></div>
       <ul className="vt-acts">
         <li className={`tile ${paused ? 'vt-on' : ''}`}><p className="vt-act-k">{paused ? 'Resume' : 'Pause'}</p>
           <p className="vt-act-s">{paused ? 'The wallet is paused: QED can pay no one from it until you resume it. Someone you promised money can still collect what is set aside for them.' : 'While the wallet is paused QED can pay no one from it. Someone you promised money can still collect what is set aside for them.'}</p>
@@ -1140,14 +1142,14 @@ function StopRows({ st, col }: { st: RailState; col: string }) {
         <li className="tile"><p className="vt-act-k">New limits</p><p className="vt-act-s">A new mandate with other limits replaces the one in force, on the chain, when you sign it.</p>
           <div className="vt-act-go"><Link className="btn" to="/vault/mandate">Change the limits</Link></div></li>
       </ul>
-      <details className="vt-fold vt-keys"><summary>If a key may be compromised</summary>
+      <Fold className="vt-fold vt-keys" summary={<>If a key may be compromised</>}>
         <ul className="vt-rows">
           {!paused ? <li><span className="vt-rn"><span>The guardian key can pause and cannot resume: a second way to stop it if yours is unavailable.</span></span><span className="vt-ra"><Btn busy={va.busy} onClick={() => void va.propose('guardian-pause')}>Pause with the guardian key</Btn></span></li> : null}
           <li><span className="vt-rn"><span>Everything issued so far stops working at once.</span></span><span className="vt-ra"><Btn tone="void" busy={va.busy} onClick={() => void va.propose('void-all')}>Void every mandate and certificate</Btn></span></li>
           <li><span className="vt-rn"><span>{role === 'guardian' ? 'The guardian key is replaced at once.' : "It takes effect only after your owner account's delay; any of your passkeys can cancel it until then, and the old key keeps working meanwhile."}</span></span>
             <span className="vt-ra"><select className="input vt-select" aria-label="Which key to replace" value={role} onChange={(e) => setRole(e.target.value)}><option value="operator">QED's paying key</option><option value="cosigner">The checking key</option><option value="guardian">The guardian key</option></select><Btn busy={va.busy} onClick={() => void va.propose('rotate-key', { role })}>Replace it</Btn></span></li>
         </ul>
-      </details>
+      </Fold>
       <Problem error={va.error} />
       {va.sheet}
     </section>
@@ -1194,7 +1196,7 @@ function Custody({ o }: { o: Overview }) {
 /** The chain, the contracts and the keys behind the wallet, one step down. */
 function Technical({ o, st }: { o: Overview; st: RailState }) {
   return (
-    <details className="vt-fold vt-tech"><summary>Who controls it, in technical terms</summary>
+    <Fold className="vt-fold vt-tech" summary={<>Who controls it, in technical terms</>}>
       <p className="vt-fold-p">{o.custody}</p>
       <dl className="kv small">
         <dt>Chain</dt><dd>Local test chain {st.network.chainId}, on this QED installation. Latest block {st.network.block}, timed {secs(st.clock.chainSeconds)}. Not a public chain; no value.</dd>
@@ -1205,7 +1207,7 @@ function Technical({ o, st }: { o: Overview; st: RailState }) {
         <dt>Guardian key</dt><dd><span className="code">{st.roles.guardian}</span> <span className="faint">can pause, cannot resume</span></dd>
       </dl>
       <Custody o={o} />
-    </details>
+    </Fold>
   )
 }
 
@@ -1317,13 +1319,13 @@ function MandateDoc({ m }: { m: MandateView }) {
         </dl>
         <div className="i-sign">
           <div className="signature"><div className="name">Signed with your passkey</div><small>{iso(m.signedAt)}. The wallet's contract checked the signature before accepting the mandate.</small>
-            <details className="vt-fold"><summary>Technical record</summary><dl className="kv small">
+            <Fold className="vt-fold" summary="Technical record"><dl className="kv small">
               <dt>Owner account</dt><dd className="code">{account ?? 'none'}</dd>
               <dt>Approval</dt><dd className="code">{m.approvalId ?? 'none'}</dd>
               <dt>Mandate hash</dt><dd className="code">{m.hash}</dd>
               <dt>Standards</dt><dd>EIP-712 typed data, checked through the owner account (ERC-1271)</dd>
               <dt>Payee addresses</dt><dd>{f.payees.map((p, i) => <div key={p}>{payeeName(m.payeeLabels[i])}: <span className="code">{p}</span></div>)}</dd>
-            </dl></details>
+            </dl></Fold>
           </div>
           <Stamp big tone={tone} sub={m.status === 'active' ? 'enforced by the contract' : undefined}>{m.status === 'active' ? 'In force' : cap(m.status)}</Stamp>
         </div>
@@ -1805,6 +1807,13 @@ function Policy({ st }: { st: RailState }) {
   const p = pol.data?.policy ?? st.policy
   const active = p && p.status === 'active' ? p : null
   const ticks = pol.data?.ticks ?? []
+  // R3A-5 (d), AR5-3: a standing policy whose approval no longer counts is signed again in one step. "Sign it again" means the terms
+  // that were in force: the wallet service takes the reserve target, the enforcement and the slack from the old policy; the tranche
+  // bounds and the most a tranche may cost are its own and it accepts none other, and an end date must be new (30 days from signing).
+  // So the sheet shows the old policy and the prepared one side by side, term by term, and says which changed and why, before the passkey.
+  const stoppedWhy = (st as { policyStopped?: string | null }).policyStopped ?? null
+  const toDecimal = (raw: string, decimals: number): string => { const v = BigInt(raw); const d = 10n ** BigInt(decimals); const f = (v % d).toString().padStart(decimals, '0').replace(/0+$/, ''); return f ? `${v / d}.${f}` : `${v / d}` }
+  const resign = () => { if (active) void va.propose('policy', { targetFree: toDecimal(String(active.targetFree), reserve.decimals), enforcement: active.enforcement, ...(active.enforcement === 'contract' ? { needSlackBps: active.needSlackBps ?? 0 } : {}) }, { title: 'Sign the standing policy again', compare: (prop) => <PolicyAgain old={active} next={prop} m={m} cents={cents} /> }) }
   const form = (
     <form className="vt-act-form" onSubmit={(e) => { e.preventDefault(); void va.propose('policy', { targetFree: target.trim(), enforcement, ...(enforcement === 'contract' ? { needSlackBps: Number(slack) } : {}) }) }}>
       <Field label={`Keep this much free in the reserve, in ${unitWords(reserve.symbol)}`} hint="The vault service states the bounds if it is outside them.">{(f) => <input {...f} className="input" inputMode="decimal" value={target} onChange={(e) => setTarget(e.target.value)} />}</Field>
@@ -1820,6 +1829,7 @@ function Policy({ st }: { st: RailState }) {
   )
   return (
     <>
+      {active && stoppedWhy ? <Note tone="void" title="This standing policy is stopped">QED runs no automatic conversion under it: {stoppedWhy}. Sign it again signs the same reserve target and enforcement with the passkey you use now; the sheet shows the old policy and the new one side by side, and says which terms changed and why, before your passkey. <div className="row"><Btn tone="fill" busy={va.busy} onClick={resign}>Sign it again</Btn></div></Note> : null}
       <div className="vt-split">
         <div className="vt-col">
           {active ? (
@@ -1836,11 +1846,11 @@ function Policy({ st }: { st: RailState }) {
                 </dl>
                 {/* finish review F4: the standards, the nonce and the contract's address one step down, as on the mandate */}
                 <div className="i-sign"><div className="signature"><div className="name">Signed with your passkey</div><small>{iso(active.signedAt)}. The co-signer keeps the signed text and works each tranche out from it again before it signs.</small>
-                  <details className="vt-fold"><summary>Technical record</summary><dl className="kv small">
+                  <Fold className="vt-fold" summary="Technical record"><dl className="kv small">
                     <dt>Standards</dt><dd>Signed text (EIP-191), checked through your owner account (ERC-1271)</dd>
                     <dt>Nonce</dt><dd className="code">{active.nonce}</dd>
                     {active.enforcement === 'contract' && active.policyContract ? <><dt>Policy contract</dt><dd className="code">{active.policyContract}</dd></> : null}
-                  </dl></details>
+                  </dl></Fold>
                 </div><Stamp big tone="ok" sub={active.enforcement === 'contract' ? 'enforced by contract' : 'enforced by the co-signer'}>In force</Stamp></div>
               </div>
               <div className="counterfoil vt-policy-acts"><Btn busy={run.busy} onClick={() => void run.run('policy-tick')}>Tick once now</Btn><Btn busy={run.busy} onClick={() => void run.run('policy-run')}>Run until the target is met</Btn><Btn tone="void" busy={va.busy} onClick={() => void va.propose('policy-revoke')}>End the policy</Btn></div>
@@ -1929,7 +1939,7 @@ function Runs() {
         <div className="panel-head"><h2 id="ec-h">Scripted economies</h2><p>Labelled scripted: fixed parties act out a whole exchange on the chain</p></div>
         {!ec.data ? (ec.error ? <Problem error={ec.error} /> : <Loading />) : (
           <ul className="vt-rows">{ec.data.economies.map((e) => (
-            <li key={e.scenario}><span className="vt-rn"><b>{e.title} <Stamp tone="plain">Scripted</Stamp></b>{!e.available ? <span className="wait">Not available in this build: it needs the optional zero-knowledge components, which wait on your licence decision.</span> : null}
+            <li key={e.scenario}><span className="vt-rn"><b>{e.title} <Stamp tone="plain">Scripted</Stamp></b>{!e.available ? <span className="wait">Not available here: it needs the optional zero-knowledge components.</span> : null}
               {e.takesInstruction && e.available ? <span className="vt-inline-field"><Field label="Instruction for the agent in the script" hint="Optional. The script's agent reads it with the release's fixed parser, for example: Convert 20 tUSD to tEUR.">{(p) => <input {...p} className="input" value={instruction} onChange={(x) => setInstruction(x.target.value)} />}</Field></span> : null}</span>
               <span className="vt-ra"><Btn busy={run.busy} disabled={!e.available || !!ec.data!.running} onClick={() => void run.run(e.scenario, e.takesInstruction)}>{e.running ? 'Running' : 'Run it'}</Btn></span></li>))}</ul>
         )}
@@ -1941,7 +1951,7 @@ function Runs() {
         {!sc.data ? (sc.error ? <Problem error={sc.error} /> : <Loading />) : (
           <ul className="vt-rows">{sc.data.scenarios.map((s) => (
             <li key={s.tool} className="vt-scenario">
-              <span className="vt-rn"><b>{plain(s.label)}</b><span>{s.bounds}</span>{!s.available ? <span className="wait">{s.unavailableReason}</span> : null}
+              <span className="vt-rn"><b>{plain(s.label)}</b><span>{s.bounds}</span>{!s.available ? <span className="wait">Not available here: it needs the optional zero-knowledge components.</span> : null}
                 {/* A focused textarea is scrolled only as far as its caret, which left its lower half under the tab bar at
                     640 by 360 (a 1280 by 720 window at 200%): it brings itself wholly into view, inside the page's scroll padding for the bars. */}
                 {s.available ? <span className="vt-inline-field"><Field label="Its parameters" hint="As JSON. The vault service checks them against the bounds above." error={bad[s.tool] || undefined}>{(p) => <textarea {...p} className="input code vt-json" rows={2} spellCheck={false} value={params[s.tool] ?? JSON.stringify(exampleOf(s.schema))} onFocus={(e) => { const t = e.currentTarget; requestAnimationFrame(() => { if (document.activeElement === t) t.scrollIntoView({ block: 'nearest' }) }) }} onChange={(e) => setParams((x) => ({ ...x, [s.tool]: e.target.value }))} />}</Field></span> : null}</span>
@@ -2095,7 +2105,7 @@ export function VaultScreen({ sub }: { sub: string }) {
   if (!d) body = o.error ? <Problem error={o.error} /> : <div className="page-wait"><Loading what="Reaching the vault service" /></div>
   else if (!d.available) {
     body = <>
-      <Note tone="wait" title="The on-chain wallet's service is not answering">{d.reason}</Note>
+      <Note tone="wait" title="The blockchain wallet's service is not answering">{d.reason}</Note>
       <p className="vt-say">Nothing in your wallet has changed: its test tokens stay on its chain, and nothing can move them without your passkey. Everything else in QED works without this service.</p>
       <div><Btn onClick={o.reload}>Try again</Btn></div>
       <details className="vt-fold"><summary>If you run this QED yourself</summary><p className="vt-fold-p">The wallet is a separate service from QED&apos;s engine, because it runs a local chain. On a development machine, start it in a terminal: <code>cd apps/qed-demo/chain && npm start</code>. On a deployment, its log says why it stopped.</p></details>
@@ -2152,7 +2162,7 @@ export function VaultJobScreen({ id }: { id: string }) {
   if (!job.data) {
     return (
       <div className="vt vt-job">
-        <header className="page-head vt-job-head"><div><Crumb to="/vault">On-chain wallet</Crumb>{job.error ? null : <div className="skel vt-skel-h1" aria-hidden="true" />}<p className="vt-job-when">On a test chain on this QED installation; the tokens have no value.</p></div></header>
+        <header className="page-head vt-job-head"><div><Crumb to="/vault">Blockchain wallet</Crumb>{job.error ? null : <div className="skel vt-skel-h1" aria-hidden="true" />}<p className="vt-job-when">On a test chain on this QED installation; the tokens have no value.</p></div></header>
         {job.error ? <><Problem error={job.error} /><p><Link to="/vault">Back to the wallet</Link></p></> : <Loading what="Opening the record" />}
       </div>
     )
@@ -2170,7 +2180,7 @@ export function VaultJobScreen({ id }: { id: string }) {
   return (
     <div className="vt vt-job">
       <header className="page-head vt-job-head">
-        <div><Crumb to="/vault">On-chain wallet</Crumb><div className="vt-job-state">{j.status === 'confirming' ? <Stamp big>Confirming</Stamp> : j.status === 'reorged' ? <Stamp big tone="void">Not done</Stamp> : out ? <Stamp big tone={out[1]}>{out[0]}</Stamp> : <Stamp big tone={j.status === 'failed' || j.status === 'interrupted' ? 'void' : live ? undefined : 'plain'}>{live ? 'Running' : cap(j.status)}</Stamp>}</div><h1>{title}</h1><p><Src kind="chain" /></p>{more ? <p className="wrap-any">{more}</p> : null}{!live && !j.error && out?.[1] === 'ok' ? <p className="wrap-any">A finished action on the test wallet. Its checks, its result and its evidence are below; nothing on this page can change or repeat it.</p> : live ? <p className="wrap-any">Still running. Money moves only when its last step passes. This page updates by itself and nothing here needs you; to stop the wallet, pause it under Stop or change it on the Overview.</p> : !j.error && out?.[0] && r?.outcome === 'refused' ? <p className="wrap-any">Nothing moved. {refusedBy(r) === 'contract' ? 'The wallet\'s contract refused it on the chain' : 'QED\'s checks refused it before anything was sent'}, so no money left the wallet. You can ask again with different terms; nothing here needs you.</p> : !j.error && r?.outcome === 'reverted' ? <p className="wrap-any">Nothing moved. The chain mined it as a revert, so the wallet\'s balances are as they were. The record is kept below; sending it again is your choice, and it needs your passkey again.</p> : !j.error && r?.outcome === 'scheduled' ? <p className="wrap-any">Not done yet. It waits out the wallet\'s delay, and until then any of your passkeys can cancel it under Changes waiting out the delay on the Overview.</p> : null}<p className="vt-job-when">Asked {iso(j.createdAt)}{j.finishedAt ? `, finished ${iso(j.finishedAt)}` : ''}. {chainLine(j.network)}</p></div>
+        <div><Crumb to="/vault">Blockchain wallet</Crumb><div className="vt-job-state">{j.status === 'confirming' ? <Stamp big>Confirming</Stamp> : j.status === 'reorged' ? <Stamp big tone="void">Not done</Stamp> : out ? <Stamp big tone={out[1]}>{out[0]}</Stamp> : <Stamp big tone={j.status === 'failed' || j.status === 'interrupted' ? 'void' : live ? undefined : 'plain'}>{live ? 'Running' : cap(j.status)}</Stamp>}</div><h1>{title}</h1><p><Src kind="chain" /></p>{more ? <p className="wrap-any">{more}</p> : null}{!live && !j.error && out?.[1] === 'ok' ? <p className="wrap-any">A finished action on the test wallet. Its checks, its result and its evidence are below; nothing on this page can change or repeat it.</p> : live ? <p className="wrap-any">Still running. Money moves only when its last step passes. This page updates by itself and nothing here needs you; to stop the wallet, pause it under Stop or change it on the Overview.</p> : !j.error && out?.[0] && r?.outcome === 'refused' ? <p className="wrap-any">Nothing moved. {refusedBy(r) === 'contract' ? 'The wallet\'s contract refused it on the chain' : 'QED\'s checks refused it before anything was sent'}, so no money left the wallet. You can ask again with different terms; nothing here needs you.</p> : !j.error && r?.outcome === 'reverted' ? <p className="wrap-any">Nothing moved. The chain mined it as a revert, so the wallet’s balances are as they were. The record is kept below; sending it again is your choice, and it needs your passkey again.</p> : !j.error && r?.outcome === 'scheduled' ? <p className="wrap-any">Not done yet. It waits out the wallet’s delay, and until then any of your passkeys can cancel it under Changes waiting out the delay on the Overview.</p> : null}<p className="vt-job-when">Asked {iso(j.createdAt)}{j.finishedAt ? `, finished ${iso(j.finishedAt)}` : ''}. {chainLine(j.network)}</p></div>
       </header>
       {j.status === 'confirming' ? <Note tone="wait" title="Mined, waiting for its confirmations">Its transaction is in block {j.confirmations?.block ?? 'not read yet'}, with {j.confirmations?.have ?? 0} of the {j.confirmations?.need ?? 2} confirmations an operation needs before QED reports it done (the block itself counts as one). If a reorganisation of the chain replaces that block first, it is reported as not done, never as done.</Note> : null}
       {j.error ? <Note tone="void" title={j.status === 'interrupted' ? 'The service stopped while this was running' : j.status === 'reorged' ? 'A reorganisation of the chain undid it' : 'It stopped with an error'}>{plain(j.error)}{j.guidance ? <span className="vt-block">{plain(j.guidance)}</span> : null}</Note> : null}
@@ -2229,6 +2239,32 @@ export function VaultJobScreen({ id }: { id: string }) {
           </details>
         </section>
       </div>
+    </div>
+  )
+}
+
+/**
+ * AR5-3: the standing policy in force and the one prepared to sign it again, term by term, with which changed and why: the wallet
+ * service keeps its own tranche bounds and cost limit (so they change only if it changed them), and every policy ends 30 days
+ * after it is signed (so the end is always new).
+ */
+function PolicyAgain({ old, next, m, cents }: { old: PolicyView; next: Proposal; m: (raw: string | null | undefined) => string; cents: (raw: string | null | undefined) => string }) {
+  const t = next.terms as { policy?: { targetFree?: string; minTranche?: string; maxTranche?: string; maxImpactBps?: number; validUntil?: string }; enforcement?: string; needSlackBps?: number | null }
+  const p = t.policy ?? {}
+  const end = (s: number | string | undefined) => (s === undefined ? 'not stated' : new Date(Number(s) * 1000).toISOString().slice(0, 10))
+  const rows: { term: string; was: string; now: string; why?: string }[] = [
+    { term: 'Keep free in the reserve', was: cents(String(old.targetFree)), now: cents(p.targetFree) },
+    { term: 'Enforced by', was: old.enforcement === 'contract' ? `a contract, ${old.needSlackBps ?? 0} bp slack` : 'the co-signer', now: t.enforcement === 'contract' ? `a contract, ${t.needSlackBps ?? 0} bp slack` : 'the co-signer' },
+    { term: 'Each tranche', was: `${m(String(old.minTranche))} to ${m(String(old.maxTranche))}`, now: `${m(p.minTranche)} to ${m(p.maxTranche)}`, why: 'the wallet service sets these bounds itself and accepts no others' },
+    { term: 'Most a tranche may cost', was: `${(old.maxImpactBps / 100).toFixed(2)}%`, now: `${((p.maxImpactBps ?? 0) / 100).toFixed(2)}%`, why: 'the wallet service sets this itself' },
+    { term: 'Ends', was: end(old.validUntil), now: end(p.validUntil), why: 'every policy ends 30 days after it is signed, so the end is new' },
+  ]
+  const changed = rows.filter((r) => r.was !== r.now)
+  return (
+    <div className="vt-again" data-testid="policy-again">
+      <p><b>{changed.length ? `The same policy, except ${changed.length === 1 ? 'one term' : `${changed.length} terms`}: ${changed.map((r) => r.term.toLowerCase()).join(', ')}.` : 'The same policy, term for term.'}</b></p>
+      <table className="vt-again-t"><thead><tr><th scope="col">Term</th><th scope="col">In force</th><th scope="col">Signed now</th></tr></thead>
+        <tbody>{rows.map((r) => <tr key={r.term} data-changed={r.was !== r.now ? 'yes' : 'no'}><th scope="row">{r.term}</th><td>{r.was}</td><td>{r.now}{r.was !== r.now ? <><br /><small>Changed: {r.why ?? 'the prepared terms differ'}.</small></> : null}</td></tr>)}</tbody></table>
     </div>
   )
 }

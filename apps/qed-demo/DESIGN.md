@@ -1370,8 +1370,10 @@ word ("In force"). An error says what happened and what to do; it does not apolo
 empty screen says what would appear there and how to make it so. No exclamation marks, no celebration. Nothing
 is called "smart", "seamless" or "powerful".
 
-A refusal always names the check that failed, with the figures: "₹7,63,235 is available in the bank and this takes
-₹200, leaving ₹7,63,035; ₹1,78,784 must stay for what is due by 6 Jan 2027."
+A refusal always names the check that failed, with the figures, said so that a reader's own arithmetic comes out
+right: "₹1,08,000 is available in the bank and this takes ₹60,000, leaving ₹48,000; ₹48,506.46 must stay for what is
+due by 6 Feb 2027, allowing for income up to 5 days late and one salary not arriving, so what is left is ₹506.46 too
+little. It would first be short on 6 Jan 2027, by ₹133.05."
 
 ## 8. Motion
 

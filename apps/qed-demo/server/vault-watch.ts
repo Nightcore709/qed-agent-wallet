@@ -1,5 +1,5 @@
 /**
- * What the owner is told about their on-chain wallet that only the wallet service knows (R13). The engine runs it every
+ * What the owner is told about their blockchain wallet that only the wallet service knows (R13). The engine runs it every
  * half minute (engine.ts), beside the books' comparison; each vault is read once.
  *
  *   A reorganised job (R7-036). The wallet service reports a job "reorged" when a chain reorganisation replaced the block
@@ -36,7 +36,7 @@ export function reorgNotices(db: Db, ws: string, jobs: JobBrief[], now: number):
       const before = db.get<{ n: number }>('SELECT COUNT(*) n FROM notices WHERE user_id = ? AND dedupe = ?', ws, dedupe)!.n
       notice(db, ws, {
         level: 'action', kind: 'vault-job-reorged', subject: j.id, dedupe,
-        title: `${words(j.kind)} on your on-chain wallet is not done`,
+        title: `${words(j.kind)} on your blockchain wallet is not done`,
         body: `A reorganisation of the local test chain replaced the block that held its transaction, so it did not happen there. ${j.error ? `${j.error} ` : ''}Nothing was sent again. Check the wallet, and if you still want it, ask for it again. These are valueless test tokens on a local chain.`,
       }, now)
       if (!before) raised++

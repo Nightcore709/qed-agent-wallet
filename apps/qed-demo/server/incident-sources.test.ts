@@ -12,6 +12,7 @@ import { incidentsView } from './incidents.ts'
 import { activateProgram, requestProgramApproval, saveDraft } from './programs.ts'
 import { sha256hex } from './receipts.ts'
 import { T0 } from './testkit.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 type Private = { recordVault(what: string, now: number): void; recordRecon(u: string, r: { ok: boolean; breaks: string[]; repaired: string[] }, now: number): void }
 const tick = async (e: Engine): Promise<void> => { while ((e as unknown as { busy: boolean }).busy) await new Promise((r) => setTimeout(r, 5)); await e.tick(); while ((e as unknown as { busy: boolean }).busy) await new Promise((r) => setTimeout(r, 5)) }
@@ -33,7 +34,7 @@ describe('incidents from each source', () => {
       engine.ctx.market.update({ instrumentId: 'amfi:120716', type: 'nav', price: '178.8713', sourceTs: T0 - 86_400_000, precision: 'day', recvTs: T0, provider: 'test' })
       const d = saveDraft(engine.ctx, userId, { kind: 'invest', params: { instrumentId: 'amfi:120716', amount: 100_000, schedule: { type: 'every', minutes: 10 } }, authority: { expiresAt: T0 + 30 * 86_400_000 } })
       const req = requestProgramApproval(engine.ctx, userId, d.programId, ['schedule-over-limit'])
-      confirmApproval(engine.db, userId, req.approvalId, { method: 'password', docHash: sha256hex(req.draft.document) }, clock.now())
+      approveWithPasskey(engine.db, userId, req.approvalId, clock.now())
       activateProgram(engine.ctx, userId, d.programId, req.approvalId)
       await tick(engine)
       const from = clock.now()

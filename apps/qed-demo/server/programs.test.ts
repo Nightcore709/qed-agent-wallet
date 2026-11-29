@@ -12,6 +12,7 @@ import type { Authority } from './types.ts'
 import { worstCase } from './valuation.ts'
 import { sinceView } from './views.ts'
 import { storeProposal } from './ai.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 const DAY = 86_400_000
 const BANK = BigInt(DEFAULT_OPENING.bank)
@@ -31,7 +32,7 @@ async function run(k: Kit, ms: number, prices?: () => void, stepMs = 5000): Prom
 function sign(k: Kit, programId: string): string {
   // Test fixtures often run often under a small monthly limit on purpose; the owner accepts that contradiction here.
   const req = requestProgramApproval(k.ctx, k.userId, programId, ['schedule-over-limit'])
-  confirmApproval(k.db, k.userId, req.approvalId, { method: 'password', docHash: sha256hex(req.draft.document) }, k.clock.now())
+  approveWithPasskey(k.db, k.userId, req.approvalId, k.clock.now())
   activateProgram(k.ctx, k.userId, programId, req.approvalId)
   return req.approvalId
 }
@@ -369,7 +370,7 @@ describe('approval binding', () => {
     const req = requestProgramApproval(k.ctx, k.userId, d.programId, ['schedule-over-limit'])
     expect(() => activateProgram(k.ctx, k.userId, d.programId, req.approvalId)).toThrow(/not been confirmed/)
     expect(() => confirmApproval(k.db, k.userId, req.approvalId, { method: 'password', docHash: 'f'.repeat(64) }, k.clock.now())).toThrow(/does not match/)
-    confirmApproval(k.db, k.userId, req.approvalId, { method: 'password', docHash: sha256hex(req.draft.document) }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, req.approvalId, k.clock.now())
     // The owner approved ₹1,000 a day. Someone swaps the draft for ₹9,000 a day before activation.
     saveDraft(k.ctx, k.userId, { programId: d.programId, params: { instrumentId: 'coindcx:BTCINR', amount: 900_000, schedule: { type: 'daily', at: '10:00' } }, authority: { expiresAt: k.clock.now() + 30 * DAY, runMode: 'auto' } })
     expect(() => activateProgram(k.ctx, k.userId, d.programId, req.approvalId)).toThrow(/something else|changed after you approved/)
@@ -540,7 +541,7 @@ describe('asking and announcing', () => {
     expect(signed.limits.find((l) => l.label === 'This month')!.value).toMatch(/^₹0 used before this run, ₹1,000 with it, of at most ₹[\d,]+: ₹[\d,]+ left after it$/)
     const rupees = (t: string) => Number(t.replace(/[₹,]/g, ''))
     expect(rupees(signed.bank.now) - rupees(signed.bank.after)).toBe(1000)
-    confirmApproval(k.db, k.userId, req.approvalId, { method: 'session', docHash: sha256hex(req.document) }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, req.approvalId, k.clock.now())
     await run(k, 10_000, btc(k))
     expect(runs(k, id)[0]!.state).toBe('done')
     await run(k, 30 * 60_000, btc(k), 30_000)
@@ -706,7 +707,7 @@ describe('the certified no-regret program', () => {
     const k = makeKit()
     const d = saveDraft(k.ctx, k.userId, { kind: 'paydown', params: { plan: { card: 50_000 } }, authority: { expiresAt: k.clock.now() + DAY, runMode: 'auto' } })
     const req = requestProgramApproval(k.ctx, k.userId, d.programId, ['schedule-over-limit'])
-    confirmApproval(k.db, k.userId, req.approvalId, { method: 'password', docHash: sha256hex(req.draft.document) }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, req.approvalId, k.clock.now())
     // Between approval and the run, ₹3,00,000 leaves the bank account.
     post(k.db, { userId: k.userId, ts: k.clock.now(), kind: 'spend', ref: 'big', memo: 'large spend', lines: [{ account: 'exp:spend', amount: 30_000_000n }, { account: 'bank', amount: -30_000_000n }] })
     activateProgram(k.ctx, k.userId, d.programId, req.approvalId)

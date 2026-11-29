@@ -122,7 +122,7 @@ export function stopStack(): void {
  * database is read with `query` exactly as the main stack's is. `restart()` stops every process and starts them again
  * on the same data: what a power cut and a fresh start look like to the owner. `railDown()` (also `stopRail()`) stops
  * only the vault service (its chain with it) while QED's engine and API keep running, which is what the owner sees when
- * the on-chain wallet's service does not answer; `railUp()` starts it again on the same data, with the same settings.
+ * the blockchain wallet's service does not answer; `railUp()` starts it again on the same data, with the same settings.
  */
 export async function startExtraStack(port: number, extraEnv: Record<string, string>, opts: { rail?: boolean; railEnv?: Record<string, string> } = {}): Promise<{ base: string; db: string; dir: string; railPort: number; query<T = Record<string, unknown>>(sql: string, ...params: (string | number)[]): T[]; stop(): Promise<void>; restart(): Promise<void>; railDown(): Promise<void>; stopRail(): Promise<void>; railUp(): Promise<void> }> {
   const rp = railPorts(port + 1)

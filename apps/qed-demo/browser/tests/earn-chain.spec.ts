@@ -12,6 +12,7 @@ import { AxeBuilder } from '@axe-core/playwright'
 import { expect, type Page, test } from '../support/test.ts'
 import { query } from '../support/stack.ts'
 import { approve, chainCall, household, railGet, shot } from '../support/vault.ts'
+import { openFolds } from '../support/folds.ts'
 
 async function approveHere(page: Page, signs: RegExp): Promise<void> {
   const sheet = page.getByRole('dialog')
@@ -64,9 +65,10 @@ test('an earning job between two fresh households through the screens: offered, 
 
   // the provider prepares the job for the client's handle: two assets, two milestones of ₹250.75 and ₹40
   await P.page.goto('/earn')
-  const work = P.page.getByRole('region', { name: 'Work paid through escrow on the chain' })
-  await expect(work.getByText('No work through the escrow yet.', { exact: false })).toBeVisible()
-  await work.getByRole('button', { name: 'Prepare a job for another account' }).click()
+  const work = P.page.getByRole('region', { name: 'Jobs with another QED user' })
+  await expect(work).toHaveCount(0) // nothing through the escrow yet: the section says nothing until a job is started (R15)
+  await P.page.getByRole('radio', { name: /With another QED user/ }).check()
+  await P.page.getByRole('button', { name: 'Start a job' }).click()
   const form = work.getByRole('form', { name: 'Prepare a job paid through the escrow' })
   await form.getByLabel('The work', { exact: true }).fill('Lowest-risk sleeve <b>not markup</b>')
   await form.getByLabel('The client\'s handle').fill(client!.handle)
@@ -105,7 +107,7 @@ test('an earning job between two fresh households through the screens: offered, 
 
   // 2 · the client sees it, as the provider wrote it, and funds it from its own wallet
   await C.page.goto('/earn')
-  const cwork = C.page.getByRole('region', { name: 'Work paid through escrow on the chain' })
+  const cwork = C.page.getByRole('region', { name: 'Jobs with another QED user' })
   const cjob = cwork.getByRole('article', { name: 'Lowest-risk sleeve <b>not markup</b>' })
   await expect(cjob.getByText(`Offered by ${provider!.display_name} (@`, { exact: false })).toBeVisible({ timeout: 30_000 })
   expect(await C.page.locator('.chain-work b').count()).toBe(0) // the title is text, never markup
@@ -149,7 +151,7 @@ test('an earning job between two fresh households through the screens: offered, 
   const ownBefore = await onChain(token, clientAccount)
   await second(pjob).getByRole('button', { name: `Release ${client!.display_name} instead` }).click()
   await approveHere(P.page, /refund/)
-  await expect(second(pjob).getByText('Refunded', { exact: true })).toBeVisible({ timeout: 60_000 })
+  await expect(async () => { await openFolds(P.page); await expect(second(pjob).getByText('Refunded', { exact: true })).toBeVisible({ timeout: 2_000 }) }).toPass({ timeout: 60_000 }) // finished work is folded: open it first (R15)
   await expect(work.getByText(`The escrow returned ₹40.00 to ${client!.display_name}. Nothing was paid to your wallet.`, { exact: false })).toBeVisible()
   await saysPlainly(work)
   await accessible(P.page, 'section.chain-work')
@@ -169,6 +171,7 @@ test('an earning job between two fresh households through the screens: offered, 
   await expect.poll(async () => (await auth()).status, { timeout: 20_000 }).toBe('credited')
   expect((await auth()).credit).toBe('12537')
   await P.page.reload()
+  await openFolds(P.page) // the finished job is folded to a line: a person opens it (R15)
   await expect(first(pjob).getByText('₹125.37', { exact: true })).toBeVisible({ timeout: 30_000 })
   await expect(first(pjob).getByText(/to what QED may pay out on its own: half the price, earned from a client outside this workspace/)).toBeVisible()
   await expect(second(pjob).getByText(/to what QED may pay out on its own/)).toHaveCount(0)
@@ -176,8 +179,9 @@ test('an earning job between two fresh households through the screens: offered, 
   expect(await P.page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(1)
   // the client's view: paid to the provider, nothing left to do
   await C.page.reload()
+  await openFolds(C.page)
   await expect(first(cjob).getByText('Paid, verified', { exact: true })).toBeVisible({ timeout: 30_000 })
-  await expect(second(cjob).getByText('Refunded', { exact: true })).toBeVisible()
+  await expect(async () => { await openFolds(C.page); await expect(second(cjob).getByText('Refunded', { exact: true })).toBeVisible({ timeout: 2_000 }) }).toPass({ timeout: 60_000 }) // finished work is folded: open it first (R15)
   await expect(cjob.getByRole('button', { name: /Fund it|Take the money back|Deliver|Offer|Release|Refund/ })).toHaveCount(0)
 
   // 6 · the household's books (R13, server/chain-books.ts): a payment from the provider's wallet and the escrow earning are
@@ -205,7 +209,7 @@ test('an earning job between two fresh households through the screens: offered, 
   expect(b.words).toBe('valueless test tokens on a local chain')
   for (const e of b.entries) expect(e.effectiveTs).toBeLessThanOrEqual(e.entryTs)
   expect(query<{ n: number }>(`SELECT COUNT(*) n FROM entries WHERE user_id = ? AND kind = 'chain-payment'`, P.personId)[0]!.n).toBe(1)
-  await P.page.goto('/activity?view=list') // R14: the day book is the list; each row's every time and chain fact is behind its own button
+  await P.page.goto('/activity?view=list') // R14: the ledger is the list; each row's every time and chain fact is behind its own button
   const detailOf = (what: RegExp) => P.page.locator('tr').filter({ has: P.page.getByRole('link', { name: what }) }).locator('.ac-detail')
   for (const what of [/^Paid CloudCo/, /^Delivered work to the escrow/]) await P.page.locator('tr').filter({ has: P.page.getByRole('link', { name: what }) }).getByRole('button', { name: 'Every detail and time' }).click()
   const paidRow = detailOf(/^Paid CloudCo/), earned = detailOf(/^Delivered work to the escrow/)

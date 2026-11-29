@@ -23,6 +23,10 @@ apps/qed-demo/**/*.log
 apps/qed-demo/evidence/**
 !apps/qed-demo/evidence/*.json
 !apps/qed-demo/evidence/*/summary.json
+# D-290: the public demonstration a signed-out visitor is served (demo.json, scripted-double-replies.json and its cases); the recorder's own leak check, publicLeaks, runs before these files are written
+!apps/qed-demo/evidence/demo-rent-friday/**
+# D-290: the historical evidence the same signed-out page shows beside it (adversarial.json, october-sepolia.json; written by scripts/public-snapshots.ts, held equal to their sources by server/judge-public.test.ts)
+!apps/qed-demo/evidence/public-snapshots/**
 apps/qed-demo/browser/results
 apps/qed-demo/e2e/results
 apps/qed-demo/test-results

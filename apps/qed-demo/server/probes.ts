@@ -6,7 +6,7 @@
  *   GET /api/ready   it can serve: the database answers, it is at this build's schema (no other build migrated it under
  *                    this process), the engine's heartbeat is fresh (server/engine.ts), and the API is not draining for a
  *                    shutdown. The wallet service is reported beside them; it gates readiness only when
- *                    QED_READY_REQUIRES_WALLET=1, because everything but the on-chain wallet works without it.
+ *                    QED_READY_REQUIRES_WALLET=1, because everything but the blockchain wallet works without it.
  *   GET /api/health  kept as before for the scripts and the interface (the engine's status), reduced under a public
  *                    origin to what a stranger may see (PRODUCTION.md section 10, ASVS 13.4.5).
  *
@@ -16,13 +16,15 @@ import { existsSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { type Db, SCHEMA_VERSION } from './core.ts'
 import { engineStatus } from './engine.ts'
+import { engineAgrees } from './approval-proof.ts'
+import type { RelyingParty } from './passkeys.ts'
 
 export type WalletState = 'up' | 'down' | 'not configured'
-export interface Check { name: 'database' | 'schema' | 'engine' | 'accepting' | 'wallet'; ok: boolean; gating: boolean; detail: string }
+export interface Check { name: 'database' | 'schema' | 'engine' | 'accepting' | 'wallet' | 'approval-origins'; ok: boolean; gating: boolean; detail: string }
 export interface ReadyReport { ready: boolean; checks: Check[] }
 
 /** The readiness of one API process. Never throws: a check that cannot run is a failed check. */
-export function readinessReport(o: { db: Db; now: number; draining: boolean; wallet: WalletState; requireWallet: boolean }): ReadyReport {
+export function readinessReport(o: { db: Db; now: number; draining: boolean; wallet: WalletState; requireWallet: boolean; rp?: RelyingParty }): ReadyReport {
   const checks: Check[] = []
   let dbOk = false
   try { dbOk = o.db.get<{ one: number }>('SELECT 1 AS one')?.one === 1; checks.push({ name: 'database', ok: dbOk, gating: true, detail: dbOk ? 'answers' : 'no answer' }) } catch (e) {
@@ -39,12 +41,19 @@ export function readinessReport(o: { db: Db; now: number; draining: boolean; wal
       engine = { name: 'engine', ok: e.running, gating: true, detail: e.running ? `heartbeat ${age} s old` : e.lastBeat === null ? 'no engine has run on this database' : `not running (last heartbeat ${age} s ago)` }
     } catch (e) { engine = { name: 'engine', ok: false, gating: true, detail: `heartbeat unreadable (${e instanceof Error ? e.name : 'error'})` } }
     checks.push(engine)
+    // R15 (F-1), D-223 as the reviewer refined it: the engine refuses an approval signed for another relying party or origin
+    // than its own, so an installation whose engine has reported one that DIFFERS from the API's can approve nothing and is
+    // not ready. Before any engine has reported (a rolling start) it is said, not failed, so a slow start is no restart loop.
+    if (o.rp) {
+      const e = engineAgrees(o.db, o.rp)
+      checks.push({ name: 'approval-origins', ok: e.agrees !== false, gating: true, detail: e.agrees === true ? `the engine and the API accept approvals from ${o.rp.origins.join(', ')}` : e.agrees === null ? `no engine has reported the origins it accepts approvals from yet (a rolling start, or an engine of an earlier build); the API accepts them from ${o.rp.origins.join(', ')} (${o.rp.id})` : `the engine accepts approvals from ${e.engine?.origins.join(', ') ?? 'nothing'} (relying party ${e.engine?.id ?? 'none'}), the API from ${o.rp.origins.join(', ')} (${o.rp.id}): no approval can be carried out: give the engine and the API the same QED_PUBLIC_ORIGIN, QED_RP_ID and QED_WEB_PORT, then restart the engine` })
+    }
   } else {
     checks.push({ name: 'schema', ok: false, gating: true, detail: 'not checked: the database does not answer' })
     checks.push({ name: 'engine', ok: false, gating: true, detail: 'not checked: the database does not answer' })
   }
   checks.push({ name: 'accepting', ok: !o.draining, gating: true, detail: o.draining ? 'draining for a shutdown: no new work is accepted' : 'accepting requests' })
-  checks.push({ name: 'wallet', ok: o.wallet === 'up', gating: o.requireWallet, detail: o.wallet === 'up' ? 'the wallet service answers ready' : o.wallet === 'down' ? 'the wallet service does not answer ready; the on-chain wallet is unavailable' : 'no wallet service is configured' })
+  checks.push({ name: 'wallet', ok: o.wallet === 'up', gating: o.requireWallet, detail: o.wallet === 'up' ? 'the wallet service answers ready' : o.wallet === 'down' ? 'the wallet service does not answer ready; the blockchain wallet is unavailable' : 'no wallet service is configured' })
   return { ready: checks.every((c) => c.ok || !c.gating), checks }
 }
 

@@ -9,9 +9,10 @@ import { CURRENCY_NAMES, PAPER_CURRENCIES, TEST_TOKEN_DECIMALS, addMoney, codeOf
 
 describe('the paper bank\'s currencies', () => {
   it('holds rupees and at least seven others, each with its minor unit from ISO 4217 List One', () => {
-    expect(PAPER_CURRENCIES).toEqual(['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD', 'JPY', 'BHD'])
+    expect(PAPER_CURRENCIES).toEqual(['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD', 'JPY', 'BHD', 'CNY', 'CNH', 'HKD'])
     const listOne = new Map(iso4217Entries().map((e) => [e.code, e.minorUnit]))
-    for (const c of PAPER_CURRENCIES) expect(minorUnit(c)).toBe(listOne.get(c))
+    for (const c of PAPER_CURRENCIES.filter((x) => x !== 'CNH')) expect(minorUnit(c)).toBe(listOne.get(c))
+    expect(listOne.has('CNH')).toBe(false) // CNH is not an ISO 4217 code: its places are CNY's, by reference (see currencies-cn-hk.test.ts)
     expect([minorUnit('INR'), minorUnit('USD'), minorUnit('JPY'), minorUnit('BHD')]).toEqual([2, 2, 0, 3])
     expect(ISO4217_LIST_ONE.published).toBe('2026-09-17')
     for (const c of PAPER_CURRENCIES) expect(CURRENCY_NAMES[c].length).toBeGreaterThan(3)

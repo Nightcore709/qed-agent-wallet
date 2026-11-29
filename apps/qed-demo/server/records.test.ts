@@ -152,7 +152,7 @@ describe('deletion', () => {
   })
 })
 
-describe('deletion is refused while the on-chain wallet holds funds or has jobs in flight', () => {
+describe('deletion is refused while the blockchain wallet holds funds or has jobs in flight', () => {
   const holder = (k: ReturnType<typeof makeKit>, code: string, text: string): void => {
     const a = ensureAccount(k.db, k.userId, code, 'asset', 'INR', 'Treasury') // the asset is beside the point here: the code is what the check reads
     k.db.run('INSERT INTO balances (account_id, amount, amount_text) VALUES (?, ?, ?) ON CONFLICT (account_id) DO UPDATE SET amount = excluded.amount, amount_text = excluded.amount_text', a.id, Number(text), text)
@@ -160,8 +160,8 @@ describe('deletion is refused while the on-chain wallet holds funds or has jobs 
   it('refuses with the reason when a wallet account holds a balance', () => {
     const k = makeKit()
     holder(k, 'chain:treasury:eip155:31337/erc20:0xabc', '5000000')
-    expect(moneyInFlight(k.db, k.userId).join()).toMatch(/on-chain wallet holds test tokens/)
-    expect(() => requestDeletion(k.db, k.userId, 'delete my account', T0)).toThrow(/on-chain wallet holds test tokens/)
+    expect(moneyInFlight(k.db, k.userId).join()).toMatch(/blockchain wallet holds test tokens/)
+    expect(() => requestDeletion(k.db, k.userId, 'delete my account', T0)).toThrow(/blockchain wallet holds test tokens/)
   })
   it('allows it again when the wallet is empty', () => {
     const k = makeKit()

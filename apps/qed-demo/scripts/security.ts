@@ -926,8 +926,10 @@ try {
     await stepUp(appr, appr.auth)
     const apprCancel = await http('POST', `/api/security/changes/${change}/cancel`, as(appr))
     check('N39', 'business', 'every member who may sign can see a scheduled lowering of the policy and cancel it (as the workspace screen and server/workspaces.ts say)', 'V2.3.5 multi-user approval', 'the approver\'s security view or workspace lists the change with its id; the approver\'s cancel 200', `requester sees it ${ownerSees ? 'yes' : 'no'}; approver sees it ${apprSees ? 'yes' : 'NO'}; approver's events: ${apprEvent ? `"${apprEvent.kind}" with ${Object.keys(apprEvent.detail).join(', ')} (no change id)` : 'none'}; approver's cancel with the id taken from the database: ${code(apprCancel)}`, apprSees && apprCancel.status === 200)
-    // A membership ended directly in the scratch database (there is no route to remove a member yet).
-    write('UPDATE memberships SET removed_at = ? WHERE workspace_id = ? AND person_id = ?', Date.now(), acme, view.userId)
+    // The membership ended through the product's own route (workspaces.ts removeMember), so the audit trail has its member.remove
+    // row (D-260 reads breaks from it; AR5 review: a direct write left none)
+    await stepUp(boss, boss.auth)
+    must(await http('POST', `/api/workspace/members/${view.userId}/remove`, as(boss)), 'owner removes the viewer')
     const gone = await http('GET', '/api/workspace', as(view)), goneRead = await http('GET', `/api/approvals/${String(A.approvalId)}`, as(view)), goneBack = await http('POST', `/api/workspaces/${acme}/switch`, as(view))
     check('N40', 'business', 'a member whose membership ends loses access at once, in the middle of a session', 'V8.3.2 authorization changes apply immediately', 'the session acts in the person\'s own workspace; Acme\'s approval 404; switching back 404', `acting in ${gone.json?.id === view.userId ? 'their own workspace' : gone.json?.id === acme ? 'ACME' : String(gone.json?.id)}; Acme's approval ${code(goneRead)}; switch back ${code(goneBack)}`, gone.json?.id === view.userId && goneRead.status === 404 && goneBack.status === 404)
   })

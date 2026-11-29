@@ -1,3 +1,4 @@
+import { providerRecord } from '../../shared/price-rights.ts'
 /**
  * Where a figure comes from (R7-031, R7-032; R13 audit GL4). Every page that shows money names, under its content, the
  * sources of its figures in these words; a figure of test tokens is named beside itself as well. The words live here,
@@ -36,6 +37,7 @@ export const SCREEN_SOURCES: Record<string, SourceKind[]> = {
   'GrowCompare.tsx': ['market', 'fund', 'modelled'],
   'Idea.tsx': ['market', 'fund', 'modelled', 'historical'],
   'Lab.tsx': ['historical', 'synthetic', 'modelled'],
+  'Stress.tsx': ['historical', 'synthetic', 'modelled'],
   'Save.tsx': ['paper', 'modelled', 'market'],
   'Safeguards.tsx': ['paper', 'modelled'],
   'Protect.tsx': ['paper', 'modelled'],
@@ -53,6 +55,7 @@ export const SCREEN_SOURCES: Record<string, SourceKind[]> = {
   'Tax.tsx': ['paper', 'modelled'],
   'Activity.tsx': ['paper', 'chain'],
   'Bounties.tsx': ['paper', 'chain'],
+  'SettleUp.tsx': ['chain'],
   'Evidence.tsx': ['paper'],
   'Notifications.tsx': ['paper'],
   'Readiness.tsx': ['paper'],
@@ -63,7 +66,7 @@ export const SCREEN_SOURCES: Record<string, SourceKind[]> = {
 
 /** The screen file each route shows (for the page note). Routes not listed show no money. */
 export function screenFileOf(path: string): string | null {
-  const exact: Record<string, string> = { '/': 'Home.tsx', '/passbook': 'Passbook.tsx', '/tax': 'Tax.tsx', '/save': 'Save.tsx', '/protect': 'Protect.tsx', '/evidence': 'Evidence.tsx', '/judge': 'Judge.tsx', '/activity': 'Activity.tsx', '/pay': 'Pay.tsx', '/instructions': 'Instructions.tsx', '/instructions/new': 'Compose.tsx', '/holdings': 'Holdings.tsx', '/holdings/lab': 'Lab.tsx', '/holdings/idea': 'Idea.tsx', '/earn': 'Earn.tsx', '/earn/bounties': 'Bounties.tsx', '/safeguards': 'Safeguards.tsx', '/readiness': 'Readiness.tsx', '/security': 'Security.tsx', '/workspace': 'Workspace.tsx', '/notifications': 'Notifications.tsx', '/vault': 'Vault.tsx', '/ask': 'Ask.tsx' }
+  const exact: Record<string, string> = { '/': 'Home.tsx', '/passbook': 'Passbook.tsx', '/tax': 'Tax.tsx', '/save': 'Save.tsx', '/protect': 'Protect.tsx', '/evidence': 'Evidence.tsx', '/judge': 'Judge.tsx', '/activity': 'Activity.tsx', '/pay': 'Pay.tsx', '/instructions': 'Instructions.tsx', '/instructions/new': 'Compose.tsx', '/holdings': 'Holdings.tsx', '/holdings/lab': 'Lab.tsx', '/holdings/lab/stress': 'Stress.tsx', '/holdings/idea': 'Idea.tsx', '/earn': 'Earn.tsx', '/earn/bounties': 'Bounties.tsx', '/settle': 'SettleUp.tsx', '/safeguards': 'Safeguards.tsx', '/readiness': 'Readiness.tsx', '/security': 'Security.tsx', '/workspace': 'Workspace.tsx', '/notifications': 'Notifications.tsx', '/vault': 'Vault.tsx', '/ask': 'Ask.tsx' }
   if (exact[path]) return exact[path]!
   if (/^\/instructions\/[^/]+\/amend$/.test(path)) return 'Compose.tsx'
   if (/^\/instructions\/[^/]+$/.test(path)) return 'Instructions.tsx'
@@ -81,3 +84,9 @@ export const sourcesOfPath = (path: string): SourceKind[] => { const f = screenF
  * test tokens: used by the wallet's rows on Home and Pay, and checked by the scan.
  */
 export const TEST_TOKEN_WORDS = 'test rupees, no value'
+
+/**
+ * The word beside a price source that is answering (R15, D-241 b). A source that generates its prices on this installation is never
+ * called Live: it reads "Generating". A real feed that is answering reads "Live".
+ */
+export const sourceRunningWord = (provider: string): string => (providerRecord(provider)?.class === 'synthetic' ? 'Generating' : 'Live')

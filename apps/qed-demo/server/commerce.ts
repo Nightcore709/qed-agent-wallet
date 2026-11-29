@@ -21,6 +21,7 @@ import { createAction, getAction, stepAction } from './execute.ts'
 import { homeMoneyMinor } from '../shared/home-money.ts'
 import { canonical, sha256 } from '../shared/sha256.ts'
 import { type ActionRow, type Ctx, type PaymentParams, TERMINAL_ACTION } from './types.ts'
+import { mandateAuthorityProof } from './approval-proof.ts'
 
 export const MAX_PER_PURCHASE = 1_000_000
 export const MAX_PER_MONTH = 5_000_000
@@ -140,11 +141,15 @@ const viewOf = (r: Record<string, unknown>): PurchaseView => {
 export const purchaseView = (db: Db, userId: string, id: string): PurchaseView | null => { const r = db.get<Record<string, unknown>>('SELECT * FROM commerce_purchases WHERE id = ? AND user_id = ?', id, userId); return r ? viewOf(r) : null }
 export const listPurchases = (db: Db, userId: string, limit = 40): PurchaseView[] => db.all<Record<string, unknown>>('SELECT * FROM commerce_purchases WHERE user_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?', userId, limit).map(viewOf)
 
-export function commerceState(ctx: Ctx, userId: string): { mandate: Mandate | null; history: Mandate[]; spentThisMonth: number; services: { id: string; name: string; payTo: string }[]; products: typeof PRODUCTS; purchases: PurchaseView[]; simulated: true; note: string } {
+export function commerceState(ctx: Ctx, userId: string): { mandate: Mandate | null; stopped: { reason: string; terms: MandateTerms | null } | null; history: Mandate[]; spentThisMonth: number; services: { id: string; name: string; payTo: string }[]; products: typeof PRODUCTS; purchases: PurchaseView[]; simulated: true; note: string } {
   const now = ctx.clock.now()
   const m = activeMandate(ctx.db, userId, now)
+  // R3A-5 (d): a mandate whose signature no longer counts (D-225) says so here, with the same terms to sign again in one step
+  const proof = m ? mandateAuthorityProof(ctx.db, userId, m) : null
+  const terms = m && proof && !proof.ok ? parse<{ terms?: MandateTerms }>(getApproval(ctx.db, userId, m.approvalId)?.document, {}).terms ?? null : null
   return {
-    mandate: m, history: mandateHistory(ctx.db, userId), spentThisMonth: monthSpent(ctx.db, userId, now),
+    mandate: m, stopped: proof && !proof.ok ? { reason: proof.detail.replace(/^The approval is not proven by a passkey: /, '').replace(/\. Nothing is done on it.*$/, ''), terms } : null,
+    history: mandateHistory(ctx.db, userId), spentThisMonth: monthSpent(ctx.db, userId, now),
     services: (simServices()?.services ?? []).map((s) => ({ id: s.id, name: s.name, payTo: s.payTo })), products: PRODUCTS, purchases: listPurchases(ctx.db, userId), simulated: true,
     note: 'Both services are simulated test doubles started by this QED stack, and every payment is on the paper rail: no real money moves. Their quotes follow the shape of the x402 pattern (HTTP 402); no compatibility with an x402 client or facilitator is claimed or tested.',
   }

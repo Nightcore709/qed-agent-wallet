@@ -1,7 +1,7 @@
-/* Home (Meridian, DESIGN.md M7): a command grid on twelve columns. Row one: the position (what is free, kept, held, and
-   what QED may move) beside what needs the owner. Row two: the balance at worst over the coming days beside what QED
-   may do. Row three: the day book beside where the money is. Each row's panels share one height by design: the position
-   spreads its figures, the side panels end in their own foot. */
+/* Home (Meridian, DESIGN.md M7; recomposed R16 from the deployed Home's grid). Two columns of cards, the wide one first.
+   Row one: your money beside what needs you. Then the balance at worst, day by day, in the wide column, and beside and
+   under it what falls due, what was spent, ways to do better, how QED protects you and recent activity: each of those
+   goes under whichever column is shorter (data-col="auto", ui/board.ts), so no column is left empty. Tokens only. */
 
 .home { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s6); }
 /* the head: the greeting on the left; beside it, as wide as the three actions in one row, what QED is doing today and
@@ -15,119 +15,134 @@
 .hm-when { color: var(--ink); font-weight: 600; }
 .hm-acts { display: flex; flex-wrap: wrap; gap: var(--s2); }
 
-/* two independent columns (useMasonry, kit.tsx): the main one for the position, the horizon and the day book, the side
-   one for what needs the owner, what QED may do, where the money is and ways to do better; the document keeps the order
-   of importance, which is the reading order on a phone */
 .hm-grid.board { grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); column-gap: var(--s5); }
 .hm-grid.board > * { margin-bottom: var(--s5); }
-.hm-position, .hm-needs, .hm-authority { display: flex; flex-direction: column; }
+.hm-grid.board > .panel { container-type: inline-size; }
+.hm-position, .hm-needs { display: flex; flex-direction: column; }
+.home .panel-head a.small, .hm-figs .go a { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+.home .panel-head a.small svg, .hm-figs .go svg { width: 14px; height: 14px; }
 
-/* ------------------------------------------------------------------------------------------------ the position */
-.hm-position { container-type: inline-size; padding: var(--s6) var(--s6) var(--s5); background: radial-gradient(90% 70% at 0% 0%, color-mix(in oklab, var(--glow-a) 38%, transparent), transparent 62%), linear-gradient(152deg, var(--gloss), transparent 34% 78%), var(--pane); }
+/* ------------------------------------------------------------------------------------------------ your money */
+.hm-position { padding: var(--s6) var(--s6) var(--s5); background: radial-gradient(90% 70% at 0% 0%, color-mix(in oklab, var(--glow-a) 38%, transparent), transparent 62%), linear-gradient(152deg, var(--gloss), transparent 34% 78%), var(--pane); }
 .hm-pos-head { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s3); flex-wrap: wrap; }
 .hm-pos-head h2 { font-size: var(--t-body); font-weight: 600; color: var(--ink-2); letter-spacing: -.005em; }
 .hm-hero { margin-top: var(--s2); font-size: var(--t-fig-hero); line-height: .95; font-weight: 640; letter-spacing: var(--track-hero); font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
 .hm-hero .paise { font-size: .42em; opacity: 1; color: var(--ink-3); letter-spacing: -.02em; }
 .hm-hero.short { color: var(--loss); }
 .hm-hero-sub { margin-top: var(--s3); color: var(--ink-2); max-width: 52ch; }
-.hm-bar-wrap { display: grid; gap: var(--s2); margin-top: var(--s6); }
-/* the bar's sum, its parts' materials beside their figures */
-.hm-sum { font-size: var(--t-small); color: var(--ink-3); line-height: 1.6; font-variant-numeric: tabular-nums lining-nums; }
-.hm-sum .mbar-sw { margin-right: 6px; vertical-align: -1px; }
-.hm-sum b { color: var(--ink-2); font-weight: 620; white-space: nowrap; }
-.hm-sum b.short { color: var(--loss); }
-.hm-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s3); margin-top: var(--s5); }
-.hm-tiles .tile { display: grid; align-content: start; gap: 4px; }
-/* QED's tile is told by its tint and its span swatch, not by a coloured outline (R13: no lit outline beside a bar) */
-.hm-tiles .tile.qed { background: linear-gradient(160deg, var(--qed-bg), transparent 70%), color-mix(in oklab, var(--pane-2) 70%, transparent); }
-.hm-tiles .k { display: inline-flex; align-items: center; gap: 7px; font-size: var(--t-small); font-weight: 600; color: var(--ink-2); }
-.hm-tiles .v { font-size: var(--t-fig-s); font-weight: 650; letter-spacing: var(--track-fig); line-height: 1.1; font-variant-numeric: tabular-nums lining-nums; }
-.hm-tiles .s { font-size: var(--t-micro); color: var(--ink-3); line-height: 1.4; }
+.hm-bar-wrap { display: grid; gap: var(--s2); margin-top: var(--s5); }
+/* six figures in three columns: what the bank holds and how it divides, then net worth, investments and the way to every account */
+.hm-figs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s4) var(--s5); margin: var(--s5) 0 0; padding: 0; list-style: none; }
+.hm-figs > li { display: grid; gap: 3px; align-content: start; min-width: 0; }
+.hm-figs > li:nth-child(n + 4) { padding-top: var(--s4); border-top: 1px solid var(--rule); }
+.hm-figs .k { display: flex; align-items: center; gap: 7px; font-size: var(--t-small); font-weight: 560; color: var(--ink-3); }
+.hm-figs b { font-size: var(--t-lead); font-weight: 650; letter-spacing: var(--track-fig); line-height: 1.2; font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
+.hm-figs .go { align-content: center; justify-items: end; }
+.hm-note { margin-top: var(--s3); font-size: var(--t-micro); color: var(--ink-3); }
 
-/* ------------------------------------------------------------------------------------------------ what needs the owner */
+/* ------------------------------------------------------------------------------------------------ what needs you */
 .hm-needs .panel-head { align-items: center; justify-content: flex-start; }
-.hm-needs-list { display: grid; gap: var(--s3); align-content: start; }
-.need { display: grid; gap: var(--s3); padding: var(--s4); border-radius: var(--r-md); background: color-mix(in oklab, var(--pane-2) 72%, transparent); border: 1px solid var(--rim); }
+.hm-needs-list { display: grid; gap: var(--s2); align-content: start; }
+.need { display: grid; gap: var(--s2); padding: var(--s3) var(--s4); border-radius: var(--r-md); background: color-mix(in oklab, var(--pane-2) 72%, transparent); border: 1px solid var(--rim); }
 .need.urgent { background: linear-gradient(160deg, var(--due-bg), transparent 75%), color-mix(in oklab, var(--pane-2) 72%, transparent); border-color: color-mix(in oklab, var(--due) 34%, transparent); }
 .need-body h3 { font-size: var(--t-body); font-weight: 650; letter-spacing: -.012em; }
-.need-body .d { margin-top: 4px; color: var(--ink-2); font-size: var(--t-small); line-height: 1.5; }
+.need-body .d { margin-top: 2px; color: var(--ink-2); font-size: var(--t-small); line-height: 1.45; }
 .need-body .d.clamped p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .need-body .d .more { font-size: var(--t-small); margin-top: 2px; }
-.need-when { margin-top: 6px; font-size: var(--t-small); color: var(--ink-3); }
-.need-when b { color: var(--due); font-weight: 650; }
-.need-acts { display: flex; flex-wrap: wrap; gap: var(--s2); }
-.need.setup-steps { background: color-mix(in oklab, var(--pane-2) 60%, transparent); }
-.need.setup-steps h3 .faint { font-weight: 500; margin-left: 6px; }
-.hm-steps { display: grid; gap: 2px; margin: var(--s2) 0; }
-.hm-steps li { font-size: var(--t-small); }
-.hm-steps li > a { display: grid; grid-template-columns: 18px minmax(0, 1fr) 14px; align-items: center; gap: var(--s2); min-height: 34px; }
-.hm-steps li.done svg { width: 15px; height: 15px; color: var(--gain); }
-.hm-steps li.done { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: center; gap: var(--s2); min-height: 34px; color: var(--ink-3); }
-.hm-steps a { color: var(--ink); text-decoration: none; border-radius: var(--r-sm); padding: 0 6px; margin: 0 -6px; }
-.hm-steps a:hover { background: var(--pane-2); }
-.hm-steps a i { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--ink-3); }
-.hm-steps a svg { width: 14px; height: 14px; color: var(--ink-3); }
-.hm-calm { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s4); align-items: start; padding: var(--s4); border-radius: var(--r-md); background: linear-gradient(160deg, var(--qed-bg), transparent 70%); border: 1px solid var(--qed-line); color: var(--ink-2); font-size: var(--t-small); line-height: 1.55; }
+.need-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+.need-when { margin-left: auto; font-size: var(--t-small); font-weight: 650; color: var(--due); }
+.hm-needs-more { justify-self: start; }
+.hm-calm { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s4); align-items: center; padding: var(--s4); border-radius: var(--r-md); background: linear-gradient(160deg, var(--qed-bg), transparent 70%); border: 1px solid var(--qed-line); color: var(--ink-2); font-size: var(--t-small); line-height: 1.5; }
 
-/* ------------------------------------------------------------------------------------------------ what QED may do */
-.hm-lanes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
-.hm-lanes li { padding: var(--s3) 0; border-top: 1px solid var(--rule); }
-.hm-lanes li:first-child { border-top: 0; padding-top: 0; }
-.ln-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 2px var(--s3); }
-.ln-t { color: var(--ink); font-weight: 620; font-size: var(--t-small); text-decoration: none; line-height: 1.35; }
-.ln-t:hover { text-decoration: underline; }
-.ln-mode { flex: none; font-size: var(--t-micro); font-weight: 650; color: var(--qed); white-space: nowrap; }
-.ln-mode.m-approve { color: var(--due); } .ln-mode.m-watch { color: var(--hold); } .ln-mode.m-paused { color: var(--ink-3); } .ln-mode.m-chain { color: var(--gain); }
-.hm-lanes .meter { margin-top: var(--s2); }
-.ln-s { margin-top: 6px; font-size: var(--t-micro); color: var(--ink-3); line-height: 1.4; }
-.ln-s b { color: var(--ink-2); font-weight: 650; }
-.hm-more-line { margin-top: var(--s3); }
+/* a question that opens its answer in place */
+.hm-reveal { display: grid; gap: var(--s2); justify-items: start; }
+.hm-reveal .linkish { font-size: var(--t-small); min-height: 24px; }
+.hm-reveal p { font-size: var(--t-small); color: var(--ink-2); line-height: 1.5; max-width: 68ch; }
 
-/* ------------------------------------------------------------------------------------------------ the day book */
-.hm-col-h { font-size: var(--t-micro); font-weight: 650; color: var(--ink-3); letter-spacing: .02em; margin: var(--s2) 0 var(--s2); }
+/* ------------------------------------------------------------------------------------------------ under the chart: how what is kept is worked out, and the what-if */
+.hm-chart-more { display: flex; flex-wrap: wrap; align-items: start; gap: var(--s2) var(--s6); flex: 1 1 100%; width: 100%; min-width: 0; }
+.hm-chart-more > .linkish { font-size: var(--t-small); min-height: 24px; }
+.hm-wi-showing { color: var(--due); font-weight: 650; }
+.hm-wi { flex: 0 0 100%; width: 100%; min-width: 0; container-type: inline-size; display: grid; gap: var(--s3); padding: var(--s5); border-radius: var(--r-md); background: color-mix(in oklab, var(--pane-2) 60%, transparent); border: 1px solid var(--rim); }
+.hm-wi.on { border-color: var(--edge); }
+.hm-wi-head { display: flex; justify-content: space-between; align-items: center; gap: var(--s2) var(--s3); flex-wrap: wrap; min-height: 34px; }
+.hm-wi-head h3 { font-size: var(--t-lead); font-weight: 650; letter-spacing: -.014em; }
+.hm-wi-head h3:focus:not(:focus-visible) { outline: none; }
+.hm-wi-tag { font-size: var(--t-micro); font-weight: 600; color: var(--ink-2); padding: 3px 10px; border-radius: var(--r-pill); border: 1px dashed var(--rule-2); }
+.hm-wi-says, .hm-wi-note { font-size: var(--t-small); color: var(--ink-2); line-height: 1.5; max-width: 76ch; }
+.hm-wi .hm-wi-form { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s5); margin-top: var(--s1); }
+@container (min-width: 600px) { .hm-wi .hm-wi-form { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@container (max-width: 380px) { .hm-wi .hm-wi-form { grid-template-columns: minmax(0, 1fr); } }
+.hm-wi-idle { font-size: var(--t-small); color: var(--ink-3); padding: var(--s3) var(--s4); border-radius: var(--r-sm); border: 1px dashed var(--rule-2); }
+.hm-wi-result { container-type: inline-size; display: grid; gap: var(--s3); padding-top: var(--s4); border-top: 1px solid var(--rule); }
+.hm-wi-more ul { margin: var(--s2) 0 0; padding-left: 18px; list-style: disc; display: grid; gap: 4px; max-width: 92ch; }
+@media (max-width: 759px) { .hm-wi { padding: var(--s4); } }
+
+/* ------------------------------------------------------------------------------------------------ rows of days: coming up, recent activity */
 .hm-days { display: grid; }
-.hm-days li { display: grid; grid-template-columns: 92px minmax(0, 1fr) auto; gap: var(--s3); align-items: baseline; padding: 10px 0; border-top: 1px solid var(--rule); }
-.hm-days li:first-child { border-top: 0; }
+.hm-days li { display: grid; grid-template-columns: 84px minmax(0, 1fr) auto; gap: var(--s3); align-items: baseline; padding: 9px 0; border-top: 1px solid var(--rule); }
+.hm-days li:first-child { border-top: 0; padding-top: 0; }
 .hm-days .when { font-size: var(--t-small); color: var(--ink-2); font-weight: 560; display: grid; }
 .hm-days .when small { font-size: var(--t-micro); color: var(--ink-3); font-weight: 450; }
-.hm-days .what { min-width: 0; font-weight: 600; font-size: var(--t-body); letter-spacing: -.008em; display: grid; gap: 2px; }
+.hm-days .what { min-width: 0; font-weight: 600; font-size: var(--t-small); letter-spacing: -.008em; display: grid; gap: 1px; }
 .hm-days .what a { color: var(--ink); text-decoration: none; }
 .hm-days .what a:hover { text-decoration: underline; }
 .hm-days .why { font-size: var(--t-micro); font-weight: 450; color: var(--ink-3); line-height: 1.4; }
 .hm-days .why.due { color: var(--due); font-weight: 600; }
-.hm-days .amt { text-align: right; font-weight: 650; font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; display: grid; letter-spacing: -.01em; }
+.hm-days .amt { text-align: right; font-size: var(--t-small); font-weight: 650; font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; letter-spacing: -.01em; }
 .hm-days .amt.in { color: var(--gain); }
-.hm-days .amt small { font-size: var(--t-micro); color: var(--ink-3); font-weight: 450; }
-.hm-empty-line { padding: var(--s2) 0; }
-.hm-today { display: flex; align-items: center; gap: var(--s3); margin: var(--s4) 0 var(--s2); font-size: var(--t-micro); font-weight: 700; color: var(--brand); }
-.hm-today::before, .hm-today::after { content: ""; height: 1px; flex: 1; background: linear-gradient(90deg, transparent, var(--brand-line), transparent); }
+.hm-empty-line { padding: var(--s1) 0; }
+.hm-more-line { margin-top: var(--s3); }
+/* the card across both columns (the board's closing band): its rows run in two columns */
+@container (min-width: 820px) { .hm-days { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s7); } .hm-days li:nth-child(2) { border-top: 0; padding-top: 0; } }
+.hm-regular { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); font-size: var(--t-small); }
+.hm-regular .end { margin-left: auto; }
 
-/* ------------------------------------------------------------------------------------------------ where the money is */
-.hm-net { display: grid; gap: 2px; padding: var(--s4); border-radius: var(--r-md); background: color-mix(in oklab, var(--pane-2) 72%, transparent); border: 1px solid var(--rim); margin-bottom: var(--s4); }
-.hm-net span { font-size: var(--t-small); color: var(--ink-2); font-weight: 600; }
-.hm-net { container-type: inline-size; }
-.hm-net b { font-size: var(--t-fig-m-fit); white-space: nowrap; font-weight: 650; letter-spacing: var(--track-fig); line-height: 1.05; font-variant-numeric: tabular-nums lining-nums; }
-.hm-net b.neg { color: var(--loss); }
-.hm-net small { font-size: var(--t-micro); color: var(--ink-3); }
+/* ------------------------------------------------------------------------------------------------ ways to do better */
+/* the board's closing band, across both columns: one slim line with its button when nothing is on file; with suggestions,
+   up to three small tiles in a row, each a figure, one line and one action */
+.hm-grid.board > .hm-better.none { grid-column: 1 / -1; }
+.hm-better.none { padding-block: var(--s4); }
+.hm-better-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s5); }
+.hm-better-head h2 { font-size: var(--t-h3); font-weight: 650; letter-spacing: -.016em; white-space: nowrap; }
+.hm-better-head p { flex: 1 1 16rem; font-size: var(--t-small); color: var(--ink-3); line-height: 1.5; }
+.hm-better-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 240px), 1fr)); gap: var(--s3); margin-top: var(--s4); }
+.hm-better-list li { display: grid; gap: var(--s2); align-content: start; justify-items: start; padding: var(--s4); border-radius: var(--r-md); background: color-mix(in oklab, var(--pane-2) 72%, transparent); border: 1px solid var(--rim); }
+.hm-better-list .fig { display: grid; gap: 1px; font-size: var(--t-fig-s); font-weight: 650; letter-spacing: var(--track-fig); line-height: 1.15; font-variant-numeric: tabular-nums lining-nums; }
+.hm-better-list .fig small { font-size: var(--t-micro); font-weight: 500; letter-spacing: 0; line-height: 1.4; color: var(--ink-3); }
+.hm-better-list h3 { font-size: var(--t-small); font-weight: 600; line-height: 1.4; }
+@container (min-width: 820px) { .hm-better-list { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+/* in the right column (suggestions on file): each tile keeps its figure, its line and its action, the action beside them */
+@container (max-width: 520px) { .hm-better-list li { grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s3); padding: var(--s3) var(--s4); } .hm-better-list li > * { grid-column: 1; } .hm-better-list li > .btn { grid-column: 2; grid-row: 1 / span 3; align-self: center; } }
+
+/* ------------------------------------------------------------------------------------------------ how QED protects you */
 .hm-book { display: grid; }
 .hm-row { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s4); padding: 9px 0; border-top: 1px solid var(--rule); }
-.hm-row:first-child { border-top: 0; }
+.hm-row:first-child { border-top: 0; padding-top: 0; }
 .hm-row .nw { display: grid; min-width: 0; gap: 1px; }
 .hm-row .n { font-weight: 620; font-size: var(--t-small); }
-.hm-row .n a { color: var(--ink); text-decoration: none; } .hm-row .n a:hover { text-decoration: underline; }
 .hm-row .w { font-size: var(--t-micro); color: var(--ink-3); line-height: 1.4; }
 .hm-row .val { text-align: right; font-weight: 650; font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; display: grid; font-size: var(--t-small); }
 .hm-row .val small { font-size: var(--t-micro); color: var(--ink-3); font-weight: 450; }
 .hm-row .val.quiet { color: var(--ink-3); font-weight: 500; }
-.hm-total { display: flex; justify-content: space-between; gap: var(--s3); margin: var(--s1) 0 var(--s4); padding-top: var(--s2); border-top: 1px solid var(--rule-2); font-size: var(--t-small); color: var(--ink-2); }
-.hm-total b { color: var(--ink); font-weight: 680; font-variant-numeric: tabular-nums lining-nums; }
+@container (min-width: 820px) { .hm-protect .hm-book { grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: var(--s7); } .hm-protect .hm-row { border-top: 0; padding-top: 0; } }
 
-/* ------------------------------------------------------------------------------------------------ ways to do better */
-.hm-better-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: var(--s3); }
-.hm-better-list li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s3); padding: var(--s4); border-radius: var(--r-md); background: color-mix(in oklab, var(--pane-2) 72%, transparent); border: 1px solid var(--rim); }
-.hm-better-list li .btn { grid-column: 2; justify-self: start; }
-.hm-better-list h3 { font-size: var(--t-body); }
-.hm-better-none { max-width: 76ch; }
+/* ------------------------------------------------------------------------------------------------ finish setting up: one strip */
+.hm-start { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s6); padding-block: var(--s4); }
+.hm-start h2 { font-size: var(--t-body); font-weight: 650; white-space: nowrap; }
+.hm-start h2 .faint { font-weight: 500; margin-left: 6px; }
+.hm-steps { flex: 1 1 32rem; display: flex; flex-wrap: wrap; gap: 0 var(--s6); margin: 0; padding: 0; list-style: none; }
+.hm-steps li { font-size: var(--t-small); }
+.hm-steps li > a { display: inline-grid; grid-template-columns: 18px auto 14px; align-items: center; gap: var(--s2); min-height: 34px; }
+.hm-steps li.done svg { width: 15px; height: 15px; color: var(--gain); }
+.hm-steps li.done { display: inline-grid; grid-template-columns: 18px auto; align-items: center; gap: var(--s2); min-height: 34px; color: var(--ink-3); }
+.hm-steps a { color: var(--ink); text-decoration: none; border-radius: var(--r-sm); padding: 0 6px; margin: 0 -6px; }
+/* a step's link is 34 px tall already: the 24 px rule for bare links (foot of this sheet) would shift it against the done steps */
+.home .hm-steps li > a { padding-block: 0; margin-block: 0; }
+.hm-steps { align-items: center; }
+.hm-steps a:hover { background: var(--pane-2); }
+.hm-steps a i { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--ink-3); }
+.hm-steps a svg { width: 14px; height: 14px; color: var(--ink-3); }
 
 /* side by side down to 900 px (R13: from 760 to 1099 px the head stacked and left the right half of the stage empty
    beside the greeting), the actions a little tighter there so the three keep one row; stacked below that, the three
@@ -146,22 +161,39 @@
   .hm-acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hm-acts .btn { padding: 0 var(--s3); }
   .hm-acts .btn.fill { grid-column: 1 / -1; }
+  /* the set-up strip stays short, so the figure under it is on the first screen: its steps are 26 px rows here */
+  .hm-start { padding-block: var(--s3); }
+  .hm-steps li > a, .hm-steps li.done { min-height: 26px; }
+  .hm-acts .btn { white-space: nowrap; }
   .hm-position { padding: var(--s5) var(--s4) var(--s4); }
   /* the hero never wider than its panel, at any text size the browser is set to (R12: at 24 px it pushed the page wider) */
   .hm-hero { font-size: var(--t-fig-hero-fit); }
-  /* the three figures under the bar as rows of one list, not three tall cards */
-  .hm-tiles { grid-template-columns: minmax(0, 1fr); gap: 0; margin-top: var(--s4); border-top: 1px solid var(--rule); }
-  .hm-tiles .tile, .hm-tiles .tile.qed { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px var(--s3); padding: var(--s3) 0; background: none; border: 0; border-bottom: 1px solid var(--rule); border-radius: 0; }
-  .hm-tiles .tile:last-child { border-bottom: 0; padding-bottom: 0; }
-  .hm-tiles .v { font-size: var(--t-lead); text-align: right; white-space: nowrap; }
-  .hm-tiles .s { grid-column: 1 / -1; }
   .hm-days li { grid-template-columns: minmax(0, 1fr) auto; }
-  .hm-days .when { grid-column: 1 / -1; grid-template-columns: auto auto; justify-content: start; gap: 6px; }
+  .hm-days li { row-gap: 0; }
+  .hm-days .when { grid-column: 1 / -1; grid-template-columns: auto auto; justify-content: start; gap: 6px; font-size: var(--t-micro); color: var(--ink-3); }
 }
+/* a phone: the six figures in two columns, three rows, each row ruled */
+@container (max-width: 520px) {
+  .hm-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3) var(--s4); }
+  .hm-figs > li:nth-child(n + 3) { padding-top: var(--s3); border-top: 1px solid var(--rule); }
+  .hm-figs b { font-size: var(--t-body); }
+  .hm-figs .go { justify-items: start; }
+}
+
+/* a phone: the two quieter actions keep one line each (the longer label takes the wider cell, and their icons give way) */
+@media (max-width: 479px) { .hm-acts { grid-template-columns: minmax(0, 4fr) minmax(0, 6fr); } .hm-acts .btn:not(.fill) svg { display: none; } }
 
 /* Text enlarged to 200% on a 320 px screen (R13 leftovers, checked with the root size at 200%): what grows with the text gives way to the width. */
 @media (max-width: 479px) {
-  .hm-row, .hm-row .nw, .hm-total, .hm-total b { min-width: 0; }
+  .hm-row, .hm-row .nw { min-width: 0; }
   .hm-row > * { overflow-wrap: anywhere; }
-  .hm-total { flex-wrap: wrap; }
+  .hm-figs b { white-space: normal; overflow-wrap: anywhere; }
 }
+
+/* R15 UX-A (QA walk D8): every link on Home that is something to press, not words in a sentence, reaches 24 px (WCAG 2.5.8)
+   in its own line: padding in the link's own box (the hit area and the measured box), so no row moves. */
+.home a:not([class]), .home a.small, .home a.end { padding-block: 5px; margin-block: -5px; }
+
+/* A finger (R16): the small things to press on Home, the links in a card's head and the "show" buttons, take 44 px of
+   height in their own box without moving a row (the padding is taken back by the margin). */
+@media (pointer: coarse) { .home .linkish, .home .panel-head a.small, .home a.end, .hm-regular a { padding-block: 12px; margin-block: -12px; } }

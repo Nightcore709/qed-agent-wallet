@@ -55,7 +55,7 @@ describe('the files Passbook and Activity write', () => {
     expect(london).toContain('2026-07-02T00:30:00.000+01:00')
     expect(london).not.toContain('IST')
   })
-  it('the day book names its zone too', () => {
+  it('the ledger names its zone too', () => {
     setDisplayZone('Europe/London')
     expect(dayBookCsv([], { period: 'July 2026', rows: 'all', readAt: 'now' } as never)).toContain('(Europe/London)')
     expect(dayBookCsv([], { period: 'July 2026', rows: 'all', readAt: 'now' } as never)).toContain('Asked for, due or raised (Europe/London)')

@@ -173,8 +173,18 @@ export function parseAccountId(id: string): { network: NetworkId; address: strin
   return { network, address, id: `${network}:${address}` }
 }
 
+/**
+ * Currency conventions that are NOT ISO 4217 codes (R15): a market name for money that is deliverable somewhere other than
+ * where the ISO currency is. Each has its own instrument id, `convention:<CODE>`, so that it is never mistaken for, added to
+ * or converted into the ISO currency it resembles. Its minor unit is stated by reference to that currency's ISO 4217 entry.
+ * CNH is the renminbi deliverable offshore (Hong Kong and elsewhere), distinct from CNY, the onshore renminbi.
+ */
+export const CONVENTION_CURRENCIES: Readonly<Record<string, { readonly minorUnitFrom: string; readonly note: string }>> = Object.freeze({
+  CNH: { minorUnitFrom: 'CNY', note: 'Market convention for the renminbi deliverable offshore; not an ISO 4217 code. Its minor unit (2) is that of CNY in ISO 4217 List One, by reference.' },
+})
+
 export type ParsedInstrumentId =
-  | { kind: 'fiat'; code: string; id: InstrumentId }
+  | { kind: 'fiat'; code: string; id: InstrumentId; convention?: true }
   | { kind: 'token'; network: NetworkId; namespace: 'erc20' | 'slip44'; reference: string; id: InstrumentId }
   | { kind: 'security'; isin: string; id: InstrumentId }
   | { kind: 'claim'; venue: string; code: string; id: InstrumentId }
@@ -183,6 +193,11 @@ export type ParsedInstrumentId =
 export function parseInstrumentId(id: string): ParsedInstrumentId {
   const fiat = /^iso4217:([A-Z]{3})$/.exec(id)
   if (fiat) return { kind: 'fiat', code: fiat[1]!, id }
+  const conv = /^convention:([A-Z]{3})$/.exec(id)
+  if (conv) {
+    if (!Object.hasOwn(CONVENTION_CURRENCIES, conv[1]!)) throw new MoneyError('invalid-id', `${conv[1]} is not a currency convention QED knows (CNH is): ${JSON.stringify(id)}`)
+    return { kind: 'fiat', code: conv[1]!, id, convention: true }
+  }
   const sec = /^isin:([A-Z0-9]{12})$/.exec(id)
   if (sec) {
     if (!isValidIsin(sec[1]!)) throw new MoneyError('bad-checksum', `${sec[1]} is not a valid ISIN (check digit)`)
@@ -472,11 +487,15 @@ export function standardRegistry(): Registry {
   const fiat: FiatInstrument[] = entries.filter((e) => e.minorUnit !== null).map((e) => ({
     kind: 'fiat', id: `iso4217:${e.code}`, code: e.code, numeric: e.numeric, fund: e.fund, exponent: e.minorUnit!, name: e.code, source: ISO4217_LIST_ONE.source,
   }))
+  // Currency conventions that are not ISO codes (CNH): their own ids, their minor unit that of the ISO currency named.
+  const conventions: FiatInstrument[] = Object.entries(CONVENTION_CURRENCIES).map(([code, c]) => ({
+    kind: 'fiat', id: `convention:${code}`, code, numeric: '', fund: false, exponent: entries.find((e) => e.code === c.minorUnitFrom)!.minorUnit!, name: code, source: `Not ISO 4217. ${c.note}`,
+  }))
   return new Registry({
     venues: VENUES,
     networks: NETWORKS,
     noMinorUnit: entries.filter((e) => e.minorUnit === null).map((e) => e.code),
-    instruments: [...fiat, ...NETWORKS.map(nativeEther), ...EXAMPLE_SECURITIES],
+    instruments: [...fiat, ...conventions, ...NETWORKS.map(nativeEther), ...EXAMPLE_SECURITIES],
   })
 }
 

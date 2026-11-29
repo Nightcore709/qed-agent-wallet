@@ -107,15 +107,22 @@ export function sha256File(path: string): { bytes: number; sha256: string } {
   return { bytes, sha256: h.digest('hex') }
 }
 
-/** A folder for sealed copies or restored databases: created mode 700, or an existing one that only its owner can use. */
-export function privateFolder(path: string, what: string): string {
+/**
+ * A folder for sealed copies or restored databases: created mode 700, or an existing one that only its owner can use.
+ * `sharedGroup` (R15, the database's own folder in the container image only, where QED_DB_SHARED_GROUP=1): its group may
+ * use it too, never any other user. There the folder is shared with the API's and the engine's user, whose database it
+ * holds (scripts/deploy/entrypoint.sh: /data/app node:qedapp 3770); everything restored into it is written mode 600 and
+ * opened to that group only by server/core.ts restrictFile.
+ */
+export function privateFolder(path: string, what: string, o: { sharedGroup?: boolean } = {}): string {
   const p = resolve(path)
   if (!existsSync(p)) { mkdirSync(p, { recursive: true, mode: 0o700 }); chmodSync(p, 0o700) }
   const st = statSync(p)
   const me = typeof process.getuid === 'function' ? process.getuid() : undefined
   if (!st.isDirectory()) throw new BackupError('folder_permissions', `${what} ${p} is not a folder.`)
   if (me !== undefined && st.uid !== me) throw new BackupError('folder_permissions', `${what} ${p} belongs to uid ${st.uid}, not to this user (uid ${me}).`)
-  if ((st.mode & 0o077) !== 0) throw new BackupError('folder_permissions', `${what} ${p} has mode ${(st.mode & 0o777).toString(8)}; it must be usable by its owner only. Run: chmod 700 '${p}'`)
+  if (o.sharedGroup && (st.mode & 0o007) !== 0) throw new BackupError('folder_permissions', `${what} ${p} has mode ${(st.mode & 0o777).toString(8)}; no user but its owner and its group may use it. Run: chmod o-rwx '${p}'`)
+  if (!o.sharedGroup && (st.mode & 0o077) !== 0) throw new BackupError('folder_permissions', `${what} ${p} has mode ${(st.mode & 0o777).toString(8)}; it must be usable by its owner only. Run: chmod 700 '${p}'`)
   return p
 }
 

@@ -23,13 +23,14 @@ import { sha256hex } from './receipts.ts'
 import { cancelRun, requestRunApproval, runTick, schedulerTick, triggerTick } from './runner.ts'
 import { makeKit, type Kit } from './testkit.ts'
 import { stepAllActions } from './execute.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 const DAY = 86_400_000
 const MIN = 60_000
 
 function sign(k: Kit, programId: string): void {
   const req = requestProgramApproval(k.ctx, k.userId, programId, ['schedule-over-limit'])
-  confirmApproval(k.db, k.userId, req.approvalId, { method: 'passkey', docHash: sha256hex(req.draft.document) }, k.clock.now())
+  approveWithPasskey(k.db, k.userId, req.approvalId, k.clock.now())
   activateProgram(k.ctx, k.userId, programId, req.approvalId)
 }
 /** A monthly purchase of an index fund, signed and in force. */
@@ -61,7 +62,7 @@ describe('an instruction that has ended is not revived by a request to sign one 
     expect(() => renewApproval(k.db, k.userId, req.approvalId, k.clock.now())).toThrow()
     // confirming the stale request, if a sheet still shows it, is refused, and the instruction stays revoked
     expect(() => {
-      confirmApproval(k.db, k.userId, req.approvalId, { method: 'passkey', docHash: req.docHash }, k.clock.now())
+      approveWithPasskey(k.db, k.userId, req.approvalId, k.clock.now())
       activateProgram(k.ctx, k.userId, id, req.approvalId)
     }).toThrow()
     expect(loadProgram(k.db, k.userId, id)).toMatchObject({ state: 'revoked', live_version: 1 })
@@ -92,7 +93,7 @@ describe('an instruction that has ended is not revived by a request to sign one 
       k.clock.advance(8 * MIN + 30_000)
       expect(renewable(k.db, approval(k, req.approvalId), k.clock.now()), end).toBe(false)
       expect(() => renewApproval(k.db, k.userId, req.approvalId, k.clock.now()), end).toThrow()
-      confirmApproval(k.db, k.userId, req.approvalId, { method: 'passkey', docHash: req.docHash }, k.clock.now())
+      approveWithPasskey(k.db, k.userId, req.approvalId, k.clock.now())
       expect(() => activateProgram(k.ctx, k.userId, id, req.approvalId), end).toThrow(/ended/)
       expect(loadProgram(k.db, k.userId, id).state, end).toBe(end)
     }
@@ -104,7 +105,7 @@ describe('an instruction that has ended is not revived by a request to sign one 
     const req = amendmentRequest(k, id)
     k.clock.advance(8 * MIN + 30_000)
     const fresh = renewApproval(k.db, k.userId, req.approvalId, k.clock.now())
-    confirmApproval(k.db, k.userId, fresh.id, { method: 'passkey', docHash: fresh.doc_hash }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, fresh.id, k.clock.now())
     activateProgram(k.ctx, k.userId, id, fresh.id)
     expect(loadProgram(k.db, k.userId, id)).toMatchObject({ state: 'active', live_version: 2 })
   })

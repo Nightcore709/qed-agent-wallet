@@ -52,7 +52,7 @@ test('a payee added in a password session is named as such on the approval sheet
   // The owner signs out and back in with the passkey.
   await owner.getByRole('button', { name: /account menu$/ }).click()
   await owner.getByRole('button', { name: 'Sign out' }).click()
-  await owner.getByRole('button', { name: 'Sign in with your fingerprint, Face ID or device PIN' }).click()
+  await owner.getByRole('button', { name: 'Sign in with your fingerprint, face or device PIN' }).click()
   await expect.poll(async () => (await owner.evaluate(async () => (await fetch('/api/session')).json()) as { authMethod?: string }).authMethod).toBe('passkey')
   const [person] = query<{ id: string }>('SELECT id FROM users WHERE handle = ?', handle)
 

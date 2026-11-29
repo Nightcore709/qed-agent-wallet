@@ -45,7 +45,7 @@ async function newOwner(page: Page, handle: string): Promise<void> {
   await expect(page.getByRole('button', { name: 'Open the household' })).toHaveCount(0)
 }
 async function buy(page: Page, id: string, rupees: string): Promise<string> {
-  await page.goto(`${s.base}/holdings`)
+  await page.goto(`${s.base}/holdings?tab=trade`)
   await page.getByLabel('What', { exact: true }).selectOption(id)
   await page.getByLabel('With how much').fill(rupees)
   await page.getByRole('button', { name: 'See what this would do' }).click()

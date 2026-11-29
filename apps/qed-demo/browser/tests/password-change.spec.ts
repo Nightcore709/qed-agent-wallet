@@ -145,8 +145,8 @@ test('a password account changes its password, then removes it once it has a pas
   // with it, and the owner signs in again with the passkey
   await expect.poll(() => query<{ pw_hash: string }>('SELECT pw_hash FROM users WHERE handle = ?', handle)[0]!.pw_hash, { timeout: 30_000 }).toBe('!')
   await owner.reload()
-  await owner.getByRole('button', { name: 'Sign in with your fingerprint, Face ID or device PIN' }).click()
-  await expect(owner.getByRole('button', { name: 'Sign in with your fingerprint, Face ID or device PIN' })).toHaveCount(0)
+  await owner.getByRole('button', { name: 'Sign in with your fingerprint, face or device PIN' }).click()
+  await expect(owner.getByRole('button', { name: 'Sign in with your fingerprint, face or device PIN' })).toHaveCount(0)
   await owner.goto('/security')
   // signed in (the page's parts are there), and the password panel is gone with the password
   await expect(owner.getByRole('region', { name: 'Signing in' })).toBeVisible()

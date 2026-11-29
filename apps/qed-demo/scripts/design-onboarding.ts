@@ -47,7 +47,7 @@ for (const theme of themes) {
     await p.getByRole('heading', { level: 1, name: 'Your money' }).waitFor()
     await p.waitForTimeout(1200)
     await shot(p, '6-home', w, theme)
-    // the first run of the on-chain wallet (nothing set up yet) and Security for an account with no passkey
+    // the first run of the blockchain wallet (nothing set up yet) and Security for an account with no passkey
     await p.goto(fx.base + '/vault', { waitUntil: 'networkidle' })
     await p.getByRole('heading', { level: 1 }).waitFor()
     await p.waitForTimeout(800)

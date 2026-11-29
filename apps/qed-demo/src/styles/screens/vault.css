@@ -1,4 +1,4 @@
-/* The on-chain wallet (Meridian, DESIGN.md M1 to M11). The page leads with what it holds and who owns it; QED's own
+/* The blockchain wallet (Meridian, DESIGN.md M1 to M11). The page leads with what it holds and who owns it; QED's own
    hand (what it may move, the meters of its authority, its checks) is drawn in tide (--qed); every rule carries the mark
    of who enforces it (src/ui/enforced.tsx: the contract, QED, or nobody: observed only); setting it up is a checkout of
    three steps with the wallet forming beside them; a job is a record in panels. Every colour, size and duration is a
@@ -576,3 +576,27 @@
 
 /* R14: the first line of a business's request queue (Workspace) */
 .wk-lede { font-size: var(--t-small); line-height: 1.55; color: var(--ink-2); max-width: 78ch; margin: 0 0 var(--s3); }
+
+/* R15 (UX-B): the per-currency lines no longer run past the phone's edge: the note under a figure wraps (the figure itself
+   stays on one line), the column may shrink, and a row stacks when it would not fit (found by element right edges) */
+.vt-bycur { grid-template-columns: minmax(0, 1fr); }
+.vt-bycur > div { flex-wrap: wrap; }
+.vt-bycur dd { flex-shrink: 1; min-width: 0; max-width: 100%; }
+.vt-bycur dd small { white-space: normal; overflow-wrap: anywhere; }
+/* R15 (UX-B): the time-lock box is a 24 px target (WCAG 2.5.8; measured 18 px on the seeded household) */
+.vt-timelock input[type="checkbox"] { flex: none; width: 24px; height: 24px; accent-color: var(--brand); }
+
+/* AR5-3: the policy in force and the one signed again, term by term */
+.vt-again-t { width: 100%; border-collapse: collapse; font-size: var(--t-small); }
+.vt-again-t th, .vt-again-t td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid var(--rule-2); }
+.vt-again-t tr[data-changed="yes"] td:last-child { color: var(--ink); font-weight: 600; }
+
+/* R16: on a phone the wallet's balance and state come on the first screen: a smaller head, its second line beside the first */
+.vt-head-stop { min-height: 44px; }
+#stop { scroll-margin-top: calc(var(--bar-top, 0px) + var(--s4)); }
+@media (max-width: 759px) {
+  .vt-head { gap: var(--s3); }
+  .vt-head h1 { font-size: var(--t-h1); line-height: 1.1; }
+  .vt-head h1 .dim { font-size: var(--t-lead); letter-spacing: 0; margin-top: 4px; }
+  .vt-head-text > p { font-size: var(--t-small); }
+}

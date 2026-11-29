@@ -20,9 +20,11 @@
  * team's own working method. A risk with no plain words yet is counted, never quoted, and still blocks when it is
  * critical or high; a test fails until it is placed.
  */
+import { deploymentSummary } from './deployment.ts'
 import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { homeContextFaults } from './home-currency.ts'
 
 const APP = join(import.meta.dirname, '..')
 const ROOT = join(APP, '..', '..')
@@ -77,7 +79,7 @@ type Area = 'signing' | 'protection' | 'running' | 'wallet' | 'checking' | 'law'
 /** The areas, in the order the page shows them. */
 const AREAS: [Area, string][] = [
   ['signing', 'Signing and who can act'], ['protection', 'What the protections promise'], ['running', 'When QED cannot act'],
-  ['wallet', 'The on-chain wallet\'s earned limits'], ['checking', 'How it was checked'], ['law', 'Payments, law and licences'],
+  ['wallet', 'The blockchain wallet\'s earned limits'], ['checking', 'How it was checked'], ['law', 'Payments, law and licences'],
   ['privacy', 'Privacy and Ask'], ['records', 'Records and statements'], ['build', 'What this build is'],
 ]
 /**
@@ -112,12 +114,12 @@ const PLAIN: Record<string, [Area, string]> = {
   // how far attacks through Ask have been tried against a real model is said once, under RISK-099
   'RISK-044': ['privacy', 'When you use Ask, a model sees a summary of your position.'],
   'RISK-046': ['law', 'The market data here may be used for the owner\'s own review only; showing it publicly would need each provider\'s permission.'],
-  'RISK-048': ['wallet', 'On the on-chain wallet, a payment after a conversion of more than 10 test rupees is refused by the allowance rule it inherits.'],
+  'RISK-048': ['wallet', 'On the blockchain wallet, a payment after a conversion of more than 10 test rupees is refused by the allowance rule it inherits.'],
   'RISK-049': ['protection', 'Where households share one trading pool, money flowing through it can take one of them below its floor even within the limits assumed.'],
   'RISK-050': ['checking', 'Tests passed while five faults in authority and safety were present; a reviewer from outside would be expected to find more.'],
   'RISK-051': ['records', 'Money you record by hand is not recognised as salary, so a salary recorded that way still counts as outstanding.'],
   'RISK-052': ['checking', 'The figures on each screen are checked by reading them, not by a test of each figure, and wrong figures have got through before.'],
-  'RISK-053': ['signing', 'A stolen passkey can sign for the on-chain wallet until its removal takes effect, and if every device is lost and the recovery code stolen, no one can stop a recovery.'],
+  'RISK-053': ['signing', 'A stolen passkey can sign for the blockchain wallet until its removal takes effect, and if every device is lost and the recovery code stolen, no one can stop a recovery.'],
   'RISK-054': ['signing', 'In a shared workspace the chain enforces only the number of signatures set when the wallet was set up; a higher number asked for large amounts is checked by QED alone.'],
   'RISK-056': ['wallet', 'Two people paying each other through the escrow could each raise the other\'s earned limit.'],
   'RISK-057': ['wallet', 'Earned limits assume QED knows every address of every member; money sent back from an address it does not know could count as earned.'],
@@ -129,7 +131,7 @@ const PLAIN: Record<string, [Area, string]> = {
   'RISK-075': ['signing', 'A program holding your session could confirm a look-alike payee without showing you the warning, and proposals waiting for an adviser are stuck if that setting is turned off.'],
   'RISK-076': ['signing', 'A password can be phished, and on an account with no passkey yet it is the only key: whoever holds it could add the first passkey. Work prepared in a password session now says so where your passkey signs.'],
   'RISK-079': ['law', 'A link to a real bank that worked by using your bank login would make everything done through it count as your own instruction, mistakes included, under the banks\' terms and the law. QED holds no bank login, and none is planned.'],
-  'RISK-084': ['wallet', 'Money the on-chain wallet earns through its escrow stays in the wallet: it does not reach your bank account\'s records, the split instruction never acts on it, and Home\'s figures leave it out.'],
+  'RISK-084': ['wallet', 'Money the blockchain wallet earns through its escrow stays in the wallet: it does not reach your bank account\'s records, the split instruction never acts on it, and Home\'s figures leave it out.'],
   'RISK-086': ['build', 'On a slow phone some screens show their figures a little after their heading: Spend, Save, Grow and Protect took up to three seconds in a lab test.'],
   'RISK-087': ['protection', 'Payments that can be taken back after they settle, such as card charges and some bank returns, are not modelled yet: a reversal could take money that a reserve or an earned limit counted on.'],
   'RISK-088': ['protection', 'How far a holding could fall is measured from past prices. Real losses have reached two to three times such figures, so they are not a worst case.'],
@@ -140,15 +142,15 @@ const PLAIN: Record<string, [Area, string]> = {
   'RISK-094': ['law', 'Some rules here are not verified, or are modelled, because their source could not be read or gives no figure: the income-tax department\'s pages, the stock exchange\'s own site, freelance platforms\' escrow rules, the government-securities desk\'s hours and spread, nine of ten countries\' bank-account formats, GST on the exchange charge and the market regulator\'s fee, some countries\' weekends, and the tax on interest and on a bill\'s discount, which is not worked out. Each says so on screen.'],
   'RISK-096': ['law', 'The hosted copy runs outside India. It can serve a demonstration, but Indian rules require payment data to be stored in India, so it could not hold real payments; some market-data sources may also refuse to serve it there.'],
   'RISK-097': ['build', 'The rates for the UAE dirham and the Singapore dollar, every cross rate, and the prices on the paper exchange and the government-securities desk are synthetic and labelled so; a missed label could make them look like market data. In the worst case foreign balances count at 10% less, and those at synthetic rates count as nothing.'],
-  'RISK-098': ['build', 'Money in other currencies is supported only in part: the on-chain wallet\'s limits are still counted in test rupees, a home currency other than the rupee is supported only in part, signed documents give exact amounts in any currency for instructions but not yet for payments, orders or limits, and the planners count days in Indian time.'],
+  'RISK-098': ['build', 'Money in other currencies is supported only in part: the blockchain wallet\'s limits are still counted in test rupees, a home currency other than the rupee is supported only in part, signed documents give exact amounts in any currency for instructions but not yet for payments, orders or limits, and the planners count days in Indian time.'],
   'RISK-099': ['privacy', 'Attacks through Ask have been tried against a real model only in part: the first 30 cases ran once and 23 of them again, and 31 newer cases have never run against one. In those runs QED accepted nothing it should have refused, but a model does not answer the same way twice.'],
   'RISK-100': ['checking', 'The released version was not checked in one uninterrupted run: the full browser suite last passed on a version that differs only in how new recovery codes are made and a warning on the Security screen, the journeys those touch passed again on the released version, and one check in Safari\'s engine fails.'],
   'RISK-101': ['checking', 'The newer contracts, the dispute escrow, the wallet\'s freeze and guardian changes and the bounty board, have had no independent audit: they rest on tests and reviews by agents of the same model family as their author.'],
-  'RISK-102': ['wallet', 'The caps on the on-chain wallet\'s earned limits (1,000.00 test rupees in any 30 days, and 250.00 from any one payer) are set by whoever runs the service, not signed by you, so they could be raised without you; payments that can be reversed after they settle are not yet accounted for.'],
+  'RISK-102': ['wallet', 'The caps on the blockchain wallet\'s earned limits (1,000.00 test rupees in any 30 days, and 250.00 from any one payer) are set by whoever runs the service, not signed by you, so they could be raised without you; payments that can be reversed after they settle are not yet accounted for.'],
   'RISK-103': ['privacy', 'Erasing your data depends partly on whoever runs the service: sealed backup copies become unreadable within 132 days only if the expiry is run every day, which QED does not schedule; a purge needs an approver the operator names and has no screen; copies kept elsewhere are not reached; and nothing claims the data is physically erased.'],
   'RISK-104': ['protection', 'The paper escrow\'s time limits (seven days to review, three to respond, three for evidence, five to decide) and its even split when no one decides are choices made here, the mediator is simulated, and the platforms\' own escrow rules were not checked: a split is not a judgment of what is fair.'],
-  'RISK-105': ['signing', 'In a business workspace, spending bands and each member\'s limit are checked by QED alone, not by the on-chain wallet: anyone who reaches the wallet service directly bypasses them, a request in test tokens has no rupee size for a limit to measure, and an approval prepared before a band changed is not checked again.'],
-  'RISK-106': ['signing', 'On the on-chain wallet, withdrawing, setting money aside for a creditor, resuming after a pause and changing the guardian take effect as soon as enough passkeys sign, with no waiting time: where one passkey is enough, a stolen one can act until QED freezes it, and with exactly two passkeys a stolen one can cancel a recovery.'],
+  'RISK-105': ['signing', 'In a business workspace, spending bands and each member\'s limit are checked by QED alone, not by the blockchain wallet: anyone who reaches the wallet service directly bypasses them, a request in test tokens has no rupee size for a limit to measure, and an approval prepared before a band changed is not checked again.'],
+  'RISK-106': ['signing', 'On the blockchain wallet, withdrawing, setting money aside for a creditor, resuming after a pause and changing the guardian take effect as soon as enough passkeys sign, with no waiting time: where one passkey is enough, a stolen one can act until QED freezes it, and with exactly two passkeys a stolen one can cancel a recovery.'],
   'RISK-108': ['records', 'Some smaller faults are suspected but not shown to happen, and none is shown to move money: a computer clock set back could put a statement line in the wrong period; when a fund\'s payments could give more than one rate of return, two rates lying very close together can be missed; someone using your own address could use up its shared recovery allowance for an hour; while the engine is stopped, notices are shown but not escalated or summarised; and the calendar and the engine can count a future run a day apart.'],
   'RISK-109': ['checking', 'Comparisons with the earlier release were made by reading it, not by running it; and in a study set out in advance, none of eight strategies did better than an equal split after costs.'],
   'RISK-110': ['checking', 'Passkey journeys were tested only in Chrome-type browsers, with a simulated authenticator; Firefox and Safari\'s engine ran a smaller set without passkeys, and no real Safari, phone or screen reader was tried. On a 320-pixel screen with text at 200%, the price chart\'s break-even label runs past the edge.'],
@@ -160,6 +162,60 @@ const PLAIN: Record<string, [Area, string]> = {
   'RISK-116': ['signing', 'Some screens can show an out-of-date time or an option that will be refused: after a recovery restarts, the wallet shows its earlier time until an attempt to finish it is refused; "Stop this recovery" is offered for recoveries your guardian did not co-sign, which the service refuses; and bounty boards and wallets set up under earlier versions keep their earlier code. The chain refuses a wrong action in each case.'],
   'RISK-123': ['signing', 'If email sending is switched on later, a password reset followed by a new device could let whoever first uses that device make the recovery codes. Email sending is off, so this cannot happen in this build.'],
   'RISK-124': ['signing', 'Without email recovery, an account that never saved its recovery codes, or one that signs in only with Google, cannot be recovered if its only device is lost.'],
+  // R15 (28 Nov 2026): what the two independent reviews found, each being fixed by an author other than the reviewer
+  'RISK-127': ['protection', 'A check of whether set-aside money covers a promise could wrongly say yes when it was asked about a longer period than the calendar it was given covers. No certificate kept by this build rests on it. It is being fixed.'],
+  'RISK-128': ['protection', 'A daily or monthly limit you signed could be passed around midnight or at a month end, because an action was counted on the day it was asked for and not the day it was sent. It is being fixed.'],
+  'RISK-129': ['signing', 'The engine that carries out paper payments trusts the record that says you approved, without checking your passkey signature again. Someone able to write to QED\'s own database could therefore make a paper payment. The blockchain wallet checks the signature itself. It is being fixed.'],
+  'RISK-130': ['signing', 'In the hosted build, the program that serves these screens runs as the same system user as the blockchain wallet\'s service. If it were taken over it could read the keys the independent co-signer uses. Your passkey would still be needed for anything you must sign, and your signed limits still bound what could be lost. It is being changed.'],
+  'RISK-131': ['signing', 'If someone else holds one of your passkeys and you have no unused saved code, you cannot put their passkey out: it can cancel its own removal, and it can cancel a recovery. An unused saved code suspends a passkey at once, so keep one. A way for a recovery contact to confirm a removal has been designed and reviewed, and is not built in this release.'],
+  'RISK-132': ['records', 'Home\'s figure for what you have less what you owe leaves out money held in other currencies and tax collected at source, so it reads lower than it should after a conversion. It is being fixed.'],
+  'RISK-135': ['records', 'The spending total counts only what was paid through QED and your paper bank\'s own entries. Card or cash spending outside QED is not in it, and the line under the total says what it counts and from when.'],
+  'RISK-136': ['wallet', 'Settle up uses a clearing house of fixed size: at most 64 households can ever join it, with no way to give a place back, and it holds at most 128 open debts for everyone together. Enough households acting together could fill it. QED is adding a limit per household and a way for an installation to turn Settle up off.'],
+  'RISK-137': ['wallet', 'Money a client paid you for work could come back to them through a Settle up debt while the authority that payment earned stays, and their next payment would earn again in full. It is being fixed so that money returned is set against what they pay next.'],
+  'RISK-138': ['signing', 'A recovery contact can confirm the removal of one of your passkeys so that the passkey being removed cannot cancel it. What that cannot settle: if someone holding one of your passkeys also has a long-standing contact of their own, whoever asks first wins; a contact who is persuaded can confirm a removal you did not want; and until a removal takes effect the passkey still signs in and approves. A saved code suspends a passkey at once.'],
+  'RISK-139': ['signing', 'QED is changing its engine to check your passkey signature on every approval itself. An approval signed at one web address is not accepted at another, so if this installation\'s address changes, your standing instructions stop at their next run until you approve them again.'],
+  'RISK-140': ['checking', 'Two steps of the team\'s own scripted walk-through of the blockchain wallet do not match what the wallet now does: who refuses a payment beyond the authority the agent has earned, and how many payments fit under a daily limit. Whether the wallet changed or the script is out of date is being established.'],
+  'RISK-141': ['checking', 'In this build, when you ask a question and then press the button to have QED draft what the model suggested, the model\'s own wording is recorded as if you had typed it. Nothing moves without your passkey and QED\'s checks, but terms could be shown that rest on words you never wrote. It is being fixed.'],
+  'RISK-142': ['records', 'One small fault is open: a purchase with a missing payment record counts against every month\'s shopping budget, which can only refuse a purchase, never allow one. It is being fixed.'],
+  'RISK-144': ['records', 'The paper currency desk could give a quote from a reference rate recorded later than the moment of the quote, or from one that has run out of date. The recorded rates here are in date until November 2027. It is being fixed so that the desk refuses instead.'],
+  'RISK-145': ['law', 'A change that keeps market data off a public address unless its provider allows it has been built, and an independent review found it lets some of that data through. It is being fixed. It has not been released, and this local build is for the owner\'s own review.'],
+  'RISK-146': ['signing', 'Every approval tested so far was signed by a software passkey. A fingerprint, face or security-key passkey on a real device has not yet been tried against this build.'],
+  'RISK-147': ['signing', 'If you suspend or remove a passkey, the instructions it signed earlier keep running until QED\'s fix is in: a signature should count only while its passkey can still approve. It is being fixed, and you will be shown what rests on a passkey when you suspend or remove it.'],
+  'RISK-148': ['checking', 'The check that compares a kept record with the chain could be skipped for a record that says its chain no longer exists, so a record altered and sealed again could pass. It is being fixed so that every transaction is looked up and a record is called verified on the chain only when all of them were found.'],
+  'RISK-149': ['running', 'On a phone, part of the blockchain wallet\'s page, the business desk and Safeguards runs past the right edge of the screen and cannot be scrolled to, some buttons are smaller than they should be, and on Home the Tab key jumps back up the page. They are being fixed.'],
+  'RISK-150': ['running', 'On the order ticket, after you change what you are buying, the line that says the most you can put in can for a moment still show the previous choice\'s figure; and in a short window the ticket\'s own button can sit out of reach. Both are being fixed. The estimate you see before approving always checks the order itself.'],
+  'RISK-151': ['records', 'Two small faults are open: the day an Indian sale\'s money is said to arrive counts weekdays only and does not yet know holidays, and the returns shown after selling part of a holding can differ from the ledger by one paisa. Both are being fixed.'],
+  'RISK-152': ['running', 'In Safari the pages log that a style was refused, and twice a part of a page failed to load. The cause is being located. Approving with a passkey has only been tested in Chrome.'],
+  'RISK-154': ['wallet', 'On an installation that runs its own practice chain, a program that took over QED\'s web service could reach that chain directly and move the practice tokens on it without your passkey. The tokens have no value, and on a public chain this cannot be done. It is stated here because it is not closed.'],
+  'RISK-155': ['protection', 'Three parts of the separation between QED\'s web service and its wallet service are not yet proved by a check: where the wallet service keeps its own files, four statements in the design, and the check that counts market data. They are being fixed and checked.'],
+  'RISK-156': ['law', 'On a public address, Home could still work out a purchase story from a price that came from a provider whose data may not be shown there. It is being fixed so that such a price reads "not shown". It has not been released.'],
+  'RISK-157': ['signing', 'In Ask, a suggestion you pick from QED\'s own question could be recorded as words you typed, so a payee could be added with an address QED suggested. It is being fixed: QED will take an address or an amount only from what you type or from your own records. Every draft still needs your passkey.'],
+  'RISK-158': ['running', 'The cards on nine screens are now put in reading order for the Tab key. This has been checked in a browser on Home and Save only; the other screens are being checked.'],
+  'RISK-159': ['protection', 'An order that waits for its price is not yet counted in your worst case, and the floor is not checked again when it fills. Several such orders, each within your floor on its own, can together take you below it without you being shown that. It is being fixed: a waiting order will count from the moment it waits, and every fill will be checked again.'],
+  'RISK-160': ['records', 'Two faults in orders on the Indian paper desks are being fixed: an order filled in parts is charged brokerage and the depository charge on every part, where the terms say once an order; and the paper exchange fills orders on exchange holidays.'],
+  'RISK-161': ['law', 'QED cannot yet be published safely over an existing set of households: where a price source may not be shown on a public address, the only price it could put under holdings bought at real prices is a made-up one. It will refuse to start that way. It has not been released, and this local build shows the real sources.'],
+  'RISK-162': ['checking', 'The check that compares a kept record with the chain compares the figures of each event without their order, and does not insist that every event is there, so a record altered and sealed again could still be called verified against the chain. It is being fixed.'],
+  'RISK-163': ['law', 'Each holding\'s limit was worked out from its own price history, which came from price providers. Whether their terms allow such worked-out figures to be shown on a public address has not been settled. This local build is for the owner\'s own review.'],
+  'RISK-164': ['protection', 'Two more faults in how the floor is measured are being fixed: money on its way into a fund is counted as cash until the units arrive, and the charges and spread of a purchase are counted as if only part of them could be lost. Either can leave you slightly below your floor without being shown that.'],
+  'RISK-165': ['protection', 'The check made again when an order fills has three gaps being fixed: an order can fill in the moment after you suspend the passkey that signed it; a crypto purchase at the largest amount offered can end slightly below your floor; and the largest order offered, if left to wait, is refused each time it could fill.'],
+  'RISK-166': ['signing', 'After you suspend or remove a passkey, what it signed stops, as it should, but signing it again is not yet one step: the page still says "In force" and sends you through writing the instruction afresh. You are also shown what will stop only after you confirm. Both are being fixed.'],
+  'RISK-167': ['checking', 'Ask can remove a true sentence from an answer when it uses the words on your screens, such as "free to use", because it accepts a figure only under the record\'s own name. It is being fixed. Ask has not yet been run with a real model on this build.'],
+  'RISK-168': ['running', 'On a public address, QED would refuse to start again after someone made a practice trade at its own made-up prices. It is fixed. It did not affect this local build.'],
+  'RISK-169': ['running', 'A household whose money is not in rupees is shown buttons for things that work in rupees only, and those pages then cannot load. It is being fixed so that such a household is offered only what it can use.'],
+  'RISK-170': ['checking', 'Most steps you sign on the blockchain wallet can only be partly compared with the chain, because the wallet\'s own account events are not yet kept in the record; they are labelled "partly compared", never "verified". Keeping those events is being built.'],
+  'RISK-171': ['running', 'When you opened a household, choosing a home currency other than the rupee and pressing "Open the household" in the same instant could open a rupee household, and the home currency cannot be changed afterwards. It is fixed: nothing opens until the figures for your choice are on the screen. A build made before 20:00 on 28 November still has the fault.'],
+  'RISK-172': ['running', 'On a public address, QED refused to start again after a household that had once bought and sold at a real market price bought again at QED\'s own made-up price. It is fixed. It did not affect this local build.'],
+  'RISK-173': ['checking', 'On a public address where a market\'s prices are made up by QED, some words still name the real market as if it were asked, and one sentence says prices are made up when none are. The figures themselves are labelled correctly. It is being fixed.'],
+  'RISK-174': ['build', 'After going back to an earlier page with the keyboard, the page\'s heading could fail to take focus when its figures arrived late. The cause was found and fixed; its browser test has not yet run on the final build.'],
+  'RISK-175': ['checking', 'A record of a step signed through your blockchain wallet could read "verified" even with the signatures removed from it. It now reads "who approved was not checked" and is never called verified. A recovery step, a dispute decision and a posted task are not yet shown verified in full.'],
+  'RISK-176': ['signing', 'In a shared workspace, a member who was removed, or lowered to a role that cannot sign, and later given a signing role again regained what they had signed before. It is fixed: what they signed before the break stays stopped. Its independent review is pending.'],
+  'RISK-177': ['build', 'The automatic walk of the practice households in three browsers was running where it could not work. It now runs as its own check; it has not yet run on the final build.'],
+  'RISK-178': ['running', 'The Indian stock exchange had published no list of 2027 holidays on 28 November 2026. From 1 January 2027 the paper exchange treats every weekday as open, and says its list ends on 31 December 2026, until the new list is added.'],
+  'RISK-179': ['build', 'Small faults on screens were found in pictures and tests: two links on the sign-in page overlapped by a pixel, a filled order named "an order book" that did not exist, and an ETF order said "shares". They are fixed; the sign-in test has not yet run on the final build.'],
+  'RISK-180': ['signing', 'Signing an instruction again after its passkey was suspended has four faults found in review: one written with a contradiction you accepted cannot be signed again from its page; if you had drafted an amendment, "Sign it again" signs the amendment instead of the terms that were in force; and three things that stop are not listed before you confirm a suspension. They are being fixed.'],
+  'RISK-181': ['checking', 'Ask can keep a false sentence when it uses a real figure from your records for the wrong thing, and can remove a true sentence written in ordinary words. A review measured 4 false sentences kept out of 12 and 4 true ones removed out of 15. It is being fixed. Ask has not yet been run with a real model on this build.'],
+  'RISK-182': ['running', 'When a household whose money is in dollars opened the China and Hong Kong page, another household\'s waiting order could be given a message with its rupee figures called dollars. It is fixed: each household\'s orders are worked in its own currency. Its independent review is pending.'],
+  'RISK-183': ['build', 'On 28 November a team command meant for a test copy was sent to this review build by mistake. Every one of its six requests was refused and nothing was created or changed; the tool can no longer be run without naming its target.'],
   'RISK-117': ['build', 'In Safari\'s engine the page\'s security policy blocks some inline styles, which can change how a few details look; the check in that engine fails on these reports.'],
 }
 /**
@@ -187,6 +243,9 @@ const OPERATIONS = new Set([
   'RISK-121', 'RISK-122',
   // the recovery review's follow-ups (latent while email and SMS are off; tracked by the team)
   'RISK-125',
+  // R15: the review start script's sealing on this computer, the release check's reading of old public receipts, and how the
+  // final presentation is given (the team's own operations, tools and competition arrangements)
+  'RISK-126', 'RISK-133', 'RISK-134', 'RISK-143', 'RISK-153',
 ])
 
 /** A risk's standing in words, without the register's references. */
@@ -310,6 +369,8 @@ const plural = (n: number, one: string, many = `${one}s`): string => `${n} ${n =
  * this build) and the requirements register's entries and sections.
  */
 export function readiness(sources: { risks?: string | null; requirements?: Requirements } = {}): Record<string, unknown> {
+  const homeContext = homeContextFaults()
+  const marketData = deploymentSummary()
   const riskFile = join(ROOT, 'docs', 'shared', 'RISK_REGISTER.md')
   const md = sources.risks !== undefined ? sources.risks : existsSync(riskFile) ? readFileSync(riskFile, 'utf8') : null
   const risks = md === null ? null : riskView(parseRisks(md))
@@ -328,6 +389,7 @@ export function readiness(sources: { risks?: string | null; requirements?: Requi
   const riskCount = risks?.blocking ?? 0
   const total = STANDING.length + riskCount + failing.length + unmet.length
   return {
+    marketData,
     ready: false,
     verdict: 'Not ready for real money',
     because: `${plural(total, 'blocker')}: ${STANDING.length} standing, ${plural(riskCount, 'open critical or high risk')}, ${plural(failing.length, 'failing evidence run')}, and ${plural(unmet.length, 'requirement')} not yet met (${unmet.filter((e) => e.status === 'Partly').length} of them in part).`,
@@ -336,6 +398,8 @@ export function readiness(sources: { risks?: string | null; requirements?: Requi
     risks: risks === null ? null : { total: risks.total, open: risks.open, blocking: risks.blocking, operations: risks.operations, undescribed: risks.undescribed, undescribedBlocking: unplaced.length, areas: risks.areas, lower: risks.lower },
     requirements: { total: reqs.length, met: reqs.filter((e) => e.status === 'Met').length, partly: reqs.filter((e) => e.status === 'Partly').length, notMet: reqs.filter((e) => e.status === 'Not met').length, blocked: reqs.filter((e) => e.status === 'Blocked').length, operations: reg.entries.length - reqs.length },
     evidence: runs,
+    // money written with no household's home currency in scope, by call site (home-currency.ts, D-250): any is a fault to fix
+    homeContext: { total: homeContext.reduce((n, f) => n + f.count, 0), sites: homeContext.map((f) => ({ site: f.site, count: f.count, where: f.where })) },
     blockers,
   }
 }

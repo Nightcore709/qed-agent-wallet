@@ -1,5 +1,5 @@
 /**
- * R14 (UX final): the day book's column labels stay under the top bar while the rows scroll. The header is solid and sticks
+ * R14 (UX final): the ledger's column labels stay under the top bar while the rows scroll. The header is solid and sticks
  * at the bar's measured height (--bar-top). Presentation only; nothing here authorises anything.
  */
 import { expect, type Page, test } from '../support/test.ts'
@@ -25,11 +25,11 @@ async function newOwner(page: Page): Promise<void> {
   await expect(page.getByRole('button', { name: 'Open the household' })).toHaveCount(0)
 }
 
-test('the day book header stays under the top bar while the rows scroll', async ({ page }) => {
+test('the ledger header stays under the top bar while the rows scroll', async ({ page }) => {
   test.setTimeout(180_000)
   await addAuthenticator(page)
   await newOwner(page)
-  // records for the day book: three small payments, each approved with the passkey, each filed on the day
+  // records for the ledger: three small payments, each approved with the passkey, each filed on the day
   await page.goto(`${s.base}/pay`)
   await addPayeeOnSpend(page, 'Ravi Kumar', 'ravi.kumar@upi')
   for (const amount of ['110', '230', '350']) {

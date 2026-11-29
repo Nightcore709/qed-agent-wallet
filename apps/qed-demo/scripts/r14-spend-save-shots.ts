@@ -17,7 +17,9 @@ const app = join(import.meta.dirname, '..')
 const fx = JSON.parse(readFileSync(process.env.QED_FIXTURE_FILE ?? join(app, 'data', 'r14-spend-save-fixture.json'), 'utf8')) as { base: string; households: Record<string, { cookie: string }> }
 const label = process.argv[2] ?? 'shots'
 const only = process.argv.slice(3)
-const base = process.env.QED_UI ?? fx.base
+import { fixtureBase } from './lib/target.ts'
+// D-268: never the review build, whatever QED_UI or the fixture file says
+const base = fixtureBase(process.env.QED_UI ?? fx.base)
 const widths = (process.env.QED_WIDTHS ?? '1440,1280,1024,768,390').split(',')
 const themes = (process.env.QED_THEMES ?? 'dark').split(',') as ('light' | 'dark')[]
 const out = join(app, 'evidence', 'design', 'r14-spend-save', label)
@@ -46,7 +48,7 @@ const overflow = (page: Page): Promise<string[]> => page.evaluate(() => {
 
 const screens: [string, string, ((page: Page) => Promise<void>)?][] = [
   ['spend', '/pay'],
-  ['spend-chain', '/pay', async (page) => { await page.getByRole('button', { name: /On-chain wallet/ }).click(); await settled(page) }],
+  ['spend-chain', '/pay', async (page) => { await page.getByRole('button', { name: /Blockchain wallet/ }).click(); await settled(page) }],
   ['save', '/save'],
 ]
 

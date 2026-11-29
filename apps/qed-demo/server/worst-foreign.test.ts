@@ -10,11 +10,12 @@ import { FOREIGN_HAIRCUT_BPS, foreignHeldWorst } from './foreign-worst.ts'
 import { balance } from './ledger.ts'
 import { makeKit } from './testkit.ts'
 import { worstCase } from './valuation.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 const T1 = Date.parse('2026-11-25T05:00:00Z')
 const buy = (k: ReturnType<typeof makeKit>, c: string, amount: string) => {
   const q = prepareConversion(k.ctx, k.userId, { sell: 'INR', buy: c, amount, fixed: 'buy' })
-  confirmApproval(k.db, k.userId, q.approvalId, { method: 'passkey', docHash: q.docHash }, k.clock.now())
+  approveWithPasskey(k.db, k.userId, q.approvalId, k.clock.now())
   convertApproved(k.ctx, k.userId, q.approvalId)
 }
 
