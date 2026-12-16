@@ -1,0 +1,18 @@
+{"account":"returning","route":"/","width":1440,"theme":"light","counts":{"stops":55},"findings":[{"check":"focus-none","what":"no ring is drawn when it takes focus","where":"form.ask-field > div.ask-row > input","text":"INPUT","n":1.01}]}
+{"account":"returning","route":"/pay","width":1440,"theme":"light","counts":{"stops":57},"findings":[{"check":"focus-none","what":"no ring is drawn when it takes focus","where":"form.ask-field > div.ask-row > input","text":"INPUT","n":1},{"check":"focus-none","what":"no ring is drawn when it takes focus","where":"div.pay-list.payee > label.pay-rcpt > input","text":"Hardware World (hardware@upi)","n":1},{"check":"focus-none","what":"no ring is drawn when it takes focus","where":"div.pay-list.payee > label.pay-rcpt > input","text":"Reverse Test Co (reverse@paper)","n":1}]}
+{"account":"returning","route":"/vault","width":1440,"theme":"light","counts":{"stops":51},"findings":[{"check":"focus-none","what":"no ring is drawn when it takes focus","where":"form.ask-field > div.ask-row > input","text":"INPUT","n":1.01}]}
+{"account":"returning","route":"/holdings?tab=trade","width":1440,"theme":"light","counts":{"stops":34},"findings":[{"check":"focus-none","what":"no ring is drawn when it takes focus","where":"form.ask-field > div.ask-row > input","text":"INPUT","n":1}]}
+{"account":"returning","route":"/holdings/regular/new","width":1440,"theme":"light","counts":{"stops":6},"findings":[]}
+{"account":"returning","route":"/activity","width":1440,"theme":"light","counts":{"stops":52},"findings":[{"check":"focus-none","what":"no ring is drawn when it takes focus","where":"form.ask-field > div.ask-row > input","text":"INPUT","n":1}]}
+{"account":"returning","route":"/security","width":1440,"theme":"light","counts":{"stops":55},"findings":[{"check":"focus-none","what":"no ring is drawn when it takes focus","where":"form.ask-field > div.ask-row > input","text":"INPUT","n":1}]}
+{"account":"returning","route":"/more","width":1440,"theme":"light","counts":{"stops":26},"findings":[{"check":"focus-none","what":"no ring is drawn when it takes focus","where":"form.ask-field > div.ask-row > input","text":"INPUT","n":1}]}
+{"account":"returning","route":"/earn","width":1440,"theme":"light","counts":{"stops":36},"findings":[{"check":"focus-none","what":"no ring is drawn when it takes focus","where":"form.ask-field > div.ask-row > input","text":"INPUT","n":1.01}]}
+{"account":"returning","route":"/","width":375,"theme":"light","counts":{"stops":47},"findings":[]}
+{"account":"returning","route":"/pay","width":375,"theme":"light","counts":{"stops":49},"findings":[{"check":"focus-weak","what":"ring too faint: 21 pixels at 3:1 (needs 24); strongest change 8.56:1","where":"div.pay-list.payee > label.pay-rcpt > input","text":"Hardware World (hardware@upi)","n":8.56}]}
+{"account":"returning","route":"/vault","width":375,"theme":"light","counts":{"stops":44},"findings":[]}
+{"account":"returning","route":"/holdings?tab=trade","width":375,"theme":"light","counts":{"stops":27},"findings":[]}
+{"account":"returning","route":"/holdings/regular/new","width":375,"theme":"light","counts":{"stops":6},"findings":[]}
+{"account":"returning","route":"/activity","width":375,"theme":"light","counts":{"stops":42},"findings":[]}
+{"account":"returning","route":"/security","width":375,"theme":"light","counts":{"stops":47},"findings":[]}
+{"account":"returning","route":"/more","width":375,"theme":"light","counts":{"stops":18},"findings":[]}
+{"account":"returning","route":"/earn","width":375,"theme":"light","counts":{"stops":29},"findings":[]}

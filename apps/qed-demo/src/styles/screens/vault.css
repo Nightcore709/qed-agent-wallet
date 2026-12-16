@@ -1,4 +1,4 @@
-/* The on-chain wallet (Meridian, DESIGN.md M1 to M11). The page leads with what it holds and who owns it; QED's own
+/* The blockchain wallet (Meridian, DESIGN.md M1 to M11). The page leads with what it holds and who owns it; QED's own
    hand (what it may move, the meters of its authority, its checks) is drawn in tide (--qed); every rule carries the mark
    of who enforces it (src/ui/enforced.tsx: the contract, QED, or nobody: observed only); setting it up is a checkout of
    three steps with the wallet forming beside them; a job is a record in panels. Every colour, size and duration is a
@@ -34,7 +34,7 @@
 .vt-split { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: var(--s5); align-items: start; }
 .vt-split.even { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 /* R14 (L2): the shorter side of a split stays in view beside the longer one instead of leaving a void under it */
-@media (min-width: 1100px) { .vt-split > .sticky-side { position: sticky; } }
+@media (min-width: 1100px) { .vt-split > .sticky-side { position: sticky; top: var(--side-top); } }
 /* R14: the plain first lines of a wallet tab: where the money is, what QED may do alone, what needs the passkey, how to stop */
 .vt-brief { margin-bottom: var(--s5); }
 .vt-brief .kv { margin: 0; }
@@ -76,7 +76,8 @@
 .vt-key dd { font-size: var(--t-micro); line-height: 1.45; color: var(--ink-3); }
 
 /* ------------------------------------------------------------------------------------------------ setting it up: a checkout */
-.vt-setup { display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 380px); gap: var(--s5); align-items: start; }
+.vt-setup { display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); gap: var(--s5); align-items: start; }
+.vt-setup.alone { grid-template-columns: minmax(0, 1fr); }
 .vt-setup-flow { padding: 0; }
 .vt-setup-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: flex-start; gap: var(--s4) var(--s5); padding: var(--s6); border-bottom: 1px solid var(--rule); }
 .vt-setup-title { display: grid; gap: var(--s2); max-width: 60ch; }
@@ -293,7 +294,9 @@
 .vt-fit strong { font-weight: 650; color: var(--ink); font-variant-numeric: tabular-nums lining-nums; }
 .vt-means { display: grid; justify-items: start; gap: var(--s2); padding: var(--s3) var(--s4); border-radius: var(--r-md); font-size: var(--t-small); line-height: 1.5; color: var(--ink-2); background: color-mix(in oklab, var(--pane-2) 55%, transparent); border: 1px solid var(--rim); }
 .vt-bullets { display: grid; gap: var(--s1); padding-left: 18px; list-style: disc; font-size: var(--t-small); color: var(--ink-2); }
-.vt-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: var(--s2); }
+.vt-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: var(--s2); container-type: inline-size; }
+/* R17: where two fit to a line, an odd last choice takes its line whole instead of standing beside a hole (also the quota's third figure) */
+@container (min-width: 508px) and (max-width: 765px) { .vt-picks > label:last-child:nth-child(odd) { grid-column: 1 / -1; } }
 .vt-picks label { display: grid; grid-template-columns: 20px minmax(0, 1fr); gap: var(--s3); align-items: start; min-height: 44px; padding: var(--s3); border-radius: var(--r-md); cursor: pointer; background: color-mix(in oklab, var(--pane-2) 55%, transparent); border: 1px solid var(--rim); transition: border-color var(--d1) var(--ease-out), background-color var(--d2) var(--ease-out); }
 .vt-picks label:hover { border-color: var(--edge); }
 .vt-picks label:has(input:checked) { border-color: var(--brand-line); background: color-mix(in oklab, var(--brand-bg) 80%, var(--pane-2)); }
@@ -301,7 +304,8 @@
 .vt-picks span { display: grid; gap: 1px; min-width: 0; }
 .vt-picks b { font-size: var(--t-small); font-weight: 620; }
 .vt-picks small { font-size: var(--t-micro); color: var(--ink-2); }
-.vt-quota { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: var(--s3); }
+.vt-quota { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: var(--s3); container-type: inline-size; }
+@container (min-width: 292px) and (max-width: 443px) { .vt-quota > li:last-child:nth-child(odd) { grid-column: 1 / -1; } }
 .vt-quota > li { display: grid; align-content: start; gap: 2px; padding: var(--s3); border-radius: var(--r-md); background: color-mix(in oklab, var(--pane-2) 55%, transparent); border: 1px solid var(--rim); }
 .vt-quota span { font-size: var(--t-small); line-height: 1.4; color: var(--ink-2); }
 .vt-quota b { font-size: var(--t-lead); font-weight: 650; font-variant-numeric: tabular-nums lining-nums; }
@@ -412,6 +416,8 @@
 /* one sentence with its link inside it: a paragraph, never a grid (a grid made the sentence, its link and its ending three rows) */
 .vt-wmissing { display: block; max-width: 62ch; font-size: var(--t-small); line-height: 1.5; color: var(--ink-2); text-wrap: pretty; }
 .vt-wmissing a { font-weight: 600; }
+/* its one next step stands under the sentence, never at the end of its last line */
+.vt-wmissing .btn { display: flex; width: max-content; max-width: 100%; margin-top: var(--s3); }
 .vt-wto { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); border-radius: var(--r-md); background: color-mix(in oklab, var(--pane-2) 60%, transparent); border: 1px solid var(--rim); }
 .vt-wto-av { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; font-size: var(--t-small); font-weight: 700; color: var(--on-act); background: linear-gradient(180deg, var(--act), var(--act-2)); flex: none; }
 .vt-wto-who { display: grid; gap: 1px; flex: 1 1 200px; min-width: 0; }
@@ -439,8 +445,8 @@
 .vt-wcheck { display: grid; gap: var(--s2); }
 .vt-wget { color: var(--ink); }
 .vt-wget strong { font-size: var(--t-lead); font-weight: 650; font-variant-numeric: tabular-nums lining-nums; }
-.vt-wpol-lead, .vt-wmandate-lead { max-width: 90ch; font-size: var(--t-body); line-height: 1.55; color: var(--ink); }
-.vt-wpol-lead strong, .vt-wmandate-lead strong { font-weight: 650; }
+.vt-wpol-lead { max-width: 90ch; font-size: var(--t-body); line-height: 1.55; color: var(--ink); }
+.vt-wpol-lead strong { font-weight: 650; }
 .vt-wform { display: grid; gap: var(--s3); }
 .vt-wgrow { container-type: inline-size; display: grid; gap: var(--s4); min-width: 0; }
 .vt-whead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s2) var(--s4); }
@@ -576,3 +582,82 @@
 
 /* R14: the first line of a business's request queue (Workspace) */
 .wk-lede { font-size: var(--t-small); line-height: 1.55; color: var(--ink-2); max-width: 78ch; margin: 0 0 var(--s3); }
+
+/* R15 (UX-B): the per-currency lines no longer run past the phone's edge: the note under a figure wraps (the figure itself
+   stays on one line), the column may shrink, and a row stacks when it would not fit (found by element right edges) */
+.vt-bycur { grid-template-columns: minmax(0, 1fr); }
+.vt-bycur > div { flex-wrap: wrap; }
+.vt-bycur dd { flex-shrink: 1; min-width: 0; max-width: 100%; margin-left: auto; } /* R17: a figure that wraps under its name keeps the right edge */
+.vt-bycur dd small { white-space: normal; overflow-wrap: anywhere; }
+/* R15 (UX-B): the time-lock box is a 24 px target (WCAG 2.5.8; measured 18 px on the seeded household) */
+.vt-timelock input[type="checkbox"] { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--brand); }
+.vt-timelock { display: grid; grid-template-columns: 24px minmax(0, 1fr); gap: var(--s3); align-items: start; max-width: 74ch; line-height: 1.5; color: var(--ink-2); cursor: pointer; }
+
+/* AR5-3: the policy in force and the one signed again, term by term */
+.vt-again-t { width: 100%; border-collapse: collapse; font-size: var(--t-small); }
+.vt-again-t th, .vt-again-t td { text-align: left; vertical-align: top; padding: 6px 8px; border-bottom: 1px solid var(--rule-2); }
+.vt-again-t tr[data-changed="yes"] td:last-child { color: var(--ink); font-weight: 600; }
+
+/* R16: on a phone the wallet's balance and state come on the first screen: a smaller head, its second line beside the first */
+.vt-head-stop { min-height: 44px; }
+#stop { scroll-margin-top: calc(var(--bar-top, 0px) + var(--s4)); }
+@media (max-width: 759px) {
+  .vt-head { gap: var(--s3); }
+  .vt-head h1 { font-size: var(--t-h1); line-height: 1.1; }
+  .vt-head h1 .dim { font-size: var(--t-lead); letter-spacing: 0; margin-top: 4px; }
+  .vt-head-text > p { font-size: var(--t-small); }
+}
+
+/* ------------------------------------------------------------------------------------------------ R17: the lead card
+   The first thing on the wallet's page, in every state: who owns it (first), what is in it, who can move it, and the one
+   next action for the state it is in (Vault.tsx Lead, and SetupSummary before the wallet is owned). */
+.vt-lead { display: grid; gap: var(--s4); align-content: start; }
+.vt-lead-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
+.vt-lead-top h2 { font-size: var(--t-body); font-weight: 600; color: var(--ink-2); }
+.vt-lead-own { max-width: 64ch; font-size: var(--t-body); line-height: 1.5; color: var(--ink-2); overflow-wrap: anywhere; }
+.vt-lead-own strong { display: block; margin-bottom: 2px; font-size: var(--t-h2); font-weight: 650; letter-spacing: -.018em; line-height: 1.2; color: var(--ink); }
+.vt-lead-own[data-tone="wait"] strong { color: var(--due); }
+.vt-lead-grid { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(260px, 1fr); gap: var(--s5) var(--s8); align-items: start; padding-top: var(--s5); border-top: 1px solid var(--rule); }
+.vt-lead-grid > .vault-acct { min-width: 0; }
+.vt-lead-side { display: flex; flex-direction: column; gap: var(--s4); min-width: 0; }
+/* the next action ends level with the treasury's tiles beside it */
+.vt-lead-grid { align-items: stretch; }
+.vt-lead-side > .vt-lead-next { margin-top: auto; }
+.vt-lead-k { font-size: var(--t-small); font-weight: 650; color: var(--ink-2); }
+.vt-lead-who dl { display: grid; margin-top: var(--s2); border-bottom: 1px solid var(--rule); }
+.vt-lead-who dl > div, .vt-lead-facts > div { display: grid; grid-template-columns: 4.75rem minmax(0, 1fr); gap: var(--s1) var(--s3); padding: var(--s3) 0; border-top: 1px solid var(--rule); font-size: var(--t-small); line-height: 1.5; }
+.vt-lead-who dt, .vt-lead-facts dt { font-weight: 650; color: var(--ink); }
+.vt-lead-who dd, .vt-lead-facts dd { color: var(--ink-2); min-width: 0; }
+.vt-lead-who .qed dt { color: var(--qed); }
+.vt-lead-who dd a { display: inline-block; padding-block: 2px; font-weight: 600; white-space: nowrap; }
+.vt-lead-facts { display: grid; border-bottom: 1px solid var(--rule); }
+.vt-lead-facts > div { grid-template-columns: minmax(0, 1fr); }
+.vt-lead-next { display: grid; gap: var(--s2); justify-items: start; padding: var(--s4); border-radius: var(--r-md); border: 1px solid var(--rim); background: color-mix(in oklab, var(--pane-2) 60%, transparent); }
+.vt-lead-nx { font-size: var(--t-small); line-height: 1.5; color: var(--ink-2); }
+.vt-lead-nx a { display: inline-block; padding-block: 2px; font-weight: 650; }
+/* where the card's next action leads on this page: the heading clears the pinned bar */
+#su-h, #vm-h, #own-money { scroll-margin-top: calc(var(--bar-top, 0px) + var(--s4)); }
+/* a paused wallet: the one place amber is spent on the card ("waits on you") */
+.vt-lead[data-stand="paused"] .vt-lead-next { border-color: color-mix(in oklab, var(--due) 34%, transparent); background: linear-gradient(160deg, var(--due-bg), transparent 75%), color-mix(in oklab, var(--pane-2) 60%, transparent); }
+/* what else is on the chain (the reserve, the owner's own account, each token's total): a card of the board, beside the others,
+   not part of the lead card. In the board's narrow column its two accounts stand one above the other. */
+.vt-also-card .panel-head { margin-bottom: var(--s3); }
+.vt-also-card .vt-also { grid-template-columns: minmax(0, 1fr); margin-top: 0; }
+.vt-also-card .vt-also-foot { margin-top: var(--s2); }
+/* where Spend pays from the wallet: who owns it and what is in it, in one line above who is paid */
+.vt-wown { font-size: var(--t-small); line-height: 1.5; color: var(--ink-2); }
+.vt-wown strong, .vt-wmissing strong { font-weight: 650; color: var(--ink); }
+@media (max-width: 1099px) {
+  .vt-lead-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 759px) {
+  .vt-lead-next > div { justify-self: stretch; }
+  .vt-lead-next .btn { width: 100%; justify-content: center; }
+}
+
+@media (max-width: 480px) {
+  /* R17 FIX-V2 (C-10): on a narrow phone what a step asks for runs the panel's whole width, under the step's number: beside it the
+     column was 158 px at 320 px and "Confirm with your passkey and set it up" took five lines. The button fills the row in body size. */
+  .vt-step-act { margin-left: calc(-30px - var(--s3)); }
+  .vt-step-act > div > .btn.lg { width: 100%; padding: 8px var(--s3); font-size: var(--t-body); text-wrap: balance; }
+}

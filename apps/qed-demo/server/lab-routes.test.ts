@@ -11,6 +11,7 @@ import { startApi } from './api.ts'
 import { loadConfig } from './core.ts'
 import fixtures from '../shared/kernel/coverage.fixtures.json'
 import { authenticatorFor, signUp } from '../scripts/lib/passkey-client.ts'
+import { exampleSetup } from './household.ts' // R17 G-SETUP: set-up takes every field
 
 type J = Record<string, any>
 const PORT = 20000 + Math.floor(Math.random() * 20000)
@@ -43,7 +44,7 @@ describe('the Portfolio lab routes', () => {
     const a = client()
     await signUp(a.ok, authenticatorFor(PORT), 'lab-owner', 'Lab Owner')
     expect((await a.call('GET', '/api/lab')).status).toBe(409) // not set up yet
-    await a.ok('POST', '/api/household', { opening: { bank: 90_000_000 }, profile: { income: 18_000_000 } })
+    await a.ok('POST', '/api/household', exampleSetup('INR', { opening: { bank: 90_000_000 }, profile: { income: 18_000_000 } }))
     const v = await a.ok('GET', '/api/lab')
     expect(v.books.bank).toBe(90_000_000)
     expect(v.allocation.proposable).toBe(false)

@@ -16,9 +16,11 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, type Page, test } from '../support/test.ts'
+import { useQedSuggestions } from '../support/compose.ts'
 import { addAuthenticator } from '../support/passkey.ts'
 import { addPayeeOnSpend } from '../support/payee.ts'
 import { extraPort, startExtraStack } from '../support/stack.ts'
+import { fillHousehold } from '../support/household.ts' // R17 G-SETUP: every set-up field, typed
 
 const PORT = extraPort(50)
 const dir = mkdtempSync(join(tmpdir(), 'qed-ask-agentic-'))
@@ -28,7 +30,10 @@ const shape = (o: Record<string, unknown>): Record<string, unknown> => ({ answer
 const proposal = (kind: string, title: string, params: unknown): Record<string, unknown> => ({ kind, title, rationale: 'As you asked.', paramsJson: JSON.stringify(params), runMode: 'approve', supersedes: null, limits: { maxPerRun: null, maxPerMonth: null, maxRuns: null, endsInDays: null } })
 writeFileSync(SCRIPT, JSON.stringify({ turns: [
   { match: 'for a holiday', reply: shape({ answer: 'A goal for the holiday.', proposals: [proposal('goal', 'Holiday', { name: 'Holiday', target: 5_000_000, date: by })] }) },
-  { match: 'pay my landlord', reply: shape({ answer: 'I need the amount before I propose a payment.', clarify: [{ field: 'amount', question: 'How much should I pay?', choices: ['₹500', '₹1,200'], allowTyped: true }] }) },
+  // R17 (RR-7.10, server/risk/ask-data.ts): payment data is a placeholder in what is sent, and the example spending a
+  // household opens with pays a payee named "Landlord" (server/spending-history.ts), so the double, like a model, reads
+  // "Please pay my [PAYEE_n]."
+  { match: 'pay my \\[PAYEE_\\d+\\]', reply: shape({ answer: 'I need the amount before I propose a payment.', clarify: [{ field: 'amount', question: 'How much should I pay?', choices: ['₹500', '₹1,200'], allowTyped: true }] }) },
   { match: 'How much should I pay', reply: shape({ answer: 'Here is the payment.', proposals: [proposal('pay', 'Pay ₹500 to your landlord', { payee: '$payee:other', amount: 50_000 })] }) },
 ] }))
 let s: Awaited<ReturnType<typeof startExtraStack>>
@@ -57,7 +62,7 @@ test('Ask proposes a goal and a payment, both approved; QED buys within a mandat
   await page.getByLabel('Name to sign with').fill('Asha Rao')
   await page.getByRole('button', { name: 'Create account with a passkey' }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
-  await page.getByRole('button', { name: 'Open the household' }).click()
+  await fillHousehold(page); await page.getByRole('button', { name: 'Open the household' }).click()
   await expect(page.getByRole('button', { name: 'Open the household' })).toHaveCount(0)
   const [me] = s.query<{ id: string }>('SELECT id FROM users WHERE handle = ?', handle)
 
@@ -73,10 +78,11 @@ test('Ask proposes a goal and a payment, both approved; QED buys within a mandat
   await expect(goalCard).toBeVisible({ timeout: 30_000 })
   await goalCard.getByRole('link', { name: /Open as a draft/ }).click()
   await page.waitForURL(/\/instructions\/new\?proposal=/)
+  await useQedSuggestions(page) // R17 G-FORMS: a goal's day the proposal did not state is offered, never filled in
   await page.getByRole('button', { name: 'Review and sign' }).click()
   const sign = page.getByRole('dialog', { name: 'Sign this instruction' })
   await sign.getByRole('button', { name: 'Sign and put in force with your passkey' }).click()
-  await page.waitForURL(/\/instructions\/prg_/)
+  await page.waitForURL(/\/(?:instructions|holdings\/regular|save\/auto|pay\/repeat)\/prg_/)
   const [goal] = s.query<{ id: string; kind: string; origin: string; params_json: string }>(`SELECT p.id, p.kind, p.origin, v.params_json FROM programs p JOIN program_versions v ON v.program_id = p.id WHERE p.user_id = ? AND p.state = 'active'`, me!.id)
   expect(goal).toMatchObject({ kind: 'goal' })
   expect(goal!.origin).toMatch(/^proposal:prp_/)
@@ -89,7 +95,9 @@ test('Ask proposes a goal and a payment, both approved; QED buys within a mandat
   const clar = page.getByRole('group', { name: 'Questions QED needs answered' })
   await expect(clar.getByText('How much should I pay?')).toBeVisible({ timeout: 30_000 })
   await expect(clar.getByLabel(/Type your own answer/)).toBeVisible()
-  await clar.getByRole('button', { name: '₹500' }).click()
+  // a picked chip is the model's text chosen (D-234): the amount must be typed by the owner (or come from a record of theirs)
+  await clar.getByLabel(/Type your own answer/).fill('₹500')
+  await clar.getByRole('button', { name: 'Answer' }).click()
   const payCard = page.getByRole('article', { name: /Pay ₹500(\.00)? to/ })
   await expect(payCard).toBeVisible({ timeout: 30_000 })
   await shot(page, 'ask-pay')
@@ -106,8 +114,8 @@ test('Ask proposes a goal and a payment, both approved; QED buys within a mandat
   await expect.poll(() => s.query<{ state: string; origin: string; params_json: string }>(`SELECT state, origin, params_json FROM actions WHERE user_id = ? AND kind = 'payment'`, me!.id).map((a) => `${a.origin} ${a.state} ${JSON.parse(a.params_json).amount}`), { timeout: 60_000 }).toEqual(['owner done 50000'])
 
   // ---- 3. the mandate: signed with the passkey, one service named
-  await page.goto(`${s.base}/pay`)
-  const commerce = page.getByRole('region', { name: 'Services QED can buy for you' })
+  await page.goto(`${s.base}/business/services`)
+  const commerce = page.getByRole('region', { name: 'Let QED shop for you' })
   await expect(commerce.getByText('No mandate is signed, so QED buys nothing.')).toBeVisible()
   await expect(commerce.getByText(/Simulated: two test services on this QED installation/)).toBeVisible()
   await commerce.getByRole('group', { name: 'Services QED may buy from' }).getByLabel(/Beta Briefs/).uncheck()
@@ -152,12 +160,13 @@ test('Ask proposes a goal and a payment, both approved; QED buys within a mandat
   expect(JSON.parse(acts[0]!.params_json)).toMatchObject({ payeeHandle: 'alpha-digest@simservice', amount: '3500', purpose: 'spend' })
 
   // ---- Spend lists it, and Activity shows the payment under the mandate
-  await page.reload()
-  await expect(page.getByRole('region', { name: 'Payments so far' }).getByText('By QED, within your mandate')).toBeVisible({ timeout: 30_000 })
+  await page.goto(`${s.base}/pay`) // the mandate panel lives at /business/services now; the payments list stays on Spend
+  await expect(page.getByRole('region', { name: 'Payments so far' }).getByText('By QED, within the limits you signed')).toBeVisible({ timeout: 30_000 })
   await page.goto(`${s.base}/activity?view=list`)
   await expect(page.getByText('Alpha Digest (simulated)').first()).toBeVisible({ timeout: 30_000 })
-  const row = page.getByRole('row').filter({ hasText: 'Alpha Digest (simulated)' }).first() // R14: the day book's row, its details behind "Every detail and time"
-  await row.getByRole('button', { name: 'Every detail and time' }).click()
-  await expect(page.getByText('Your commerce mandate').first()).toBeVisible()
+  // R16: each entry of the ledger is one button that opens its detail in place (src/screens/Activity.tsx Entry)
+  const row = page.locator('li.ac-entry').filter({ hasText: 'Alpha Digest (simulated)' }).first()
+  await row.getByRole('button', { expanded: false }).click()
+  await expect(row.locator('.ac-e-detail').getByText('Your commerce mandate').first()).toBeVisible()
   expect(errors).toEqual([])
 })

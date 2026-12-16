@@ -57,6 +57,8 @@ import { registerAmountSql } from '../server/amount-sql.ts'
 import { hashPassword } from '../server/auth.ts'
 import { newId } from '../server/core.ts'
 import { SoftAuthenticator } from '../server/softauthn.ts'
+import { migrateFirst } from './lib/migrate-first.ts' // R17 G-START (O-26): migrate to completion before the engine and the API
+import { exampleHousehold } from './lib/example-household.ts' // R17 G-SETUP: set-up takes every field
 
 const here = dirname(fileURLToPath(import.meta.url))
 const app = join(here, '..')
@@ -151,6 +153,8 @@ function withoutUV<T>(auth: SoftAuthenticator, fn: () => T): T { const o = (auth
 interface Signed { cookie: string; csrf: string; userId: string }
 interface Person extends Signed { handle: string; auth: SoftAuthenticator; codes: string[]; signupFinish: unknown }
 const as = (p: { cookie: string; csrf: string }, extra: Opts = {}): Opts => ({ cookie: p.cookie, csrf: p.csrf, ...extra })
+/** R17 G-SETUP: set-up takes no default; every household here is opened with the example's figures, each one stated. */
+const exampleFor = (p: { cookie: string; csrf: string }) => exampleHousehold(async (path) => must(await http('GET', path, as(p)), 'the example figures'))
 let signupBegins = 0 // every sign-up begin that reached the handler counts against the per-address limit
 const signupCodesAtSignup: number[] = [] // how many saved codes each sign-up's own answer carried (R14, F1: ten, made with the first device)
 
@@ -167,7 +171,7 @@ async function signUp(handle: string, household = true): Promise<Person> {
   // (Asking for new ones now would need one of them: H2.)
   signupCodesAtSignup.push(Array.isArray(j.recoveryCodes) ? (j.recoveryCodes as unknown[]).length : 0)
   p.codes = Array.isArray(j.recoveryCodes) && j.recoveryCodes.length ? (j.recoveryCodes as string[]) : must(await http('POST', '/api/security/recovery-codes', as(p, { body: {} })), `saved codes for ${handle}`).codes as string[]
-  if (household) must(await http('POST', '/api/household', as(p, { body: {} })), `household for ${handle}`)
+  if (household) must(await http('POST', '/api/household', as(p, { body: await exampleFor(p) })), `household for ${handle}`)
   return p
 }
 async function signIn(auth: SoftAuthenticator): Promise<{ res: Res; cookie: string; csrf: string; body: unknown }> {
@@ -294,6 +298,7 @@ let contactLink = '', nominatedAt = 0, nominateStale: Res | null = null, nominat
 
 try {
   console.log(`Scratch database: ${dbPath}; API on ${host}; recovery and passkey removal wait ${DELAY_SEC} s on this stack`)
+  migrateFirst(app, env)
   start('engine'); start('api')
   for (let i = 0; i < 60; i++) { try { const h = await http('GET', '/api/health'); if (h.status === 200) break } catch { /* not up yet */ } await sleep(500) }
 
@@ -424,7 +429,7 @@ try {
     const payee = must(await http('POST', '/api/payees', as(victim, { body: { name: 'Landlord', handle: 'landlord@upi', category: 'housing', nameCheckAccepted: 'unknown' } })), 'payee')
     payeeId = String(payee.id)
     billId = String(must(await http('POST', '/api/bills', as(victim, { body: { payeeId, amount: 250_000, dueAt: Date.now() + 5 * 86_400_000, memo: 'rent' } })), 'bill').id)
-    programId = String(must(await http('POST', '/api/programs', as(victim, { body: { kind: 'floor', params: { buffer: 0 } } })), 'floor draft').programId)
+    programId = String(must(await http('POST', '/api/programs', as(victim, { body: { kind: 'floor', params: { buffer: 0 }, authority: { expiresAt: Date.now() + 90 * 86_400_000 } } })), 'floor draft').programId)
     const pv = await preview(victim, payeeId, 50_000)
     approvalId = pv.approvalId; docHash = pv.docHash
     const own = must(await http('POST', '/api/auth/passkey/stepup/begin', as(attacker)), 'attacker step-up begin')
@@ -479,7 +484,7 @@ try {
     check('S24', 'approval', '25 simultaneous uses of one approval create exactly one payment', 'V15.4.2 atomic check-and-use; V2.3.4', 'one action', `${made} action(s); ${race.filter((x) => x.status === 200).length} of 25 requests answered 200 (all returning the same action)`, made === 1)
     check('S25', 'approval', 'what runs is built from the approved document: parameters sent with the request are ignored', 'V15.3.3 mass assignment', 'amount 70000 paise, as approved', `amount ${amountSent} paise`, amountSent === '70000')
 
-    const d2 = String(must(await http('POST', '/api/programs', as(victim, { body: { kind: 'floor', params: { buffer: 0 } } })), 'second draft').programId)
+    const d2 = String(must(await http('POST', '/api/programs', as(victim, { body: { kind: 'floor', params: { buffer: 0 }, authority: { expiresAt: Date.now() + 90 * 86_400_000 } } })), 'second draft').programId)
     const ap2 = must(await http('POST', `/api/programs/${d2}/approval`, as(victim, { body: {} })), 'approval request for the second draft')
     r = await http('POST', `/api/programs/${programId}/activate`, as(victim, { body: { approvalId: ap2.approvalId } }))
     check('S26', 'approval', 'an approval for one instruction cannot put another in force', 'V4.1.5 signature bound to one subject', 'refused', code(r), r.status !== 200)
@@ -562,7 +567,7 @@ try {
   await group('legacy', async () => {
     const lg = await passwordSignIn(legacy.handle, legacy.password)
     legacy.cookie = cookieOf(lg); legacy.csrf = String(must(lg, 'legacy password sign-in').csrf)
-    must(await http('POST', '/api/household', as(legacy, { body: {} })), 'legacy household')
+    must(await http('POST', '/api/household', as(legacy, { body: await exampleFor(legacy) })), 'legacy household')
     const lp = String(must(await http('POST', '/api/payees', as(legacy, { body: { name: 'Old landlord', handle: 'oldlandlord@upi', category: 'housing', nameCheckAccepted: 'unknown' } })), 'legacy payee').id)
     const L = await preview(legacy, lp, 50_000)
     const b1 = await http('POST', `/api/approvals/${L.approvalId}/passkey`, as(legacy))
@@ -836,7 +841,7 @@ try {
     const createStale = await http('POST', '/api/workspaces', as(boss, { body: { name: 'Acme Traders' } }))
     await stepUp(boss, boss.auth)
     const acme = String(must(await http('POST', '/api/workspaces', as(boss, { body: { name: 'Acme Traders' } })), 'create Acme').id)
-    must(await http('POST', '/api/household', as(boss, { body: {} })), 'Acme household')
+    must(await http('POST', '/api/household', as(boss, { body: await exampleFor(boss) })), 'Acme household')
     stale(boss)
     const addStale = await http('POST', '/api/workspace/members', as(boss, { body: { handle: appr.handle, role: 'approver' } }))
     const policyStale = await http('POST', '/api/workspace/policy', as(boss, { body: { makerChecker: true } }))
@@ -849,19 +854,19 @@ try {
     // A second business, held by another person, with records of its own.
     await stepUp(attacker, attacker.auth)
     const rival = String(must(await http('POST', '/api/workspaces', as(attacker, { body: { name: 'Rival Imports' } })), 'create Rival').id)
-    must(await http('POST', '/api/household', as(attacker, { body: {} })), 'Rival household')
+    must(await http('POST', '/api/household', as(attacker, { body: await exampleFor(attacker) })), 'Rival household')
     const rivalPayee = String(must(await http('POST', '/api/payees', as(attacker, { body: { name: 'Rival Supplier', handle: 'rival-supplier@upi', category: 'other', nameCheckAccepted: 'unknown' } })), 'Rival payee').id)
-    const rivalProgram = String(must(await http('POST', '/api/programs', as(attacker, { body: { kind: 'floor', params: { buffer: 0 } } })), 'Rival draft').programId)
+    const rivalProgram = String(must(await http('POST', '/api/programs', as(attacker, { body: { kind: 'floor', params: { buffer: 0 }, authority: { expiresAt: Date.now() + 90 * 86_400_000 } } })), 'Rival draft').programId)
     const rivalApproval = String(must(await http('POST', `/api/programs/${rivalProgram}/approval`, as(attacker, { body: {} })), 'Rival approval').approvalId)
 
     // Roles: an operator prepares, a viewer looks, the maker cannot check their own request.
-    const aProgram = String(must(await http('POST', '/api/programs', as(oper, { body: { kind: 'floor', params: { buffer: 0 } } })), 'operator draft').programId)
+    const aProgram = String(must(await http('POST', '/api/programs', as(oper, { body: { kind: 'floor', params: { buffer: 0 }, authority: { expiresAt: Date.now() + 90 * 86_400_000 } } })), 'operator draft').programId)
     const A = must(await http('POST', `/api/programs/${aProgram}/approval`, as(oper, { body: {} })), 'operator approval request')
     const operSign = await approve(oper, oper.auth, String(A.approvalId), String(A.docHash))
     const viewSign = await approve(view, view.auth, String(A.approvalId), String(A.docHash))
     const programsBefore = count('SELECT COUNT(*) n FROM programs WHERE user_id = ?', acme), payeesBefore = count('SELECT COUNT(*) n FROM payees WHERE user_id = ?', acme)
     const tries: [string, Res][] = [
-      ['draft an instruction', await http('POST', '/api/programs', as(view, { body: { kind: 'floor', params: { buffer: 0 } } }))],
+      ['draft an instruction', await http('POST', '/api/programs', as(view, { body: { kind: 'floor', params: { buffer: 0 }, authority: { expiresAt: Date.now() + 90 * 86_400_000 } } }))],
       ['ask for signatures', await http('POST', `/api/programs/${aProgram}/approval`, as(view, { body: {} }))],
       ['revoke an instruction', await http('POST', `/api/programs/${aProgram}/revoke`, as(view))],
       ['withdraw a request', await http('POST', `/api/approvals/${String(A.approvalId)}/cancel`, as(view))],
@@ -880,7 +885,7 @@ try {
     ]
     const look = await http('GET', '/api/home', as(view)), ws = await http('GET', '/api/workspace', as(view))
     check('N36', 'business', 'a viewer can look but cannot change anything, nor sign', 'V8.2.1 function-level access', `${tries.length} changes 403 not_permitted; signing 403 not_permitted; reading 200; nothing added`, `${tries.filter(([, x]) => x.status === 403 && x.json?.error?.code === 'not_permitted').length} of ${tries.length} refused 403${tries.filter(([, x]) => x.status !== 403).map(([n, x]) => `; ${n} ${code(x)}`).join('')}; signing ${code(viewSign.confirm)}; home ${code(look)}, role ${String(ws.json?.role)}; programs ${count('SELECT COUNT(*) n FROM programs WHERE user_id = ?', acme) - programsBefore} and payees ${count('SELECT COUNT(*) n FROM payees WHERE user_id = ?', acme) - payeesBefore} added`, tries.every(([, x]) => x.status === 403 && x.json?.error?.code === 'not_permitted') && viewSign.confirm?.status === 403 && viewSign.confirm.json?.error?.code === 'not_permitted' && look.status === 200 && ws.json?.role === 'viewer' && count('SELECT COUNT(*) n FROM programs WHERE user_id = ?', acme) === programsBefore && count('SELECT COUNT(*) n FROM payees WHERE user_id = ?', acme) === payeesBefore)
-    const bProgram = String(must(await http('POST', '/api/programs', as(boss, { body: { kind: 'floor', params: { buffer: 0 } } })), 'owner draft').programId)
+    const bProgram = String(must(await http('POST', '/api/programs', as(boss, { body: { kind: 'floor', params: { buffer: 0 }, authority: { expiresAt: Date.now() + 90 * 86_400_000 } } })), 'owner draft').programId)
     const B = must(await http('POST', `/api/programs/${bProgram}/approval`, as(boss, { body: {} })), 'owner approval request')
     const makerSign = await approve(boss, boss.auth, String(B.approvalId), String(B.docHash))
     // The operator also tries the owner's request: there maker-checker does not apply, so only the role can refuse it.
@@ -926,8 +931,10 @@ try {
     await stepUp(appr, appr.auth)
     const apprCancel = await http('POST', `/api/security/changes/${change}/cancel`, as(appr))
     check('N39', 'business', 'every member who may sign can see a scheduled lowering of the policy and cancel it (as the workspace screen and server/workspaces.ts say)', 'V2.3.5 multi-user approval', 'the approver\'s security view or workspace lists the change with its id; the approver\'s cancel 200', `requester sees it ${ownerSees ? 'yes' : 'no'}; approver sees it ${apprSees ? 'yes' : 'NO'}; approver's events: ${apprEvent ? `"${apprEvent.kind}" with ${Object.keys(apprEvent.detail).join(', ')} (no change id)` : 'none'}; approver's cancel with the id taken from the database: ${code(apprCancel)}`, apprSees && apprCancel.status === 200)
-    // A membership ended directly in the scratch database (there is no route to remove a member yet).
-    write('UPDATE memberships SET removed_at = ? WHERE workspace_id = ? AND person_id = ?', Date.now(), acme, view.userId)
+    // The membership ended through the product's own route (workspaces.ts removeMember), so the audit trail has its member.remove
+    // row (D-260 reads breaks from it; AR5 review: a direct write left none)
+    await stepUp(boss, boss.auth)
+    must(await http('POST', `/api/workspace/members/${view.userId}/remove`, as(boss)), 'owner removes the viewer')
     const gone = await http('GET', '/api/workspace', as(view)), goneRead = await http('GET', `/api/approvals/${String(A.approvalId)}`, as(view)), goneBack = await http('POST', `/api/workspaces/${acme}/switch`, as(view))
     check('N40', 'business', 'a member whose membership ends loses access at once, in the middle of a session', 'V8.3.2 authorization changes apply immediately', 'the session acts in the person\'s own workspace; Acme\'s approval 404; switching back 404', `acting in ${gone.json?.id === view.userId ? 'their own workspace' : gone.json?.id === acme ? 'ACME' : String(gone.json?.id)}; Acme's approval ${code(goneRead)}; switch back ${code(goneBack)}`, gone.json?.id === view.userId && goneRead.status === 404 && goneBack.status === 404)
   })
@@ -1072,7 +1079,7 @@ try {
     // a business with an owner, an approver and an operator; "From ₹10,000: 2 signatures"
     await stepUp(boss, boss.auth)
     const co = String(must(await http('POST', '/api/workspaces', as(boss, { body: { name: 'R13 Signatures Co' } })), 'create R13 Co').id)
-    must(await http('POST', '/api/household', as(boss, { body: {} })), 'R13 Co household')
+    must(await http('POST', '/api/household', as(boss, { body: await exampleFor(boss) })), 'R13 Co household')
     await addMembers(boss, co, [[appr, 'approver'], [oper, 'operator']])
     await stepUp(boss, boss.auth)
     const op = await signIn(oper.auth) // the operator's first session was ended by N50
@@ -1082,7 +1089,7 @@ try {
     const signOnce = async (p: Person, programId: string): Promise<Res | null> => { const a = must(await http('POST', `/api/programs/${programId}/approval`, as(p, { body: {} })), 'approval request'); return (await approve(p, p.auth, String(a.approvalId), String(a.docHash))).confirm }
 
     // R06: an instruction that can move far more than the threshold was put in force by one signature
-    const big = String(must(await http('POST', '/api/programs', as(boss, { body: { kind: 'bills', params: { payeeHandles: [payee.handle], capPerBill: 1_000_000 } } })), 'a large bills instruction').programId)
+    const big = String(must(await http('POST', '/api/programs', as(boss, { body: { kind: 'bills', params: { payeeHandles: [payee.handle], capPerBill: 1_000_000 }, authority: { maxPerRun: 1_000_000, maxPerMonth: 2 * 1_000_000, expiresAt: Date.now() + 180 * 86_400_000 } } })), 'a large bills instruction').programId)
     const bigSigned = await signOnce(boss, big)
     check('R06', 'r13', 'an instruction that can move more than the business\'s large-amount threshold needs the large-amount number of signatures', 'V8.2.1 function-level access; V2.3.5 multi-party approval',
       'the first signature 200 with complete false and 2 required', `${code(bigSigned)} complete ${String(bigSigned?.json?.complete)}, required ${String(bigSigned?.json?.required)}`,
@@ -1094,11 +1101,11 @@ try {
       if (first?.json?.complete === false) { const a = rows<{ id: string; doc_hash: string }>('SELECT id, doc_hash FROM approvals WHERE subject LIKE ? AND cancelled_at IS NULL ORDER BY created_at DESC LIMIT 1', `program:${programId}@%`)[0]!; must((await approve(appr, appr.auth, a.id, a.doc_hash)).confirm ?? { status: 0, headers: {}, text: 'not sent', json: null }, 'second signature') }
       if (count(`SELECT COUNT(*) n FROM programs WHERE id = ? AND state = 'active'`, programId) === 0) { const a = rows<{ id: string }>('SELECT id FROM approvals WHERE subject LIKE ? AND confirmed_at IS NOT NULL ORDER BY created_at DESC LIMIT 1', `program:${programId}@%`)[0]!; must(await http('POST', `/api/programs/${programId}/activate`, as(boss, { body: { approvalId: a.id } })), 'activate') }
     }
-    const small = String(must(await http('POST', '/api/programs', as(boss, { body: { kind: 'bills', params: { payeeHandles: [payee.handle], capPerBill: 10_000 } } })), 'a small bills instruction').programId)
+    const small = String(must(await http('POST', '/api/programs', as(boss, { body: { kind: 'bills', params: { payeeHandles: [payee.handle], capPerBill: 10_000 }, authority: { maxPerRun: 10_000, maxPerMonth: 2 * 10_000, expiresAt: Date.now() + 180 * 86_400_000 } } })), 'a small bills instruction').programId)
     await putInForce(small)
     must(await http('POST', `/api/programs/${small}/pause`, as(boss)), 'the owner pauses it')
     const resumed = await http('POST', `/api/programs/${small}/resume`, as(op))
-    const floor = String(must(await http('POST', '/api/programs', as(boss, { body: { kind: 'floor', params: { buffer: 0 } } })), 'a floor instruction').programId)
+    const floor = String(must(await http('POST', '/api/programs', as(boss, { body: { kind: 'floor', params: { buffer: 0 }, authority: { expiresAt: Date.now() + 90 * 86_400_000 } } })), 'a floor instruction').programId)
     await putInForce(floor)
     const revoked = await http('POST', `/api/programs/${floor}/revoke`, as(op))
     const states = rows<{ id: string; state: string }>('SELECT id, state FROM programs WHERE id IN (?, ?)', small, floor)
@@ -1142,7 +1149,7 @@ try {
   await group('r13-instructions', async () => {
     const sp = spender
     // R08: a signature given for an amendment before the instruction was revoked put it back in force afterwards
-    const x = String(must(await http('POST', '/api/programs', as(sp, { body: { kind: 'floor', params: { buffer: 0 } } })), 'floor draft').programId)
+    const x = String(must(await http('POST', '/api/programs', as(sp, { body: { kind: 'floor', params: { buffer: 0 }, authority: { expiresAt: Date.now() + 90 * 86_400_000 } } })), 'floor draft').programId)
     const a1 = must(await http('POST', `/api/programs/${x}/approval`, as(sp, { body: {} })), 'approval 1')
     must((await approve(sp, sp.auth, String(a1.approvalId), String(a1.docHash))).confirm ?? { status: 0, headers: {}, text: 'not sent', json: null }, 'signature 1')
     must(await http('POST', `/api/programs/${x}/activate`, as(sp, { body: { approvalId: a1.approvalId } })), 'activation')
@@ -1175,7 +1182,7 @@ try {
   await group('r13-load', async () => {
     // R10: the look-alike check compared every named payee with every other, each pair in about 0.2 ms, on the API's thread
     const ds = await signInPassword(await legacyAccount('r13dos'))
-    must(await http('POST', '/api/household', as(ds, { body: {} })), 'household')
+    must(await http('POST', '/api/household', as(ds, { body: await exampleFor(ds) })), 'household')
     const handles: string[] = []
     for (let i = 0; i < 120; i++) { const h = `${rnd(40)}@${rnd(20)}`; handles.push(h); must(await http('POST', '/api/payees', as(ds, { body: { name: rnd(58), handle: h, category: 'other', lookalikeChecked: true, nameCheckAccepted: 'unknown' } })), `payee ${i}`) }
     const timedPreview = async (hs: string[]): Promise<[Res, number, number]> => {
@@ -1213,7 +1220,7 @@ try {
     // a business of its own for these checks: boss owns it, appr approves, oper prepares
     await stepUp(boss, boss.auth)
     const lc = String(must(await http('POST', '/api/workspaces', as(boss, { body: { name: 'R13 Leads Co' } })), 'create R13 Leads Co').id)
-    must(await http('POST', '/api/household', as(boss, { body: {} })), 'R13 Leads Co household')
+    must(await http('POST', '/api/household', as(boss, { body: await exampleFor(boss) })), 'R13 Leads Co household')
     await addMembers(boss, lc, [[appr, 'approver'], [oper, 'operator']])
     await stepUp(boss, boss.auth)
     const ap = { ...(await signIn(appr.auth)), userId: appr.userId }, op = { ...(await signIn(oper.auth)), userId: oper.userId }
@@ -1273,8 +1280,8 @@ try {
     must(await http('POST', '/api/security/passkeys/finish', as(g, { body: { challengeId: gb.challengeId, response: gauth.create(gb.options) } })), 'add a passkey: finish')
     settle(gauth.id) // R15 is about the password session; the cool-off is X05
     const gs = { ...(await signIn(gauth)), userId: g.userId }
-    must(await http('POST', '/api/household', as(gs, { body: {} })), 'household')
-    const exit = String(must(await http('POST', '/api/programs', as(gs, { body: { kind: 'floor', params: { buffer: 0 } } })), 'a floor instruction (protective; a hand-written one asks first)').programId)
+    must(await http('POST', '/api/household', as(gs, { body: await exampleFor(gs) })), 'household')
+    const exit = String(must(await http('POST', '/api/programs', as(gs, { body: { kind: 'floor', params: { buffer: 0 }, authority: { expiresAt: Date.now() + 90 * 86_400_000 } } })), 'a floor instruction (protective; a hand-written one asks first)').programId)
     const ea = must(await http('POST', `/api/programs/${exit}/approval`, as(gs, { body: {} })), 'its approval')
     must((await approve(gs, gauth, String(ea.approvalId), String(ea.docHash))).confirm ?? { status: 0, headers: {}, text: 'not sent', json: null }, 'its signature')
     must(await http('POST', `/api/programs/${exit}/activate`, as(gs, { body: { approvalId: ea.approvalId } })), 'in force')
@@ -1479,7 +1486,7 @@ try {
     // X08 (brief item 2): a request refused at its last write changes nothing. Harness write: a trigger that refuses the
     // profile change's audit entry as a full disk does, then removed.
     const tx = await signInPassword(await legacyAccount('r13atomic'))
-    const opened = must(await http('POST', '/api/household', as(tx, { body: {} })), 'household').profile as { line: number }
+    const opened = must(await http('POST', '/api/household', as(tx, { body: await exampleFor(tx) })), 'household').profile as { line: number }
     write(`CREATE TRIGGER r13_fail_profile_audit BEFORE INSERT ON audit WHEN NEW.action = 'profile.update' BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END`)
     const refusedAtLast = await http('PATCH', '/api/profile', as(tx, { body: { line: opened.line + 100_000 } }))
     write('DROP TRIGGER r13_fail_profile_audit')

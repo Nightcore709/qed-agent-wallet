@@ -18,6 +18,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { AppError } from './core.ts'
+import { sha256hex } from './receipts.ts'
 
 const APP = join(import.meta.dirname, '..')
 const ROOT = join(APP, '..', '..')
@@ -91,4 +92,45 @@ export function legalView(m: Matrix = loadMatrix(), agreements: Agreement[] = lo
   const rows = m.capabilities.map((c) => ({ id: c.id, name: c.name, cells: LEGAL_JURISDICTIONS.map((j) => { const r = routeOf(m, agreements, c.id, j, at); return { jurisdiction: j, open: r.open, verdicts: r.verdicts, missing: r.missing, labels: r.labels } }) }))
   const open = rows.reduce((n, r) => n + r.cells.filter((c) => c.open).length, 0)
   return { researched: m.meta.researched, status: m.meta.status, verdictCodes: m.meta.verdict_codes, jurisdictions, capabilities: rows, agreements: agreements.length, open, pairs: rows.length * jurisdictions.length }
+}
+
+// ------------------------------------------------------------------------------------------------ launch permits (R17, ADR-1 decision 8, A5)
+/**
+ * What counts as a RECORDED requirement of the `live` start (server/live-preflight.ts): an entry in the launch permits record that carries its
+ * reference, the id of the installation it is for, an expiry, and the passkey signatures of TWO different operators over its hash. An entry copied from
+ * another installation, expired, or signed by one operator does not count. Operators do not exist in this build (an operator is enrolled after an
+ * identity check, and no operator key is enrolled), so the reader accepts NOTHING, counts no signature, and says why: a weaker acceptance is not built.
+ * Amendment A5's preflight-only mode (operators enrol, sign in and sign permits) is NOT built in stage 1: a live start exits 2. The licence and partner agreements
+ * above remain the research gate's own record; a `live` start needs both.
+ */
+export const PERMITS_FILE = join(APP, 'data', 'launch-permits.json')
+export const NO_OPERATOR_WORDS = 'no operator key is enrolled in this build'
+export interface LaunchPermit { item: string; reference: string; installationId: string; expiresAt: string; hash: string; signatures: { operator: string; signature: string }[] }
+/** The hash the operators sign: the permit's own four facts, in a fixed order. */
+export const permitHash = (p: Pick<LaunchPermit, 'item' | 'reference' | 'installationId' | 'expiresAt'>): string => sha256hex(JSON.stringify(['qed-launch-permit-v1', p.item, p.reference, p.installationId, p.expiresAt]))
+export function loadLaunchPermits(file = PERMITS_FILE): unknown[] {
+  if (!existsSync(file)) return []
+  const list = JSON.parse(readFileSync(file, 'utf8')) as unknown
+  if (!Array.isArray(list)) throw new AppError(500, 'launch_permits_invalid', `${file} must be a list of launch permits.`)
+  return list
+}
+/** Every reason a permit does not count, at once. In this build it is never accepted. */
+export function checkPermit(raw: unknown, ctx: { installationId: string | null; now: number; item?: string }): { accepted: boolean; problems: string[] } {
+  const problems: string[] = []
+  const p = raw as Partial<LaunchPermit> | null
+  const text = (v: unknown): v is string => typeof v === 'string' && v.length > 0
+  if (!p || typeof p !== 'object' || Array.isArray(p) || !text(p.item) || !text(p.reference) || !text(p.installationId) || !text(p.expiresAt) || !text(p.hash) || !Array.isArray(p.signatures)) problems.push('it is not a launch permit: it needs an item, a reference, an installation id, an expiry, a hash and signatures')
+  else {
+    if (ctx.item && p.item !== ctx.item) problems.push(`it is for ${p.item}, not ${ctx.item}`)
+    if (ctx.installationId === null) problems.push('this installation has no installation id yet, so no permit can be for it')
+    else if (p.installationId !== ctx.installationId) problems.push(`it was made for another installation (${p.installationId}); this one is ${ctx.installationId}`)
+    const until = Date.parse(p.expiresAt)
+    if (!Number.isFinite(until)) problems.push('its expiry is not a date')
+    else if (until <= ctx.now) problems.push(`it expired on ${p.expiresAt}`)
+    if (p.hash !== permitHash(p as LaunchPermit)) problems.push('its hash does not match its contents: it was edited after it was signed')
+  }
+  // A signature is a string until an operator's key can check it, and none can: the strings in `signatures` are never counted, however many and whatever
+  // they say. Every permit is refused here; the reasons above are listed so that the record is explained, not so that fixing them would make it count.
+  problems.push(NO_OPERATOR_WORDS)
+  return { accepted: false, problems }
 }

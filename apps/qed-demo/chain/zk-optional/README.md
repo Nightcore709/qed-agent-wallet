@@ -49,5 +49,5 @@ it, or a `privacy` run, is refused with `409 zk_optional_disabled`.
 
 ## What was verified, and when
 
-See `PARITY.md` (row F-052) and `results/PARITY-GATE.md` (tier `full`). `test/zk.test.ts` runs only when this tier
+See `results/PARITY-GATE.md` (tier `full`). `test/zk.test.ts` runs only when this tier
 is enabled and is skipped otherwise.

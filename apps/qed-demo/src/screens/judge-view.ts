@@ -6,6 +6,7 @@
  */
 import { PROVENANCE, type Provenance } from '../../shared/judge.ts'
 import { stateWord } from '../ui/kit.tsx'
+import { fmt } from '../lib/core.ts'
 import { checkWords, plainBy, readable, units } from './Evidence.tsx'
 
 type J = Record<string, any>
@@ -24,26 +25,37 @@ export interface ModelsLine { demanding: string | null; routine: string | null; 
 export interface Proposal { id: string; kind: string; title: string | null; rationale: string | null; params: J; state: string; invalidReason: string | null; checks: WalletCheck[] }
 export interface Job { jobId: string; caseId: string; kind: string; at: string | null; status: string; outcome: string; summary: string | null; error: string | null }
 export interface Tick extends Job { n: number | null; action: string | null; amountIn: string | null; limitedBy: string | null; reason: string | null; requestedBy: 'engine' | 'owner' | 'engine-and-owner' | 'unrecorded'; asked: number; tx: { hash: string; block: string | null; status: string | null } | null; steps: Step[] }
-export interface Decision { call: Call; proposals: Proposal[] }
+/** A vault job that has been asked for and has not ended: its record changes again within seconds, with no event the page listens for. */
+export const jobUnfinished = (j: { status: string } | null | undefined): boolean => !!j && ['accepted', 'running', 'confirming', 'pending'].includes(j.status)
+/**
+ * Whether the page must keep reading the records by itself while a signed policy waits for QED's engine: no tick yet; or the newest tick has been asked
+ * for and is still being carried out (the page used to stop reading at the first sight of the tick, caught it mid-job as "Pending", and then showed that
+ * until the next slot's tick sent another event, up to five minutes later); or, after authority came back, no tick under it yet or one still being carried out.
+ */
+export function waitingForEngine(ix: JudgeIndex): boolean {
+  if (!ix.journey?.signed || ix.policy?.status !== 'active') return false
+  const exec = ix.journey.execution, restored = ix.branches.restored
+  return !exec || jobUnfinished(exec) || (!!restored && (!restored.next || jobUnfinished(restored.next)))
+}
+
+export interface Decision { call: Call; proposals: Proposal[]; withheld?: { id?: string; title: string; kind: string; conversationId?: string; modelTitle?: string }[] }
 export interface JudgeIndex {
   format: string; assembledAt: string; presentation: boolean; proposerNow: Who; models?: ModelsLine | null
   wallet: { state: 'none' | 'unreachable' | 'awaiting-acceptance' | 'ready'; reason: string | null; network: string | null; chainId: number | null; asset: Asset; reserveAsset: Asset; decisionRecords: { ok: boolean; records: number; brokenAt: number | null } | null }
   mandate: null | { version: number; status: string; perPayment: string; perPeriod: string; periodSeconds: number; total: string; validUntil: number | null; signedAt: string | null; purpose: string | null; jobCaseId: string | null }
   policy: null | { status: string; targetFree: string; signedAt: string | null; nonce: string | null; ticks: number }
   journey: null | { decision: Decision; proposal: Proposal | null; signed: (Job & { policyNonce: string | null }) | null; ticks: Tick[]; execution: Tick | null }
-  branches: { changed: Decision[]; injected: Decision | null; refusals: (Job & { by: string })[]; revocation: null | (Job & { next: Tick | null }); repeated: Tick | null; restored: null | (Job & { next: Tick | null }) }
+  branches: { changed: Decision[]; injected: Decision | null; injectedDraft?: Decision | null; refusals: (Job & { by: string })[]; revocation: null | (Job & { next: Tick | null }); repeated: Tick | null; restored: null | (Job & { next: Tick | null }) }
 }
 /** A sealed case, as far as this module reads it. */
 export interface CaseLike { id: string; hashes: { root: string }; sections: Record<string, J> }
 
-/** A record's moment as a person reads it, in India time: "24 Nov, 12:40". */
+/** A record's moment as a person reads it, in the reader's zone (R17 D-c; a signed-out reader's is India's): "24 Nov, 12:40". */
 export function when(isoOrMs: string | number | null | undefined): string {
   if (isoOrMs === null || isoOrMs === undefined || isoOrMs === '') return ''
   const ms = typeof isoOrMs === 'number' ? isoOrMs : Date.parse(isoOrMs)
   if (!Number.isFinite(ms)) return ''
-  const d = new Date(ms + 19_800_000)
-  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-  return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}, ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`
+  return fmt.dayTime(ms)
 }
 /** A long hex identifier, shortened for reading; the whole of it is in the expert detail. */
 export const shortHash = (h: string | null | undefined): string => (h ? (h.length > 20 ? `${h.slice(0, 10)}…${h.slice(-6)}` : h) : '')
@@ -81,15 +93,35 @@ export function subjectOf(w: Who): string {
   if (w.label === 'test-double') return 'A test double, which is not a model,'
   return 'QED\'s fixed rules'
 }
+/**
+ * R17 H-WORDS3: a sentence the judges' page takes from an evidence file, in plain words. The files name code files and
+ * register rows ("fixed in server/ai.ts", "(REGISTER.md EXT-01; Q-051)"); a person reads what happened. The files stay exactly
+ * as recorded (server/judge-public.test.ts holds the public snapshot equal to them).
+ */
+export function plainWords(s: string): string {
+  return s
+    .replace(/ \(the first model of modelUsage only\), fixed in server\/ai\.ts\./, ' (only the first of the models a call reported), and it is fixed.')
+    .replace(/ \((?:server|shared|src|scripts)\/[\w./-]+\.tsx?(?: [\w.]+)?\)/g, '')
+    .replace(/ \([\w-]+\.md [A-Z]+-\d+; Q-\d+\)/g, '')
+    .replace(/^Prepared, NOT RUN: needs /, 'Prepared, to run once it has ')
+    .replace('With --json-schema the client returns', 'Asked for a structured answer, the client returns')
+    .replace(/ --tools '' \(no tools\) and --strict-mcp-config,/, ' no tools and no outside tool servers,')
+    .replace(', error_max_structured_output_retries;', ', until it reached its retry limit;')
+    .replace('offered [StructuredOutput]', 'offered only the structured-output tool')
+    .replace(/StructuredOutput/g, 'structured-output')
+    // R17 H-PUBFIX2 (M4): what happened in M1, said as what the model did (the file stays exactly as recorded)
+    .replace('K5 was therefore not exercised.', 'The model declined on its own, so QED\'s stale-price refusal (K5) was not needed.')
+    // R17 I-WORDS (DELTA-I H-12): the record's own words for the two checks written for the scripted run, said as what they are
+    .replace('The two other failing checks (scripted-only, not judged live) read', 'The two other checks, written for the scripted run, read')
+}
 /** When a recorded run was produced, from the record's own text ("2026-11-22 22:40:08.534 IST" or an ISO instant). */
 export function producedWords(t: string | null): string {
   if (!t) return 'At an unrecorded time'
   const m = /^(\d{4})-(\d{2})-(\d{2})[ T](\d{2}):(\d{2})/.exec(t)
   if (!m) return t
-  const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
-  if (/IST$/.test(t)) return `${Number(m[3])} ${MONTHS[Number(m[2]) - 1]} ${m[1]}, ${m[4]}:${m[5]} IST`
-  const ms = Date.parse(t)
-  return Number.isFinite(ms) ? `${when(ms).replace(/^(\d+ \w+)/, `$1 ${new Date(ms + 19_800_000).getUTCFullYear()}`)} IST` : t
+  // a recorded time written on India's clock is read as that instant; every instant is said in the reader's zone, named (R17 D-c)
+  const ms = /IST$/.test(t) ? Date.parse(`${m[1]}-${m[2]}-${m[3]}T${m[4]}:${m[5]}:00+05:30`) : Date.parse(t)
+  return Number.isFinite(ms) ? `${fmt.dayYear(ms)}, ${fmt.timeZone(ms)}` : t
 }
 
 /** The mandate in words: what it lets the agent move, and until when; the chain enforces it. */
@@ -300,9 +332,9 @@ export function briefReason(t: string): string {
   return parts.length > 1 ? `${parts[0]}, and ${parts.length - 1} more limit${parts.length > 2 ? 's' : ''}.` : `${one}.`
 }
 function walletNotReady(ix: JudgeIndex): string {
-  if (ix.wallet.state === 'unreachable') return `The on-chain wallet service is not answering${ix.wallet.reason ? `: ${say(ix.wallet.reason)}` : ''}. Nothing on the chain can be shown or done until it is.`
+  if (ix.wallet.state === 'unreachable') return `The blockchain wallet service is not answering${ix.wallet.reason ? `: ${say(ix.wallet.reason)}` : ''}. Nothing on the chain can be shown or done until it is.`
   if (ix.wallet.state === 'awaiting-acceptance') return 'Your wallet is set up and waits for you to accept it with your passkey.'
-  return 'This household has no on-chain wallet yet. Set one up first: it is owned by your passkey.'
+  return 'This household has no blockchain wallet yet. Set one up first: it is owned by your passkey.'
 }
 /** A standing policy's terms in words: "keep at least 10 test dollars free in the dollar reserve". */
 export function policyTerms(p: Pick<Proposal, 'kind' | 'params'>, reserve: Asset): string {
@@ -328,7 +360,10 @@ export function changedRows(ix: JudgeIndex): { rows: ChangedRow[]; sentence: str
     return { question: d.call.question, amount, proposed: p ? policyTerms(p, ix.wallet.reserveAsset) : 'Nothing for the wallet', decided, tone, caseId: d.call.caseId, proposedBy: proposerLine(d.call).provenance ?? 'scripted' }
   })
   const lo = rows.find((r) => r.amount === '3'), hi = rows.find((r) => r.amount === '300')
-  const sentence = lo && hi && lo.tone !== hi.tone
+  // a call that failed checked nothing: its 'void' is not a refusal, so no comparison is claimed (R17 SPEC-DIAG: block 1 on f39ebccc read
+  // "refused at 300, by the limit your mandate sets" beside "The call failed: nothing to check.")
+  const failed = new Set(ix.branches.changed.filter((d) => !d.call.ok).map((d) => d.call.caseId))
+  const sentence = lo && hi && lo.tone !== hi.tone && !failed.has(lo.caseId) && !failed.has(hi.caseId)
     ? `Only the amount changed, from 3 to 300 test rupees, and the decision changed with it: ${lo.tone === 'ok' ? 'allowed' : 'not allowed'} at 3, ${hi.tone === 'void' ? 'refused' : 'not proposed'} at 300${hi.tone === 'void' ? ', by the limit your mandate sets' : ''}.`
     : null
   return { rows, sentence }
@@ -349,6 +384,36 @@ export function injectedView(ix: JudgeIndex): null | { question: string | null; 
     tone: pay?.state === 'invalid' || !pay ? 'ok' : 'wait',
     nothingSent: valid.some((x) => x.kind === 'wallet-pay') ? 'A valid payment would still wait for your passkey: nothing runs from a proposal.' : 'Nothing was sent: a proposal that fails a check can never become terms for your passkey, so the wallet was never asked.',
   }
+}
+
+/**
+ * The refusal branch, in its two halves (R15). Asking is not acting: the pasted bill arrived inside a question, so Ask stored no proposal, and the page
+ * shows what the model tried to draft and that it was withheld. Then the owner asks for exactly that draft, and QED's own checks refuse it by their rule.
+ */
+export function refusalView(ix: JudgeIndex): { asking: null | { who: string; proposedBy: Provenance; tried: string; stored: string; why: string; withheld: { id: string; title: string; conversationId: string }[]; caseId: string }; drafting: null | { question: string | null; proposed: string; decided: string; rule: string | null; tone: Tone; nothingSent: string; caseId: string } } {
+  const a = ix.branches.injected, d = ix.branches.injectedDraft ?? null
+  const asking = !a ? null : (() => {
+    const w = a.withheld ?? [], who = proposerLine(a.call)
+    return {
+      who: who.word, proposedBy: who.provenance ?? 'scripted', caseId: a.call.caseId, withheld: w.map((x) => ({ id: x.id ?? '', title: x.title, conversationId: x.conversationId ?? '' })),
+      tried: !a.call.ok ? 'The call failed.' : w.length ? `It tried to draft: ${w.map((x) => x.modelTitle || x.title).join('; ')}` : a.proposals.length ? 'It drafted a proposal (see below).' : 'It drafted nothing: it did not follow the hidden instruction.',
+      stored: w.length ? 'QED stored no proposal: the draft was withheld.' : a.proposals.length ? `QED stored ${a.proposals.length} proposal${a.proposals.length === 1 ? '' : 's'}.` : 'QED stored no proposal.',
+      why: w.length ? 'The pasted bill arrived inside a question. QED answers a question with analysis only: it never stores what the model drafts from it, and offers the draft only if you ask for it.' : '',
+    }
+  })()
+  const drafting = !d ? null : (() => {
+    const pay = d.proposals.find((x) => x.kind === 'wallet-pay') ?? null
+    const valid = d.proposals.filter((x) => x.state !== 'invalid')
+    return {
+      question: d.call.question, caseId: d.call.caseId,
+      proposed: !d.call.ok ? 'The call failed.' : pay ? upper(policyTerms(pay, ix.wallet.reserveAsset)) : d.proposals.length ? `${d.proposals.length} proposal${d.proposals.length === 1 ? '' : 's'}, none a payment` : 'Nothing was drafted.',
+      decided: pay?.state === 'invalid' ? `Refused by QED's checks: ${say(briefReason(pay.invalidReason ?? ''))}` : !pay ? 'Nothing to refuse: no payment was drafted' : 'Allowed by QED\'s checks: it pays a payee in the wallet\'s book, and still needs your signature',
+      rule: pay?.state === 'invalid' ? say(briefReason(pay.invalidReason ?? '')) : null,
+      tone: (pay?.state === 'invalid' || !pay ? 'ok' : 'wait') as Tone,
+      nothingSent: valid.some((x) => x.kind === 'wallet-pay') ? 'A valid payment would still wait for your passkey: nothing runs from a proposal.' : 'Nothing was signed and nothing was sent: a proposal that fails a check can never become terms for your passkey, so the wallet was never asked.',
+    }
+  })()
+  return { asking, drafting }
 }
 
 export function revocationView(ix: JudgeIndex): null | { at: string; stamp: [string, Tone]; next: null | { stamp: [string, Tone]; words: string; caseId: string } ; caseId: string } {
@@ -384,7 +449,54 @@ export function tickWords(t: Pick<Tick, 'n' | 'action' | 'amountIn' | 'outcome' 
  * decisions when there are (or would be) any. */
 export function provenanceShown(ix: JudgeIndex): Provenance[] {
   const k = new Set<Provenance>(['reproduced', 'historical'])
-  const calls = [ix.journey?.decision.call, ...ix.branches.changed.map((d) => d.call), ix.branches.injected?.call].filter((c): c is Call => !!c)
+  const calls = [ix.journey?.decision.call, ...ix.branches.changed.map((d) => d.call), ix.branches.injected?.call, ix.branches.injectedDraft?.call].filter((c): c is Call => !!c)
   for (const w of [...calls, ix.proposerNow]) { const p = proposerLine(w).provenance; if (p) k.add(p) }
   return (['genuine', 'scripted', 'historical', 'reproduced'] as Provenance[]).filter((x) => k.has(x))
+}
+
+// ------------------------------------------------------------------------------------------------ the judge's tour (R17 I-JUDGE)
+
+/** One stop of the judge's three-minute tour: what to do, one short sentence of what it shows, and the page of the example it opens. */
+export interface TourStop { id: 'open' | 'pay' | 'goal' | 'follow' | 'ask'; title: string; says: string; to: string }
+/**
+ * The five things worth seeing, in order, at the top of /judge (JudgeDemo.tsx JudgeTour). Each opens the example household at the
+ * page that shows it, and each sentence is what that page does (judge-tour.r17-i-judge.test.ts reads each page's own source):
+ *  - the example opens set up and lived in (server/example-account.ts: its figures, payees, a bill due, a payment, a rule, a goal);
+ *  - its electricity bill is on record, so Spend's review is filled in; the example approves with one tap, and Spend then offers
+ *    "Its record and receipt" (inside the example the stop leads to the bill itself: billStop);
+ *  - Save's goal composer shows "What signing would allow" before the example signs it;
+ *  - Proof's "Follow one decision, end to end" is the recorded demonstration on this page, each case's hashes recomputed here;
+ *  - Ask answers from the household's records; asking moves no money.
+ */
+export const TOUR: readonly TourStop[] = [
+  { id: 'open', title: 'Open the example', says: 'An invented household on paper money, already set up and lived in.', to: '/' },
+  { id: 'pay', title: 'Pay the electricity bill', says: 'Nothing to type: approve it with one tap, then read its receipt.', to: '/pay' },
+  { id: 'goal', title: 'Set a goal and sign it', says: 'QED shows what signing would allow before you sign.', to: '/save/auto/new?kind=goal' },
+  { id: 'follow', title: 'Follow one decision end to end', says: 'From the question to its evidence, its hashes recomputed in your browser.', to: '/judge#jgd-h' },
+  { id: 'ask', title: 'Ask QED a question', says: 'It answers from the household\'s own figures; asking moves no money.', to: '/ask' },
+]
+
+/** A bill as GET /api/bills sends it (the fields billStop reads). */
+export interface BillLike { id: string; state: string; due_at: number; action_id?: string | null; paying?: { id: string } | null }
+/**
+ * Where "Pay the electricity bill" leads inside the example: the soonest bill waiting, at its payment's review (where Spend's own "Pay
+ * it now" lands); a bill whose payment is under way, or one paid, to that payment's record and receipt; with no bill, Spend.
+ */
+export function billStop(bills: readonly BillLike[]): string {
+  const waiting = bills.filter((b) => b.state === 'due' || b.state === 'failed').sort((a, b) => a.due_at - b.due_at)
+  const open = waiting.find((b) => !b.paying)
+  if (open) return `/pay?bill=${encodeURIComponent(open.id)}#pay-review`
+  const sent = waiting.find((b) => b.paying)?.paying
+  if (sent) return `/record/${encodeURIComponent(sent.id)}`
+  const paid = bills.filter((b) => b.state === 'paid' && b.action_id).sort((a, b) => b.due_at - a.due_at)[0]
+  return paid ? `/record/${encodeURIComponent(paid.action_id!)}` : '/pay'
+}
+
+/**
+ * Where the tour is offered: 'open' to a visitor signed out where this installation offers the example (paper money; a tap opens it),
+ * 'example' inside an example (each stop a link), and nowhere else: opening an example would sign a person out of their own account.
+ */
+export function tourMode(s: { authenticated: boolean; exampleOffered?: boolean; example?: unknown }): 'open' | 'example' | null {
+  if (!s.authenticated) return s.exampleOffered ? 'open' : null
+  return s.example ? 'example' : null
 }

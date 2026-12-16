@@ -1,0 +1,360 @@
+{"account":"returning","route":"/","width":1440,"theme":"dark","counts":{},"findings":[{"check":"overlap","what":"two parts of one row overlap by 501 by 4px","where":"section.panel.hm-coming > ul.hm-days > li > span.what","text":"Invest ₹1,000 in UTI Nifty 5 | Asks you first","n":501},{"check":"overlap","what":"two parts of one row overlap by 512 by 4px","where":"section.panel.hm-coming > ul.hm-days > li > span.what","text":"Invest ₹200 in Bitcoin in ru | QED, under your instruction","n":512},{"check":"overlap","what":"two parts of one row overlap by 501 by 4px","where":"section.panel.hm-coming > ul.hm-days > li > span.what","text":"City Power | QED pays it","n":501},{"check":"overlap","what":"two parts of one row overlap by 512 by 4px","where":"section.panel.hm-coming > ul.hm-days > li > span.what","text":"Fibre Broadband | QED pays it","n":512},{"check":"overlap","what":"two parts of one row overlap by 501 by 4px","where":"section.panel.hm-coming > ul.hm-days > li > span.what","text":"City Power | Over the cap: nobody pays it","n":501},{"check":"overlap","what":"two parts of one row overlap by 242 by 4px","where":"section.panel.hm-recent > ul.hm-days > li > span.what","text":"Returned: payment to Timeout | By you","n":242},{"check":"overlap","what":"two parts of one row overlap by 242 by 4px","where":"section.panel.hm-recent > ul.hm-days > li > span.what","text":"Payment to Reverse Test Co w | By you","n":242},{"check":"overlap","what":"two parts of one row overlap by 234 by 4px","where":"section.panel.hm-recent > ul.hm-days > li > span.what","text":"Bought 375.22893 tether | By you","n":234},{"check":"overlap","what":"two parts of one row overlap by 253 by 4px","where":"section.panel.hm-recent > ul.hm-days > li > span.what","text":"Bought 0.00003 bitcoin | By QED","n":253}]}
+{"account":"returning","route":"/accounts","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/pay","width":1440,"theme":"dark","counts":{},"findings":[{"check":"row-height","what":"2 cards in a row, heights 932px apart","where":"div.app > main#content > div.pay-page > div#spend-pay","text":"Pay someoneFrom2To3How m 1348 | This paymentChoose who t 416","n":932},{"check":"overlap","what":"two parts of one row overlap by 278 by 10px","where":"section#spend-bills > ul.pay-payers > li > span.pay-payer","text":"Pay bills from 2 payees up t | Tells you first, then acts. ","n":278},{"check":"overlap","what":"two parts of one row overlap by 213 by 9px","where":"section.panel.pay-paid > ul.pay-paid-list > li > span.what","text":"Pay ₹26,000 to Hardware Worl | By you, New payee, large fir","n":213},{"check":"overlap","what":"two parts of one row overlap by 170 by 9px","where":"section.panel.pay-paid > ul.pay-paid-list > li > span.what","text":"Pay ₹800 to Slow Test Co | By you, Pending for 90 secon","n":170},{"check":"overlap","what":"two parts of one row overlap by 202 by 9px","where":"section.panel.pay-paid > ul.pay-paid-list > li > span.what","text":"Pay ₹1,250 to Timeout Test C | By you, No answer. Dispute p","n":202},{"check":"overlap","what":"two parts of one row overlap by 200 by 9px","where":"section.panel.pay-paid > ul.pay-paid-list > li > span.what","text":"Pay ₹1,750 to Reverse Test C | By you, Returned later","n":200},{"check":"overlap","what":"two parts of one row overlap by 197 by 9px","where":"section.panel.pay-paid > ul.pay-paid-list > li > span.what","text":"Pay ₹1,500 to Decline Test C | By you, Refused by the bank.","n":197}]}
+{"account":"returning","route":"/pay/repeat/new","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/pay/repeat/prg_1m9evkeq44gj874ssgb","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/save","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/save/auto/new","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/save/auto/new?kind=goal","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/save/auto/prg_1m9evkfred47z8vsjfj","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/save/auto/prg_1m9evkfred47z8vsjfj/amend","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings","width":1440,"theme":"dark","counts":{},"findings":[{"check":"stretched","what":"card with 192px of empty space under its content (336px tall)","where":"main#content > div.gr-page > div.gr-top.three > section.panel.gr-allocp","text":"Where it is heldTether in rupees97.4%Bitcoin in rupees2.6%","n":192}]}
+{"account":"returning","route":"/holdings?tab=trade","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings?tab=research","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings?tab=automate","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings?market=china-hk","width":1440,"theme":"dark","counts":{},"findings":[{"check":"row-height","what":"2 cards in a row, heights 2573px apart","where":"div.app > main#content > div.gr-page.cnhk-page > div.cnhk-grid","text":"Shares and fundsGenerate 3113 | Buy or sellNorthbound, S 540","n":2573}]}
+{"account":"returning","route":"/holdings/regular/new","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings/regular/new?kind=swp","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings/regular/prg_1m9evkeq84rh95wqm21","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings/lab","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings/lab/stress","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings/idea","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/earn","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/earn/bounties","width":1440,"theme":"dark","counts":{},"findings":[{"check":"row-height","what":"2 cards in a row, heights 331px apart","where":"div.app > main#content > div.bt > div.bt-work","text":"Make a claimAsk the judg 900 | On this QED installation 569","n":331}]}
+{"account":"returning","route":"/protect","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/instructions","width":1440,"theme":"dark","counts":{},"findings":[{"check":"overlap","what":"two parts of one row overlap by 209 by 10px","where":"section.panel.pr-il-list > ul.pr-il-rows > li.pr-il-row.active > span.pr-il-what","text":"Invest ₹200 in Bitcoin in ru | Not over ₹25,000 before 15 D","n":209},{"check":"overlap","what":"two parts of one row overlap by 306 by 10px","where":"section.panel.pr-il-list > ul.pr-il-rows > li.pr-il-row.active > span.pr-il-what","text":"Save ₹1,20,000 for School fe | Not over ₹84,000 before 13 J","n":306},{"check":"overlap","what":"two parts of one row overlap by 316 by 10px","where":"section.panel.pr-il-list > ul.pr-il-rows > li.pr-il-row.active > span.pr-il-what","text":"Save ₹50,000 for Holiday in  | Not over ₹50,000 before 16 A","n":316},{"check":"overlap","what":"two parts of one row overlap by 316 by 10px","where":"section.panel.pr-il-list > ul.pr-il-rows > li.pr-il-row.active > span.pr-il-what","text":"Sell all of Bitcoin in rupee | Sells only. Ends 24 Dec 2026","n":316},{"check":"overlap","what":"two parts of one row overlap by 264 by 10px","where":"section.panel.pr-il-list > ul.pr-il-rows > li.pr-il-row.active > span.pr-il-what","text":"Invest ₹1,000 in UTI Nifty 5 | Not over ₹62,000 before 9 Ja","n":264},{"check":"overlap","what":"two parts of one row overlap by 278 by 10px","where":"section.panel.pr-il-list > ul.pr-il-rows > li.pr-il-row.active > span.pr-il-what","text":"Pay bills from 2 payees up t | Not over ₹40,000 before 10 M","n":278},{"check":"overlap","what":"two parts of one row overlap by 316 by 10px","where":"section.panel.pr-il-list > ul.pr-il-rows > li.pr-il-row.active > span.pr-il-what","text":"Hold my floor: sell risk whe | Sells only. Ends 8 Feb 2027.","n":316},{"check":"overlap","what":"two parts of one row overlap by 199 by 10px","where":"section.panel.pr-il-list > ul.pr-il-rows > li.pr-il-row.paused > span.pr-il-what","text":"Invest ₹300 in Ether in rupe | Not over ₹20,000 before 30 D","n":199},{"check":"overlap","what":"two parts of one row overlap by 293 by 10px","where":"section.panel.pr-il-list > ul.pr-il-rows > li.pr-il-row.draft > span.pr-il-what","text":"Invest ₹1,000 in Parag Parik | Drafted, not signed: it can ","n":293}]}
+{"account":"returning","route":"/instructions/new","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/instructions/new?kind=exit","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/security","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/your-data","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/vault","width":1440,"theme":"dark","counts":{},"findings":[{"check":"target","what":"target 105 by 24px with another target 4px from its centre","where":"dl > div.qed > dd > a","text":"Read the mandate"}]}
+{"account":"returning","route":"/vault/mandate","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/vault/treasury","width":1440,"theme":"dark","counts":{},"findings":[{"check":"stretched","what":"card with 162px of empty space under its content (307px tall)","where":"section.panel.vt-pay > form.vt-act-form > div.vt-fits > div.vt-fit","text":"Contract enforcesYour limits allow₹2,500.00 in one payment n","n":162}]}
+{"account":"returning","route":"/vault/convert","width":1440,"theme":"dark","counts":{},"findings":[{"check":"target-small","what":"target 60 by 23px (spaced: passes 2.5.8 by its spacing)","where":"div.board.vt-board > section.panel > div.panel-head > a","text":"Its record"}]}
+{"account":"returning","route":"/vault/policy","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/vault/records","width":1440,"theme":"dark","counts":{},"findings":[{"check":"row-height","what":"2 cards in a row, heights 746px apart","where":"div.app > main#content > div.vt > div.vt-split.even","text":"Everything the wallet wa 1011 | Historical evidence from 265","n":746}]}
+{"account":"returning","route":"/vault/lab","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/vault/runs","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/vault/job/b9b5fb81-fe98-42a9-9e2a-684880ed7643","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/safeguards","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/notifications","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/readiness","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/activity","width":1440,"theme":"dark","counts":{},"findings":[{"check":"row-top","what":"2 cards in a row, top edges 8px apart","where":"main#content > div.ac > form.ac-find > div.ac-bar","text":"LedgerRecords | Filters","n":8}]}
+{"account":"returning","route":"/passbook","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/tax","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/evidence","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/evidence/vault.b9b5fb81-fe98-42a9-9e2a-684880ed7643","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/record/act_1m9evkmpw7ztmyxsc88","width":1440,"theme":"dark","counts":{},"findings":[{"check":"overlap","what":"two parts of one row overlap by 321 by 4px","where":"div.ac-pair.ac-rec-top > aside.panel.ac-seal-card > div.ac-sealed > span","text":"Receipt kept | Receipt no. 12","n":321},{"check":"overlap","what":"two parts of one row overlap by 321 by 4px","where":"div.ac-pair.ac-rec-top > aside.panel.ac-seal-card > div.ac-sealed > span","text":"Receipt no. 12 | No. 12 of 13 in your chain; ","n":321}]}
+{"account":"returning","route":"/record/act_1m9evkmpw7ztmyxsc88/pack","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/receipts/rcp_1m9ew8gwb72egfjdsq8","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/ask","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/more","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/business","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/business/services","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/workspace","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/workspace/desk","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/settle","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/about","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/judge","width":1440,"theme":"dark","counts":{},"findings":[{"check":"stretched","what":"card with 96px of empty space under its content (262px tall)","where":"div.jg > section.jg-branches > div.jg-br-grid > section.panel.jg-br","text":"The same request, one input changedAsk to pay the same payee","n":96}]}
+{"account":"returning","route":"/","width":768,"theme":"dark","counts":{},"findings":[{"check":"overlap","what":"two parts of one row overlap by 453 by 4px","where":"section.panel.hm-coming > ul.hm-days > li > span.what","text":"Invest ₹1,000 in UTI Nifty 5 | Asks you first","n":453},{"check":"overlap","what":"two parts of one row overlap by 465 by 4px","where":"section.panel.hm-coming > ul.hm-days > li > span.what","text":"Invest ₹200 in Bitcoin in ru | QED, under your instruction","n":465},{"check":"overlap","what":"two parts of one row overlap by 453 by 4px","where":"section.panel.hm-coming > ul.hm-days > li > span.what","text":"City Power | QED pays it","n":453},{"check":"overlap","what":"two parts of one row overlap by 465 by 4px","where":"section.panel.hm-coming > ul.hm-days > li > span.what","text":"Fibre Broadband | QED pays it","n":465},{"check":"overlap","what":"two parts of one row overlap by 453 by 4px","where":"section.panel.hm-coming > ul.hm-days > li > span.what","text":"City Power | Over the cap: nobody pays it","n":453},{"check":"overlap","what":"two parts of one row overlap by 453 by 4px","where":"section.panel.hm-recent > ul.hm-days > li > span.what","text":"Returned: payment to Timeout | By you","n":453},{"check":"overlap","what":"two parts of one row overlap by 453 by 4px","where":"section.panel.hm-recent > ul.hm-days > li > span.what","text":"Payment to Reverse Test Co w | By you","n":453},{"check":"overlap","what":"two parts of one row overlap by 445 by 4px","where":"section.panel.hm-recent > ul.hm-days > li > span.what","text":"Bought 375.22893 tether | By you","n":445},{"check":"overlap","what":"two parts of one row overlap by 465 by 4px","where":"section.panel.hm-recent > ul.hm-days > li > span.what","text":"Bought 0.00003 bitcoin | By QED","n":465}]}
+{"account":"returning","route":"/accounts","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/pay","width":768,"theme":"dark","counts":{},"findings":[{"check":"overlap","what":"two parts of one row overlap by 258 by 10px","where":"section#spend-bills > ul.pay-payers > li > span.pay-payer","text":"Pay bills from 2 payees up t | Tells you first, then acts. ","n":258},{"check":"overlap","what":"two parts of one row overlap by 213 by 9px","where":"section.panel.pay-paid > ul.pay-paid-list > li > span.what","text":"Pay ₹26,000 to Hardware Worl | By you, New payee, large fir","n":213},{"check":"overlap","what":"two parts of one row overlap by 170 by 9px","where":"section.panel.pay-paid > ul.pay-paid-list > li > span.what","text":"Pay ₹800 to Slow Test Co | By you, Pending for 90 secon","n":170},{"check":"overlap","what":"two parts of one row overlap by 202 by 9px","where":"section.panel.pay-paid > ul.pay-paid-list > li > span.what","text":"Pay ₹1,250 to Timeout Test C | By you, No answer. Dispute p","n":202},{"check":"overlap","what":"two parts of one row overlap by 200 by 9px","where":"section.panel.pay-paid > ul.pay-paid-list > li > span.what","text":"Pay ₹1,750 to Reverse Test C | By you, Returned later","n":200},{"check":"overlap","what":"two parts of one row overlap by 197 by 9px","where":"section.panel.pay-paid > ul.pay-paid-list > li > span.what","text":"Pay ₹1,500 to Decline Test C | By you, Refused by the bank.","n":197}]}
+{"account":"returning","route":"/pay/repeat/new","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/pay/repeat/prg_1m9evkeq44gj874ssgb","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/save","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/save/auto/new","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/save/auto/new?kind=goal","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/save/auto/prg_1m9evkfred47z8vsjfj","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/save/auto/prg_1m9evkfred47z8vsjfj/amend","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings?tab=trade","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings?tab=research","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings?tab=automate","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings?market=china-hk","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings/regular/new","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings/regular/new?kind=swp","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings/regular/prg_1m9evkeq84rh95wqm21","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings/lab","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings/lab/stress","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings/idea","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/earn","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/earn/bounties","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/protect","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/instructions","width":768,"theme":"dark","counts":{},"findings":[{"check":"overlap","what":"two parts of one row overlap by 209 by 10px","where":"section.panel.pr-il-list > ul.pr-il-rows > li.pr-il-row.active > span.pr-il-what","text":"Invest ₹200 in Bitcoin in ru | Not over ₹25,000 before 15 D","n":209},{"check":"overlap","what":"two parts of one row overlap by 306 by 10px","where":"section.panel.pr-il-list > ul.pr-il-rows > li.pr-il-row.active > span.pr-il-what","text":"Save ₹1,20,000 for School fe | Not over ₹84,000 before 13 J","n":306},{"check":"overlap","what":"two parts of one row overlap by 306 by 10px","where":"section.panel.pr-il-list > ul.pr-il-rows > li.pr-il-row.active > span.pr-il-what","text":"Save ₹50,000 for Holiday in  | Not over ₹50,000 before 16 A","n":306},{"check":"overlap","what":"two parts of one row overlap by 306 by 10px","where":"section.panel.pr-il-list > ul.pr-il-rows > li.pr-il-row.active > span.pr-il-what","text":"Sell all of Bitcoin in rupee | Sells only. Ends 24 Dec 2026","n":306},{"check":"overlap","what":"two parts of one row overlap by 264 by 10px","where":"section.panel.pr-il-list > ul.pr-il-rows > li.pr-il-row.active > span.pr-il-what","text":"Invest ₹1,000 in UTI Nifty 5 | Not over ₹62,000 before 9 Ja","n":264},{"check":"overlap","what":"two parts of one row overlap by 278 by 10px","where":"section.panel.pr-il-list > ul.pr-il-rows > li.pr-il-row.active > span.pr-il-what","text":"Pay bills from 2 payees up t | Not over ₹40,000 before 10 M","n":278},{"check":"overlap","what":"two parts of one row overlap by 306 by 10px","where":"section.panel.pr-il-list > ul.pr-il-rows > li.pr-il-row.active > span.pr-il-what","text":"Hold my floor: sell risk whe | Sells only. Ends 8 Feb 2027.","n":306},{"check":"overlap","what":"two parts of one row overlap by 199 by 10px","where":"section.panel.pr-il-list > ul.pr-il-rows > li.pr-il-row.paused > span.pr-il-what","text":"Invest ₹300 in Ether in rupe | Not over ₹20,000 before 30 D","n":199},{"check":"overlap","what":"two parts of one row overlap by 293 by 10px","where":"section.panel.pr-il-list > ul.pr-il-rows > li.pr-il-row.draft > span.pr-il-what","text":"Invest ₹1,000 in Parag Parik | Drafted, not signed: it can ","n":293}]}
+{"account":"returning","route":"/instructions/new","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/instructions/new?kind=exit","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/security","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/your-data","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/vault","width":768,"theme":"dark","counts":{},"findings":[{"check":"target-small","what":"target 105 by 24px (spaced: passes 2.5.8 by its spacing)","where":"dl > div.qed > dd > a","text":"Read the mandate"}]}
+{"account":"returning","route":"/vault/mandate","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/vault/treasury","width":768,"theme":"dark","counts":{},"findings":[{"check":"stretched","what":"card with 181px of empty space under its content (326px tall)","where":"section.panel.vt-pay > form.vt-act-form > div.vt-fits > div.vt-fit","text":"Contract enforcesYour limits allow₹2,500.00 in one payment n","n":181}]}
+{"account":"returning","route":"/vault/convert","width":768,"theme":"dark","counts":{},"findings":[{"check":"target-small","what":"target 60 by 23px (spaced: passes 2.5.8 by its spacing)","where":"div.board.vt-board > section.panel > div.panel-head > a","text":"Its record"}]}
+{"account":"returning","route":"/vault/policy","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/vault/records","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/vault/lab","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/vault/runs","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/vault/job/b9b5fb81-fe98-42a9-9e2a-684880ed7643","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/safeguards","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/notifications","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/readiness","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/activity","width":768,"theme":"dark","counts":{},"findings":[{"check":"row-top","what":"2 cards in a row, top edges 8px apart","where":"main#content > div.ac > form.ac-find > div.ac-bar","text":"LedgerRecords | Filters","n":8}]}
+{"account":"returning","route":"/passbook","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/tax","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/evidence","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/evidence/vault.b9b5fb81-fe98-42a9-9e2a-684880ed7643","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/record/act_1m9evkmpw7ztmyxsc88","width":768,"theme":"dark","counts":{},"findings":[{"check":"overlap","what":"two parts of one row overlap by 321 by 4px","where":"div.ac-pair.ac-rec-top > aside.panel.ac-seal-card > div.ac-sealed > span","text":"Receipt kept | Receipt no. 12","n":321},{"check":"overlap","what":"two parts of one row overlap by 321 by 4px","where":"div.ac-pair.ac-rec-top > aside.panel.ac-seal-card > div.ac-sealed > span","text":"Receipt no. 12 | No. 12 of 13 in your chain; ","n":321}]}
+{"account":"returning","route":"/record/act_1m9evkmpw7ztmyxsc88/pack","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/receipts/rcp_1m9ew8gwb72egfjdsq8","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/ask","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/more","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/business","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/business/services","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/workspace","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/workspace/desk","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/settle","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/about","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/judge","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/","width":375,"theme":"dark","counts":{},"findings":[{"check":"overlap","what":"two parts of one row overlap by 188 by 4px","where":"section.panel.hm-coming > ul.hm-days > li > span.what","text":"Invest ₹1,000 in UTI Nifty 5 | Asks you first","n":188},{"check":"overlap","what":"two parts of one row overlap by 200 by 4px","where":"section.panel.hm-coming > ul.hm-days > li > span.what","text":"Invest ₹200 in Bitcoin in ru | QED, under your instruction","n":200},{"check":"overlap","what":"two parts of one row overlap by 188 by 4px","where":"section.panel.hm-coming > ul.hm-days > li > span.what","text":"City Power | QED pays it","n":188},{"check":"overlap","what":"two parts of one row overlap by 200 by 4px","where":"section.panel.hm-coming > ul.hm-days > li > span.what","text":"Fibre Broadband | QED pays it","n":200},{"check":"overlap","what":"two parts of one row overlap by 188 by 4px","where":"section.panel.hm-coming > ul.hm-days > li > span.what","text":"City Power | Over the cap: nobody pays it","n":188},{"check":"overlap","what":"two parts of one row overlap by 188 by 4px","where":"section.panel.hm-recent > ul.hm-days > li > span.what","text":"Returned: payment to Timeout | By you","n":188},{"check":"overlap","what":"two parts of one row overlap by 188 by 4px","where":"section.panel.hm-recent > ul.hm-days > li > span.what","text":"Payment to Reverse Test Co w | By you","n":188},{"check":"overlap","what":"two parts of one row overlap by 180 by 4px","where":"section.panel.hm-recent > ul.hm-days > li > span.what","text":"Bought 375.22893 tether | By you","n":180},{"check":"overlap","what":"two parts of one row overlap by 200 by 4px","where":"section.panel.hm-recent > ul.hm-days > li > span.what","text":"Bought 0.00003 bitcoin | By QED","n":200}]}
+{"account":"returning","route":"/accounts","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/pay","width":375,"theme":"dark","counts":{},"findings":[{"check":"overlap","what":"two parts of one row overlap by 237 by 10px","where":"section#spend-bills > ul.pay-payers > li > span.pay-payer","text":"Pay bills from 2 payees up t | Tells you first, then acts. ","n":237},{"check":"overlap","what":"two parts of one row overlap by 213 by 9px","where":"section.panel.pay-paid > ul.pay-paid-list > li > span.what","text":"Pay ₹26,000 to Hardware Worl | By you, New payee, large fir","n":213},{"check":"overlap","what":"two parts of one row overlap by 170 by 9px","where":"section.panel.pay-paid > ul.pay-paid-list > li > span.what","text":"Pay ₹800 to Slow Test Co | By you, Pending for 90 secon","n":170},{"check":"overlap","what":"two parts of one row overlap by 202 by 9px","where":"section.panel.pay-paid > ul.pay-paid-list > li > span.what","text":"Pay ₹1,250 to Timeout Test C | By you, No answer. Dispute p","n":202},{"check":"overlap","what":"two parts of one row overlap by 200 by 9px","where":"section.panel.pay-paid > ul.pay-paid-list > li > span.what","text":"Pay ₹1,750 to Reverse Test C | By you, Returned later","n":200},{"check":"overlap","what":"two parts of one row overlap by 197 by 9px","where":"section.panel.pay-paid > ul.pay-paid-list > li > span.what","text":"Pay ₹1,500 to Decline Test C | By you, Refused by the bank.","n":197}]}
+{"account":"returning","route":"/pay/repeat/new","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/pay/repeat/prg_1m9evkeq44gj874ssgb","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/save","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/save/auto/new","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/save/auto/new?kind=goal","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/save/auto/prg_1m9evkfred47z8vsjfj","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/save/auto/prg_1m9evkfred47z8vsjfj/amend","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings?tab=trade","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings?tab=research","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings?tab=automate","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings?market=china-hk","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings/regular/new","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings/regular/new?kind=swp","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings/regular/prg_1m9evkeq84rh95wqm21","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings/lab","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings/lab/stress","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings/idea","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/earn","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/earn/bounties","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/protect","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/instructions","width":375,"theme":"dark","counts":{},"findings":[{"check":"overlap","what":"two parts of one row overlap by 209 by 10px","where":"section.panel.pr-il-list > ul.pr-il-rows > li.pr-il-row.active > span.pr-il-what","text":"Invest ₹200 in Bitcoin in ru | Not over ₹25,000 before 15 D","n":209},{"check":"overlap","what":"two parts of one row overlap by 287 by 10px","where":"section.panel.pr-il-list > ul.pr-il-rows > li.pr-il-row.active > span.pr-il-what","text":"Save ₹1,20,000 for School fe | Not over ₹84,000 before 13 J","n":287},{"check":"overlap","what":"two parts of one row overlap by 287 by 10px","where":"section.panel.pr-il-list > ul.pr-il-rows > li.pr-il-row.active > span.pr-il-what","text":"Save ₹50,000 for Holiday in  | Not over ₹50,000 before 16 A","n":287},{"check":"overlap","what":"two parts of one row overlap by 287 by 10px","where":"section.panel.pr-il-list > ul.pr-il-rows > li.pr-il-row.active > span.pr-il-what","text":"Sell all of Bitcoin in rupee | Sells only. Ends 24 Dec 2026","n":287},{"check":"overlap","what":"two parts of one row overlap by 264 by 10px","where":"section.panel.pr-il-list > ul.pr-il-rows > li.pr-il-row.active > span.pr-il-what","text":"Invest ₹1,000 in UTI Nifty 5 | Not over ₹62,000 before 9 Ja","n":264},{"check":"overlap","what":"two parts of one row overlap by 278 by 10px","where":"section.panel.pr-il-list > ul.pr-il-rows > li.pr-il-row.active > span.pr-il-what","text":"Pay bills from 2 payees up t | Not over ₹40,000 before 10 M","n":278},{"check":"overlap","what":"two parts of one row overlap by 287 by 10px","where":"section.panel.pr-il-list > ul.pr-il-rows > li.pr-il-row.active > span.pr-il-what","text":"Hold my floor: sell risk whe | Sells only. Ends 8 Feb 2027.","n":287},{"check":"overlap","what":"two parts of one row overlap by 199 by 10px","where":"section.panel.pr-il-list > ul.pr-il-rows > li.pr-il-row.paused > span.pr-il-what","text":"Invest ₹300 in Ether in rupe | Not over ₹20,000 before 30 D","n":199},{"check":"overlap","what":"two parts of one row overlap by 287 by 10px","where":"section.panel.pr-il-list > ul.pr-il-rows > li.pr-il-row.draft > span.pr-il-what","text":"Invest ₹1,000 in Parag Parik | Drafted, not signed: it can ","n":287}]}
+{"account":"returning","route":"/instructions/new","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/instructions/new?kind=exit","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/security","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/your-data","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/vault","width":375,"theme":"dark","counts":{},"findings":[{"check":"target-small","what":"target 105 by 24px (spaced: passes 2.5.8 by its spacing)","where":"dl > div.qed > dd > a","text":"Read the mandate"}]}
+{"account":"returning","route":"/vault/mandate","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/vault/treasury","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/vault/convert","width":375,"theme":"dark","counts":{},"findings":[{"check":"target-small","what":"target 60 by 23px (spaced: passes 2.5.8 by its spacing)","where":"div.board.vt-board > section.panel > div.panel-head > a","text":"Its record"}]}
+{"account":"returning","route":"/vault/policy","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/vault/records","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/vault/lab","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/vault/runs","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/vault/job/b9b5fb81-fe98-42a9-9e2a-684880ed7643","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/safeguards","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/notifications","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/readiness","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/activity","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/passbook","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/tax","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/evidence","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/evidence/vault.b9b5fb81-fe98-42a9-9e2a-684880ed7643","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/record/act_1m9evkmpw7ztmyxsc88","width":375,"theme":"dark","counts":{},"findings":[{"check":"overlap","what":"two parts of one row overlap by 193 by 4px","where":"div.ac-pair.ac-rec-top > aside.panel.ac-seal-card > div.ac-sealed > span","text":"Receipt kept | Receipt no. 12","n":193},{"check":"overlap","what":"two parts of one row overlap by 193 by 4px","where":"div.ac-pair.ac-rec-top > aside.panel.ac-seal-card > div.ac-sealed > span","text":"Receipt no. 12 | No. 12 of 13 in your chain; ","n":193}]}
+{"account":"returning","route":"/record/act_1m9evkmpw7ztmyxsc88/pack","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/receipts/rcp_1m9ew8gwb72egfjdsq8","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/ask","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/more","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/business","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/business/services","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/workspace","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/workspace/desk","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/settle","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/about","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/judge","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/","width":320,"theme":"dark","counts":{},"findings":[{"check":"overlap","what":"two parts of one row overlap by 133 by 4px","where":"section.panel.hm-coming > ul.hm-days > li > span.what","text":"Invest ₹1,000 in UTI Nifty 5 | Asks you first","n":133},{"check":"overlap","what":"two parts of one row overlap by 145 by 4px","where":"section.panel.hm-coming > ul.hm-days > li > span.what","text":"Invest ₹200 in Bitcoin in ru | QED, under your instruction","n":145},{"check":"overlap","what":"two parts of one row overlap by 133 by 4px","where":"section.panel.hm-coming > ul.hm-days > li > span.what","text":"City Power | QED pays it","n":133},{"check":"overlap","what":"two parts of one row overlap by 145 by 4px","where":"section.panel.hm-coming > ul.hm-days > li > span.what","text":"Fibre Broadband | QED pays it","n":145},{"check":"overlap","what":"two parts of one row overlap by 133 by 4px","where":"section.panel.hm-coming > ul.hm-days > li > span.what","text":"City Power | Over the cap: nobody pays it","n":133},{"check":"overlap","what":"two parts of one row overlap by 133 by 4px","where":"section.panel.hm-recent > ul.hm-days > li > span.what","text":"Returned: payment to Timeout | By you","n":133},{"check":"overlap","what":"two parts of one row overlap by 133 by 4px","where":"section.panel.hm-recent > ul.hm-days > li > span.what","text":"Payment to Reverse Test Co w | By you","n":133},{"check":"overlap","what":"two parts of one row overlap by 125 by 4px","where":"section.panel.hm-recent > ul.hm-days > li > span.what","text":"Bought 375.22893 tether | By you","n":125},{"check":"overlap","what":"two parts of one row overlap by 145 by 4px","where":"section.panel.hm-recent > ul.hm-days > li > span.what","text":"Bought 0.00003 bitcoin | By QED","n":145}]}
+{"account":"returning","route":"/accounts","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/pay","width":320,"theme":"dark","counts":{},"findings":[{"check":"overlap","what":"two parts of one row overlap by 182 by 10px","where":"section#spend-bills > ul.pay-payers > li > span.pay-payer","text":"Pay bills from 2 payees up t | Tells you first, then acts. ","n":182},{"check":"overlap","what":"two parts of one row overlap by 60 by 20px","where":"div.pay-history > section.panel.pay-paid > div.pay-sec-head > span.pay-all-links","text":"Settle up with other househo | All activity","n":60},{"check":"overlap","what":"two parts of one row overlap by 213 by 9px","where":"section.panel.pay-paid > ul.pay-paid-list > li > span.what","text":"Pay ₹26,000 to Hardware Worl | By you, New payee, large fir","n":213},{"check":"overlap","what":"two parts of one row overlap by 170 by 9px","where":"section.panel.pay-paid > ul.pay-paid-list > li > span.what","text":"Pay ₹800 to Slow Test Co | By you, Pending for 90 secon","n":170},{"check":"overlap","what":"two parts of one row overlap by 202 by 9px","where":"section.panel.pay-paid > ul.pay-paid-list > li > span.what","text":"Pay ₹1,250 to Timeout Test C | By you, No answer. Dispute p","n":202},{"check":"overlap","what":"two parts of one row overlap by 200 by 9px","where":"section.panel.pay-paid > ul.pay-paid-list > li > span.what","text":"Pay ₹1,750 to Reverse Test C | By you, Returned later","n":200},{"check":"overlap","what":"two parts of one row overlap by 197 by 9px","where":"section.panel.pay-paid > ul.pay-paid-list > li > span.what","text":"Pay ₹1,500 to Decline Test C | By you, Refused by the bank.","n":197}]}
+{"account":"returning","route":"/pay/repeat/new","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/pay/repeat/prg_1m9evkeq44gj874ssgb","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/save","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/save/auto/new","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/save/auto/new?kind=goal","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/save/auto/prg_1m9evkfred47z8vsjfj","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/save/auto/prg_1m9evkfred47z8vsjfj/amend","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings?tab=trade","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings?tab=research","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings?tab=automate","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings?market=china-hk","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings/regular/new","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings/regular/new?kind=swp","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings/regular/prg_1m9evkeq84rh95wqm21","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings/lab","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings/lab/stress","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/holdings/idea","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/earn","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/earn/bounties","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/protect","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/instructions","width":320,"theme":"dark","counts":{},"findings":[{"check":"overlap","what":"two parts of one row overlap by 209 by 10px","where":"section.panel.pr-il-list > ul.pr-il-rows > li.pr-il-row.active > span.pr-il-what","text":"Invest ₹200 in Bitcoin in ru | Not over ₹25,000 before 15 D","n":209},{"check":"overlap","what":"two parts of one row overlap by 232 by 10px","where":"section.panel.pr-il-list > ul.pr-il-rows > li.pr-il-row.active > span.pr-il-what","text":"Save ₹1,20,000 for School fe | Not over ₹84,000 before 13 J","n":232},{"check":"overlap","what":"two parts of one row overlap by 232 by 10px","where":"section.panel.pr-il-list > ul.pr-il-rows > li.pr-il-row.active > span.pr-il-what","text":"Save ₹50,000 for Holiday in  | Not over ₹50,000 before 16 A","n":232},{"check":"overlap","what":"two parts of one row overlap by 232 by 10px","where":"section.panel.pr-il-list > ul.pr-il-rows > li.pr-il-row.active > span.pr-il-what","text":"Sell all of Bitcoin in rupee | Sells only. Ends 24 Dec 2026","n":232},{"check":"overlap","what":"two parts of one row overlap by 232 by 10px","where":"section.panel.pr-il-list > ul.pr-il-rows > li.pr-il-row.active > span.pr-il-what","text":"Invest ₹1,000 in UTI Nifty 5 | Not over ₹62,000 before 9 Ja","n":232},{"check":"overlap","what":"two parts of one row overlap by 232 by 10px","where":"section.panel.pr-il-list > ul.pr-il-rows > li.pr-il-row.active > span.pr-il-what","text":"Pay bills from 2 payees up t | Not over ₹40,000 before 10 M","n":232},{"check":"overlap","what":"two parts of one row overlap by 232 by 10px","where":"section.panel.pr-il-list > ul.pr-il-rows > li.pr-il-row.active > span.pr-il-what","text":"Hold my floor: sell risk whe | Sells only. Ends 8 Feb 2027.","n":232},{"check":"overlap","what":"two parts of one row overlap by 199 by 10px","where":"section.panel.pr-il-list > ul.pr-il-rows > li.pr-il-row.paused > span.pr-il-what","text":"Invest ₹300 in Ether in rupe | Not over ₹20,000 before 30 D","n":199},{"check":"overlap","what":"two parts of one row overlap by 232 by 10px","where":"section.panel.pr-il-list > ul.pr-il-rows > li.pr-il-row.draft > span.pr-il-what","text":"Invest ₹1,000 in Parag Parik | Drafted, not signed: it can ","n":232}]}
+{"account":"returning","route":"/instructions/new","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/instructions/new?kind=exit","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/security","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/your-data","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/vault","width":320,"theme":"dark","counts":{},"findings":[{"check":"target-small","what":"target 105 by 24px (spaced: passes 2.5.8 by its spacing)","where":"dl > div.qed > dd > a","text":"Read the mandate"}]}
+{"account":"returning","route":"/vault/mandate","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/vault/treasury","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/vault/convert","width":320,"theme":"dark","counts":{},"findings":[{"check":"target-small","what":"target 60 by 23px (spaced: passes 2.5.8 by its spacing)","where":"div.board.vt-board > section.panel > div.panel-head > a","text":"Its record"}]}
+{"account":"returning","route":"/vault/policy","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/vault/records","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/vault/lab","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/vault/runs","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/vault/job/b9b5fb81-fe98-42a9-9e2a-684880ed7643","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/safeguards","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/notifications","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/readiness","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/activity","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/passbook","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/tax","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/evidence","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/evidence/vault.b9b5fb81-fe98-42a9-9e2a-684880ed7643","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/record/act_1m9evkmpw7ztmyxsc88","width":320,"theme":"dark","counts":{},"findings":[{"check":"overlap","what":"two parts of one row overlap by 138 by 4px","where":"div.ac-pair.ac-rec-top > aside.panel.ac-seal-card > div.ac-sealed > span","text":"Receipt kept | Receipt no. 12","n":138},{"check":"overlap","what":"two parts of one row overlap by 138 by 4px","where":"div.ac-pair.ac-rec-top > aside.panel.ac-seal-card > div.ac-sealed > span","text":"Receipt no. 12 | No. 12 of 13 in your chain; ","n":138}]}
+{"account":"returning","route":"/record/act_1m9evkmpw7ztmyxsc88/pack","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/receipts/rcp_1m9ew8gwb72egfjdsq8","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/ask","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/more","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/business","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/business/services","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/workspace","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/workspace/desk","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/settle","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/about","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"returning","route":"/judge","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/","width":1440,"theme":"dark","counts":{},"findings":[{"check":"overlap","what":"two parts of one row overlap by 499 by 4px","where":"section.panel.hm-coming > ul.hm-days > li > span.what","text":"Metro Electric | Over the cap: nobody pays it","n":499},{"check":"overlap","what":"two parts of one row overlap by 479 by 4px","where":"section.panel.hm-coming > ul.hm-days > li > span.what","text":"Harbor Properties | Over the cap: nobody pays it","n":479}]}
+{"account":"dollar","route":"/accounts","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/pay","width":1440,"theme":"dark","counts":{},"findings":[{"check":"row-height","what":"2 cards in a row, heights 650px apart","where":"div.app > main#content > div.pay-page > div#spend-pay","text":"Pay someoneFrom2To3How m 1066 | This paymentChoose who t 416","n":650},{"check":"stretched","what":"card with 163px of empty space under its content (373px tall)","where":"main#content > div.pay-page > div.pay-history > section.panel.pay-paid","text":"Payments so farAll activity10 DecPay USD 900 to Harbor Prope","n":163},{"check":"overlap","what":"two parts of one row overlap by 227 by 9px","where":"section.panel.pay-paid > ul.pay-paid-list > li > span.what","text":"Pay USD 900 to Harbor Proper | By you, Deposit","n":227}]}
+{"account":"dollar","route":"/pay/repeat/new","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/save","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/save/auto/new","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/save/auto/new?kind=goal","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/holdings","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/holdings?tab=trade","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/holdings?tab=research","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/holdings?tab=automate","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/holdings?market=china-hk","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/earn","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/protect","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/instructions","width":1440,"theme":"dark","counts":{},"findings":[{"check":"overlap","what":"two parts of one row overlap by 316 by 10px","where":"section.panel.pr-il-list > ul.pr-il-rows > li.pr-il-row.active > span.pr-il-what","text":"Save USD 10,000 for Emergenc | Not over USD 10,002 before 2","n":316}]}
+{"account":"dollar","route":"/instructions/new","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/security","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/your-data","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/safeguards","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/notifications","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/activity","width":1440,"theme":"dark","counts":{},"findings":[{"check":"row-top","what":"2 cards in a row, top edges 8px apart","where":"main#content > div.ac > form.ac-find > div.ac-bar","text":"LedgerRecords | Filters","n":8}]}
+{"account":"dollar","route":"/passbook","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/tax","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/evidence","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/ask","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/more","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/business","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/business/services","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/workspace","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/settle","width":1440,"theme":"dark","counts":{},"findings":[{"check":"target-small","what":"target 176 by 16px (spaced: passes 2.5.8 by its spacing)","where":"section.gr-page > div.note.wait > p > a","text":"Back to Business and advanced"}]}
+{"account":"dollar","route":"/vault","width":1440,"theme":"dark","counts":{},"findings":[{"check":"target-small","what":"target 85 by 16px (spaced: passes 2.5.8 by its spacing)","where":"section.gr-page > div.note.wait > p > a","text":"Back to Protect"}]}
+{"account":"dollar","route":"/about","width":1440,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/","width":768,"theme":"dark","counts":{},"findings":[{"check":"overlap","what":"two parts of one row overlap by 451 by 4px","where":"section.panel.hm-coming > ul.hm-days > li > span.what","text":"Metro Electric | Over the cap: nobody pays it","n":451},{"check":"overlap","what":"two parts of one row overlap by 432 by 4px","where":"section.panel.hm-coming > ul.hm-days > li > span.what","text":"Harbor Properties | Over the cap: nobody pays it","n":432}]}
+{"account":"dollar","route":"/accounts","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/pay","width":768,"theme":"dark","counts":{},"findings":[{"check":"overlap","what":"two parts of one row overlap by 227 by 9px","where":"section.panel.pay-paid > ul.pay-paid-list > li > span.what","text":"Pay USD 900 to Harbor Proper | By you, Deposit","n":227}]}
+{"account":"dollar","route":"/pay/repeat/new","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/save","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/save/auto/new","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/save/auto/new?kind=goal","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/holdings","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/holdings?tab=trade","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/holdings?tab=research","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/holdings?tab=automate","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/holdings?market=china-hk","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/earn","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/protect","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/instructions","width":768,"theme":"dark","counts":{},"findings":[{"check":"overlap","what":"two parts of one row overlap by 306 by 10px","where":"section.panel.pr-il-list > ul.pr-il-rows > li.pr-il-row.active > span.pr-il-what","text":"Save USD 10,000 for Emergenc | Not over USD 10,002 before 2","n":306}]}
+{"account":"dollar","route":"/instructions/new","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/security","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/your-data","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/safeguards","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/notifications","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/activity","width":768,"theme":"dark","counts":{},"findings":[{"check":"row-top","what":"2 cards in a row, top edges 8px apart","where":"main#content > div.ac > form.ac-find > div.ac-bar","text":"LedgerRecords | Filters","n":8}]}
+{"account":"dollar","route":"/passbook","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/tax","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/evidence","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/ask","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/more","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/business","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/business/services","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/workspace","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/settle","width":768,"theme":"dark","counts":{},"findings":[{"check":"target-small","what":"target 176 by 16px (spaced: passes 2.5.8 by its spacing)","where":"section.gr-page > div.note.wait > p > a","text":"Back to Business and advanced"}]}
+{"account":"dollar","route":"/vault","width":768,"theme":"dark","counts":{},"findings":[{"check":"target-small","what":"target 85 by 16px (spaced: passes 2.5.8 by its spacing)","where":"section.gr-page > div.note.wait > p > a","text":"Back to Protect"}]}
+{"account":"dollar","route":"/about","width":768,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/","width":375,"theme":"dark","counts":{},"findings":[{"check":"overlap","what":"two parts of one row overlap by 187 by 4px","where":"section.panel.hm-coming > ul.hm-days > li > span.what","text":"Metro Electric | Over the cap: nobody pays it","n":187},{"check":"overlap","what":"two parts of one row overlap by 167 by 4px","where":"section.panel.hm-coming > ul.hm-days > li > span.what","text":"Harbor Properties | Over the cap: nobody pays it","n":167}]}
+{"account":"dollar","route":"/accounts","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/pay","width":375,"theme":"dark","counts":{},"findings":[{"check":"overlap","what":"two parts of one row overlap by 227 by 9px","where":"section.panel.pay-paid > ul.pay-paid-list > li > span.what","text":"Pay USD 900 to Harbor Proper | By you, Deposit","n":227}]}
+{"account":"dollar","route":"/pay/repeat/new","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/save","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/save/auto/new","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/save/auto/new?kind=goal","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/holdings","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/holdings?tab=trade","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/holdings?tab=research","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/holdings?tab=automate","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/holdings?market=china-hk","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/earn","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/protect","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/instructions","width":375,"theme":"dark","counts":{},"findings":[{"check":"overlap","what":"two parts of one row overlap by 287 by 10px","where":"section.panel.pr-il-list > ul.pr-il-rows > li.pr-il-row.active > span.pr-il-what","text":"Save USD 10,000 for Emergenc | Not over USD 10,002 before 2","n":287}]}
+{"account":"dollar","route":"/instructions/new","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/security","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/your-data","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/safeguards","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/notifications","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/activity","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/passbook","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/tax","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/evidence","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/ask","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/more","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/business","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/business/services","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/workspace","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/settle","width":375,"theme":"dark","counts":{},"findings":[{"check":"target-small","what":"target 176 by 16px (spaced: passes 2.5.8 by its spacing)","where":"section.gr-page > div.note.wait > p > a","text":"Back to Business and advanced"}]}
+{"account":"dollar","route":"/vault","width":375,"theme":"dark","counts":{},"findings":[{"check":"target-small","what":"target 85 by 16px (spaced: passes 2.5.8 by its spacing)","where":"section.gr-page > div.note.wait > p > a","text":"Back to Protect"}]}
+{"account":"dollar","route":"/about","width":375,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/","width":320,"theme":"dark","counts":{},"findings":[{"check":"overlap","what":"two parts of one row overlap by 132 by 4px","where":"section.panel.hm-coming > ul.hm-days > li > span.what","text":"Metro Electric | Over the cap: nobody pays it","n":132},{"check":"overlap","what":"two parts of one row overlap by 112 by 4px","where":"section.panel.hm-coming > ul.hm-days > li > span.what","text":"Harbor Properties | Over the cap: nobody pays it","n":112}]}
+{"account":"dollar","route":"/accounts","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/pay","width":320,"theme":"dark","counts":{},"findings":[{"check":"overlap","what":"two parts of one row overlap by 216 by 9px","where":"section.panel.pay-paid > ul.pay-paid-list > li > span.what","text":"Pay USD 900 to Harbor Proper | By you, Deposit","n":216}]}
+{"account":"dollar","route":"/pay/repeat/new","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/save","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/save/auto/new","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/save/auto/new?kind=goal","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/holdings","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/holdings?tab=trade","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/holdings?tab=research","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/holdings?tab=automate","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/holdings?market=china-hk","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/earn","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/protect","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/instructions","width":320,"theme":"dark","counts":{},"findings":[{"check":"overlap","what":"two parts of one row overlap by 232 by 10px","where":"section.panel.pr-il-list > ul.pr-il-rows > li.pr-il-row.active > span.pr-il-what","text":"Save USD 10,000 for Emergenc | Not over USD 10,002 before 2","n":232}]}
+{"account":"dollar","route":"/instructions/new","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/security","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/your-data","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/safeguards","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/notifications","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/activity","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/passbook","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/tax","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/evidence","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/ask","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/more","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/business","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/business/services","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/workspace","width":320,"theme":"dark","counts":{},"findings":[]}
+{"account":"dollar","route":"/settle","width":320,"theme":"dark","counts":{},"findings":[{"check":"target-small","what":"target 176 by 16px (spaced: passes 2.5.8 by its spacing)","where":"section.gr-page > div.note.wait > p > a","text":"Back to Business and advanced"}]}
+{"account":"dollar","route":"/vault","width":320,"theme":"dark","counts":{},"findings":[{"check":"target-small","what":"target 85 by 16px (spaced: passes 2.5.8 by its spacing)","where":"section.gr-page > div.note.wait > p > a","text":"Back to Protect"}]}
+{"account":"dollar","route":"/about","width":320,"theme":"dark","counts":{},"findings":[]}

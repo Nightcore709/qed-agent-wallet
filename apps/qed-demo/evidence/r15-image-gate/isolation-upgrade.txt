@@ -1,0 +1,43 @@
+PASS co-signer user: co-signer pid 142 uid 999 gid 999 supplementary groups []; wallet service pid 97 uid 1000 gid 1000
+PASS co-signer capabilities: CapEff 0 CapPrm 0 CapAmb 0 NoNewPrivs 1
+PASS co-signer cannot read /proc/97/environ: refused with EACCES
+PASS co-signer cannot read /data/keys: refused with EACCES
+PASS co-signer cannot read /run/qed/qed.kek: refused with EACCES
+PASS co-signer cannot read /data: refused with EACCES
+PASS co-signer cannot read /data/app: refused with EACCES
+PASS co-signer cannot read /data/app/rail.token: refused with EACCES
+PASS no QED_KEK in any environment: 9 processes under process 1 scanned, for the name and the key itself; holding it: none; unreadable: none
+PASS co-signer signs: HTTP 200; signed by 0xc54DEc3b71F87B59beaf2d5C08480455dC438C28 (its key 0xc54DEc3b71F87B59beaf2d5C08480455dC438C28); process 142 (separate-process)
+PASS co-signer cannot open the chain's own socket: refused with EACCES
+PASS co-signer reads the chain by its read-only door: eth_blockNumber answered 0x4c
+PASS the read-only door refuses a call that would change the chain: anvil_setBalance: refused (-32601)
+PASS API and engine user: API pid 175 uid 998 gid 998 groups []; engine pid 135 uid 998 gid 998 groups []; wallet service uid 1000; co-signer uid 999
+PASS API capabilities: CapEff 0 CapPrm 0 CapAmb 0 NoNewPrivs 1
+PASS engine capabilities: CapEff 0 CapPrm 0 CapAmb 0 NoNewPrivs 1
+PASS the API's user cannot open /run/qed/qed.kek: the key-encryption key: refused with EACCES
+PASS the API's user cannot open /run/qed: the key-encryption key's folder: refused with EACCES
+PASS the API's user cannot open /data/keys: the key folder (every keyring): refused with EACCES
+PASS the API's user cannot open /data/keys/wallet-secret.keyring.json: the wallet-secret keyring: refused with EACCES
+PASS the API's user cannot open /data/keys/backup.keyring.json: the backup keyring: refused with EACCES
+PASS the API's user cannot open /data/app/rail: the wallet service's folder: refused with EACCES
+PASS the API's user cannot open /data/app/rail/master.key.sealed: the sealed master secret: refused with EACCES
+PASS the API's user cannot open /data/app/rail/cosigner.key.sealed: the co-signer's sealed keys: refused with EACCES
+PASS the API's user cannot open /data/app/rail/keyring.json: the wallet-secret keyring's copy: refused with EACCES
+PASS the API's user cannot open /data/app/rail.db: the wallet service's database: refused with EACCES
+PASS the API's user cannot open /data/app/rail.token: the wallet service's own token file: refused with EACCES
+PASS the API's user cannot open /data/backups: the backups and wallet-service archives: refused with EACCES
+PASS the API's user cannot open /data/app/migration-copies: the sealed migration copies: refused with EACCES
+PASS the API's user opens /data/app/qed.db: the database (the API's and the engine's own): it opened
+PASS the API's user opens /run/qed-api/rail.token: the token's copy meant for the API: it opened
+PASS the API's user cannot open /proc/12/environ: the supervisor's environment: refused with EACCES
+PASS the API's user cannot open /proc/12/fd: the supervisor's open files and pipes: refused with EACCES
+PASS the API's user cannot open /proc/97/environ: the wallet's environment: refused with EACCES
+PASS the API's user cannot open /proc/97/fd: the wallet's open files and pipes: refused with EACCES
+PASS the API's user cannot open /proc/142/environ: the cosigner's environment: refused with EACCES
+PASS the API's user cannot open /proc/142/fd: the cosigner's open files and pipes: refused with EACCES
+PASS the API's user cannot open /tmp/qed-chain-ghAGxa/anvil.ipc: the chain's own socket (full control of the chain): refused with EACCES
+PASS the API's user cannot open /run/qed-chain-door/chain.sock: the co-signer's read-only door to the chain: refused with EACCES
+PASS the co-signer listens on nothing: 4 socket(s) open (its IPC channel); listening: none
+LIMIT the co-signer's user reaches the chain's loopback TCP listener (http://127.0.0.1:6665), which answered a read and asks for no credential: the read-only door is the only path the co-signer is given and uses, not a confinement. On this installation the chain is a simulator inside this container: any process that reaches this port can rewrite it (anvil_setBalance, anvil_setStorageAt, anvil_setCode, anvil_impersonateAccount, evm_increaseTime), so it can move the vault's test tokens and pass every on-chain delay without the co-signer's key or the owner's passkey; its tokens are test tokens of no value, and on a real chain the same contracts would hold these rules against everyone, the operator included (K-1, RISK-114)
+LIMIT the API's user, too, reaches the chain's loopback TCP listener (http://127.0.0.1:6665), which answered a read and asks for no credential. On this installation the chain is a simulator inside this container: any process that reaches this port can rewrite it (anvil_setBalance, anvil_setStorageAt, anvil_setCode, anvil_impersonateAccount, evm_increaseTime), so it can move the vault's test tokens and pass every on-chain delay without the co-signer's key or the owner's passkey; its tokens are test tokens of no value, and on a real chain the same contracts would hold these rules against everyone, the operator included (K-1, RISK-114). It still cannot read, derive or use the master secret or the co-signer's key (check 6)
+all 40 checks passed

@@ -6,8 +6,10 @@
 import { Download, Printer } from 'lucide-react'
 import { Fragment } from 'react'
 import { api, fmt, useData } from '../lib/core.ts'
-import { confirmWithPasskey } from '../lib/passkey.ts'
+import { withPasskeyIfAsked } from '../lib/stepup.ts'
+import { railName } from '../lib/words.ts'
 import { Btn, Crumb, Link, Loading, Note, Problem, useAction, useSession } from '../ui/kit.tsx'
+import { IndiaRules } from '../ui/india-rules.tsx'
 
 interface Pack {
   simulated: true; notice: string; reason: string; reasonText: string
@@ -28,7 +30,7 @@ interface Pack {
 }
 function ReleasePause({ id, onDone }: { id: string; onDone: () => void }) {
   const { session } = useSession()
-  const release = useAction(async () => { if (!session.stepUpFresh) await confirmWithPasskey(); await api('POST', `/api/dispute-pauses/${id}/release`); onDone() })
+  const release = useAction(async () => { await withPasskeyIfAsked(() => api('POST', `/api/dispute-pauses/${id}/release`), session.hasPasskey); onDone() })
   return <><Btn onClick={() => void release.run()} busy={release.busy}>Release the pause</Btn>{release.error ? <Problem error={release.error} /> : null}</>
 }
 const STATE: Record<string, string> = { open: 'Open', resolved_refund: 'Settled: refunded', resolved_upheld: 'Settled: the payment stands', withdrawn: 'Withdrawn' }
@@ -58,6 +60,8 @@ export function DisputePackScreen({ id }: { id: string }) {
       </section>
 
       <section className="panel" aria-labelledby="dp-dl"><div className="panel-head"><h2 id="dp-dl">Deadlines and where to escalate</h2><p>QED informs. Your bank decides. {p.jurisdiction === 'IN' ? 'India' : p.jurisdiction === 'US' ? 'United States' : p.jurisdiction}.</p></div>
+        {/* R17 DF-8: a household in another currency is told once that these deadlines are India's */}
+        {p.jurisdiction === 'IN' ? <IndiaRules>These are India&rsquo;s rules: the deadlines and the place to escalate are India&rsquo;s, counted on India&rsquo;s clock, whatever your home currency. Where your own bank is, they may differ.</IndiaRules> : null}
         <dl className="kv">{p.deadlines.map((d) => <Fragment key={d.id}><dt>{d.party === 'you' ? 'You' : 'Your bank'}: {d.label}{d.dueDate ? `, by ${d.dueDate}` : ''}</dt><dd>{d.text} <span className="muted">Source: {d.source}.</span></dd></Fragment>)}
           <dt>If it is not resolved</dt><dd>{p.escalation.text} <span className="muted">Source: {p.escalation.source}.</span></dd></dl>
       </section>
@@ -83,7 +87,7 @@ export function DisputePackScreen({ id }: { id: string }) {
       </section>
 
       <section className="panel" aria-labelledby="dp-bk"><div className="panel-head"><h2 id="dp-bk">The paper bank&rsquo;s reference</h2><p>Simulated: the paper rail is QED&rsquo;s local stand-in, not a real bank.</p></div>
-        {p.bank ? <dl className="kv"><dt>Rail</dt><dd>{(p.bank.rail ?? '').toUpperCase()}</dd><dt>Its state</dt><dd>{p.bank.state}{p.bank.reason ? `: ${p.bank.reason}` : ''}</dd><dt>Reference</dt><dd className="mono">{p.bank.reference ?? 'none was given'}</dd></dl> : <p>The payment never reached the rail.</p>}
+        {p.bank ? <dl className="kv"><dt>Rail</dt><dd>{railName(p.bank.rail ?? '').replace(/^./, (c) => c.toUpperCase())}</dd><dt>Its state</dt><dd>{p.bank.state}{p.bank.reason ? `: ${p.bank.reason}` : ''}</dd><dt>Reference</dt><dd className="mono">{p.bank.reference ?? 'none was given'}</dd></dl> : <p>The payment never reached the rail.</p>}
       </section>
 
       <section className="panel" aria-labelledby="dp-rc"><div className="panel-head"><h2 id="dp-rc">Receipts</h2><p>{p.receiptChain.verified ? `Your whole receipt chain (${p.receiptChain.count}) verifies.` : `Your receipt chain does not verify: it breaks at receipt ${p.receiptChain.brokenAt}.`}</p></div>

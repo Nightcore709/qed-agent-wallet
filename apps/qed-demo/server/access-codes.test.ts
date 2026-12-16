@@ -251,6 +251,6 @@ describe('a completed recovery hands the recoverer no codes unless it spent one 
     expect(done.authority).toBe('signin')
     expect(done.recoveryCodes).toEqual([])
     expect(db.all('SELECT id FROM recovery_codes WHERE person_id = ? AND used_at IS NULL AND replaced_at IS NULL ORDER BY id', r.personId)).toEqual(before)
-    expect(db.get(`SELECT 1 FROM security_events WHERE person_id = ? AND kind = 'recovery-codes-made' AND detail_json LIKE '%recovery%'`, r.personId)).toBeUndefined()
+    expect(db.get(`SELECT 1 FROM security_events WHERE person_id = ? AND kind = 'recovery-codes-made' AND LOWER(detail_json) LIKE LOWER('%recovery%')`, r.personId)).toBeUndefined()
   }, 60_000)
 })

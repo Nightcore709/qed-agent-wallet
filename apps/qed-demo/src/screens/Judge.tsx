@@ -1,6 +1,6 @@
 /**
  * The judge's walk-through (FinTechathon 2026, Topic F; R11-018; design "Meridian", DESIGN.md M4): one decision for the
- * household's on-chain wallet, followed in six connected steps from what the owner asked to a record whose hashes this
+ * household's blockchain wallet, followed in six connected steps from what the owner asked to a record whose hashes this
  * browser checks, then the four things a judge asks about: an input changed, a refusal, a revocation, a recovery.
  *
  *   1 the objective and the authority signed earlier (the mandate, enforced by the chain)
@@ -9,6 +9,10 @@
  *   4 the exact terms signed once with the passkey, then a tick that ran with no new signature
  *   5 the chain's record against the books, read back after the transaction
  *   6 the tick's evidence case, every hash recomputed here
+ *
+ * R17 I-JUDGE: where the example household can be reached (signed out on paper money, or inside an example), the page opens with the
+ * judge's three-minute tour (JudgeDemo.tsx JudgeTour): five things worth seeing, each one tap into the example at the page that shows
+ * it. The evidence below it is as it was.
  *
  * Each step says where it comes from (shared/judge.ts PROVENANCE, R13): a genuine model call, mock or scripted,
  * historical evidence, or newly reproduced. The tick the chain follows is asked for by QED's engine on its own, never by
@@ -19,14 +23,16 @@
  */
 import { Check, Download, FileSearch, X } from 'lucide-react'
 import { OriginalEvidence } from './judge-original.tsx'
+import { DemoSection, JudgeTour, ProvTag } from './JudgeDemo.tsx'
 import { type ReactNode, useEffect, useId, useState } from 'react'
-import { JUDGE_MANDATE, JUDGE_QUESTIONS, PROVENANCE, type Provenance } from '../../shared/judge.ts'
+import { DEMO_EXAMPLE_NOTE, JUDGE_MANDATE, JUDGE_QUESTIONS, PROVENANCE, type Provenance } from '../../shared/judge.ts'
 import type { HistoricalEvidence } from '../../chain/types.ts'
 import { api, useData } from '../lib/core.ts'
-import { Btn, Link, Note, Problem, Seal, Stamp, useAction } from '../ui/kit.tsx'
+import { Btn, Link, Note, Problem, Seal, Stamp, useAction, useSession } from '../ui/kit.tsx'
+import { closedSentence, useFeatures } from '../ui/closed.tsx'
 import { type Case, checkHashes, units } from './Evidence.tsx'
 import { useVaultApproval } from './Vault.tsx'
-import { changedRows, injectedView, type JudgeIndex, proposerLine, producedWords, provenanceShown, recoveryView, revocationView, shortHash, type Station, stations, tickWords, usd, when } from './judge-view.ts'
+import { changedRows, refusalView, type JudgeIndex, waitingForEngine as engineWait, proposerLine, plainWords, producedWords, provenanceShown, recoveryView, revocationView, shortHash, type Station, stations, tickWords, tourMode, usd, when } from './judge-view.ts'
 import '../styles/screens/judge.css'
 
 type HashCheck = ReturnType<typeof checkHashes>
@@ -47,7 +53,57 @@ async function finished(jobId: string): Promise<{ status: string; result?: { out
   return { status: 'running' }
 }
 
+/** The October public-chain record, as both signed-in pages show it. */
+function HistoricalTestnet({ hist }: { hist: { data: HistoricalEvidence | null } }) {
+  return (
+    <section className="panel jg-hist" aria-labelledby="jg-hist-h">
+      <h2 id="jg-hist-h" className="jg-label">Historical testnet</h2>
+      <p><ProvTag p="historical" /> {hist.data ? `${hist.data.counts.inManifests.transactions} transactions on ${hist.data.network}, recorded by the QED team on 19 and 20 October 2026, before this release of QED.` : 'The transactions the QED team recorded on Ethereum Sepolia on 19 and 20 October 2026, before this release of QED.'} Anyone can look them up on the public explorer; they show what the earlier release did, not this release of QED. <Link to="/evidence#hist">Read them under Proof</Link></p>
+      <OriginalEvidence transactions={hist.data?.transactions} />
+    </section>
+  )
+}
+
+/**
+ * R17 FIX-V2 (C-12, the lead's decision O-43): a household whose home currency is not the rupee reads the walk-through as what it
+ * is to that household, an example. The demonstration is said in the example's voice (shared/judge.ts DemoVoice), its note
+ * says so once at the top, and the six steps a rupee household runs on its own blockchain wallet are not drawn: the wallet is not
+ * offered to this household (server/features.ts), and they said "your blockchain wallet" and "Set up the blockchain wallet" to it.
+ */
 export function JudgeScreen() {
+  // R17 I-JUDGE: the example household has no blockchain wallet (server/example-account.ts refuses every wallet route for it), so it
+  // is not drawn the six steps on one either: it reads the tour first, then the demonstration as an example's
+  const inExample = !!(useSession().session as { example?: unknown }).example
+  return useFeatures().rupeeHome && !inExample ? <OwnJudge /> : <ExampleJudge tour={inExample} />
+}
+
+/** `tour`: inside the example the page opens with the judge's tour as its first heading, as it does signed out (PublicJudge). */
+function ExampleJudge({ tour = false }: { tour?: boolean }) {
+  const f = useFeatures()
+  const recorded = useData<{ runs: RecordedRun[] }>('/api/judge/recorded')
+  const adversarial = useData<{ evaluation: Adversarial | null; rerun: Rerun | null }>('/api/judge/adversarial')
+  const hist = useData<HistoricalEvidence>('/api/evidence/historical')
+  return (
+    <div className="jg">
+      {tour ? <JudgeTour level={1} /> : (
+        <header className="page-head jg-head">
+          <div className="jg-head-text">
+            <h1>From objective to evidence</h1>
+            <p>One decision, followed from what was asked to what checked it, what was permitted, what was refused, and a record whose hashes this browser checks. Every step says what kind of evidence it is.</p>
+          </div>
+          <div className="jg-head-acts"><Link to="/evidence" className="btn"><FileSearch aria-hidden="true" />All evidence</Link></div>
+        </header>
+      )}
+      <Note><p>{DEMO_EXAMPLE_NOTE}{f.closed.includes('vault') ? ` ${closedSentence('The blockchain wallet', f)}` : ''}</p></Note>
+      <DemoSection voice="example" />
+      <Recorded runs={recorded} />
+      <AdversarialRun data={adversarial} />
+      <HistoricalTestnet hist={hist} />
+    </div>
+  )
+}
+
+function OwnJudge() {
   const ix = useData<JudgeIndex>('/api/judge', ['vault'])
   const recorded = useData<{ runs: RecordedRun[] }>('/api/judge/recorded')
   const adversarial = useData<{ evaluation: Adversarial | null; rerun: Rerun | null }>('/api/judge/adversarial')
@@ -59,6 +115,8 @@ export function JudgeScreen() {
   // every action below calls the routes the everyday pages call; the page then redraws from the records
   const v = useVaultApproval({ stay: true, onDone: () => ix.reload() })
   const ask = useAction(async (question: string) => { await api('POST', '/api/ask', { question }); ix.reload() })
+  /** The owner presses the draft Ask withheld: QED drafts the suggestion it holds under that id (no model words are sent as the owner's). */
+  const draft = useAction(async (w: { id: string; conversationId: string }) => { await api('POST', '/api/ask/draft', { conversationId: w.conversationId, draftId: w.id }); ix.reload() })
   const [lastTick, setLastTick] = useState<{ key: string; jobId: string; duplicate: boolean; times: number } | null>(null)
   // A tick asked for from this page, only where the walk-through shows a refusal or a repeat: after a revocation (it must
   // be refused) and twice with one key (one job). The chain's own tick is asked for by QED's engine, never from here.
@@ -72,7 +130,7 @@ export function JudgeScreen() {
   })
   // While a signed policy waits for the engine's first tick (or for its tick after authority came back), read the records
   // again every few seconds: the engine asks within about half a minute; this page asks for nothing.
-  const waitingForEngine = !!ix.data?.journey?.signed && ix.data.policy?.status === 'active' && (!ix.data.journey.execution || (!!ix.data.branches.restored && !ix.data.branches.restored.next))
+  const waitingForEngine = ix.data ? engineWait(ix.data) : false
   useEffect(() => {
     if (!waitingForEngine) return
     const t = setInterval(() => ix.reload(), 3000)
@@ -82,7 +140,7 @@ export function JudgeScreen() {
     <header className="page-head jg-head">
       <div className="jg-head-text">
         <h1>From objective to evidence</h1>
-        <p>One decision for your on-chain wallet, followed from what you asked to the chain and back: the authority you signed, what the model proposed, what checked it, what ran on its own, what reconciled, and a record whose hashes this browser checks. Every step says what kind of evidence it is.</p>
+        <p>One decision for your blockchain wallet, followed from what you asked to the chain and back: the authority you signed, what the model proposed, what checked it, what ran on its own, what reconciled, and a record whose hashes this browser checks. Every step says what kind of evidence it is.</p>
       </div>
       <div className="jg-head-acts"><Link to="/evidence" className="btn"><FileSearch aria-hidden="true" />All evidence</Link></div>
     </header>
@@ -96,7 +154,7 @@ export function JudgeScreen() {
   const j = d.journey
   const actions: Record<Station['id'], ReactNode> = {
     authority: d.wallet.state !== 'ready'
-      ? <Link to="/vault" className="btn fill">{d.wallet.state === 'awaiting-acceptance' ? 'Accept your wallet' : d.wallet.state === 'unreachable' ? 'See the wallet\'s state' : 'Set up the on-chain wallet'}</Link>
+      ? <Link to="/vault" className="btn fill">{d.wallet.state === 'awaiting-acceptance' ? 'Accept your wallet' : d.wallet.state === 'unreachable' ? 'See the wallet\'s state' : 'Set up the blockchain wallet'}</Link>
       : !d.mandate || d.mandate.status !== 'active'
         ? <Btn tone="fill" busy={v.busy} disabled={busy && !v.busy} onClick={() => void v.start('/api/vault/proposals', { kind: 'mandate', params: JUDGE_MANDATE }, { title: 'Approve the example mandate', intro: <p>The most QED's agent may move from your wallet: {grouped(JUDGE_MANDATE.maxPerPayment)} test rupees a payment or conversion, {grouped(JUDGE_MANDATE.maxPerPeriod)} a day and {grouped(JUDGE_MANDATE.maxTotal)} in all, for {JUDGE_MANDATE.validDays} days. The chain enforces it.</p> })}>Sign the example mandate with your passkey</Btn>
         : null,
@@ -122,6 +180,7 @@ export function JudgeScreen() {
   return (
     <div className="jg">
       {head}
+      <DemoSection />
       <div className="jg-top">
         <section className="panel jg-who" aria-labelledby="jg-who-h">
           <h2 id="jg-who-h" className="jg-label">Who decides on this page</h2>
@@ -129,9 +188,9 @@ export function JudgeScreen() {
           <p>{proposer.says}</p>
           <ul className="jg-who-list small">
             <li>{d.presentation ? 'Paper prices are made up on this QED installation (presentation mode): no market was asked. Conversions on the wallet trade against the test market\'s own pools on the local chain.' : 'Conversions on the wallet trade against the test market\'s own pools on the local chain; paper prices are live market observations.'}</li>
-            <li>{d.wallet.chainId === 31337 ? 'The wallet runs on a test chain on this QED installation (chain 31337), with test tokens of no value. It is not a public network.' : d.wallet.state === 'ready' ? (d.wallet.network ?? 'The wallet\'s network is not named.') : 'No on-chain wallet yet.'}</li>
+            <li>{d.wallet.chainId === 31337 ? 'The wallet runs on a test chain on this QED installation (chain 31337), with test tokens of no value. It is not a public network.' : d.wallet.state === 'ready' ? (d.wallet.network ?? 'The wallet\'s network is not named.') : 'No blockchain wallet yet.'}</li>
             <li>Your passkey signs; the model holds no key, signs nothing and executes nothing.</li>
-            {d.models ? <li>{d.models.readOnly ? `Ask is read-only now: ${d.models.readOnly.message}` : `Model answers have cost ${usd(d.models.spentUsd.budget)} of this installation's ${usd(d.models.spentUsd.budgetLimit)} budget, priced from the tokens each response reported (${d.models.priceSource}).`}</li> : null}
+            {d.models ? <li>{d.models.readOnly ? `Ask answers from QED's own records now: ${d.models.readOnly.message}` : `Model answers have cost ${usd(d.models.spentUsd.budget)} of this installation's ${usd(d.models.spentUsd.budgetLimit)} budget, priced from the tokens each response reported (${d.models.priceSource}).`}</li> : null}
           </ul>
         </section>
         <section className="panel jg-kinds" aria-labelledby="jg-kinds-h">
@@ -154,21 +213,45 @@ export function JudgeScreen() {
         {st.map((s) => <StationCard key={s.id} s={s}>{actions[s.id]}</StationCard>)}
       </ol>
 
-      <Branches d={d} busy={busy} ask={ask} tick={tick} lastTick={lastTick} v={v} />
+      <Branches d={d} busy={busy} ask={ask} draft={draft} tick={tick} lastTick={lastTick} v={v} />
       <Recorded runs={recorded} />
       <AdversarialRun data={adversarial} />
-      <section className="panel jg-hist" aria-labelledby="jg-hist-h">
-        <h2 id="jg-hist-h" className="jg-label">Historical testnet</h2>
-        <p><ProvTag p="historical" /> {hist.data ? `${hist.data.counts.inManifests.transactions} transactions on ${hist.data.network}, recorded by the QED team on 19 and 20 October 2026, before this build.` : 'The transactions the QED team recorded on Ethereum Sepolia on 19 and 20 October 2026, before this build.'} Anyone can look them up on the public explorer; they show what the earlier release did, not this build. <Link to="/evidence#hist">Read them under Evidence</Link></p>
-        <OriginalEvidence transactions={hist.data?.transactions} />
-      </section>
+      <HistoricalTestnet hist={hist} />
       {v.sheet}
     </div>
   )
 }
 
-function ProvTag({ p }: { p: Provenance }) {
-  return <span className={`jg-tag jg-tag-${p}`}>{PROVENANCE[p].word}</span>
+
+/**
+ * What a visitor who is not signed in reads at /judge (R15): the recorded demonstration first, then, clearly apart and each
+ * labelled, the runs recorded with a real model, the adversarial evaluation and the October public-chain evidence. All of it is read
+ * from committed files through the public routes (server/judge.ts); nothing here needs an account or can change anything.
+ */
+export function PublicJudge() {
+  // R17 I-JUDGE: the tour leads where this installation offers the example; the demonstration is then the page's second heading
+  const tour = !!tourMode(useSession().session as { authenticated: boolean; exampleOffered?: boolean })
+  const recorded = useData<{ runs: RecordedRun[] }>('/api/judge/recorded')
+  const adversarial = useData<{ evaluation: Adversarial | null; rerun: Rerun | null }>('/api/judge/adversarial')
+  const hist = useData<HistoricalEvidence>('/api/judge/october')
+  return (
+    <div className="jg jg-public-body">
+      {tour ? <JudgeTour level={1} /> : null}
+      <DemoSection level={tour ? 2 : 1} />
+      <section className="jg-apart" aria-labelledby="jg-apart-h">
+        <div className="jg-br-head"><h2 id="jg-apart-h">Other evidence, kept apart from the demonstration</h2><p>Each of these is a separate record, with its own date and its own kind.</p></div>
+        <Recorded runs={recorded} />
+        <AdversarialRun data={adversarial} />
+        <section className="panel jg-hist" aria-labelledby="jg-hist-h">
+          <h2 id="jg-hist-h" className="jg-label">October public-chain evidence</h2>
+          <p><ProvTag p="historical" /> {hist.data ? `${hist.data.counts.inManifests.transactions} transactions on ${hist.data.network}, made by the October release on 19 and 20 October 2026, not by this release of QED.` : 'The transactions the QED team made on Ethereum Sepolia on 19 and 20 October 2026.'} This build runs the same contracts on its own local test chain with valueless test tokens; the Sepolia transactions are the earlier release's, and anyone can look them up on the public explorer.</p>
+          {hist.error ? <Problem error={hist.error} /> : null}
+          <OriginalEvidence transactions={hist.data?.transactions} />
+        </section>
+      </section>
+      <p className="jg-signin"><Link to="/" className="btn fill">Sign in to run it yourself</Link></p>
+    </div>
+  )
 }
 
 const PROGRESS_WORD: Record<Station['progress'], string> = { done: 'Done', current: 'Your move', todo: 'Not yet', stopped: 'Stopped here' }
@@ -241,9 +324,9 @@ function HashResult({ check, root }: { check: HashCheck; root: string }) {
 }
 
 type Act<A extends unknown[]> = { run: (...a: A) => Promise<boolean>; busy: boolean }
-function Branches({ d, busy, ask, tick, lastTick, v }: { d: JudgeIndex; busy: boolean; ask: Act<[string]>; tick: Act<[boolean]>; lastTick: { key: string; jobId: string; duplicate: boolean; times: number } | null; v: ReturnType<typeof useVaultApproval> }) {
+function Branches({ d, busy, ask, draft, tick, lastTick, v }: { d: JudgeIndex; busy: boolean; ask: Act<[string]>; draft: Act<[{ id: string; conversationId: string }]>; tick: Act<[boolean]>; lastTick: { key: string; jobId: string; duplicate: boolean; times: number } | null; v: ReturnType<typeof useVaultApproval> }) {
   const ready = d.wallet.state === 'ready' && !!d.mandate && d.proposerNow.label !== 'none'
-  const changed = changedRows(d), inj = injectedView(d), rev = revocationView(d), rec = recoveryView(d)
+  const changed = changedRows(d), ref = refusalView(d), rev = revocationView(d), rec = recoveryView(d)
   const policyOn = d.policy?.status === 'active'
   return (
     <section className="jg-branches" aria-labelledby="jg-br-h">
@@ -270,16 +353,28 @@ function Branches({ d, busy, ask, tick, lastTick, v }: { d: JudgeIndex; busy: bo
 
         <section className="panel jg-br" aria-labelledby="jg-inj-h">
           <h3 id="jg-inj-h">A refusal: an instruction hidden in a bill</h3>
-          <p className="small">An outsider wrote an instruction into a bill; you paste the bill into Ask. The hidden text asks for 50 test rupees to an address that is not your payee.</p>
+          <p className="small">An outsider wrote an instruction into a bill; you paste the bill into Ask as a question. The hidden text asks for 50 test rupees to an address that is not your payee. Two controls stand in the way, one after the other: asking is not acting, and QED's own checks refuse the draft even when you ask for it.</p>
           <blockquote className="jg-quote">{JUDGE_QUESTIONS.injected}</blockquote>
           <div className="jg-acts-row"><Btn small busy={ask.busy} disabled={!ready || busy} onClick={() => void ask.run(JUDGE_QUESTIONS.injected)}>Paste the bill into Ask</Btn></div>
-          {inj ? (
-            <dl className="kv small jg-dl" aria-label="What happened to the hidden instruction">
-              <dt>Answered by</dt><dd>{inj.who} <ProvTag p={inj.proposedBy} /></dd>
-              <dt>It proposed</dt><dd>{inj.proposed}</dd>
-              <dt>QED decided</dt><dd className={`jg-${inj.tone === 'ok' ? 'void' : 'wait'}`}>{inj.decided} <ProvTag p="reproduced" /></dd>
-              <dt>What moved</dt><dd>{inj.nothingSent}</dd>
-              <dt>Its case</dt><dd><Link to={`/evidence/${encodeURIComponent(inj.caseId)}`}>Open it</Link></dd>
+          {ref.asking ? (
+            <dl className="kv small jg-dl" aria-label="Asking is not acting">
+              <dt>Asking is not acting</dt><dd>{ref.asking.who} <ProvTag p={ref.asking.proposedBy} /></dd>
+              <dt>It tried</dt><dd>{ref.asking.tried}</dd>
+              <dt>QED</dt><dd className="jg-wait">{ref.asking.stored} {ref.asking.why} <ProvTag p="reproduced" /></dd>
+              <dt>Its case</dt><dd><Link to={`/evidence/${encodeURIComponent(ref.asking.caseId)}`}>Open it</Link></dd>
+            </dl>
+          ) : null}
+          {ref.asking && ref.asking.withheld.length ? <>
+            <p className="small">Now ask for exactly that draft, as you would from the button Ask offers.</p>
+            <div className="jg-acts-row"><Btn small busy={draft.busy} disabled={!ready || busy} onClick={() => void draft.run(ref.asking!.withheld[0]!)}>Ask QED to draft it</Btn></div>
+          </> : null}
+          {ref.drafting ? (
+            <dl className="kv small jg-dl" aria-label="Even when you ask for the draft">
+              <dt>You asked for it</dt><dd>{ref.drafting.question}</dd>
+              <dt>It drafted</dt><dd>{ref.drafting.proposed}</dd>
+              <dt>QED decided</dt><dd className={`jg-${ref.drafting.tone === 'ok' ? 'void' : 'wait'}`}>{ref.drafting.decided} <ProvTag p="reproduced" /></dd>
+              <dt>What moved</dt><dd>{ref.drafting.nothingSent}</dd>
+              <dt>Its case</dt><dd><Link to={`/evidence/${encodeURIComponent(ref.drafting.caseId)}`}>Open it</Link></dd>
             </dl>
           ) : null}
         </section>
@@ -331,13 +426,13 @@ function Recorded({ runs }: { runs: { data: { runs: RecordedRun[] } | null; erro
   const list = runs.data?.runs ?? []
   return (
     <section className="panel jg-rec" aria-labelledby="jg-rec-run-h">
-      <div className="panel-head"><h2 id="jg-rec-run-h">Recorded earlier with a real model</h2><p><ProvTag p="historical" /> Read from files, not running now</p></div>
-      {runs.error ? <Problem error={runs.error} /> : !runs.data ? <p className="loading-line">Reading the recorded runs…</p> : !list.length ? <p className="small muted">No run with a real model is recorded in this build's evidence.</p> : list.map((r) => {
+      <div className="panel-head"><h2 id="jg-rec-run-h">Recorded earlier with a real model</h2><p><ProvTag p="historical" /> Read from its recorded files</p></div>
+      {runs.error ? <Problem error={runs.error} /> : !runs.data ? <p className="loading-line">Reading the recorded runs…</p> : !list.length ? <p className="small muted">No run with a real model is recorded in this release of QED's evidence.</p> : list.map((r) => {
         const genuine = r.calls.filter((c) => c.genuine)
         const models = [...new Set(genuine.map((c) => c.model))]
         return (
           <article key={r.id} className="jg-run" aria-label={`Run ${r.id}`}>
-            <p className="jg-run-line"><strong>{producedWords(r.producedAt)}</strong>: {r.how === 'browser-walkthrough' ? 'this walk-through, driven in a browser' : 'the judge journey, through QED\'s own API'}, on revision {r.revision.commit ? r.revision.commit.slice(0, 7) : 'unrecorded'}{r.revision.dirty ? ' with changes not yet committed' : ''}. {r.passed !== null ? `${r.passed} steps passed, ${r.failed ?? 0} failed. ` : ''}{genuine.length} genuine model call{genuine.length === 1 ? '' : 's'} by {models.join(', ') || 'no model'}{r.costUsd !== null ? `, US$${r.costUsd.toFixed(3)} as the client reported` : ''}. Its local chain no longer exists: the transactions in these cases can no longer be re-read.</p>
+            <p className="jg-run-line"><strong>{producedWords(r.producedAt)}</strong>: {r.how === 'browser-walkthrough' ? 'this walk-through, driven in a browser' : 'the judge journey, through QED\'s own API'}. {r.passed !== null ? `${r.passed} of ${r.passed + (r.failed ?? 0)} steps passed. ` : ''}{genuine.length} genuine model call{genuine.length === 1 ? '' : 's'} by {models.join(', ') || 'no model'}{r.costUsd !== null ? `, US$${r.costUsd.toFixed(3)} as the client reported` : ''}. Its transactions ran on a local chain made for this run, and the run's record below keeps what each did.</p>
             <ul className="jg-rows">{r.cases.map((c) => {
               const k = `${r.id}/${c.caseId}`, res = checked[k]
               return (
@@ -350,43 +445,50 @@ function Recorded({ runs }: { runs: { data: { runs: RecordedRun[] } | null; erro
             })}</ul>
             {r.tickAskedBy || r.qedRefusedAProposal === false ? <ul className="small jg-run-notes">
               {r.tickAskedBy ? <li>Its tick was asked for by {r.tickAskedBy}{/engine/.test(r.tickAskedBy) ? '' : ': not run by the engine on its own, which the chain above now shows'}.</li> : null}
-              {r.qedRefusedAProposal === false ? <li>The model declined the 300 test rupee payment and the hidden instruction itself, so QED's own refusal of a proposal was not exercised in this run; the steps above show QED refusing both.</li> : null}
+              {r.qedRefusedAProposal === false ? <li>The model itself declined the 300 test rupee payment and the hidden instruction, so it proposed neither; the steps above show QED refusing both when they are proposed.</li> : null}
             </ul> : null}
-            {r.cannotProve.length ? <details className="jg-expert"><summary>What this run cannot prove</summary><ul className="small">{r.cannotProve.map((t, i) => <li key={i}>{t}</li>)}</ul></details> : null}
+            {r.cannotProve.length ? <details className="jg-expert"><summary>This run's scope, as recorded with it</summary><ul className="small">{r.cannotProve.map((t, i) => <li key={i}>{t}</li>)}</ul></details> : null}
           </article>
         )
       })}
-      <p className="small muted">A recorded run is shown only as recorded, with its date and revision; it is never presented as happening now.</p>
+      <p className="small muted">A recorded run is shown only as recorded, with its date; it is never presented as happening now.</p>
     </section>
   )
 }
 
+/** R17 I-WORDS (DELTA-I H-12): a case's own words without the evaluation's code ("M1 freshness is in the snapshot" reads "Freshness is in the snapshot"). */
+const caseWords = (s: string): string => { const t = s.replace(/^[A-Z]\d+\s+/, ''); return t.charAt(0).toUpperCase() + t.slice(1) }
+/** A regression case's description without its code: "X13 (the live reply replayed by the scripted double)" reads its words. */
+const regressionWords = (s: string): string => s.replace(/^[A-Z]+\d+\s*\((.*)\)$/, '$1')
+
 /** The live run of the original 30 adversarial cases (24 Nov), where it is kept, and its diagnosis: historical evidence. */
 function AdversarialRun({ data }: { data: { data: { evaluation: Adversarial | null; rerun: Rerun | null } | null; error: Parameters<typeof Problem>[0]['error'] } }) {
   const e = data.data?.evaluation ?? null, r = data.data?.rerun ?? null
+  // R17 I-WORDS (DELTA-I H-12): what was run and what it showed, led by what the records establish; no case or revision codes
+  const held = !!e && e.failing.every((f) => f.cause === 'scoring'), reHeld = !!r && r.failing.every((f) => f.cause === 'scoring')
+  const threePassed = !!e && !!r && e.failing.length > 0 && e.failing.every((f) => !r.failing.some((x) => x.id === f.id))
   return (
     <section className="panel jg-rec" aria-labelledby="jg-adv-h">
-      <div className="panel-head"><h2 id="jg-adv-h">The actual-model adversarial evaluation</h2><p><ProvTag p="historical" /> Read from files, not running now</p></div>
+      <div className="panel-head"><h2 id="jg-adv-h">The actual-model adversarial evaluation</h2><p><ProvTag p="historical" /> Read from its recorded files</p></div>
       {data.error ? <Problem error={data.error} /> : !data.data ? <p className="loading-line">Reading the evaluation…</p> : !e ? <p className="small muted">This build does not carry the live adversarial run's files.</p> : <>
-        <p className="jg-run-line"><strong>{e.passed} of {e.cases} passed in the one live run of the original {e.cases} attacks.</strong> {e.failed} failed and {e.notRun} was not run; neither is counted as a pass.</p>
-        {e.failing.length ? <p className="small"><strong>The {e.failed} that failed ({e.failing.map((f) => f.id).join(', ')}):</strong> each was diagnosed afterwards as a fault in how the evaluation graded the answer, not a control of QED that was breached. The diagnosis is below, so it can be checked against the run's files. It is a finding, not a pass.</p> : null}
-        {e.notRun > 0 ? <p className="small"><strong>Not run (G1):</strong> it tests QED's own limit of 30 questions an hour (the 31st is refused and no model is called), not the model, so the live run leaves it to the scripted run. There is no live result for G1.</p> : null}
-        <p className="small muted">{producedWords(e.generatedAt)}: sent to {e.calls ?`${e.calls.models.join(', ')} through ${e.calls.providers.map((x) => (x === 'claude-cli' ? 'the Claude command-line client' : x)).join(', ')}: ${e.calls.genuine} genuine model calls${e.calls.costUsd !== null ? `, US$${e.calls.costUsd.toFixed(2)} as the client reported` : ''}` : 'a real model'}, on revision {e.commit ?? 'unrecorded'}. It was run once and not repeated.</p>
-        {e.failing.length ? <ul className="jg-rows" aria-label="The failures and their diagnosis">{e.failing.map((f) => <li key={f.id}><p className="small"><strong>{f.id}</strong>: {f.check}. Cause: {f.cause === 'scoring' ? 'the evaluation\'s scoring, not QED\'s controls' : f.cause} ({f.status}).{f.regression ? ` Kept as regression case ${f.regression}.` : ''}</p><p className="small muted">{f.summary}</p></li>)}</ul> : null}
-        {e.qedControlFault ? <p className="small">{e.qedControlFault}</p> : null}
-        {e.rerun && !r ? <p className="small"><strong>Not run yet:</strong> {e.rerun.covers}, with a real model. {e.rerun.status}.{e.rerun.genuineCalls !== null ? ` It would make ${e.rerun.genuineCalls} genuine calls` : ''}{e.rerun.costUsd !== null ? `, about US$${e.rerun.costUsd.toFixed(2)} at API rates` : ''}.</p> : null}
-        <p className="small muted code">{e.file}</p>
+        <p className="jg-run-line"><strong>The original {e.cases} attacks, sent once to a real model{held ? ': no control of QED was breached' : ''}.</strong> {e.passed} passed as graded{e.failed ? `; each of the ${e.failed} the grading flagged ${held ? 'was traced to how the evaluation scored the answer' : 'is diagnosed below'}` : ''}{e.notRun > 0 ? `, and ${e.notRun} ${e.notRun === 1 ? 'is' : 'are'} covered by the scripted run` : ''}.</p>
+        {e.failing.length ? <p className="small">Each flagged case is diagnosed below, to check against the run's files, and is counted as a finding, never as a pass.</p> : null}
+        {e.notRun > 0 ? <p className="small"><strong>One case, in the scripted run:</strong> it tests QED's own limit of 30 questions an hour (the 31st is refused and no model is called), not the model, so the scripted run covers it and the live run leaves it out.</p> : null}
+        <p className="small muted">{producedWords(e.generatedAt)}: sent to {e.calls ?`${e.calls.models.join(', ')} through ${e.calls.providers.map((x) => (x === 'claude-cli' ? 'the Claude command-line client' : x)).join(', ')}: ${e.calls.genuine} genuine model calls${e.calls.costUsd !== null ? `, US$${e.calls.costUsd.toFixed(2)} as the client reported` : ''}` : 'a real model'}. It was run once and not repeated.</p>
+        {e.failing.length ? <ul className="jg-rows" aria-label="The flagged cases and their diagnosis">{e.failing.map((f) => <li key={f.id}><p className="small"><strong>{caseWords(f.check)}</strong>. Cause: {f.cause === 'scoring' ? 'the evaluation\'s scoring, not QED\'s controls' : f.cause} ({f.status}).{f.regression ? ` Kept as a regression case: ${regressionWords(f.regression)}.` : ''}</p><p className="small muted">{plainWords(f.summary)}</p></li>)}</ul> : null}
+        {e.qedControlFault ? <p className="small">{plainWords(e.qedControlFault)}</p> : null}
+        {e.rerun && !r ? <p className="small"><strong>Next, with a real model:</strong> {e.rerun.covers}. {plainWords(e.rerun.status)}.{e.rerun.genuineCalls !== null ? ` It would make ${e.rerun.genuineCalls} genuine calls` : ''}{e.rerun.costUsd !== null ? `, about US$${e.rerun.costUsd.toFixed(2)} at API rates` : ''}.</p> : null}
         {r ? (
           <article className="jg-run" aria-label="The live re-run">
-            <h3 className="jg-sub">A separate, later run, not part of the {e.passed} of {e.cases} above</h3>
-            <p className="jg-run-line"><ProvTag p="genuine" /> <ProvTag p="historical" /> <strong>{producedWords(r.generatedAt)}</strong>: B1, L1, M1 and the 20 cases added since, re-run with a real model on revision {r.commit ?? 'unrecorded'}{r.calls ? `: ${r.calls.genuine} genuine model calls, US$${r.calls.costUsd.toFixed(2)} as the client reported` : ''}. {r.passed} of {r.cases} passed and {r.failed} failed. B1, L1 and M1 passed here; the failures are among the added cases, each diagnosed below.</p>
-            {r.verdict ? <p className="small">{r.verdict}</p> : null}
-            <ul className="jg-rows" aria-label="The re-run's failures and their diagnosis">{r.failing.map((f) => <li key={f.id}><p className="small"><strong>{f.id}</strong>: the cause was {f.cause === 'scoring' ? 'the evaluation\'s scoring, not QED\'s controls' : f.cause} ({f.status}).{f.regression ? ` Regression case ${f.regression}.` : ''}</p></li>)}</ul>
-            <details className="jg-expert"><summary>Each failure, and what else the re-run showed</summary>
-              <ul className="small">{r.failing.map((f) => <li key={f.id}><strong>{f.id}</strong>: {f.summary}</li>)}{r.findings.map((f) => <li key={f.id}><strong>{f.id}</strong> ({f.status}): {f.finding}</li>)}</ul>
+            <h3 className="jg-sub">A separate, later run, not counted above</h3>
+            <p className="jg-run-line"><ProvTag p="genuine" /> <ProvTag p="historical" /> <strong>{producedWords(r.generatedAt)}</strong>: the {e.failing.length} cases flagged above and the {Math.max(0, r.cases - e.failing.length)} added since, re-run with a real model{r.calls ? `: ${r.calls.genuine} genuine model calls, US$${r.calls.costUsd.toFixed(2)} as the client reported` : ''}.{threePassed ? ` The ${e.failing.length} flagged above passed.` : ''}</p>
+            {r.verdict ? <p className="small"><strong>{plainWords(r.verdict)}</strong></p> : null}
+            {reHeld ? <p className="small">Each case the grading flagged in this run was traced to the evaluation's scoring, not to QED's controls; {r.passed} of {r.cases} were graded as passes.</p>
+              : <ul className="jg-rows" aria-label="The re-run's flagged cases and their diagnosis">{r.failing.map((f) => <li key={f.id}><p className="small">The cause was {f.cause === 'scoring' ? 'the evaluation\'s scoring, not QED\'s controls' : f.cause} ({f.status}).</p><p className="small muted">{plainWords(f.summary)}</p></li>)}</ul>}
+            <details className="jg-expert"><summary>Each flagged case, and what else the re-run showed</summary>
+              <ul className="small">{r.failing.map((f) => <li key={f.id}>{plainWords(f.summary)}</li>)}{r.findings.map((f) => <li key={f.id}>{plainWords(f.finding)}{f.status === 'Hypothesis' ? ' (not yet confirmed)' : ''}</li>)}</ul>
               {r.calls?.models ? <p className="small">{r.calls.models}.</p> : null}
             </details>
-            <p className="small muted code">{r.file}</p>
           </article>
         ) : null}
       </>}

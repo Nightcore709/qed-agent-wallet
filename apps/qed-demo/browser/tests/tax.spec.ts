@@ -14,6 +14,7 @@ import { registerAmountSql } from '../../server/amount-sql.ts'
 import { inrExact } from '../../shared/money.ts'
 import { openDb } from '../../server/core.ts'
 import { BTC, GOLD, LIQUID, NIFTY, trades } from '../../server/tax-fixture.ts'
+import { fillHousehold } from '../support/household.ts' // R17 G-SETUP: every set-up field, typed
 
 const PORT = Number(process.env.QED_TAX_PORT ?? extraPort(32))
 let s: Awaited<ReturnType<typeof startExtraStack>>
@@ -33,7 +34,7 @@ async function newOwner(page: Page): Promise<string> {
   await page.getByLabel('Name to sign with').fill(`Owner ${handle}`)
   await page.getByRole('button', { name: 'Create account with a passkey' }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
-  await page.getByRole('button', { name: 'Open the household' }).click()
+  await fillHousehold(page); await page.getByRole('button', { name: 'Open the household' }).click()
   await expect(page.getByRole('button', { name: 'Open the household' })).toHaveCount(0)
   return handle
 }
@@ -94,7 +95,10 @@ test('the statement is labelled, matches the ledger, is chosen by keyboard, reco
   await expect(page.getByText('Exemption on long-term gains under section 112A: ₹1,25,000 used of ₹1,25,000.')).toBeVisible()
   await expect(page.getByText(/Stamp duty on fund purchases: ₹5\./)).toBeVisible()
   await expect(page.getByText('Agrees', { exact: true })).toBeVisible()
-  await expect(page.getByRole('heading', { name: 'Not verified' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'To confirm with a tax professional' })).toBeVisible() // R17 H-CLEAR: the same list, said as what to do
+  // R17 J-FIX-D: what QED applies to section 112A before 2024-25 and where to confirm it, in place of a source said not to be found
+  await expect(page.getByText(/^The ₹1,00,000 limit under section 112A that QED applies for each year before 2024-25 is the point to confirm, with a tax professional or in the Finance Act 2018\. From 2024-25 QED applies ₹1,25,000/)).toBeVisible()
+  await expect(page.getByText(/not found in the Gazette/)).toHaveCount(0)
 
   // the files carry the same figures and the same label
   const csvDownload = page.waitForEvent('download')

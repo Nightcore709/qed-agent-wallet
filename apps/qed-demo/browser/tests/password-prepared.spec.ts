@@ -14,6 +14,7 @@ import { addAuthenticator } from '../support/passkey.ts'
 import { addPayeeOnSpend, choosePayeeOnSpend } from '../support/payee.ts'
 import { allowSignups, query } from '../support/stack.ts'
 import { shot } from '../support/vault.ts'
+import { fillHousehold } from '../support/household.ts' // R17 G-SETUP: every set-up field, typed
 
 const unique = (p: string) => `${p}${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`
 /** "14:02 IST on 23 Nov 2026", worked out here apart from the server's own formatter. */
@@ -42,7 +43,7 @@ test('a payee added in a password session is named as such on the approval sheet
   await owner.getByLabel('Password', { exact: true }).fill(password)
   await owner.getByRole('button', { name: 'Create account', exact: true }).click()
   await owner.getByRole('button', { name: 'Not now' }).click()
-  await owner.getByRole('button', { name: 'Open the household' }).click()
+  await fillHousehold(owner); await owner.getByRole('button', { name: 'Open the household' }).click()
   await expect(owner.getByRole('heading', { name: /Finish setting up/ })).toBeVisible()
   await owner.goto('/security')
   const note = owner.locator('.note').filter({ hasText: 'This account has no passkey' })
@@ -52,7 +53,7 @@ test('a payee added in a password session is named as such on the approval sheet
   // The owner signs out and back in with the passkey.
   await owner.getByRole('button', { name: /account menu$/ }).click()
   await owner.getByRole('button', { name: 'Sign out' }).click()
-  await owner.getByRole('button', { name: 'Sign in with your fingerprint, Face ID or device PIN' }).click()
+  await owner.getByRole('button', { name: 'Sign in with your fingerprint, face or device PIN' }).click()
   await expect.poll(async () => (await owner.evaluate(async () => (await fetch('/api/session')).json()) as { authMethod?: string }).authMethod).toBe('passkey')
   const [person] = query<{ id: string }>('SELECT id FROM users WHERE handle = ?', handle)
 

@@ -26,9 +26,10 @@ the qed-engineer specialist. Every claim is labelled **Verified** (reproduced he
   where they are. Removal is a separate command that needs `--remove-plaintext` and the archive's id typed back. **None of
   this was run on the review machine's data folder**: deleting them is the owner's decision (section 7). It was rehearsed
   on copies (section 6).
-- **Not built:** encryption of the live database (section 5: volume encryption now, field encryption before
-  production); backups of the vault service's data (section 7, question 7); a backup schedule, monitoring, off-host
-  copies and detection of an older *backup set* put in place of a newer one (a rolled-back *keyring* is now refused).
+- **Next steps (not part of this build):** encryption of the live database beyond the volume's (section 5: volume
+  encryption now, field encryption before production); backups of the vault service's data (section 7, question 7); a
+  backup schedule, monitoring, off-host copies and detection of an older *backup set* put in place of a newer one (a
+  rolled-back *keyring* is already refused).
 - Tests: `server/keys.test.ts` (19), `server/key-separation.test.ts` (10), `server/backup.test.ts` (14),
   `server/migration-copy.test.ts` (10), `server/backup-cli.test.ts` (9), `server/plaintext-archive.test.ts` (10),
   `server/canonical-ids.test.ts` (4 of its 7 cover the migration and its copy). *(Counts as of `cb85271`; see below.)*
@@ -94,7 +95,7 @@ unchanged database (same snapshot SHA-256: `VACUUM INTO` is byte-deterministic f
 by a key-encryption key (`server/keys.ts`); encrypted, authenticated backups with a manifest and a verifying restore
 (`server/backup.ts`); the operator tool `scripts/backup.ts`; the restore drill `scripts/restore-drill.ts`; tests
 `server/keys.test.ts` (19) and `server/backup.test.ts` (14).
-**What is not built:** encryption of the live database itself (section 5 is the decision and the plan; no half
+**Beyond this build:** encryption of the live database itself (section 5 is the decision and the plan; no half
 measure is implemented). Nothing is wired into `server/main.ts` or `server/core.ts` yet; the patches are in the
 hand-back of 22 Nov, because other specialists are editing those files. *(Superseded on 24 Nov: wired, see above.)*
 
@@ -234,7 +235,7 @@ catches a truncated or mistyped key before use, and error messages never quote t
    `server/keys-fake.ts` is the test double.
 
 A managed key service (a KMS unwrapping a KEK at start, with access logged by the service) is the production step
-beyond these; it needs an account and the owner's approval (D-070), and is not built (Hypothesis).
+beyond these; it needs an account and the owner's approval (D-070), and is a next step (Hypothesis).
 
 **Key separation (24 Nov).** Each purpose has its own keyring with its own data keys: `database` (D10's field encryption;
 reserved: nothing is sealed under it yet, and `keys:init` does not make it), `backup` (backups, `npm run reset`, the
@@ -462,7 +463,7 @@ step 4's check, kept as a test); nonce limits (rotate the DEK at, say, 2^30 fiel
 The measured technical restore (below) is a fraction of a second, so these objectives are set by people and
 provisioning, not by the tool. (Hypothesis: on-chain activity after the last backup can be recovered by reconciling
 with the chain; not tested. The vault service's `rail.db` and co-signer key file are not covered by this tool yet.)
-Monitoring is not built: it should alert when the newest manifest is older than the RPO, when a backup or a drill
+Monitoring is a next step: it should alert when the newest manifest is older than the RPO, when a backup or a drill
 fails, and when the backup volume is nearly full.
 
 **RPO and RTO of local backups as they stand on 24 Nov (assumptions stated).**
@@ -566,7 +567,7 @@ another purpose; `openDb` swallowing a refused copy and migrating anyway; the by
 7. **The vault service's data.** Should `data/rail/master.key` (the vault host's master secret, plaintext, mode 600) and
    the vault database be backed up under the backup key, and should the master key be wrapped under the KEK at rest? A
    consistent vault backup needs the vault service quiesced (its `rail.db`, its Anvil state file and the in-memory chain
-   change independently); not built, so no backup or restore of the vault is claimed.
+   change independently); that is a next step, so no backup or restore of the vault is claimed.
 
 **Engineering still open:** field encryption of the live database's sensitive columns under the `database` keyring
 (section 5, before any production use); monitoring (the newest backup older than the RPO, a failed backup, verify or
@@ -679,7 +680,7 @@ put-back. With sealing off and nothing sealed there is no lock, as before.
 
 **Not offered [M-1].** `scripts/backup.ts` manages the backup and migration-copy keyrings only: a keyring given with
 `--keyring` must be of the purpose asked for, so the `wallet-secret` keyring cannot be rotated or revoked through it
-(tested). Its rotation happens only by re-sealing at a sealed start; revoking one of its versions is not built.
+(tested). Its rotation happens only by re-sealing at a sealed start; revoking one of its versions is a next step.
 
 **Off unless asked for.** Sealing is on only with `QED_RAIL_SEAL=1` in the environment; tests and fixture stacks do not
 set it (nothing forces it off: a runner with it set would seal under the configured keys), so they keep plaintext files
@@ -711,12 +712,72 @@ its registered co-signer then refuses a workspace whose key it lost [L-1]. Until
 own sealed keys, so with the key-encryption key in the environment (`QED_KEK`, read once and removed) it could not and
 failed closed. Since R13 the wallet service opens `cosigner.key` itself and hands its bytes to the co-signer over an
 inherited pipe, storing the keys the co-signer makes when it sends them back; the co-signer's process is given no key
-setting (`docs/LEAST-PRIVILEGE.md`; `chain/test/cosigner-key-pipe.test.ts`, with the key file). That `QED_KEK` now works for
-the co-signer's keys too follows from the wallet service holding the keyring it opened at start: NOT VERIFIED by a test.
+setting (`chain/test/cosigner-key-pipe.test.ts`, with the key file). That `QED_KEK` now works for
+the co-signer's keys too follows from the wallet service holding the keyring it opened at start (no test of its own).
 The wallet service holds the key-encryption key while it runs, as the API does, so a process of the
 same user can still read the secrets; this keeps them out of the data folder, its copies and any copy of the repository
 folder. A separate user, machine, HSM or KMS remains a production matter (baseline L-01).
 
 **Still plaintext after this section:** the live databases (`data/qed.db`, `data/rail.db`; field encryption under the
-`database` keyring is not built), the wallet service's bearer token `data/rail.token` (a local credential between the
+`database` keyring is a next step), the wallet service's bearer token `data/rail.token` (a local credential between the
 API and the wallet service), `data/review-account.json` (D-098), and the logs.
+
+## 10. Who holds which key in the container image (28 Nov 2026, R15 section 4)
+
+This supersedes, for the container image only, two sentences of section 9's **Limits**: "The wallet service holds the
+key-encryption key while it runs, as the API does, so a process of the same user can still read the secrets" and "A
+separate user ... remains a production matter". Section 9 stays as written for the local review build, where everything
+still runs as one user. Design and rejected alternatives: `docs/research/qed-systems-architect/20261128-r15-key-isolation.md`
+(ADR-0016 draft).
+
+| Key or secret | Held by (user) | Not reachable by |
+|---|---|---|
+| Key-encryption key (`/run/qed/qed.kek`, 600, folder 700) | the supervisor and the wallet service (`node`); keyed one-off commands, as `node` | the API and the engine (`qedapp`), the co-signer (`qedcosign`) |
+| Backup, migration-copy and wallet-secret keyrings (`/data/keys`, 700) | `node` | `qedapp`, `qedcosign` |
+| Sealed master secret, sealed co-signer keys, keyring copy (`/data/app/rail`, 700) | the wallet service (`node`); the co-signer receives only its own keys on a pipe | `qedapp`, `qedcosign` (the folder) |
+| Backups, wallet-service archives (`/data/backups`, 700); migration copies (`/data/app/migration-copies`, 700) | `node` | `qedapp`, `qedcosign` |
+| The database (`/data/app/qed.db`, 660, group `qedapp`) | the API and the engine; `node`'s keyed one-offs through the group | `qedcosign` |
+| The bearer token (`/data/app/rail.token`, 600) and its copy for the API (`/run/qed-api/rail.token`, 640, group `qedapp`) | the wallet service; the API and the engine read the copy | `qedcosign` |
+
+What changed for encryption at rest:
+- **The migration copy is taken by the keys' user.** The supervisor runs `node server/main.ts migrate` as `node` before
+  the engine starts. It is the same `openDb`, which seals and checks the copy under the migration-copy key before any
+  step runs, or refuses and changes nothing (section 4). The engine and the API open the database already at the current
+  schema. If one ever met an older schema, it would refuse to migrate, because it has no key.
+- **Nothing is re-sealed or re-wrapped.** The same key-encryption key, keyrings and sealed files are used, and the wallet
+  service opens them as the same user as in release 12. A release-12 volume opens unchanged and needs no owner action.
+- **The start fails if the API's user can open a key.** The supervisor's own probe (section 7 of the design note)
+  stops the start with exit 2.
+
+Still true: the live databases, the token and the logs are plaintext on the volume (section 9's last paragraph). The
+wallet service's user holds every key and two capabilities (`docs/LEAST-PRIVILEGE.md`, residuals). On a host that starts
+the container as one user, none of this separation exists; the image refuses to start there unless
+`QED_ALLOW_SHARED_USER=1`.
+
+## 11. Post-quantum: the hand-off, signing keys and checkpoints (10 Dec 2026, R17, ADR-6 accepted with A1 to A9)
+
+The decision is `docs/handoff/r17/ADR-6-post-quantum.md` at the repository root; this section names what an operator meets.
+Nothing already sealed changes: every keyring, backup, migration copy, archive and wallet secret stays format 1.
+
+- **Self-test at every start.** `server/main.ts` (every command) and the supervisor first prove the eleven primitives against
+  the standards' known answers (`server/pq-selftest.ts`); a missing one stops the start and is named.
+- **The hand-off** (`server/handoff.ts`, `scripts/handoff.ts`). The host makes its receiving key at its first start, in
+  `<data>/handoff` (QED_HANDOFF_DIR), never in a backup. On the host `node scripts/handoff.ts public` prints its public half;
+  on the owner's computer `node scripts/handoff.ts seal --to <public.json> --kek-file <record>` seals the key record to it;
+  the line goes in QED_KEK_HANDOFF (never QED_KEK). In `paper` and `sandbox` the supervisor writes it to `<secrets>/qed.kek`
+  as today; in `live` it holds it in memory and hands it to its own processes on a pipe (QED_KEK_FD), never to the API or
+  the engine, and refuses a plain QED_KEK or any key file.
+- **Signing keys** (`server/signing-keys.ts`), one per purpose and one key reference per half (A1): in `<data>/signing`
+  (QED_SIGNING_DIR), each half sealed under the key-encryption key in a file of its own, in no backup. The first
+  checkpoint makes them and prints each key statement's fingerprint: the owner keeps those with the escrowed key record.
+- **Checkpoints** (`server/checkpoints.ts`, `scripts/checkpoint.ts`): signed before each scheduled backup and at least
+  hourly, beside the backups in `checkpoints/`, sent off-site with them. A refused one is recorded there
+  (`refused.jsonl`) and opens an incident; it never stops a backup. A restore fetches the off-site set and checks the
+  restored chains against it before the live database is touched (`restore-check --manifest`; `live` refuses there, with
+  nothing changed; elsewhere a failure is recorded and the restore goes on; QED_RESTORE_FINGERPRINTS on a new host).
+  **What checkpoints do NOT catch:** a row written after the last checkpoint and changed before the next (the interval,
+  at most an hour, is the exposure); and a writer with the supervisor's own user or root, who holds the signing keys and
+  the mark. Against that writer only the copies already off the machine stand, and only if it cannot rewrite them too.
+- **A new key-encryption key** (`scripts/kek-switch.ts`): `rewrap --handoff <sealed line>` moves every keyring, its copies
+  and every signing-key file in one step or none; `undo` until `finish`; `verify`; `revoke` only after re-encryption, a
+  drill and the escrow copy's check (A4). `--exposed` retires the signing keys instead of sealing them again.

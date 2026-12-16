@@ -27,6 +27,9 @@ const EXCEPTIONS: [string, string, number][] = [
   // held to the width; every other text still grows
   ['screens/grow.css', 'min(var(--t-fig-hero-sm), 13vw)', 1],
   ['screens/grow.css', 'min(var(--t-fig-m), 9.5vw)', 1],
+  // R16: the first row's two big figures fit their cards at 1024 to 1440; H-TEXT200 (round I): held to their own card too
+  // (14cqi), since the page stops growing at 1,320 px and on 2,560 px the window's 3.1vw ran the floor's figure out of it
+  ['screens/grow.css', 'min(var(--t-fig-hero), 3.1vw, 14cqi)', 1],
   // at 200% text on a phone, what cannot wrap or grow (a fixed bar's labels, the chart's axis, a
   // display heading, a figure) is held to the width; every other text still grows
   ['horizon.css', 'min(var(--t-micro), 14px)', 1],
@@ -34,6 +37,13 @@ const EXCEPTIONS: [string, string, number][] = [
   ['screens/save.css', 'min(var(--t-fig-hero-sm), 10vw)', 1],
   ['screens/save.css', 'min(var(--t-fig-m), 8.5vw)', 1],
   ['components.css', 'min(var(--t-display), 12vw)', 1],
+  // R17 cards: the number on a card's face is a figure that cannot wrap, held to the card's own width (a container query unit), so it never leaves the card at a large text size or a narrow phone; at its step otherwise
+  ['cards.css', 'min(var(--t-fig-s), 6cqi)', 1],
+  // R17 FIX-V3: the safeguards level figure, held to its card's width at 479 px and below (a figure is read whole, so it shrinks rather than runs past the card)
+  ['screens/protect.css', 'min(var(--t-fig-l), 13cqi)', 1],
+  // R17 W1: the room's paise on Grow at 1100 px and up, where the figure is held to 3.1vw: .56 of the figure once that is
+  // smaller than their step, never under their step at the default text size (at 200% text they grew past the figure)
+  ['screens/grow.css', 'min(var(--t-fig-s), max(22px, .56em))', 1],
 ]
 
 function sizes(text: string): string[] {
@@ -90,5 +100,8 @@ it('the type tokens are the Meridian scale (D-109 replaced Bounds\'), each set o
     // R12: three figure steps that never outgrow their panel (container units): at 24 px text on a phone the hero
     // pushed Home 19 px wider than the window. Each is one of the steps above, capped by its container's width.
     '--t-fig-hero-fit': 'min(var(--t-fig-hero-sm), 15.5cqi)', '--t-fig-l-fit': 'min(var(--t-fig-l), 15.5cqi)', '--t-fig-m-fit': 'min(var(--t-fig-m), 11cqi)',
+    // R17 W1: two of them again, never below their step at the default text size (the px floor), so a larger text size
+    // grows them up to the panel's width and the default size is unchanged
+    '--t-fig-l-grow': 'min(var(--t-fig-l), max(44px, 15.5cqi))', '--t-fig-m-grow': 'min(var(--t-fig-m), max(30px, 11cqi))',
   })
 })

@@ -270,7 +270,7 @@ describe('the flow, against the stand-in issuer', () => {
     for (const [tamper, why] of cases) {
       as('g-asha', 'asha@example.in'); idp.tamper = tamper
       await expect(signInWithGoogle(db, Date.now())).rejects.toMatchObject({ code: 'google_rejected', status: 401 })
-      expect(db.get<{ detail_json: string }>(`SELECT detail_json FROM audit WHERE action = 'google.rejected' ORDER BY ts DESC, rowid DESC LIMIT 1`)!.detail_json).toContain(why)
+      expect(db.get<{ detail_json: string }>(`SELECT detail_json FROM audit WHERE action = 'google.rejected' ORDER BY ts DESC, id DESC LIMIT 1`)!.detail_json).toContain(why)
     }
     expect(db.get<{ n: number }>('SELECT COUNT(*) n FROM users')!.n).toBe(0)
     expect(db.get<{ n: number }>('SELECT COUNT(*) n FROM sessions')!.n).toBe(0)

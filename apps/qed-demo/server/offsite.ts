@@ -10,6 +10,8 @@
  *    node:crypto and fetch: no dependency, no vendor SDK.
  *  - A single object may be up to 512 MB (one PUT; no multipart). Larger files are refused and reported, never cut.
  */
+import { egressFetch } from './egress.ts'
+import { clockRefusal } from './clock-guard.ts'
 import { createHash, createHmac } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
@@ -106,7 +108,7 @@ export class S3Store implements ObjectStore {
     const amzDate = this.now().toISOString().replace(/[-:]/g, '').replace(/\.\d{3}/, '')
     const payloadSha256 = sha256hex(payload)
     const s = signV4({ method, host: t.host, path: t.path, query, headers: { 'x-amz-content-sha256': payloadSha256 }, payloadSha256, region: this.cfg.region, accessKeyId: this.cfg.accessKeyId, secretAccessKey: this.cfg.secretAccessKey, amzDate })
-    const res = await fetch(t.url, { method, headers: { 'x-amz-date': amzDate, 'x-amz-content-sha256': payloadSha256, authorization: s.authorization }, body: method === 'PUT' ? new Uint8Array(payload) : undefined, signal: AbortSignal.timeout(120_000), redirect: 'error' })
+    const res = await egressFetch('offsite', t.url, { method, headers: { 'x-amz-date': amzDate, 'x-amz-content-sha256': payloadSha256, authorization: s.authorization }, body: method === 'PUT' ? new Uint8Array(payload) : undefined, signal: AbortSignal.timeout(120_000), redirect: 'error' })
     if (!res.ok) {
       const text = (await res.text().catch(() => '')).slice(0, 300).replace(/\s+/g, ' ')
       throw new Error(`${method} ${key === '' ? 'bucket' : key}: HTTP ${res.status}${/<Code>([^<]+)<\/Code>/.exec(text)?.[1] ? ` ${/<Code>([^<]+)<\/Code>/.exec(text)![1]}` : ''}`)
@@ -154,6 +156,10 @@ export function planFiles(f: Folders, prefix: string): { files: PlannedFile[]; s
   }
   if (existsSync(f.backupDir)) {
     for (const n of readdirSync(f.backupDir).sort()) if (BACKUP_FILE.test(n)) add(join(f.backupDir, n), `backups/${n}`)
+    // R17 (ADR-6 decision 9): the signed checkpoints and the public statements of their keys leave with the backups
+    // (server/checkpoints.ts). They are signed, not sealed: they hold chain ids, lengths and hashes, and no person's id.
+    const cps = join(f.backupDir, 'checkpoints')
+    if (existsSync(cps)) for (const n of readdirSync(cps).sort()) if (/^cp-\d{8}-\d{8}T\d{6}Z-(hourly|daily)\.json$/.test(n) || n === 'statements.json') add(join(cps, n), `checkpoints/${n}`)
     const wallet = join(f.backupDir, 'wallet-service')
     if (existsSync(wallet)) for (const a of readdirSync(wallet).sort()) {
       if (!ARCHIVE_ID.test(a)) continue
@@ -181,13 +187,20 @@ export async function push(store: ObjectStore, f: Folders, prefix: string): Prom
 /** Backup ids present in a list of file names or remote keys. */
 function idsOf(names: string[]): string[] { return [...new Set(names.map((n) => BACKUP_FILE.exec(n.split('/').pop()!)?.[1]).filter((x): x is string => !!x))] }
 
-export interface PruneResult { kept: number; deleted: string[]; failed: { what: string; why: string }[] }
+/** The newest backups on the volume that retention never removes. */
+export const NEWEST_KEPT = 3
+
+export interface PruneResult { kept: number; deleted: string[]; failed: { what: string; why: string }[]; /** Set when nothing was pruned because the clock and the stamps disagree (docs/DEPLOY.md section 27.5). */ refused?: string }
 
 /** Local: remove the files of every backup the policy does not keep. Deletes only `bk-*` pairs in the backup folder. */
-export function pruneLocal(backupDir: string, policy: RetentionPolicy, remove: (path: string) => void): PruneResult {
+export function pruneLocal(backupDir: string, policy: RetentionPolicy, remove: (path: string) => void, keepNewest = NEWEST_KEPT, now = Date.now()): PruneResult {
   const names = existsSync(backupDir) ? readdirSync(backupDir).filter((n) => BACKUP_FILE.test(n)) : []
   const items = idsOf(names).map((id) => ({ id, atMs: backupTime(id) }))
-  const drop = selectDelete(items, policy)
+  // R17: whatever the counts say, the newest `keepNewest` backups on the volume stay (the policy's own rule keeps only the newest one)
+  const newest = new Set(items.filter((i) => i.atMs !== null).sort((a, b) => b.atMs! - a.atMs! || b.id.localeCompare(a.id)).slice(0, keepNewest).map((i) => i.id))
+  const refused = clockRefusal(items.map((i) => i.atMs), now, 'backup')
+  if (refused) return { kept: items.length, deleted: [], failed: [], refused }
+  const drop = selectDelete(items, policy).filter((id) => !newest.has(id))
   const r: PruneResult = { kept: items.length - drop.length, deleted: [], failed: [] }
   for (const id of drop) for (const ext of ['manifest.json', 'qedbak']) {
     const p = join(backupDir, `${id}.${ext}`)
@@ -198,10 +211,13 @@ export function pruneLocal(backupDir: string, policy: RetentionPolicy, remove: (
 }
 
 /** Remote: the same rule over `<prefix>backups/`. The manifest goes first, so a half-deleted backup never looks complete. */
-export async function pruneRemote(store: ObjectStore, prefix: string, policy: RetentionPolicy): Promise<PruneResult> {
+export async function pruneRemote(store: ObjectStore, prefix: string, policy: RetentionPolicy, keepNewest = NEWEST_KEPT): Promise<PruneResult> {
   const objects = await store.list(`${prefix}backups/`)
   const items = idsOf(objects.map((o) => o.key)).map((id) => ({ id, atMs: backupTime(id) }))
-  const drop = selectDelete(items, policy)
+  const newest = new Set(items.filter((i) => i.atMs !== null).sort((a, b) => b.atMs! - a.atMs! || b.id.localeCompare(a.id)).slice(0, keepNewest).map((i) => i.id))
+  const refused = clockRefusal(items.map((i) => i.atMs), Date.now(), 'off-host backup')
+  if (refused) return { kept: items.length, deleted: [], failed: [], refused }
+  const drop = selectDelete(items, policy).filter((id) => !newest.has(id))
   const r: PruneResult = { kept: items.length - drop.length, deleted: [], failed: [] }
   for (const id of drop) for (const ext of ['manifest.json', 'qedbak']) {
     const key = `${prefix}backups/${id}.${ext}`

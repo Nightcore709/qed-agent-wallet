@@ -17,6 +17,7 @@
  * not copied (it can quote the recipient), only a fixed reading of its ErrorCode. Error codes as Postmark's API overview
  * lists them (https://postmarkapp.com/developer/api/overview, read 26 Nov 2026).
  */
+import { egressFetch } from './egress.ts'
 import { type DeliveryAdapter, DeliveryError } from './delivery.ts'
 import type { PostmarkConfig } from './postmark-config.ts'
 
@@ -39,7 +40,7 @@ export const POSTMARK_CODES: Record<number, string> = {
   1480: 'this computer\'s address is not allowed by the Postmark server\'s IP restriction',
 }
 
-export function postmarkAdapter(cfg: PostmarkConfig, fetchImpl: typeof fetch = fetch): DeliveryAdapter {
+export function postmarkAdapter(cfg: PostmarkConfig, fetchImpl: typeof fetch = (u, i) => egressFetch('delivery', u as string, i)): DeliveryAdapter {
   return {
     name: 'postmark', simulated: false,
     async send(m) {
@@ -49,7 +50,7 @@ export function postmarkAdapter(cfg: PostmarkConfig, fetchImpl: typeof fetch = f
         res = await fetchImpl(`${cfg.baseUrl}/email`, {
           method: 'POST', redirect: 'error', signal: AbortSignal.timeout(POSTMARK_TIMEOUT_MS),
           headers: { Accept: 'application/json', 'Content-Type': 'application/json', 'X-Postmark-Server-Token': cfg.token },
-          body: JSON.stringify({ From: cfg.from, To: m.to, Subject: m.subject, TextBody: m.body, MessageStream: cfg.stream, TrackOpens: false, TrackLinks: 'None', Tag: m.purpose.slice(0, 1000) }),
+          body: JSON.stringify({ From: cfg.from, To: m.to, Subject: m.subject, TextBody: m.body, MessageStream: cfg.stream, TrackOpens: false, TrackLinks: 'None', Tag: m.purpose.slice(0, 1000), ...(m.reference ? { Metadata: { qed_ref: m.reference } } : {}) }),
         })
       } catch (e) {
         // a timeout, no connection, or a redirect: nothing says Postmark took it, so it is tried again for a while
@@ -61,11 +62,13 @@ export function postmarkAdapter(cfg: PostmarkConfig, fetchImpl: typeof fetch = f
       const code = typeof answer.ErrorCode === 'number' ? answer.ErrorCode : null
       if (res.status === 200 && code === 0) {
         if (typeof answer.MessageID === 'string' && answer.MessageID.length >= 8 && answer.MessageID.length <= 100) return { providerRef: answer.MessageID }
-        throw new DeliveryError('Postmark answered without a MessageID, so it is not known whether the message was sent; it is not sent again.', false)
+        throw new DeliveryError('Postmark answered without a MessageID, so it is not known whether the message was sent; it is not sent again.', false, true)
       }
       const retry = res.status === 429 || res.status >= 500
+      // 408, 409 and 425 leave it unknown whether the provider took the message: the mail queue does NOT send it again (an e-mail twice is worse than a failed one); the port's adapter reads this as in doubt
+      const maybeSent = res.status === 408 || res.status === 409 || res.status === 425
       const why = res.status === 429 ? 'Postmark asked QED to slow down (HTTP 429)' : code !== null && POSTMARK_CODES[code] ? POSTMARK_CODES[code] : 'see Postmark\'s error codes'
-      throw new DeliveryError(`Postmark ${retry ? 'could not take it now' : 'refused it'} (HTTP ${res.status}${code !== null ? `, error ${code}` : ''}): ${why}.`, retry)
+      throw new DeliveryError(`Postmark ${retry ? 'could not take it now' : 'refused it'} (HTTP ${res.status}${code !== null ? `, error ${code}` : ''}): ${why}.`, retry, maybeSent)
     },
   }
 }

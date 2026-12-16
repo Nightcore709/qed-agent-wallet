@@ -64,7 +64,7 @@ describe('paper crypto venue', () => {
   it('rejects below the venue minimum, above the market-order limit, and sales of what is not held', () => {
     const k = makeKit()
     k.btc(6_600_000)
-    k.db.run(`UPDATE instruments SET meta_json = json_set(meta_json, '$.maxMarketQty', '0.0158', '$.minNotional', '100', '$.qtyStep', '0.00001') WHERE id = 'coindcx:BTCINR'`)
+    k.db.run(`UPDATE instruments SET meta_json = json_set(json_set(meta_json, '$.maxMarketQty', '0.0158', '$.minNotional', '100'), '$.qtyStep', '0.00001') WHERE id = 'coindcx:BTCINR'`)
     const base = { userId: k.userId, instrumentId: 'coindcx:BTCINR', type: 'market' as const }
     expect(k.venues.crypto.submit({ ...base, clientRef: 'a', side: 'buy', amount: 5000n }).rejectReason).toMatch(/minimum/)
     expect(k.venues.crypto.submit({ ...base, clientRef: 'b', side: 'buy', qty: 2_000_000n }).rejectReason).toMatch(/market-order limit/)

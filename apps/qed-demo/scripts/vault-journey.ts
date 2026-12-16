@@ -23,6 +23,8 @@ import { homedir, tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { approve, authenticatorFor, signUp, signVault, stepUp } from './lib/passkey-client.ts'
+import { migrateFirst } from './lib/migrate-first.ts' // R17 G-START (O-26): migrate to completion before the engine and the API
+import { exampleHousehold } from './lib/example-household.ts' // R17 G-SETUP: set-up takes every field
 
 const here = dirname(fileURLToPath(import.meta.url))
 const app = join(here, '..')
@@ -49,6 +51,7 @@ const origin = `http://localhost:${ports.api}`
   }
   children.push(spawn(process.execPath, ['serve.ts'], { cwd: join(app, 'chain'), env, stdio: 'ignore' }))
   for (let i = 0; i < 240; i++) { try { const h = await fetch(`http://127.0.0.1:${ports.rail}/health`); if (h.status === 200 && ((await h.json()) as { ready?: boolean }).ready) break } catch { /* not up yet */ } await sleep(500) }
+  migrateFirst(app, env)
   for (const cmd of ['engine', 'api']) { children.push(spawn(process.execPath, [join(app, 'server', 'main.ts'), cmd], { cwd: app, env, stdio: 'ignore' })); if (cmd === 'engine') await sleep(800) }
   for (let i = 0; i < 120; i++) { try { if ((await fetch(`${base}/api/health`)).status === 200) break } catch { /* not up yet */ } await sleep(500) }
   console.log(`Isolated stack in ${dir}: API ${ports.api}, vault service ${ports.rail}; its local chain is reached over a private socket and listens only on a port browsers refuse (F-14)`)
@@ -96,7 +99,7 @@ const outcome = (j: J): string => `${String(j.status)}${j.result ? `: ${String(j
 /** A fresh household with a passkey whose vault is set up (after a fresh passkey confirmation) and not yet accepted. */
 async function household(c: Client, auth: ReturnType<typeof authenticatorFor>, handle: string): Promise<J> {
   await signUp(c.ok, auth, handle, handle)
-  await c.ok('POST', '/api/household', {})
+  await c.ok('POST', '/api/household', await exampleHousehold((p) => c.ok('GET', p)))
   await stepUp(c.ok, auth)
   return c.ok('POST', '/api/vault/setup', { origin })
 }

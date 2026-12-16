@@ -18,19 +18,27 @@
  */
 import { chmodSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:http";
+import { say } from "./say.ts";
 import { connect, createServer as createSocketServer, type Socket } from "node:net";
 
 /**
- * Ports that the Fetch standard blocks and that Node's fetch (undici) was seen to refuse ("bad port"; checked by
- * chain/test/anvil-cors.test.ts). Ports a browser policy can re-allow (Chrome's ExplicitlyAllowedNetworkPorts: 554,
- * 989, 990, 6566, 10080) and the ports of services a computer commonly runs (ssh, mail, DNS, file sharing) are left out.
- * Those from 1024 up come first (any user may bind them); the lower ones follow for systems that let a user bind them
- * (macOS since 10.14, most containers).
+ * Ports a browser refuses to connect to at all, so that no web page can reach the chain's listener: each is on the Fetch
+ * standard's list of bad ports (Node's fetch refuses it: chain/test/anvil-cors.test.ts) AND was seen refused by the browsers
+ * themselves (scripts/blocked-ports-check.ts opens a WebSocket and a fetch to a listener on each port from Chrome, Firefox
+ * and WebKit and counts what arrives). Being on the standard's list is not enough: 4190 and 6679 are on it and Node refuses
+ * them, but Chrome 156 and 158 opened a WebSocket to both (28 Nov 2026, FIN-B F-7 and the lead's own probe: a page moved a
+ * test chain's clock by two years through 6679), so they are NOT in this list. Never add a port here on the standard's word
+ * alone: run the check first. Ports a browser policy can re-allow (Chrome's ExplicitlyAllowedNetworkPorts: 554, 989, 990,
+ * 6566, 10080) and the ports of services a computer commonly runs (ssh, mail, DNS, file sharing) are left out too.
+ * Those from 1024 up come first (any user may bind them); the lower ones follow for systems that let a user bind them on the
+ * loopback address (most containers; macOS does not, so the check cannot observe them here and says so).
  */
 export const BROWSER_BLOCKED_PORTS: readonly number[] = [
-  6665, 6666, 6667, 6668, 6669, 6679, 6697, 4190, 3659, 4045, 1719, 1720, 1723, 5060, 5061, 2049, 6000,
+  6665, 6666, 6667, 6668, 6669, 6697, 3659, 4045, 1719, 1720, 1723, 5060, 5061, 2049, 6000,
   1, 7, 9, 11, 13, 15, 17, 19, 37, 42, 43, 77, 79, 87, 95, 101, 102, 103, 104, 109, 113, 115, 117, 119, 179, 427, 512, 513, 514, 515, 526, 530, 531, 532, 540, 556, 563, 601,
 ];
+/** On the Fetch standard's list, refused by Node, but NOT refused by Chrome's WebSocket: never give one of these to a chain. */
+export const NOT_BLOCKED_BY_BROWSERS: readonly number[] = [4190, 6679];
 export const isBrowserBlocked = (port: number): boolean => BROWSER_BLOCKED_PORTS.includes(port);
 
 type Pending = { resolve: (v: unknown) => void; reject: (e: Error) => void; timer: NodeJS.Timeout };
@@ -219,7 +227,7 @@ export function startChainGuard(port: number, socketPath: string): Promise<Serve
         const one = (m: unknown) => chain.request(m as { id?: unknown }, 120_000);
         const answer = Array.isArray(message) ? await Promise.all(message.map(one)) : await one(message);
         res.writeHead(200, { "content-type": "application/json" }).end(JSON.stringify(answer));
-      } catch (e) { res.writeHead(502, { "content-type": "text/plain" }).end(e instanceof Error ? e.message : "the chain did not answer"); }
+      } catch (e) { say("error", JSON.stringify({ svc: "chain-guard", level: "error", event: "the chain did not answer", error: String((e as Error)?.message ?? e).replace(/(?:\/[\w.@~+-]+){2,}/g, "[path]").slice(0, 200) })); res.writeHead(502, { "content-type": "text/plain; charset=utf-8", "x-content-type-options": "nosniff", "cache-control": "no-store" }).end("the chain did not answer"); } // R17 (ASVS 5.0 V16.5.1): never the socket error, which names the socket's path
     });
   });
   server.on("upgrade", (_req, socket) => socket.destroy());

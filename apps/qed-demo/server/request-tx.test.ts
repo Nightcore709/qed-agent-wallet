@@ -19,9 +19,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { startApi } from './api.ts'
 import { rateLimit } from './auth.ts'
 import { audit, loadConfig, openDb } from './core.ts'
-import { DEFAULT_OPENING, getProfile, openHousehold } from './household.ts'
+import { DEFAULT_OPENING, getProfile, openHousehold, exampleSetup } from './household.ts'
 import { changeProfile } from './loosening.ts'
 import { seedRegistry } from './registry.ts'
+import { failInserts, ON_PG_ENGINE } from './pg-sql.fixtures.ts'
 
 const T0 = Date.UTC(2026, 10, 24, 6, 0)
 const FAIL_PROFILE_AUDIT = `CREATE TRIGGER fail_profile_audit BEFORE INSERT ON audit WHEN NEW.action = 'profile.update' BEGIN SELECT RAISE(ABORT, 'database or disk is full'); END`
@@ -45,7 +46,7 @@ describe('rate-limit counts are kept apart from the request\'s transaction (Db.k
     seedRegistry(db, { presentation: true })
     db.run(`INSERT INTO users (id, handle, display_name, pw_hash, created_at, kind) VALUES ('usr_twin', 'twin', 'Twin', '!', ?, 'person')`, T0)
     openHousehold(db, 'usr_twin', DEFAULT_OPENING, {}, T0)
-    db.exec(FAIL_PROFILE_AUDIT)
+    failInserts(db, { name: 'fail_profile_audit', table: 'audit', when: "NEW.action = 'profile.update'", message: 'database or disk is full' })   // FAIL_PROFILE_AUDIT, on either engine
     const before = getProfile(db, 'usr_twin').line
     changeProfile(db, { personId: 'usr_twin', workspaceId: 'usr_twin', fresh: true }, { line: before + 100_000 }, T0)
     expect(() => audit(db, T0, 'usr_twin', 'owner', 'profile.update', null, {})).toThrow(/disk is full/)
@@ -72,17 +73,24 @@ describe('over HTTP, a changing request is one transaction', () => {
 
   it('PATCH /api/profile refused at its audit entry (a full disk) changes nothing: 507, the profile as it was, no entry', async () => {
     expect((await call('POST', '/api/auth/signup', { handle: 'txowner', password: 'a long enough pass phrase', displayName: 'Tx Owner' })).status).toBe(200)
-    const { json: { profile } } = await call('POST', '/api/household', {})
-    const side = new DatabaseSync(dbPath)
-    try { side.exec('PRAGMA busy_timeout = 5000'); side.exec(FAIL_PROFILE_AUDIT) } finally { side.close() }
+    const { json: { profile } } = await call('POST', '/api/household', exampleSetup())
+    // a writer beside the API: SQLite's own handle on the file; on PostgreSQL the store path's database, through the port (R17 PG5)
+    if (ON_PG_ENGINE) { const p = openDb(dbPath); try { failInserts(p, { name: 'fail_profile_audit', table: 'audit', when: "NEW.action = 'profile.update'", message: 'database or disk is full' }) } finally { p.close() } }
+    else {
+      const side = new DatabaseSync(dbPath)
+      try { side.exec('PRAGMA busy_timeout = 5000'); side.exec(FAIL_PROFILE_AUDIT) } finally { side.close() }
+    }
     const r = await call('PATCH', '/api/profile', { line: profile.line + 100_000 })
     expect([r.status, r.json.error?.code]).toEqual([507, 'storage_full'])
     const me = await call('GET', '/api/session')
     expect(me.json.profile.line).toBe(profile.line)
     expect(api.ctx.db.get(`SELECT 1 FROM audit WHERE action = 'profile.update'`)).toBeUndefined()
     // with the trigger gone the same request succeeds: the refusal was the failed write, nothing else
-    const side2 = new DatabaseSync(dbPath)
-    try { side2.exec('PRAGMA busy_timeout = 5000'); side2.exec('DROP TRIGGER fail_profile_audit') } finally { side2.close() }
+    if (ON_PG_ENGINE) { const p = openDb(dbPath); try { p.exec('DROP TRIGGER fail_profile_audit ON audit'); p.exec('DROP FUNCTION fail_profile_audit_fn()') } finally { p.close() } }
+    else {
+      const side2 = new DatabaseSync(dbPath)
+      try { side2.exec('PRAGMA busy_timeout = 5000'); side2.exec('DROP TRIGGER fail_profile_audit') } finally { side2.close() }
+    }
     expect((await call('PATCH', '/api/profile', { line: profile.line + 100_000 })).status).toBe(200)
     expect((await call('GET', '/api/session')).json.profile.line).toBe(profile.line + 100_000)
   })

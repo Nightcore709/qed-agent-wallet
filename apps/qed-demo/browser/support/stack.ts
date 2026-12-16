@@ -15,6 +15,7 @@ import { createServer } from 'node:net'
 import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { registerAmountSql } from '../../server/amount-sql.ts'
+import { migrateFirst } from '../../scripts/lib/migrate-first.ts'
 
 export const APP = join(import.meta.dirname, '..', '..')
 export const PORT = Number(process.env.QED_BROWSER_PORT ?? 5291)
@@ -98,6 +99,8 @@ export async function startStack(): Promise<StackState> {
     // three journeys at once from one address: the product's 1,500 requests a minute per address is one person's guard
     QED_REQUESTS_PER_MINUTE: '6000', ...rail.env }
   const procs: ChildProcess[] = [rail.proc]
+  // R17 G-START (O-26): migrate to completion first, as every start of the engine and the API does; a failure starts nothing
+  try { migrateFirst(APP, env) } catch (e) { rail.proc.kill('SIGTERM'); throw e }
   for (const cmd of ['engine', 'api']) {
     const c = spawnLogged([join(APP, 'server', 'main.ts'), cmd], APP, env, join(dir, `${cmd}.log`))
     procs.push(c)
@@ -122,7 +125,7 @@ export function stopStack(): void {
  * database is read with `query` exactly as the main stack's is. `restart()` stops every process and starts them again
  * on the same data: what a power cut and a fresh start look like to the owner. `railDown()` (also `stopRail()`) stops
  * only the vault service (its chain with it) while QED's engine and API keep running, which is what the owner sees when
- * the on-chain wallet's service does not answer; `railUp()` starts it again on the same data, with the same settings.
+ * the blockchain wallet's service does not answer; `railUp()` starts it again on the same data, with the same settings.
  */
 export async function startExtraStack(port: number, extraEnv: Record<string, string>, opts: { rail?: boolean; railEnv?: Record<string, string> } = {}): Promise<{ base: string; db: string; dir: string; railPort: number; query<T = Record<string, unknown>>(sql: string, ...params: (string | number)[]): T[]; stop(): Promise<void>; restart(): Promise<void>; railDown(): Promise<void>; stopRail(): Promise<void>; railUp(): Promise<void> }> {
   const rp = railPorts(port + 1)
@@ -138,6 +141,7 @@ export async function startExtraStack(port: number, extraEnv: Record<string, str
     railProc = rail?.proc ?? null
     const env = { ...process.env, QED_DB: db, QED_API_PORT: String(port), QED_WEB_PORT: String(port), QED_RECOVERY_DELAY_SEC: '6', QED_PROTECTION_DELAY_SEC: '6', QED_COOL_OFF_SEC: '6', QED_AI_PROVIDER: 'none', QED_TEST_STACK: '1', QED_REQUESTS_PER_MINUTE: '6000', ...(rail?.env ?? {}), ...extraEnv }
     procs = rail ? [rail.proc] : []
+    try { migrateFirst(APP, env) } catch (e) { rail?.proc.kill('SIGTERM'); throw e } // R17 G-START (O-26), as above
     for (const cmd of ['engine', 'api']) {
       procs.push(spawnLogged([join(APP, 'server', 'main.ts'), cmd], APP, env, join(dir, `${cmd}.log`)))
       if (cmd === 'engine') await new Promise((r) => setTimeout(r, 800))

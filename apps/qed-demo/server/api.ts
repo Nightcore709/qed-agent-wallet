@@ -19,13 +19,20 @@ import { createServer as createHttpsServer } from 'node:https'
 import { extname, join, normalize, sep } from 'node:path'
 import { confirmPayee, openOneOff } from './ask-kinds.ts'
 import { canAdminister } from './workspaces.ts'
-import { ask, conversationView, detectProvider, draftProposals, listProposals, ruleSuggestions } from './ai.ts'
-import { askModelsView, modelService, sessionKeyOf, startModelCatalog } from './ask-models.ts'
+import { ask, conversationView, draftWithheld, detectProvider, draftProposals, listProposals, ruleSuggestions } from './ai.ts'
+import { askBudgetPerson, askModelsView, modelService, sessionKeyOf, startModelCatalog } from './ask-models.ts'
 import { listConversations } from './conversation.ts'
 import { homeMoneyExact } from '../shared/home-money.ts'
-import { basisWords, HOME_OFFERED, householdHome, INR_ONLY_REASON, withHome } from './home-currency.ts'
-import { CURRENCY_NAMES, isPaperCurrency } from '../shared/currency.ts'
-import { cancelApproval, getApproval, openApprovals, renewable, renewApproval, signApproval, type Approval } from './approvals.ts'
+import { missingSetupFields, setupFields, setupMissingErrors, setupMissingMessage } from '../shared/setup-fields.ts'
+import { basisWords, homeOffered, householdHome, inServerScope, withHome } from './home-currency.ts'
+import { featuresOf } from './features.ts'
+import { confirmedPart, gate } from './parts-table.ts'
+import { declaredPart } from './route-parts.ts'
+import { resumeRefusal, settledPasskeyIds } from './resume-words.ts'
+import { assertApprovalPart, countryWords, modeOutside } from './parts-effect.ts'
+import { type Currency, isPaperCurrency, nameWithCode, plainName } from '../shared/currency.ts'
+import { tryReadApprovalDocument } from './document-versions.ts'
+import { cancelApproval, getApproval, openApprovals, renewable, renewApproval, signApproval, unreadableApproval, type Approval } from './approvals.ts'
 import { stopPreview } from './stop-preview.ts'
 import { pauseWithCode } from './stop-with-code.ts'
 import { actor, changeRole, createBusiness, enforcementOf, listWorkspaces, members, membership, pendingGrants, policyOf, type PolicyPatch, removeMember, requestMember, type Role, setPolicy, switchWorkspace } from './workspaces.ts'
@@ -33,7 +40,7 @@ import { IDLE_MS, login, logout, logoutEverywhere, rateLimit, type Session, sess
 import { emailState, resendEmailConfirmation, signUpWithEmail } from './access.ts'
 import { beginGoogle, finishGoogle, googleIdentities, unlinkGoogle } from './google.ts'
 import {
-  acceptContact, approvalChallenge, authorityOf, beginAddPasskey, beginLogin, beginReauth, beginRecoveryPasskey, beginSignup, cancelRecovery, cancelScheduledChangeWithCode, changePassword,
+  acceptContact, answerRecoveryPrompt, approvalChallenge, authorityOf, recoveryPrompt, beginAddPasskey, beginLogin, beginReauth, handleOf, beginRecoveryPasskey, beginSignup, cancelRecovery, cancelScheduledChangeWithCode, changePassword,
   finishAddPasskey, finishLogin, regenerateJustMadeCodes, finishReauth, finishRecoveryPasskey, finishSignup, hasApprovingPasskey, hasPasskey, issueContactCode, nominateContact, regenerateRecoveryCodesWithCode,
   PROTECTION_DELAY_MS, RECOVERY_DELAY_MS, refuseCoolingOff, relyingParty, hasPassword, removeContact, removePassword, restrictedError, revokeSession, signOutOtherSessions, scheduleRemovePasskey, scheduleUnsuspend, securityView, signUpWithPassword, startRecovery, suspendPasskeyWithCode, removePasskeyWithCode,
 } from './passkeys.ts'
@@ -42,14 +49,18 @@ import {
   finishRecoveryFromLink, grantAuthorityNow, recoveryLinkState, removeAddress, requestPasswordReset, requestRecoveryLink, resetLinkState, resetPassword, startRecoveryFromLink,
 } from './recovery.ts'
 import { configureDelivery, outboxView } from './delivery.ts'
+import { expectRelyingParty } from './approval-proof.ts'
+import { onlyEarlierPasskeys, recordServedRelyingParty, WELL_KNOWN_WEBAUTHN, wellKnownWebauthn } from './origin-switch.ts'
 import { APP_ROOT, AppError, audit, bad, type Config, type Db, emit, notFound, openDb, parse, systemClock } from './core.ts'
-import { assertPresentationDb, syntheticBook } from './synthetic.ts'
+import { assertPresentationDb, bookFetcher } from './synthetic.ts'
+import { diskReading } from './disk-space.ts'
+import { assertMetricsToken, installWriterTiming, observeRequest, serveMetrics } from './metrics.ts'
 import { engineStatus } from './engine.ts'
-import { apiStorageFailure, incidentsFor, recoverStorage } from './incident-watch.ts'
+import { apiOperatorFault, apiStorageFailure, incidentsFor, isOperatorFault, recoverStorage } from './incident-watch.ts'
 import { storageErrorKind } from './incidents.ts'
 import { cancelAction, confirmRepeat, dismissNotice, stepAction } from './execute.ts'
 import { acknowledge, isWhoCanAct, notifyView, setPrefs } from './notify.ts'
-import { defaultsFor, DEFAULT_OPENING, DEFAULT_PROFILE, getProfile, homeCurrencyOf, householdZone, openHousehold, type OpeningBalances, PROFILE_KEYS } from './household.ts'
+import { assertNoBankedFigures, countryOnRecord, defaultsFor, DEFAULT_OPENING, DEFAULT_PROFILE, getProfile, homeCurrencyOf, householdZone, jurisdictionOf, openHousehold, type OpeningBalances, PROFILE_KEYS, setupExample } from './household.ts'
 import { listAccounts, listEntries, verifyLedger } from './ledger.ts'
 import { authorityEnvelope, billLowersReserve, liquidity, runCalendar } from './liquidity.ts'
 
@@ -65,38 +76,63 @@ import { INSTITUTION_TERMS } from './institution-terms.ts'
 import { institutionsView, setUpInstitution } from './institution-setup.ts'
 import { CANNOT_CANCEL, DETECTION_RULE, markCancelMyself, stopSubscription, subscriptions } from './subscriptions.ts'
 import { chainAnswered, chainNothingToRevoke, chainPrepared, chainSent, revocations, revokeEverywhere } from './revocation.ts'
-import { activateProgram, buildDraft, contradictionsOf, currentAnalysis, discardDraft, kindCatalogue, loadProgram, pauseProgram, requestProgramApproval, resumeProgram, saveDraft } from './programs.ts'
+import { requireStated } from './stated.ts'
+import { activateProgram, buildDraft, contradictionsOf, currentAnalysis, discardDraft, kindsOffered, loadProgram, pauseProgram, requestProgramApproval, resumeProgram, saveDraft } from './programs.ts'
 import { preparedIn } from './prepared.ts'
 import { legalView } from './legal.ts'
-import { readiness } from './readiness.ts'
+import { personReadiness, readiness } from './readiness.ts'
 import { log } from './log.ts'
+import { tlsPolicy } from './tls-policy.ts'
 import { CostMeter, costBudget, RefusalMonitor } from './guard.ts'
 import { publicReport, readinessReport, walletProbe } from './probes.ts'
-import { announceCapsRaise, type Asker, at, proposeOnRail, rail, railApplyChange, railCancel, railExecute, railItem, railLanguage, railOverview, railPropose, railRead, railRun, railSettle, railSetup, railCurrenciesBegin, railSignBegin, railSignFinish, vaultOf } from './rail.ts'
+import { announceCapsRaise, type Asker, at, policyRestingOn, proposeOnRail, rail, railApplyChange, railCancel, railExecute, railItem, railLanguage, railOverview, railPropose, railRead, railRun, railSettle, railSetup, railCurrenciesBegin, railSignBegin, railSignFinish, vaultOf } from './rail.ts'
 import { getReceipt, listReceipts, verifyChain } from './receipts.ts'
 import { lastRecon, reconcileUser } from './recon.ts'
 import { chainBooksView, chainClosings, closeReplacedChain, closingPreview, compareChainBooks, prepareClosing } from './chain-books.ts'
 import { seedRegistry } from './registry.ts'
 import { cancelRun, clearStop, requestRunApproval, setStop } from './runner.ts'
+import { reportNotMe } from './risk/not-me.ts' // R17 RISK
+import { consentsAct, consentsView, devicesView } from './risk/routes.ts' // R17 RISK
 import type { Ctx } from './types.ts'
 import { buildVenues } from './venues.ts'
 import { compare, riskEstimate } from './benchmark.ts'
 import { holdings } from './valuation.ts'
+import { securityReturnsView, usReturnsView } from './us-returns-data.ts'
+import { maxOrder } from './capacity.ts'
+import { cnhkCancel, cnhkDesk, cnhkPlace, cnhkSheet, cnhkView } from './cn-hk-api.ts'
+import { routeRefusal } from './door.ts'
+import { connectSrc, egressMode, setEgressMode } from './egress.ts'
+import { recordEgressRefusals } from './egress-audit.ts'
+import { assertLivePreflight, livePreflightRefusal, reportText, runPreflight, contextOf } from './live-preflight.ts'
+import { countedOperators, enrolOperator, IDENTITY_NEEDS, isOperator, operators, permitBody, permitChallenge, recordPermitSignature } from './operators.ts'
+import { flowRefusal, modeRules, modeWords, paperSourceRefusal, preflightOnlyAllows, storeMode } from './mode.ts'
+import { createHooks } from './hooks.ts'
+import { cancelCallOf } from './outbox.ts'
+import { assistedRecoveryAsk, ops, type OpsReq } from './ops/http.ts'
+const ZERO_OPENING = { bank: 0, fd: 0, card: 0, personalLoan: 0, homeLoan: 0 }
+import { allowedSql, declareDeploymentFor, deploymentMode, pricesStatement } from './deployment.ts'
 import { actionView, history, homeView, listActions, listPrograms, marketView, needsYou, noticesView, passbook, programDetail, recordView, runView, sinceView, systemView } from './views.ts'
 import { periodFromQuery, spanFromQuery, statement } from './statement.ts'
+import { spendingForecast, spendingView } from './spending.ts'
+import { generateExampleHistory, isExampleFigures, removeHistory } from './spending-history.ts'
 import { reconcileTax, taxCsv, taxJson, taxStatement } from './tax.ts'
 import { cancelDeletion, dataRightsView, exportPerson, logAccess, logMemberRead, purgeApprovers, purgeCandidates, requestDeletion, runPurge } from './records.ts'
+import { approveInExample, endExampleNow, exampleOf, exampleOffered, exampleRefusal, openExample, settleOpening } from './example-account.ts' // R17 H-DEMO
 import { goalsView, goalView, prepareRelease, releaseSetAside } from './goals.ts'
 import { activateMandate, commerceState, compareQuotes, prepareMandate, purchase as buyService, purchaseView, revokeMandate, settledPayment } from './commerce.ts'
 import { setSimServices, type SimServices, startSimServices } from './commerce-sim.ts'
-import { convertApproved, moneyView, prepareConversion } from './fx.ts'
+import { convertForHome, exchangeDeskView, quoteForHome } from './exchange.ts'
+import { conversionsForActivity, moneyView } from './fx.ts'
 import { addFxGoal, fxGoalsView, removeFxGoal } from './fx-goals.ts'
 import { abroadView, addAbroadPayee, payAbroad, paymentView, prepareAbroad } from './abroad.ts'
+import { cardView } from './cards.ts'
 import { decideReview, requireReviewer, reviewQueue } from './adviser.ts'
+import { DEBIT_HOLD_WORDS, refusesDebit } from './cases/debit-hold.ts' // R17 RISK
 import { agreeCycle, answerClaim, cancelCycle, nettingView, preparePayment, proposeClaim, proposeCycle, settleIfReady, withdrawClaim } from './netting.ts'
 import { listQuotes, requestQuotes } from './rfq.ts'
 import { answerOffer, clientReport, createModel, modelsView, offerModel, reportsAcross, SCOPE_NOTE } from './institutional.ts'
-import { ALLOC_POLICIES, type AllocPolicy, checkCertificate, hedgeWhatIf, labCertificates, labResearch, labView, proposeRebalance } from './lab.ts'
+import { parseCustom, stressView } from './stress.ts'
+import { ALLOC_POLICIES, type AllocPolicy, checkCertificate, hedgeWhatIf, labCertificates, labResearch, labView, researchShown, proposeRebalance } from './lab.ts'
 import { addWatch, removeWatch, watchlistView } from './watchlist.ts'
 import { createIdea, decide as decideIdea, ideaRecord, listIdeas, readWithAnswers } from './ideas.ts'
 
@@ -110,12 +146,9 @@ interface Req { ctx: Ctx; cfg: Config; db: Db; now: number; userId: string; pers
 type Handler = (r: Req) => unknown | Promise<unknown>
 /** 'person': about the signed-in person, not a workspace (sign-in, security, which workspace). Otherwise the least role. */
 type Need = Role | 'person'
-interface Route { method: string; path: string; re: RegExp; auth: boolean; fn: Handler; need: Need; async: boolean }
+/** `part`: the part of QED the route DECLARES (server/route-parts.ts), kept only where the table's derivation by area agrees (parts-table.ts confirmedPart); null when it declares none or the two disagree, and the dispatcher then refuses it. */
+interface Route { method: string; path: string; re: RegExp; auth: boolean; fn: Handler; need: Need; async: boolean; public: boolean; part: string | null; inner?: (r: PublicReq) => unknown }
 
-/** The parts of QED that price or settle in rupees (rupee instruments, the rupee desk, payments abroad, the chain's test rupees, paper escrow, agent purchases). */
-const RUPEE_ONLY = /^\/api\/(fx|abroad|desk|vault|earn|bounties|chain-books|commerce|ideas|lab|wallet-proposals|revocations)(\/|$)/
-/** Screens that show only those parts: read-closed too, with the same reason (the wallet and earning panels, shown on other pages, stay readable and show nothing set up). */
-const RUPEE_ONLY_READS = /^\/api\/(fx|money|abroad|desk|bounties|chain-books|commerce|ideas|lab)(\/|$)/
 const routes: Route[] = []
 /**
  * Whether a handler is an async function. A synchronous handler that changes something runs in one transaction (brief item
@@ -129,21 +162,35 @@ const PERSON_ROUTES = /^\/api\/(auth|security|workspaces|session)(\/|$)|^\/api\/
 const ADMIN_ROUTES = /^\/api\/(household|profile|payees|bills|stop\/clear)(\/|$)/
 const route = (method: string, path: string, fn: Handler, auth = true, need?: Need): void => {
   const n: Need = need ?? (PERSON_ROUTES.test(path) ? 'person' : method === 'GET' ? 'viewer' : ADMIN_ROUTES.test(path) ? 'admin' : path === '/api/stop' ? 'approver' : 'operator')
-  routes.push({ method, path, re: new RegExp(`^${path.replace(/:[a-z]+/gi, '([A-Za-z0-9_.:@#-]+)')}$`), auth, fn, need: n, async: isAsync(fn) })
+  routes.push({ method, path, re: new RegExp(`^${path.replace(/:[a-z]+/gi, '([A-Za-z0-9_.:@#-]+)')}$`), auth, fn, need: n, async: isAsync(fn), public: false, part: confirmedPart(method, path, n, declaredPart(method, path)) })
 }
 /**
- * The API's permission table, read from the routes themselves (ASVS 5.0 V8.1.1, V8.2.1): each route's method and path,
- * whether it needs a session, the least role it needs (or 'person': about the signed-in person, in any workspace), and the
- * further checks its handler makes before it acts. docs/PERMISSIONS.md is generated from it (scripts/permissions.ts) and
- * server/permissions.test.ts holds the two equal, so the document cannot drift from what is enforced.
+ * A read a signed-out visitor may make (R15, the judges' demonstration): GET only, never the session, never the database. The
+ * dispatcher gives its handler no session at all, and the handler reads committed files under the evidence folder
+ * (server/judge.ts) behind a per-address limit (publicAllowed). Every other route still answers 401 without a session.
  */
-export function routeTable(): { method: string; path: string; session: boolean; least: Need; checks: string[]; transaction: 'one' | 'own' | 'reads' }[] {
+const publicRoute = (path: string, inner: (r: PublicReq) => unknown): void => {
+  // The handler is given the route's parameters, the address and the time, and nothing else: no database, session, context or configuration to reach for.
+  const guarded: Handler = (r) => { const limit = publicLimit(r.ip, r.now); if (limit !== 'ok') throw new AppError(429, 'too_many', limit === 'address' ? 'Too many requests for the demonstration from this address. Wait a minute.' : 'The demonstration is busy with other visitors. Wait a minute and try again.'); return inner({ params: r.params, ip: r.ip, now: r.now }) }
+  routes.push({ method: 'GET', path, re: new RegExp(`^${path.replace(/:[a-z]+/gi, '([A-Za-z0-9_.:@#-]+)')}$`), auth: false, fn: guarded, need: 'person', async: false, public: true, part: confirmedPart('GET', path, 'person', declaredPart('GET', path)), inner })
+}
+/** The sources of the public routes' own handlers (server/judge-public.test.ts holds them clear of the database, a session and the context). */
+export const publicHandlerSources = (): { path: string; source: string }[] => routes.filter((x) => x.public).map((x) => ({ path: x.path, source: x.inner!.toString() }))
+/**
+ * The API's permission table, read from the routes themselves (ASVS 5.0 V8.1.1, V8.2.1): each route's method and path,
+ * whether it needs a session, the least role it needs (or 'person': about the signed-in person, in any workspace), the part of
+ * QED it belongs to (R17: what a household may use is decided by that part, server/parts-table.ts), and the further checks its
+ * handler makes before it acts. docs/PERMISSIONS.md is generated from it (scripts/permissions.ts) and server/permissions.test.ts
+ * holds the two equal, so the document cannot drift from what is enforced.
+ */
+export function routeTable(): { method: string; path: string; session: boolean; public: boolean; least: Need; part: string | null; checks: string[]; transaction: 'one' | 'own' | 'reads' }[] {
   // A call, as written or as a test runner rewrites an imported one: `name(` or `(0, module.name)(`.
   const calls = (name: string): RegExp => new RegExp(`\\b${name}\\)?\\(`)
   const CHECKS: [RegExp, string][] = [
     [calls('requireSettled'), 'fresh passkey, past its cool-off'], [calls('requireStepUp'), 'fresh passkey'], [calls('guardProtective'), 'protective: approver and a passkey'],
     [calls('mayClearWhoCanAct'), 'who-can-act notice: owner or admin, a passkey'], [calls('purgeApprover'), 'named purge approver'], [calls('reviewer'), 'adviser credential'],
-    [calls('ownProposal'), 'own proposal, or owner or admin'], [calls('requireSetup'), 'household set up'], [calls('rateLimit'), 'rate limit'], [calls('uniform'), 'uniform answer and time'],
+    [calls('ownProposal'), 'own proposal, or owner or admin'], [calls('requireSetup'), 'household set up'], [calls('rateLimit'), 'rate limit'], [calls('publicLimit'), 'public: committed files only, no session, rate limited per address'], [calls('uniform'), 'uniform answer and time'],
+    [calls('opsReq'), 'operator console: an enrolled, identity-checked operator with a console role, in a passkey session (server/ops/access.ts)'],
   ]
   // A synchronous handler that returns what an async function returns waits too: its work after that function's first wait
   // is outside the request's transaction. The names of the server's async functions, read from its modules, tell them apart.
@@ -155,7 +202,7 @@ export function routeTable(): { method: string; path: string; session: boolean; 
   return routes.map((x) => {
     const src = x.fn.toString()
     const checks = CHECKS.filter(([re]) => re.test(src)).map(([, w]) => w).filter((w, _i, all) => !(w === 'fresh passkey' && all.includes('fresh passkey, past its cool-off')))
-    return { method: x.method, path: x.path, session: x.auth, least: x.need, checks, transaction: x.method === 'GET' ? 'reads' : x.async || waits(src) ? 'own' : 'one' }
+    return { method: x.method, path: x.path, session: x.auth, public: x.public, least: x.need, part: x.part, checks, transaction: x.method === 'GET' ? 'reads' : x.async || waits(src) ? 'own' : 'one' }
   })
 }
 const HERE_SERVER = join(APP_ROOT, 'server')
@@ -280,13 +327,27 @@ route('POST', '/api/auth/passkey/signup/finish', async (r) => {
   setCookie(r, out.session.token, out.session.expiresAt)
   return { userId: out.personId, csrf: out.session.csrf, recoveryCodes: out.recoveryCodes }
 }, false)
-route('POST', '/api/auth/passkey/login/begin', (r) => beginLogin(r.db, rp(r), r.now), false)
+// R17 H-DEMO: "Try QED with an example household": one tap opens an example account of its own, set up, on paper money, for two
+// hours, reaching nothing outside itself (server/example-account.ts). A browser already in a live example is given it again.
+route('POST', '/api/auth/example', async (r) => {
+  // R17 H-DEMO3: its first payment and rule, each approved as the example's; R17 H-DEMO4: all of it as the example, or none of it
+  const out = await openExample(r.ctx, r.cfg.moneyMode, { ip: r.ip, ua: ua(r), replaces: cookieOf(r.req, r.cfg.cookieName), timeZone: r.body.timeZone }, r.now)
+  // R17 J-POLISH (RISK-236): Home's first figures are the ones that stay: the engine has taken up what the opening made (at most 4 s)
+  if (out.fresh) await settleOpening(r.db, out.personId, () => engineStatus(r.db, r.ctx.clock.now()).running)
+  if (out.fresh) setCookie(r, out.session.token, out.session.expiresAt)
+  return { userId: out.personId, csrf: out.session.csrf, endsAt: out.endsAt }
+}, false)
+// "End the example": the visitor ends their own example at once (its session goes with it); no other account can be ended here
+route('POST', '/api/auth/example/end', (r) => { if (!endExampleNow(r.db, r.personId, r.now)) throw notFound('An example to end'); clearCookie(r); return { ok: true } })
+route('POST', '/api/auth/passkey/login/begin', (r) => beginLogin(r.db, rp(r), r.now, r.body.passkeyMadeAt), false)
 route('POST', '/api/auth/passkey/login/finish', async (r) => {
   const s = await finishLogin(r.db, rp(r), { challengeId: r.body.challengeId, response: r.body.response }, { ip: r.ip, ua: ua(r) }, r.now)
   signedIn(r, s.token, s.expiresAt)
-  return { userId: s.userId, csrf: s.csrf }
+  // R17 G-DEPLOY: every passkey of this person was made at the address QED had before; the interface offers to add one at this one
+  return { userId: s.userId, csrf: s.csrf, ...(onlyEarlierPasskeys(r.db, rp(r), s.userId) ? { addPasskeyHere: true } : {}) }
 }, false)
-route('POST', '/api/auth/passkey/stepup/begin', (r) => beginReauth(r.db, rp(r), r.session.userId, 'stepup', null, {}, r.now))
+// `settled: true` (R17 G-RESUME): offered only to the passkeys past their cool-off, the way a held passkey's refusal offers (server/resume-words.ts)
+route('POST', '/api/auth/passkey/stepup/begin', (r) => beginReauth(r.db, rp(r), r.session.userId, 'stepup', null, {}, r.now, r.body.settled === true ? settledPasskeyIds(r.db, r.session.userId, r.userId, r.now) : undefined))
 route('POST', '/api/auth/passkey/stepup/finish', async (r) => { await finishReauth(r.db, rp(r), r.session, 'stepup', { challengeId: r.body.challengeId, response: r.body.response }, r.now, r.ip); return { ok: true, freshForMs: STEPUP_MS } })
 // The backup path's start answers every handle alike, and no sooner than the same floor as the email requests (review L4).
 route('POST', '/api/auth/recovery/start', (r) => uniform(() => startRecovery(r.db, { handle: r.body.handle, code: r.body.code, contactCode: r.body.contactCode, password: r.body.password }, r.ip, r.now)), false)
@@ -313,6 +374,8 @@ route('POST', '/api/auth/recovery/link', (r) => uniform(() => requestRecoveryLin
 route('POST', '/api/auth/recovery/link/state', (r) => recoveryLinkState(r.db, r.body.token, r.now), false)
 route('POST', '/api/auth/recovery/link/start', (r) => startRecoveryFromLink(r.db, { token: r.body.token, code: r.body.code, contactCode: r.body.contactCode, password: r.body.password }, r.ip, r.now), false)
 // The link and the finishing key the starting browser kept (review H1): neither alone finishes a recovery.
+// R17 OPS (O-5): help from QED's operators instead of a second proof; refused unless the owner switched it on (server/ops/recovery.ts)
+route('POST', '/api/auth/recovery/link/assist', (r) => assistedRecoveryAsk(r), false)
 route('POST', '/api/auth/recovery/link/passkey/begin', (r) => beginRecoveryFromLink(r.db, rp(r), { token: r.body.token, finishKey: r.body.finishKey }, r.now), false)
 route('POST', '/api/auth/recovery/link/passkey/finish', async (r) => {
   const { session: s, recoveryCodes, authority } = await finishRecoveryFromLink(r.db, rp(r), { challengeId: r.body.challengeId, response: r.body.response, passkeyName: r.body.passkeyName }, { ip: r.ip, ua: ua(r) }, r.now)
@@ -356,7 +419,7 @@ route('POST', '/api/security/email/resend', (r) => ({ email: resendEmailConfirma
 route('GET', '/api/dev/outbox', (r) => { if (r.cfg.delivery !== 'outbox') throw notFound('The developer outbox'); return outboxView(r.db, Number(r.query.get('limit')) || 60) }, false)
 
 // ------------------------------------------------------------------------------------------------ security
-// `wallet`: whether the workspace this session acts in has an on-chain wallet, read from the record GET /api/vault/signers
+// `wallet`: whether the workspace this session acts in has a blockchain wallet, read from the record GET /api/vault/signers
 // needs (and GET /api/vault already reports to any member), so that Security asks for signers only when there are some
 // (EV-071: it asked anyway, and each 409 was logged in the browser as an error).
 route('GET', '/api/security', (r) => ({ ...(securityView(r.db, r.session, r.now) as Json), wallet: { setUp: vaultOf(r.db, r.userId) !== null },
@@ -369,10 +432,20 @@ route('POST', '/api/security/passkeys/begin', (r) => beginAddPasskey(r.db, rp(r)
 route('POST', '/api/security/passkeys/finish', async (r) => { const c = await finishAddPasskey(r.db, rp(r), r.session, { challengeId: r.body.challengeId, response: r.body.response, passkeyName: r.body.passkeyName }, ua(r), r.now); return { passkey: { id: c.id, name: c.name }, ...(c.recoveryCodes ? { recoveryCodes: c.recoveryCodes } : {}), ...(c.replacedEarlier ? { replacedEarlier: true } : {}) } })
 // R3: the session that was shown a first-device set and did not save it may ask for a fresh one, once, within 30 minutes (passkeys.ts)
 route('POST', '/api/security/recovery-codes/again', (r) => ({ codes: regenerateJustMadeCodes(r.db, r.session, r.now) }))
+// R3A-5 (a): what rests on one of the person's passkeys, read BEFORE its suspension or removal is confirmed
+// D-266: after a recovery, whether the device recovered from is lost or stolen, with what rests on each passkey the account had
+route('GET', '/api/security/recovery-prompt', (r) => ({ prompt: recoveryPrompt(r.db, r.session.userId, r.now) }))
+route('POST', '/api/security/recovery-prompt', (r) => answerRecoveryPrompt(r.db, r.session, r.body as { requestId?: unknown; answer?: unknown }, r.now))
+// AR4-1: with a blockchain wallet's standing policy, asked of the wallet service (or said not checked when it does not answer in time)
+route('GET', '/api/security/passkeys/:id/resting', async (r) => {
+  if (!r.db.get('SELECT 1 FROM webauthn_credentials WHERE id = ? AND person_id = ?', r.params[0]!, r.session.userId)) throw notFound('That passkey')
+  const wallet = await policyRestingOn(r.cfg, r.db, r.session.userId, r.params[0]!)
+  return { resting: [...restingOn(r.db, r.params[0]!, r.now), ...wallet.resting], unchecked: wallet.unchecked }
+})
 route('POST', '/api/security/passkeys/:id/remove', (r) => removePasskeyWithCode(r.db, r.session, r.params[0]!, (r.body as { code?: unknown } | undefined)?.code, r.now))
-// R13: suspending a passkey also freezes it at once on every on-chain wallet it signs for (server/rail-signers.ts
+// R13: suspending a passkey also freezes it at once on every blockchain wallet it signs for (server/rail-signers.ts
 // containPerson; retried on the engine's vault round when the vault service cannot be reached).
-route('POST', '/api/security/passkeys/:id/suspend', async (r) => { await suspendPasskeyWithCode(r.db, r.session, r.params[0]!, (r.body as { code?: unknown } | undefined)?.code, r.now); const wallet = await (await import('./rail-signers.ts')).containPerson(r.cfg, r.db, r.session.userId, r.now).catch(() => null); return { ok: true, ...(wallet ? { wallet } : {}) } })
+route('POST', '/api/security/passkeys/:id/suspend', async (r) => { const out = await suspendPasskeyWithCode(r.db, r.session, r.params[0]!, (r.body as { code?: unknown } | undefined)?.code, r.now); const wallet = await (await import('./rail-signers.ts')).containPerson(r.cfg, r.db, r.session.userId, r.now).catch(() => null); return { ok: true, resting: out.resting, ...(wallet ? { wallet } : {}) } })
 route('POST', '/api/security/passkeys/:id/unsuspend', (r) => scheduleUnsuspend(r.db, r.session, r.params[0]!, r.now))
 route('POST', '/api/security/contacts', (r) => nominateContact(r.db, r.session, r.body.handle, r.now))
 route('POST', '/api/security/contacts/:id/accept', (r) => { acceptContact(r.db, r.session, r.params[0]!, r.now); return { ok: true } })
@@ -432,15 +505,16 @@ route('GET', '/api/session', (r) => {
   // to a signed-in person.
   // signIn.google: whether sign-in with Google is configured here (the button is rendered only then); 'stand-in' on a test
   // stack whose issuer is the local stand-in, which the button then says. Phone sign-in has no provider: nothing is offered.
-  const signIn = { google: r.cfg.google ? (r.cfg.google.standIn ? 'stand-in' as const : true) : false }
-  if (!s) return { authenticated: false, presentation: r.cfg.presentation, delivery: r.cfg.delivery, delays, signIn, defaults: { opening: DEFAULT_OPENING, profile: DEFAULT_PROFILE } }
+  // signIn.earlierAddress (R17 G-DEPLOY): the address QED had before its public origin moved, where passkeys were made (QED_PREVIOUS_RP_IDS)
+  const signIn = { google: r.cfg.google ? (r.cfg.google.standIn ? 'stand-in' as const : true) : false, ...(r.cfg.previousRpIds.length ? { earlierAddress: r.cfg.previousRpIds[0]! } : {}) }
+  if (!s) return { authenticated: false, moneyMode: r.cfg.moneyMode, moneyModeWords: modeWords(r.cfg.moneyMode), presentation: r.cfg.presentation, prices: pricesStatement(r.cfg.presentation), delivery: r.cfg.delivery, delays, signIn, exampleOffered: exampleOffered(r.cfg.moneyMode), defaults: { opening: flowRefusal('opening-balances', r.cfg.moneyMode) ? ZERO_OPENING : DEFAULT_OPENING, profile: DEFAULT_PROFILE } }
   const u = r.db.get<{ id: string; handle: string; display_name: string; created_at: number }>('SELECT id, handle, display_name, created_at FROM users WHERE id = ?', s.userId)!
   const m = membership(r.db, s.workspaceId, s.userId)
   const wsId = m ? s.workspaceId : s.userId
   const w = r.db.get<{ id: string; display_name: string; kind: string; stop_at: number | null; stop_reason: string | null; stop_protective: number }>('SELECT id, display_name, kind, stop_at, stop_reason, stop_protective FROM users WHERE id = ?', wsId)!
   const profile = getProfile(r.db, wsId)
   return {
-    authenticated: true, presentation: r.cfg.presentation, delivery: r.cfg.delivery, delays, signIn, csrf: s.csrf, stepUpFresh: s.stepUpFresh, sessionExpiresAt: s.expiresAt, authMethod: s.authMethod, hasPasskey: hasPasskey(r.db, s.userId),
+    authenticated: true, moneyMode: r.cfg.moneyMode, moneyModeWords: modeWords(r.cfg.moneyMode), presentation: r.cfg.presentation, prices: pricesStatement(r.cfg.presentation), delivery: r.cfg.delivery, delays, signIn, ...(exampleOf(r.db, s.userId) ? { example: exampleOf(r.db, s.userId) } : {}), csrf: s.csrf, stepUpFresh: s.stepUpFresh, sessionExpiresAt: s.expiresAt, authMethod: s.authMethod, hasPasskey: hasPasskey(r.db, s.userId),
     // R14: the address the account was opened with and whether it is confirmed; whether it has a password; and how many
     // unused saved codes it holds (none are made at sign-up now, so the screens lead to them at the right moment)
     email: emailState(r.db, s.userId, r.now), hasPassword: hasPassword(r.db, s.userId), recoveryCodesLeft: r.db.get<{ n: number }>('SELECT COUNT(*) n FROM recovery_codes WHERE person_id = ? AND used_at IS NULL AND replaced_at IS NULL', s.userId)?.n ?? 0,
@@ -453,10 +527,10 @@ route('GET', '/api/session', (r) => {
     profileChange: pendingChange(r.db, wsId),
     authorityRequest: r.db.get<{ id: string; effective_at: number }>(`SELECT id, effective_at FROM scheduled_changes WHERE person_id = ? AND kind = 'restore-authority' AND cancelled_at IS NULL AND applied_at IS NULL ORDER BY requested_at DESC LIMIT 1`, s.userId) ?? null,
     openRecoveries: r.db.get<{ n: number }>('SELECT COUNT(*) n FROM recovery_requests WHERE person_id = ? AND cancelled_at IS NULL AND completed_at IS NULL', s.userId)?.n ?? 0,
-    user: { id: u.id, handle: u.handle, displayName: u.display_name, createdAt: u.created_at }, setup: profile.setup, profile, homeCurrency: homeCurrencyOf(profile),
+    user: { id: u.id, handle: u.handle, displayName: u.display_name, createdAt: u.created_at }, setup: profile.setup, profile, homeCurrency: homeCurrencyOf(profile), features: featuresOf(homeCurrencyOf(profile), r.cfg.moneyMode),
     workspace: { id: w.id, name: w.display_name, kind: w.kind, role: m?.role ?? 'owner', policy: policyOf(r.db, w.id) },
     workspaces: listWorkspaces(r.db, s.userId),
-    stop: w.stop_at ? { at: w.stop_at, reason: w.stop_reason, protectiveContinues: w.stop_protective === 1 } : null, ai: detectProvider(r.cfg), engine: engineStatus(r.db, r.now), defaults: { opening: DEFAULT_OPENING, profile: DEFAULT_PROFILE }, homeCurrencies: HOME_OFFERED.map((c) => ({ code: c, name: CURRENCY_NAMES[c] })),
+    stop: w.stop_at ? { at: w.stop_at, reason: w.stop_reason, protectiveContinues: w.stop_protective === 1 } : null, ai: detectProvider(r.cfg), engine: engineStatus(r.db, r.now), defaults: { opening: flowRefusal('opening-balances', r.cfg.moneyMode) ? ZERO_OPENING : DEFAULT_OPENING, profile: DEFAULT_PROFILE }, homeCurrencies: homeOffered().map((c) => ({ code: c, name: plainName(c) })),
     sessions: r.db.all('SELECT created_at, last_seen_at, ua, (id_hash = ?) current FROM sessions WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ? ORDER BY last_seen_at DESC', s.sessionHash, s.userId, r.now),
   }
 }, false)
@@ -464,24 +538,47 @@ route('GET', '/api/session', (r) => {
 // The example household in a currency, with the rate and source it was converted at (home-currency.ts); read before set-up.
 route('GET', '/api/household/defaults', (r) => {
   const c = r.query.get('currency') ?? 'INR'
-  if (!isPaperCurrency(c) || !HOME_OFFERED.includes(c)) throw bad('Choose a home currency from the list.', { homeCurrency: `Choose one of ${HOME_OFFERED.join(', ')}.` })
-  const d = defaultsFor(c)
-  return { currency: c, opening: d.opening, profile: d.profile, basis: d.basis, basisWords: d.basis ? basisWords(d.basis) : null }
+  if (!isPaperCurrency(c) || !homeOffered().includes(c)) throw bad('Choose a home currency from the list.', { homeCurrency: `Choose one of ${homeOffered().join(', ')}.` })
+  const d = defaultsFor(c, r.now)
+  // R17 J-POLISH (RISK-237): `exampleOpening` is what set-up's "Use the example figures" puts in, the example household's own figures with
+  // its fixed deposit (household.ts setupExample); `opening` stays as it was for every other reader
+  const none = flowRefusal('opening-balances', r.cfg.moneyMode)
+  return { currency: c, opening: none ? ZERO_OPENING : d.opening, exampleOpening: none ? ZERO_OPENING : setupExample(c, r.now), profile: d.profile, basis: d.basis, basisWords: d.basis ? basisWords(d.basis) : null }
 })
 route('POST', '/api/household', (r) => {
   const o = (r.body.opening ?? {}) as Json
-  const opening: OpeningBalances = { bank: Number(o.bank ?? DEFAULT_OPENING.bank), fd: Number(o.fd ?? 0), card: Number(o.card ?? DEFAULT_OPENING.card), personalLoan: Number(o.personalLoan ?? DEFAULT_OPENING.personalLoan), homeLoan: Number(o.homeLoan ?? DEFAULT_OPENING.homeLoan) }
-  const profile = openHousehold(r.db, r.userId, opening, (r.body.profile ?? {}) as Json, r.now)
-  audit(r.db, r.now, r.userId, 'owner', 'household.open', null, { opening, homeCurrency: homeCurrencyOf(profile) }, r.ip)
-  return { profile }
+  // R17 (ADR-1, server/mode.ts): where money is never typed, a household opens with ZERO balances and a body that carries any is refused; the profile's own figures are still taken
+  const noTyped = flowRefusal('opening-balances', r.cfg.moneyMode)
+  if (noTyped && r.body.opening !== undefined && r.body.opening !== null && (typeof r.body.opening !== 'object' || Object.values(o).some((v) => v !== undefined && v !== null && Number(v) !== 0))) throw bad(`Opening balances are not typed in this mode. ${noTyped}`, { opening: noTyped })
+  // R17 G-SETUP: set-up takes no default. Every field the form asks for is given (zero is an answer), or nothing is opened and each
+  // empty one is named in the form's own words (shared/setup-fields.ts); where balances are not typed, those are not asked for.
+  if (getProfile(r.db, r.userId).setup) throw new AppError(409, 'already_set_up', 'This household is already set up.') // said before what is missing (openHousehold checks again under its lock)
+  const given = { ...(typeof r.body.opening === 'object' && r.body.opening !== null ? o : {}), ...((r.body.profile ?? {}) as Json) }
+  const missing = missingSetupFields(given, setupFields(noTyped !== null))
+  if (missing.length) throw bad(setupMissingMessage(missing), setupMissingErrors(missing))
+  const opening: OpeningBalances = noTyped ? ZERO_OPENING : { bank: Number(o.bank), fd: Number(o.fd), card: Number(o.card), personalLoan: Number(o.personalLoan), homeLoan: Number(o.homeLoan) }
+  // `exampleHistory: true` (R15, docs/SPENDING.md): practice history for the months before opening, stored apart from the ledger. Only for the
+  // example figures; any other request is refused before anything is opened, so a household opened with its own figures never gets it.
+  const wantsExample = r.body.exampleHistory === true
+  if (r.body.exampleHistory !== undefined && typeof r.body.exampleHistory !== 'boolean') throw new AppError(400, 'invalid', 'exampleHistory is true or false.')
+  const asked = (r.body.profile ?? {}) as Json
+  if (wantsExample && !isExampleFigures(opening, asked, asked.homeCurrency && isPaperCurrency(asked.homeCurrency as string) ? (asked.homeCurrency as Currency) : 'INR')) throw new AppError(409, 'not_example', 'Example history is made for the example figures only; a household opened with its own figures has none.')
+  const profile = openHousehold(r.db, r.userId, opening, asked, r.now, r.cfg.moneyMode)
+  const example = wantsExample ? generateExampleHistory(r.db, r.userId, opening, r.now) : null
+  audit(r.db, r.now, r.userId, 'owner', 'household.open', null, { opening, homeCurrency: homeCurrencyOf(profile), exampleHistory: example ? { stored: example.stored, first: example.first, last: example.last } : false }, r.ip)
+  return { profile, exampleHistory: example ? { stored: example.stored, first: example.first, last: example.last, reconciled: example.reconciliation.ok } : null }
 })
 route('PATCH', '/api/profile', (r) => {
   requireSetup(r)
+  // R17 G-SETUP (walk fault W-22): a figure sent empty is refused in set-up's words (shared/setup-fields.ts), never read as 0
+  const blank = (['income', 'spending', 'personalLoanEmi', 'homeLoanEmi', 'line'] as const).filter((k) => k in r.body && (r.body[k] === null || (typeof r.body[k] === 'string' && String(r.body[k]).trim() === '')))
+  if (blank.length) throw bad(blank.length === 1 ? 'Fill in the empty field to save these figures.' : `Fill in the ${blank.length} empty fields to save these figures.`, setupMissingErrors(blank))
+  assertNoBankedFigures(r.cfg.moneyMode, r.body as Partial<ReturnType<typeof getProfile>>) // R17: no income or instalment figure where nothing can back it (server/mode.ts)
   const before = getProfile(r.db, r.userId)
   const patch = r.body as Partial<typeof before>
   // The home currency is chosen at set-up. Its books are kept in it, so changing it means converting every balance; that is not built,
   // and a request is refused with the reason rather than ignored (it would be a loosening, with the protection delay's wait, if it were).
-  if ((patch as Json).homeCurrency !== undefined && (patch as Json).homeCurrency !== homeCurrencyOf(before)) throw new AppError(409, 'home_currency_fixed', `Your home currency is ${CURRENCY_NAMES[homeCurrencyOf(before)]} (${homeCurrencyOf(before)}) and your paper bank is kept in it. Changing it would mean converting every balance and every record, which QED does not do yet, so it is not offered.`)
+  if ((patch as Json).homeCurrency !== undefined && (patch as Json).homeCurrency !== homeCurrencyOf(before)) throw new AppError(409, 'home_currency_fixed', `Your home currency is ${nameWithCode(homeCurrencyOf(before))} and your paper bank is kept in it. Changing it would mean converting every balance and every record, which QED does not do yet, so it is not offered.`)
   // Lowering the floor, or asking the bank reserve to withstand less, weakens protection, so it needs a fresh passkey confirmation;
   // strengthening either, or changing other figures, does not.
   const weaker = (k: 'line' | 'lateDays' | 'lostSalaries'): boolean => typeof patch[k] === 'number' && patch[k]! < before[k]
@@ -507,6 +604,11 @@ route('PATCH', '/api/profile', (r) => {
 
 // ------------------------------------------------------------------------------------------------ reading
 route('GET', '/api/home', (r) => { requireSetup(r); return homeView(r.db, r.ctx.market, r.userId, r.now) })
+// Spending (server/spending.ts, docs/SPENDING.md): this month so far against the same days last month, and the secondary forecast
+route('GET', '/api/spending', (r) => { requireSetup(r); return spendingView(r.db, r.userId, r.now) })
+route('GET', '/api/spending/forecast', (r) => { requireSetup(r); return spendingForecast(r.db, r.userId, r.now) })
+// Remove the practice history in one step. It changes no balance and no record of QED's own: only spending_history rows of this workspace.
+route('POST', '/api/spending/example-history/remove', (r) => { requireSetup(r); const removed = removeHistory(r.db, r.userId, 'example'); audit(r.db, r.now, r.userId, 'owner', 'spending.example-history.remove', null, { removed }, r.ip); return { removed } })
 route('GET', '/api/liquidity', (r) => { requireSetup(r); return { liquidity: liquidity(r.db, r.userId, r.now), envelope: authorityEnvelope(r.db, r.userId, r.now) } })
 // ?period= (week, month, last-month, all; dates with ?first= and ?last=) reads the statement for that period (server/statement.ts)
 route('GET', '/api/passbook', (r) => { requireSetup(r); const limit = Number(r.query.get('limit')) || 80; return r.query.has('period') ? statement(r.db, r.userId, r.now, periodFromQuery(r.query, r.now, householdZone(r.db, r.userId)), limit) : passbook(r.db, r.userId, r.now, limit) })
@@ -555,6 +657,10 @@ route('POST', '/api/watchlist/remove', (r) => {
 })
 // Grow: holdings against a benchmark the owner chooses (none is chosen for them), and the risk estimates (benchmark.ts)
 route('GET', '/api/grow/compare', (r) => { requireSetup(r); const hs = holdings(r.db, r.ctx.market, r.userId, r.now); return { comparison: compare(r.db, r.userId, hs, r.query.get('benchmark') || null, r.now), risk: riskEstimate(r.db, hs) } })
+// Grow: what the household's US shares have returned, in dollars and rupees, from its own fills (us-returns.ts)
+route('GET', '/api/capacity', async (r) => { requireSetup(r); return maxOrder(r.ctx, r.userId, str(r.query.get('instrumentId')), r.query.get('side') === 'sell' ? 'sell' : 'buy', r.now) })
+route('GET', '/api/grow/returns', (r) => { requireSetup(r); return securityReturnsView(r.db, r.ctx.market, r.userId, r.now) })
+route('GET', '/api/grow/us-returns', (r) => { requireSetup(r); return usReturnsView(r.db, r.ctx.market, r.userId, r.now) })
 route('GET', '/api/market/history', (r) => history(r.db, str(r.query.get('id')), { days: Number(r.query.get('days')) || undefined, hours: Number(r.query.get('hours')) || undefined }))
 route('GET', '/api/engine', (r) => ({ engine: engineStatus(r.db, r.now) }))
 // Faults and how they ended: open ones, and the last few resolved (server/incidents.ts, R13 RE6).
@@ -590,19 +696,23 @@ route('GET', '/api/activity', (r) => {
       ? r.db.all<Json>(`SELECT r.*, p.title program_title, p.kind program_kind FROM runs r JOIN programs p ON p.id = r.program_id WHERE r.user_id = ? AND r.due_at >= ? AND r.due_at < ? ORDER BY r.due_at DESC LIMIT 80`, r.userId, from, to)
       : r.db.all<Json>(`SELECT r.*, p.title program_title, p.kind program_kind FROM runs r JOIN programs p ON p.id = r.program_id WHERE r.user_id = ? ORDER BY r.created_at DESC LIMIT 80`, r.userId)).map((x) => ({ ...runView(r.db, x, false), programTitle: x.program_title, programKind: x.program_kind })),
     disputes: r.db.all('SELECT id, action_id, state, reason, resolution, created_at, updated_at FROM disputes WHERE user_id = ? AND created_at >= ? AND created_at < ? ORDER BY created_at DESC LIMIT 40', r.userId, from, to),
+    // R17 G-FX (W-19): each conversion at the paper desk, approved with the passkey, by when it was filled (fx.ts conversionsForActivity)
+    conversions: conversionsForActivity(r.db, r.userId, span ? { from, to } : {}, 80),
   }
 })
 route('GET', '/api/actions/:id', (r) => { const a = recordView(r.db, r.userId, r.params[0]!); if (!a) throw notFound('That action'); return a })
 
 // ------------------------------------------------------------------------------------------------ programs
-route('GET', '/api/programs', (r) => ({ programs: listPrograms(r.db, r.userId, r.now), kinds: kindCatalogue() }))
+// A household whose home currency is not the rupee is offered only the kinds it may use (HOME_KINDS); the others buy, sell or plan in
+// rupees, work in rupees only, and are named once, plainly, instead of being offered and then refused (R15, D-197).
+route('GET', '/api/programs', (r) => ({ programs: listPrograms(r.db, r.userId, r.now), ...kindsOffered(householdHome(r.db, r.userId)) }))
 route('GET', '/api/programs/:id', (r) => { const p = programDetail(r.db, r.userId, r.params[0]!, r.now); if (!p) throw notFound('That instruction'); return { ...p, current: currentAnalysis(r.ctx, r.userId, r.params[0]!, r.now), calendar: runCalendar(r.db, r.userId, r.params[0]!, r.now), goal: p.kind === 'goal' ? goalView(r.db, r.userId, r.params[0]!, r.now) : null } })
 route('POST', '/api/programs/preview', (r) => { requireSetup(r); const d = buildDraft(r.ctx, r.userId, str(r.body.kind), r.body.params, r.body.authority, r.now); return { draft: { ...d, document: undefined } } })
-route('POST', '/api/programs', (r) => { requireSetup(r); const from = r.body.proposalId === undefined || r.body.proposalId === null ? null : ownProposal(r, r.body.proposalId); const d = saveDraft(r.ctx, r.userId, { kind: str(r.body.kind), params: r.body.params, authority: r.body.authority, origin: from ? `proposal:${from}` : 'owner' }); if (from) r.db.run(`UPDATE proposals SET state = 'drafted' WHERE id = ? AND user_id = ?`, from, r.userId); return { programId: d.programId, version: d.version, contradictions: contradictionsOf(r.db, r.userId, d.programId, d.draft.kind, d.draft.params, d.draft.authority) } })
+route('POST', '/api/programs', (r) => { requireSetup(r); const from = r.body.proposalId === undefined || r.body.proposalId === null ? null : ownProposal(r, r.body.proposalId); if (!from) requireStated(str(r.body.kind), r.body.params, r.body.authority) /* R17 G-FORMS: the owner's own figures, never QED's suggestion filled in */; const d = saveDraft(r.ctx, r.userId, { kind: str(r.body.kind), params: r.body.params, authority: r.body.authority, origin: from ? `proposal:${from}` : 'owner' }); if (from) r.db.run(`UPDATE proposals SET state = 'drafted' WHERE id = ? AND user_id = ?`, from, r.userId); return { programId: d.programId, version: d.version, contradictions: contradictionsOf(r.db, r.userId, d.programId, d.draft.kind, d.draft.params, d.draft.authority) } })
 // A saved draft comes back with its contradictions, so the interface asks the owner to resolve them before it asks
 // for signing; the approval route still refuses an unresolved one.
-route('POST', '/api/programs/:id/draft', (r) => { const d = saveDraft(r.ctx, r.userId, { programId: r.params[0]!, params: r.body.params, authority: r.body.authority }); return { programId: d.programId, version: d.version, contradictions: contradictionsOf(r.db, r.userId, d.programId, d.draft.kind, d.draft.params, d.draft.authority) } })
-route('POST', '/api/programs/:id/approval', (r) => { const a = requestProgramApproval(r.ctx, r.userId, r.params[0]!, Array.isArray(r.body.acknowledge) ? (r.body.acknowledge as unknown[]).filter((x): x is string => typeof x === 'string') : []); return { approvalId: a.approvalId, version: a.version, document: a.draft.document, doc: a.draft.doc, docHash: a.draft.contentHash, analysis: a.draft.analysis, expiresAt: a.expiresAt, requiresStepUp: true } })
+route('POST', '/api/programs/:id/draft', (r) => { const own = loadProgram(r.db, r.userId, r.params[0]!); if ((r.db.get<{ origin: string | null }>('SELECT origin FROM programs WHERE id = ? AND user_id = ?', own.id, r.userId)?.origin ?? 'owner') === 'owner') requireStated(own.kind, r.body.params, r.body.authority); const d = saveDraft(r.ctx, r.userId, { programId: r.params[0]!, params: r.body.params, authority: r.body.authority }); return { programId: d.programId, version: d.version, contradictions: contradictionsOf(r.db, r.userId, d.programId, d.draft.kind, d.draft.params, d.draft.authority) } })
+route('POST', '/api/programs/:id/approval', (r) => { const a = requestProgramApproval(r.ctx, r.userId, r.params[0]!, Array.isArray(r.body.acknowledge) ? (r.body.acknowledge as unknown[]).filter((x): x is string => typeof x === 'string') : [], { amendment: r.body.amendment === true }); return { approvalId: a.approvalId, version: a.version, document: a.draft.document, doc: a.draft.doc, docHash: a.draft.contentHash, analysis: a.draft.analysis, expiresAt: a.expiresAt, requiresStepUp: true } })
 route('POST', '/api/programs/:id/activate', (r) => ({ program: activateProgram(r.ctx, r.userId, r.params[0]!, str(r.body.approvalId)) }))
 route('POST', '/api/programs/:id/pause', (r) => { guardProtective(r, r.params[0]); return { program: pauseProgram(r.ctx, r.userId, r.params[0]!) } })
 // Resuming restores spending authority the owner paused, so it needs a fresh passkey confirmation from every session, one
@@ -714,18 +824,22 @@ route('GET', '/api/desk/reports', (r) => ({ scope: SCOPE_NOTE, days: reportDays(
 route('GET', '/api/approvals/open', (r) => ({ approvals: openApprovals(r.db, r.userId, r.personId, r.role, r.now) }))
 // `prepared`: the sentences the document carries about what a password session prepared (RISK-076), for the approval
 // sheet to show before the passkey is asked.
-route('GET', '/api/approvals/:id', (r) => { const a = getApproval(r.db, r.userId, r.params[0]!); if (!a) throw notFound('That approval'); return { id: a.id, serverNow: r.now, renewable: renewable(r.db, a, r.now), purpose: a.purpose, subject: a.subject, document: a.document, docHash: a.doc_hash, expiresAt: a.expires_at, confirmedAt: a.confirmed_at, consumedAt: a.consumed_at, cancelledAt: a.cancelled_at, requiresStepUp: a.requires_stepup === 1, prepared: preparedIn(a.document) } })
+route('GET', '/api/approvals/:id', (r) => { const a = getApproval(r.db, r.userId, r.params[0]!); if (!a) throw notFound('That approval'); const unreadable = unreadableApproval(a); if (unreadable) return { serverNow: r.now, ...unreadable }; return { id: a.id, serverNow: r.now, renewable: renewable(r.db, a, r.now), purpose: a.purpose, subject: a.subject, document: a.document, docHash: a.doc_hash, expiresAt: a.expires_at, confirmedAt: a.confirmed_at, consumedAt: a.consumed_at, cancelledAt: a.cancelled_at, requiresStepUp: a.requires_stepup === 1, prepared: preparedIn(a) } })
 // Every approval is the person's passkey signing the exact terms (R7, D3 layer 2): the challenge is derived from the
 // approval's id and the hash of its document, so the signature covers those terms and nothing else. There is no
 // password or session-only approval through the API.
 route('POST', '/api/approvals/:id/passkey', (r) => {
   const a = getApproval(r.db, r.userId, r.params[0]!)
   if (!a) throw notFound('That approval')
+  assertApprovalPart(r.db, a) // R17 ACCESS (round 3): no passkey challenge is made for an approval whose part is closed
   return beginReauth(r.db, rp(r), r.session.userId, 'approval', approvalChallenge(a.id, a.doc_hash), { approvalId: a.id, docHash: a.doc_hash }, r.now)
 })
 route('POST', '/api/approvals/:id/confirm', async (r) => {
   const a = getApproval(r.db, r.userId, r.params[0]!)
   if (!a) throw notFound('That approval')
+  // R17 ACCESS (round 3): the part this approval leads to is asked BEFORE the signature is recorded (signApproval commits), so a refusal leaves the approval exactly as it was
+  assertApprovalPart(r.db, a)
+  if (a.purpose === 'netting' && refusesDebit(r.db, r.userId)) throw new AppError(409, 'payment_not_sent', DEBIT_HOLD_WORDS) // R17 RISK round 3 (item 2): the held household's own signing is refused; nothing is recorded
   if (r.body.challengeId === undefined || r.body.response === undefined) {
     if (hasPasskey(r.db, r.session.userId) && !hasApprovingPasskey(r.db, r.session.userId)) throw restrictedError()
     throw new AppError(401, hasPasskey(r.db, r.session.userId) ? 'passkey_required' : 'passkey_needed', hasPasskey(r.db, r.session.userId) ? 'Approve with your passkey.' : 'Add a passkey to this account first. Approvals need one.')
@@ -742,12 +856,19 @@ route('POST', '/api/approvals/:id/confirm', async (r) => {
   const settlement = cycle ? settleIfReady(r.db, r.userId, cycle, r.now) : undefined
   return { id: a.id, confirmedAt: s.approval.confirmed_at, method: 'passkey', complete: s.complete, signed: s.signed, required: s.required, ...(settlement ? { settlement } : {}) }
 })
+// R17 H-DEMO3: the example household's own approval, without a passkey; refused for every other account by its kind (example-account.ts approveInExample)
+route('POST', '/api/approvals/:id/example', (r) => approveInExample(r.db, r.personId, r.userId, r.params[0]!, str(r.body.docHash), r.session.sessionHash, r.now))
 route('POST', '/api/approvals/:id/cancel', (r) => {
   const a = getApproval(r.db, r.userId, r.params[0]!)
   if (!a) throw notFound('That approval')
   // withdrawing a protective sale's request stops the sale: the rule for cancelling its run (lead L-12)
   const run = /^run:(.+)$/.exec(a.subject)?.[1]
   if (run) guardProtective(r, runProgram(r, run))
+  // R17 ADAPTERS (review round 3): an approval that already paid for a call to an outside provider: an UNSENT call is withdrawn (it moves to cancelled); once it is
+  // being sent, in doubt or done it is too late and the answer says so, plainly, instead of saying ok and changing nothing.
+  const call = cancelCallOf(r.db, r.userId, r.params[0]!, r.now)
+  if (call === 'cancelled') return { ok: true, cancelled: 'call' }
+  if (call === 'too_late' || call === 'finished') throw new AppError(409, 'too_late', call === 'too_late' ? 'It is too late: this has already been sent to the provider, or is being sent. It cannot be withdrawn now.' : 'This call has already finished and cannot be withdrawn.')
   cancelApproval(r.db, r.userId, r.params[0]!, r.now); return { ok: true }
 })
 // Keep a request open (WCAG 2.2.1): the same document again, open for the usual time, replacing this one; a request
@@ -802,26 +923,50 @@ route('POST', '/api/payees/check', (r) => checkNewPayee(r.db, r.userId, r.body))
 route('GET', '/api/money', (r) => { requireSetup(r); return { ...moneyView(r.ctx, r.userId), ...fxGoalsView(r.ctx, r.userId) } })
 route('POST', '/api/fx/goals', (r) => { requireSetup(r); return addFxGoal(r.db, r.userId, r.body, r.now) })
 route('POST', '/api/fx/goals/:id/remove', (r) => { requireSetup(r); removeFxGoal(r.db, r.userId, r.params[0]!, r.now); return { ok: true } })
-route('POST', '/api/fx/quote', (r) => { requireSetup(r); return prepareConversion(r.ctx, r.userId, r.body) })
-route('POST', '/api/fx/convert', (r) => { requireSetup(r); return convertApproved(r.ctx, r.userId, str(r.body.approvalId)) })
+// R15 CNHK: the China and Hong Kong paper desk (server/cn-hk-desk.ts). A read only reads (ASVS V3.5.3): the desk fills resting orders on its own timer
+// (cnhkTimer, below) and when an order is placed (POST /api/cnhk/order); the page shows the state as the last pass left it.
+route('GET', '/api/cnhk', (r) => { requireSetup(r); return cnhkView(r.ctx, r.userId) })
+route('POST', '/api/cnhk/sheet', (r) => { requireSetup(r); return cnhkSheet(r.ctx, r.userId, r.body) })
+route('POST', '/api/cnhk/order', async (r) => { requireSetup(r); const o = cnhkPlace(r.ctx, r.userId, str(r.body.approvalId)); await cnhkDesk(r.ctx).tick(); return o })
+route('POST', '/api/cnhk/orders/:id/cancel', (r) => { requireSetup(r); return cnhkCancel(r.ctx, r.userId, r.params[0]!) })
+route('POST', '/api/fx/quote', (r) => { requireSetup(r); return quoteForHome(r.ctx, r.userId, r.body) })
+route('POST', '/api/fx/convert', (r) => { requireSetup(r); return convertForHome(r.ctx, r.userId, str(r.body.approvalId)) })
+// R17 FIX-X: the exchange's desk entry, in the exchange's own part (fx.exchange: every home, India only), for a home that is not the rupee.
+// GET /api/money, which a rupee home's desk reads, stays closed to the other homes (money.read); a rupee home's entry here is null.
+route('GET', '/api/fx/exchange', (r) => { requireSetup(r); return { exchange: exchangeDeskView(r.ctx, r.userId) } })
 route('GET', '/api/abroad', (r) => { requireSetup(r); return abroadView(r.ctx, r.userId) })
 route('POST', '/api/abroad/payees', (r) => { requireSetup(r); return addAbroadPayee(r.db, r.userId, r.body, r.now) })
 route('POST', '/api/abroad/prepare', (r) => { requireSetup(r); return prepareAbroad(r.ctx, r.userId, r.body) })
 route('POST', '/api/abroad/pay', (r) => { requireSetup(r); return payAbroad(r.ctx, r.userId, str(r.body.approvalId)) })
 route('GET', '/api/abroad/payments/:id', (r) => { const p = paymentView(r.db, r.userId, r.params[0]!); if (!p) throw notFound('That payment'); return p })
+// R17 CARDS (server/cards.ts): the household's card programme as QED's record of its calls and the card processor's reports have it. It reads
+// nothing outside: every call to the processor is the outbox worker's. Sending requests is switched off until the outbox's fix lands.
+route('GET', '/api/cards', (r) => cardView(r.db, r.userId, r.personId, r.now))
 // each bill says when a payment for it is under way (paying), so it is not offered for payment twice (R12 task comparison)
 route('GET', '/api/bills', (r) => ({ bills: r.db.all<Record<string, unknown> & { id: string; state: string }>(`SELECT b.id, b.amount, b.due_at, b.memo, b.state, b.action_id, b.created_at, y.id payee_id, y.name payee_name, y.handle payee_handle FROM bills b JOIN payees y ON y.id = b.payee_id WHERE b.user_id = ? ORDER BY b.due_at DESC LIMIT 200`, r.userId).map((b) => ({ ...b, paying: b.state === 'due' || b.state === 'failed' ? billPaymentUnderWay(r.db, r.userId, b.id) ?? null : null, removal: b.state === 'due' ? pendingBillRemoval(r.db, r.userId, b.id) : null })) }))
 route('POST', '/api/bills', (r) => addBill(r.db, r.userId, r.body, r.now))
 route('POST', '/api/bills/:id/cancel', (r) => {
   // A bill that is counted in what must stay cannot be dropped at once: removing it frees its money, so it needs a fresh
   // passkey and waits out the protection delay, cancellable from any passkey (loosening.ts requestBillRemoval).
-  const out = requestBillRemoval(r.db, { personId: r.personId, workspaceId: r.userId, fresh: r.session.stepUpFresh, beforeLoosening: () => refuseCoolingOff(r.db, r.session, 'remove a bill your reserve counts', r.now) }, r.params[0]!, r.now, () => cancelBill(r.db, r.userId, r.params[0]!, r.now))
+  const out = requestBillRemoval(r.db, { personId: r.personId, workspaceId: r.userId, fresh: r.session.stepUpFresh, beforeLoosening: () => refuseCoolingOff(r.db, r.session, 'remove a bill that your reserve or your floor counts', r.now) }, r.params[0]!, r.now, () => cancelBill(r.db, r.userId, r.params[0]!, r.now))
   audit(r.db, r.now, r.userId, 'owner', 'bill.remove-request', r.params[0]!, out.removed ? { removed: true } : { waiting: out.waiting.id, effectiveAt: out.waiting.effectiveAt, contactsTold: out.contactsTold }, r.ip)
   return out.removed ? { ok: true } : { ok: true, waiting: { changeId: out.waiting.id, effectiveAt: out.waiting.effectiveAt, reserve: out.waiting.reserve }, contactsTold: out.contactsTold }
 })
-route('POST', '/api/money-in', (r) => { requireSetup(r); return recordMoneyIn(r.ctx, r.userId, r.body) })
+route('POST', '/api/money-in', (r) => {
+  requireSetup(r)
+  // R17 (ADR-1, server/mode.ts): where money is never typed this answers 409 with the sentence; in paper it is as before, and an optional Idempotency-Key makes a repeat book nothing more
+  const noTyped = flowRefusal('money-in-by-hand', r.cfg.moneyMode)
+  if (noTyped) throw new AppError(409, 'money_not_typed', noTyped)
+  return recordMoneyIn(r.ctx, r.userId, r.body, r.req.headers['idempotency-key'], r.cfg.moneyMode, r.personId)
+})
 // a household first: what the escrow pays the earner is posted to its bank account
-route('POST', '/api/earn/jobs', (r) => { requireSetup(r); return createJob(r.db, r.userId, r.body, r.now) })
+route('POST', '/api/earn/jobs', (r) => {
+  requireSetup(r)
+  // R17 (ADR-1, server/mode.ts): the paper escrow would pay the earner from nowhere, so where paper sources are refused no job is opened
+  const noPaper = paperSourceRefusal(r.cfg.moneyMode, 'income-earn')
+  if (noPaper) throw new AppError(409, 'money_not_typed', noPaper)
+  return createJob(r.db, r.userId, r.body, r.now)
+})
 route('POST', '/api/earn/milestones/:id/submit', async (r) => (await submitMilestone(r.db, r.userId, r.params[0]!, r.body.evidence, r.now)) ?? { ok: true })
 route('POST', '/api/earn/milestones/:id/client', async (r) => (await clientDecision(r.ctx, r.userId, r.params[0]!, r.body.decision, r.body)) ?? { ok: true })
 
@@ -859,16 +1004,53 @@ route('POST', '/api/stop', (r) => {
   const held = setStop(r.ctx, r.userId, 'Paused by you', keep)
   return { ok: true, keptProtective: held.keptProtective }
 })
-route('POST', '/api/stop/clear', (r) => { requireSettled(r, 'resume QED'); clearStop(r.ctx, r.userId); return { ok: true } })
+// R17 G-RESUME: the decision is requireSettled's, unchanged; its refusal is said for the person who pressed Resume (why, until when in the
+// household's zone, and the way that works now: server/resume-words.ts)
+route('POST', '/api/stop/clear', (r) => { try { requireSettled(r, 'resume QED') } catch (e) { throw resumeRefusal(r.db, r.session, r.userId, r.now, e) } clearStop(r.ctx, r.userId); return { ok: true } })
 // What pausing would change in the next two weeks, for the pause sheet: the runs and bills QED would not do, and what
 // happens anyway (server/stop-preview.ts).
 route('GET', '/api/stop/preview', (r) => stopPreview(r.db, r.userId, r.now))
+// R17 RISK (RR-7.1, RR-7.2, RR-7.7; server/risk/routes.ts): "this was not me" (it only reduces what can move, so it needs what the stop needs), the person's devices, and consent records.
+route('POST', '/api/stop/not-me', (r) => reportNotMe(r.ctx, r.userId, r.body.actionId, r.now), true, 'approver')
+route('GET', '/api/security/devices', (r) => devicesView(r.db, r.personId, r.now), true, 'person')
+route('GET', '/api/data/consents', (r) => consentsView(r.db, r.personId), true, 'person')
+route('POST', '/api/data/consents', (r) => consentsAct(r.db, r.personId, r.body, r.now), true, 'person')
+
+// ------------------------------------------------------------------------------------------------ the operator console (R17 OPS)
+// Every route is the person's (an operator never acts in a household's role) and in the part `ops`; each handler refuses anyone who is not an
+// enrolled, identity-checked operator with a console role, in a passkey session (server/ops/access.ts). The handlers are in server/ops/http.ts.
+const opsReq = (r: Req): OpsReq => ({ ctx: r.ctx, cfg: r.cfg, db: r.db, now: r.now, personId: r.personId, session: r.session, body: r.body, query: r.query, params: r.params, ip: r.ip, rp: rp(r) })
+route('GET', '/api/ops/me', (r) => ops.me(opsReq(r)), true, 'person')
+route('GET', '/api/ops/operators', (r) => ops.operators(opsReq(r)), true, 'person')
+route('GET', '/api/ops/proposals', (r) => ops.proposals(opsReq(r)), true, 'person')
+route('GET', '/api/ops/proposals/:id', (r) => ops.proposal(opsReq(r)), true, 'person')
+route('POST', '/api/ops/proposals/begin', async (r) => ops.proposeBegin(opsReq(r)), true, 'person')
+route('POST', '/api/ops/proposals', async (r) => ops.propose(opsReq(r)), true, 'person')
+route('POST', '/api/ops/proposals/:id/approve/begin', async (r) => ops.approveBegin(opsReq(r)), true, 'person')
+route('POST', '/api/ops/proposals/:id/approve', async (r) => ops.approve(opsReq(r)), true, 'person')
+route('POST', '/api/ops/proposals/:id/withdraw', (r) => ops.withdraw(opsReq(r)), true, 'person')
+route('GET', '/api/ops/outbox', (r) => ops.outbox(opsReq(r)), true, 'person')
+route('GET', '/api/ops/readiness', (r) => ops.readiness(opsReq(r)), true, 'person')
+route('POST', '/api/ops/outbox/:id/propose/begin', async (r) => ops.outboxProposeBegin(opsReq(r)), true, 'person')
+route('POST', '/api/ops/outbox/:id/propose', async (r) => ops.outboxPropose(opsReq(r)), true, 'person')
+route('POST', '/api/ops/resolutions/:id/approve/begin', async (r) => ops.outboxApproveBegin(opsReq(r)), true, 'person')
+route('POST', '/api/ops/resolutions/:id/approve', async (r) => ops.outboxApprove(opsReq(r)), true, 'person')
+route('GET', '/api/ops/audit', (r) => ops.audit(opsReq(r)), true, 'person')
+route('POST', '/api/ops/households/lookup', (r) => ops.households(opsReq(r)), true, 'person')
+route('POST', '/api/ops/households/:id/pause', (r) => ops.pause(opsReq(r)), true, 'person')
+route('GET', '/api/ops/claims', (r) => ops.claims(opsReq(r)), true, 'person')
+route('POST', '/api/ops/claims/:id/view', (r) => ops.claim(opsReq(r)), true, 'person')
+route('POST', '/api/ops/claims/:id/steps', (r) => ops.claimStep(opsReq(r)), true, 'person')
+route('GET', '/api/ops/recovery', (r) => ops.recovery(opsReq(r)), true, 'person')
 
 // ------------------------------------------------------------------------------------------------ readiness
 // What this build is, what it derives from, and why it is not ready for real money (R7-088, R7-098). See readiness.ts.
-route('GET', '/api/readiness', () => readiness())
+// G-WALK W-13: a person reads the verdict, the counts and the reasons; the operator's detail (the bound address, call sites, run files) is the console's.
+route('GET', '/api/readiness', () => personReadiness(readiness()))
 // where QED could move real money, and what each capability needs in each country (N-022; server/legal.ts)
 route('GET', '/api/legal', () => legalView())
+// R17 platform: operations metrics (server/metrics.ts). No session: it answers by the operator's token, or by the loopback address ONLY while QED_PUBLIC_ORIGIN is unset (a local build) and no forwarding header came with it; under a public origin the token alone opens it; part 'metrics' (server/route-parts.ts).
+route('GET', '/api/metrics', (r) => { serveMetrics(r.req, r.res, { db: r.db, dbPath: r.cfg.dbPath, backupStatusFile: process.env.QED_BACKUP_STATUS_FILE ?? null, backupDir: process.env.QED_BACKUP_DIR ?? null, forwarding: FORWARDING_HEADERS, publicOrigin: Boolean(r.cfg.publicOrigin), headers: SECURITY_HEADERS }); return undefined }, false)
 
 // --- vault signers and recovery (RISK-053) ---
 // Who signs for this workspace's vault, and how it is recovered (server/rail-signers.ts). The vault's owner account
@@ -920,6 +1102,25 @@ route('POST', '/api/bounties/:id/claims', async (r) => (await bounties()).submit
 route('POST', '/api/bounties/claims/:id/reveal', async (r) => (await bounties()).revealBountyClaim(r.cfg, r.db, bountyAsker(r), r.params[0]!, r.body, r.now))
 route('POST', '/api/bounties/:id/settle', async (r) => (await bounties()).settleBounty(r.cfg, r.db, bountyAsker(r), r.params[0]!, r.body, r.now))
 // --- end refutation bounties ---
+
+// --- settle up between households on the chain (R15, server/clearing.ts) ---
+// The release's QEDClearing through the household's own vault service workspace. Each POST but /net returns an approval
+// for the vault's passkeys, signed and sent with the vault routes (/api/vault/approvals/:id/sign/begin, /sign,
+// /api/vault/proposals/:id/execute). Leaving binds the household for good, so it needs a fresh passkey past its cool-off;
+// joining happens inside the first claim or acceptance. /net needs no passkey: the contract checks the netting. With
+// QED_SETTLE_UP=off every route answers that Settle up is not offered on this installation.
+const clearing = () => import('./clearing.ts')
+const clearingAsker = (r: Req): Asker => ({ workspaceId: r.userId, personId: r.personId, role: r.role, session: r.session })
+route('GET', '/api/clearing', async (r) => (await clearing()).clearingView(r.cfg, r.db, clearingAsker(r)))
+route('GET', '/api/clearing/offer', async (r) => (await clearing()).clearingOffer(r.cfg, r.db, r.userId))
+// R15 review F-2: no join route: a household joins with its first claim or acceptance, in that step's own approval
+route('POST', '/api/clearing/claims', async (r) => { const c = await clearing(); c.requireOffered(r.cfg); return c.claimClearing(r.cfg, r.db, clearingAsker(r), r.body, r.now) }, true, 'owner')
+route('POST', '/api/clearing/claims/:hash/accept', async (r) => { const c = await clearing(); c.requireOffered(r.cfg); return c.acceptClearingClaim(r.cfg, r.db, clearingAsker(r), r.params[0]!, r.now) }, true, 'owner')
+// R15 review F-9: paying what is owed and leaving stay open when Settle up is switched off; nothing new does
+route('POST', '/api/clearing/obligations/:id/pay', async (r) => { const c = await clearing(); return c.payClearing(r.cfg, r.db, clearingAsker(r), r.params[0]!, r.now) }, true, 'owner')
+route('POST', '/api/clearing/net', async (r) => { const c = await clearing(); c.requireOffered(r.cfg); return c.netClearing(r.cfg, r.db, clearingAsker(r), r.body, r.now) }, true, 'owner')
+route('POST', '/api/clearing/leave', async (r) => { requireSettled(r, 'leave the clearing house'); const c = await clearing(); return c.leaveClearing(r.cfg, r.db, clearingAsker(r), r.now) }, true, 'owner')
+// --- end settle up ---
 
 // --- earning on the chain (R7-054) ---
 // The Earn journey on the chain (server/earn-chain.ts): the same jobs and milestones as GET /api/earn, each milestone one
@@ -992,10 +1193,52 @@ route('POST', '/api/vault/claims/assign', async (r) => { requireStepUp(r); retur
 route('POST', '/api/vault/claims/promise', async (r) => { requireStepUp(r); return (await ownership()).proposePromise(r.cfg, r.db, asker(r), r.body, r.now) }, true, 'owner')
 // --- end ownership (R13 S5) ---
 route('GET', '/api/vault', (r) => railOverview(r.cfg, r.db, rp(r), asker(r)))
-// The on-chain wallet in the books (server/chain-books.ts): each test token's balance, each entry with the block's time and
+// The blockchain wallet in the books (server/chain-books.ts): each test token's balance, each entry with the block's time and
 // the time QED entered it, and the last comparison with the wallet service. Comparing again on demand books what is final
 // first, stores the comparison and records it in the reconciliation; it never corrects the books.
 route('GET', '/api/chain-books', (r) => chainBooksView(r.db, r.userId, r.now))
+// R17 stage 2 item 6 (A5): operators. They exist only in a live installation. Enrolment is open only to the people the configuration names (QED_OPERATORS), needs a fresh passkey,
+// and counts nobody until an identity check, which no provider does yet. A permit signature is a WebAuthn assertion whose challenge is the permit's hash, made and checked here.
+const permitsLiveOnly = (r: Req): void => { if (!modeRules(r.cfg.moneyMode).preflight) throw new AppError(409, 'permits_live_only', 'Permits exist only in a live installation.') }
+const requireOperator = (r: Req): void => { if (!isOperator(r.db, r.personId)) throw new AppError(403, 'not_an_operator', 'Only an enrolled operator can do this. Enrolment is open to the people the configuration names.') }
+route('GET', '/api/operators', (r) => {
+  requireOperator(r)
+  const p = runPreflight(contextOf(process.env))
+  return { operators: operators(r.db).map((o) => ({ enrolledAt: o.enrolledAt, verified: o.verified, you: o.personId === r.personId })), counted: countedOperators(r.db).length, needs: IDENTITY_NEEDS, requirements: { met: p.results.length - p.missing.length, of: p.results.length, report: reportText(p) } }
+})
+route('POST', '/api/operators/enrol', (r) => {
+  requireStepUp(r)
+  // the list names PERSON IDS, recorded by the owner after the account exists; a handle is never accepted (people choose their own)
+  if (!r.cfg.operators.includes(r.personId)) throw new AppError(403, 'not_a_listed_operator', 'This account cannot enrol as an operator: only accounts that QED\'s operator has named can. Nothing was changed. Ask QED\'s operator to name this account, then try again.') // R17 G-START: the setting is QED_OPERATORS (docs/PRODUCTION.md); a person is not shown its name
+  if (!r.session.credentialId) throw new AppError(409, 'passkey_session_needed', 'Sign in with the passkey you will sign permits with: it is the one recorded at enrolment.')
+  const out = enrolOperator(r.db, r.personId, r.session.credentialId, r.now); audit(r.db, r.now, r.personId, 'owner', 'operator.enrol', null, { enrolled: out.enrolled }, r.ip); return out
+})
+route('POST', '/api/operators/permits/:id/sign/begin', async (r) => {
+  permitsLiveOnly(r); requireStepUp(r); requireOperator(r)
+  const item = r.params[0]!
+  const reference = str(r.body.reference).trim(), expiresAt = str(r.body.expiresAt)
+  if (!reference || reference.length > 120 || !Number.isFinite(Date.parse(expiresAt))) throw bad('A permit names its reference (up to 120 characters) and an expiry date.', { reference: 'Give the reference.', expiresAt: 'Give the expiry as a date.' })
+  let permit: ReturnType<typeof permitBody>
+  try { permit = permitBody(item, reference, expiresAt) } catch (e) { throw bad((e as Error).message) }
+  // only the passkey recorded at enrolment may sign
+  const mine = operators(r.db).find((o) => o.personId === r.personId)?.credentialId
+  if (!mine) throw new AppError(409, 'no_enrolled_passkey', 'No passkey was recorded at your enrolment.')
+  return beginReauth(r.db, rp(r), r.personId, 'approval', permitChallenge(permit.item, permit.hash), { kind: 'launch-permit', item: permit.item, hash: permit.hash, reference, expiresAt }, r.now, [mine])
+})
+route('POST', '/api/operators/permits/:id/sign', async (r) => {
+  permitsLiveOnly(r); requireOperator(r)
+  const item = r.params[0]!
+  const done = await finishReauth(r.db, rp(r), r.session, 'approval', { challengeId: r.body.challengeId, response: r.body.response }, r.now, r.ip)
+  const ctx = done.context as { kind?: string; item?: string; hash?: string; reference?: string; expiresAt?: string }
+  if (ctx.kind !== 'launch-permit' || ctx.item !== item || !ctx.hash || !ctx.reference || !ctx.expiresAt) throw new AppError(409, 'wrong_challenge', 'That assertion was not made for this permit.')
+  const mine = operators(r.db).find((o) => o.personId === r.personId)?.credentialId
+  if (!mine || done.credential.id !== mine) throw new AppError(403, 'wrong_passkey', 'A permit is signed with the passkey recorded at your enrolment, and no other.')
+  const resp = (r.body.response ?? {}) as { response?: { authenticatorData?: unknown; clientDataJSON?: unknown; signature?: unknown } }
+  const assertion = { credentialId: done.credential.id, publicKey: Buffer.from(done.credential.public_key).toString('base64url'), authenticatorData: String(resp.response?.authenticatorData ?? ''), clientDataJSON: String(resp.response?.clientDataJSON ?? ''), signature: String(resp.response?.signature ?? '') }
+  const out = recordPermitSignature(r.db, item, r.personId, ctx.hash, r.now, assertion, { reference: ctx.reference, expiresAt: ctx.expiresAt })
+  audit(r.db, r.now, r.personId, 'owner', 'operator.permit-sign', item, { counted: out.counted }, r.ip)
+  return { ...out, needs: IDENTITY_NEEDS }
+})
 route('POST', '/api/chain-books/reconcile', async (r) => {
   if (!rateLimit(r.db, `chain-books:${r.userId}`, 60, 3600_000, r.now)) throw new AppError(429, 'too_many', 'That is 60 comparisons in an hour. Wait a while; QED also compares every half minute.')
   const comparison = await compareChainBooks(r.cfg, r.db, r.userId, r.now)
@@ -1028,10 +1271,13 @@ route('POST', '/api/vault/approvals/:id/sign', (r) => railSignFinish(r.cfg, r.db
 route('POST', '/api/vault/proposals/:id/execute', async (r) => {
   const out = await railExecute(r.cfg, r.db, asker(r), r.params[0]!, str(r.body.approvalId), r.now)
   // the wallet's own "revoke the mandate", given to the chain: a revocation that named the chain now waits for its job (revocation.ts)
-  const ap = r.db.get<{ document: string }>(`SELECT document FROM approvals WHERE id = ? AND user_id = ?`, str(r.body.approvalId), r.userId)
-  if (ap && (JSON.parse(ap.document) as { action?: string }).action === 'revoke-mandate' && typeof out.jobId === 'string') chainSent(r.db, r.userId, out.jobId, r.now)
+  // R17 DOCV: read through the one door (integrity, purpose, version), for this household's own approval; one this build cannot read announces nothing
+  const apRow = getApproval(r.db, r.userId, str(r.body.approvalId))
+  const apRead = apRow ? tryReadApprovalDocument<{ action?: string; terms?: unknown }>(apRow) : null
+  const ap = apRead && !('problem' in apRead) ? apRead.doc : null
+  if (ap && ap.action === 'revoke-mandate' && typeof out.jobId === 'string') chainSent(r.db, r.userId, out.jobId, r.now)
   // D-K1b: a raise of the earned caps is a loosening: told at once, and again when it takes effect (rail.ts, vault-watch.ts)
-  if (ap && typeof out.jobId === 'string' && !out.duplicate) announceCapsRaise(r.db, asker(r), JSON.parse(ap.document) as { action?: string; terms?: unknown }, out.jobId, r.now)
+  if (ap && typeof out.jobId === 'string' && !out.duplicate) announceCapsRaise(r.db, asker(r), ap, out.jobId, r.now)
   return out
 })
 route('POST', '/api/vault/proposals/:id/cancel', (r) => railCancel(r.cfg, r.db, asker(r), r.params[0]!))
@@ -1044,6 +1290,7 @@ route('POST', '/api/vault/language/:fn', (r) => railLanguage(r.cfg, r.db, asker(
 
 // ------------------------------------------------------------------------------------------------ proposals
 // Ask is a conversation owned by the person asking, in the workspace they act in.
+route('POST', '/api/ask/draft', async (r) => { requireSetup(r); return await draftWithheld(r.ctx, r.cfg, r.userId, r.personId, { conversationId: r.body.conversationId, draftId: r.body.draftId }) })
 route('POST', '/api/ask', async (r) => { requireSetup(r); return ask(r.ctx, r.cfg, r.userId, r.personId, { question: r.body.question, conversationId: r.body.conversationId, clarification: r.body.clarification, session: r.session.sessionHash }) })
 route('GET', '/api/conversations', (r) => ({ conversations: listConversations(r.db, r.userId, r.personId) }))
 route('GET', '/api/conversations/:id', (r) => conversationView(r.db, r.userId, r.personId, r.params[0]))
@@ -1072,12 +1319,21 @@ route('GET', '/api/adviser/queue', (r) => { reviewer(r); return { queue: reviewQ
 route('POST', '/api/adviser/reviews/:id', (r) => { reviewer(r); return decideReview(r.db, r.params[0]!, r.body, r.now) }, false)
 route('GET', '/api/proposals', (r) => ({ proposals: listProposals(r.db, r.userId, 30, { personId: r.personId, role: r.role }), ai: detectProvider(r.cfg), models: askModels(r), observed: r.db.get('SELECT ts, provider, model, latency_ms FROM ai_calls WHERE user_id = ? AND ok = 1 ORDER BY ts DESC LIMIT 1', r.userId) ?? null }))
 /** On the Anthropic API: the models in order, where a question would go now, and the spending limits as they stand for this person and sign-in (server/ask-models.ts). Null on any other provider. */
-const askModels = (r: Req) => (detectProvider(r.cfg).provider === 'anthropic-sdk' ? askModelsView(r.db, r.cfg.askModels, modelService(r.cfg.askModels).catalog, { userId: r.userId, personId: r.personId, sessionKey: sessionKeyOf(r.session.sessionHash) }, r.now) : null)
+const askModels = (r: Req) => (detectProvider(r.cfg).provider === 'anthropic-sdk' ? askModelsView(r.db, r.cfg.askModels, modelService(r.cfg.askModels).catalog, { userId: r.userId, personId: askBudgetPerson(r.db, r.personId), sessionKey: sessionKeyOf(r.session.sessionHash) }, r.now) : null)
 // An Ask proposal of a one-off kind is opened into the same preview and passkey approval a request of the owner's own makes
 // (a payment, an order), the payee check, or Grow's idea journey (server/ask-kinds.ts). Nothing is sent from here.
 route('POST', '/api/proposals/:id/open', async (r) => { requireSetup(r); return openOneOff(r.ctx, r.userId, r.params[0]!, { personId: r.personId, admin: canAdminister(r.role) }) })
 route('POST', '/api/proposals/:id/confirm-payee', (r) => { requireSetup(r); return confirmPayee(r.ctx, r.userId, r.params[0]!, r.body, { personId: r.personId, admin: canAdminister(r.role) }) }, true, 'admin')
-route('POST', '/api/proposals/suggest', (r) => { requireSetup(r); return { proposals: ruleSuggestions(r.ctx, r.userId) } })
+// A household whose home currency is not the rupee is suggested only what it may write (features.ts): a suggestion of a kind that works in
+// rupees only would be offered and then refused at its draft, so it is dismissed here and never shown.
+route('POST', '/api/proposals/suggest', (r) => {
+  requireSetup(r)
+  const f = featuresOf(householdHome(r.db, r.userId))
+  const all = ruleSuggestions(r.ctx, r.userId)
+  const closed = f.kinds === null ? [] : all.filter((p) => !f.kinds!.includes(p.kind))
+  for (const p of closed) r.db.run(`UPDATE proposals SET state = 'dismissed' WHERE id = ?`, p.id)
+  return { proposals: all.filter((p) => !closed.includes(p)) }
+})
 route('POST', '/api/proposals/:id/dismiss', (r) => { r.db.run(`UPDATE proposals SET state = 'dismissed' WHERE id = ? AND user_id = ?`, ownProposal(r, r.params[0]), r.userId); return { ok: true } })
 
 // --- the Portfolio lab (R12, server/lab.ts) ---
@@ -1085,7 +1341,9 @@ route('POST', '/api/proposals/:id/dismiss', (r) => { r.db.run(`UPDATE proposals 
 // the instruction it drafts still needs the owner's passkey signature before anything can trade.
 const allocPolicy = (v: unknown): AllocPolicy => (typeof v === 'string' && (ALLOC_POLICIES as readonly string[]).includes(v) ? (v as AllocPolicy) : 'equal')
 route('GET', '/api/lab', (r) => { requireSetup(r); return labView(r.ctx, r.cfg, r.userId, r.now, allocPolicy(r.query.get('policy'))) })
-route('GET', '/api/lab/research', () => labResearch())
+// The household stress test: a read of the books under stated shocks; nothing is written (server/stress.ts).
+route('GET', '/api/lab/stress', (r) => { requireSetup(r); const c = parseCustom(r.query.get('custom')); if (typeof c === 'string') throw bad(c); return stressView(r.ctx, r.userId, r.now, c) })
+route('GET', '/api/lab/research', () => { const rs = researchShown(); if (!rs.shown) throw new AppError(403, 'research_not_shown', rs.why!); return labResearch() })
 route('GET', '/api/lab/certificates', (r) => { requireSetup(r); return labCertificates(r.ctx, r.userId, r.now, { declared: r.query.get('declared') === '1' }) })
 // Each check runs on this one thread: twenty a minute for a person, sixty for everyone together (R13 review, R13).
 route('POST', '/api/lab/certificates/check', (r) => {
@@ -1124,16 +1382,21 @@ route('GET', '/api/evidence/cases/:id/export', async (r) => {
 // --- end evidence cases (Topic F) ---
 
 // --- the judge's walk-through (Topic F, R11-018) ---
-// One connected account of the newest decision Ask made for the household's on-chain wallet, from this workspace's own
+// One connected account of the newest decision Ask made for the household's blockchain wallet, from this workspace's own
 // records (server/judge.ts). Reads only: the screen acts through the routes above, under their checks, and nothing here
 // moves money. Runs recorded earlier with a real model are read from evidence/ and served exactly as recorded, for the
 // browser to check. The module is loaded here so that every line of this feature stays inside this block.
 const judge = () => import('./judge.ts')
+import { adversarialSnapshot, demoCase, demoRecord, octoberSnapshot, publicLimit, type PublicReq, recordedCase, recordedRuns } from './judge.ts'
+import { restingOn } from './authority-rests.ts'
 route('GET', '/api/judge', async (r) => (await judge()).judgeIndex({ db: r.db, workspaceId: r.userId, vault: (await evidenceCases()).railSource(r.cfg, r.db, rp(r), asker(r)), now: r.now, presentation: r.cfg.presentation, provider: detectProvider(r.cfg), models: askModels(r), reader: { personId: r.personId, role: r.role } }))
-route('GET', '/api/judge/recorded', async () => ({ runs: (await judge()).recordedRuns(join(APP_ROOT, 'evidence')) }))
-route('GET', '/api/judge/recorded/:run/cases/:id', async (r) => (await judge()).recordedCase(join(APP_ROOT, 'evidence'), r.params[0]!, r.params[1]!))
-// the live run of the 30 original adversarial cases and its diagnosis, where they are kept (docs/research; read only)
-route('GET', '/api/judge/adversarial', async () => { const j = await judge(), root = join(APP_ROOT, '..', '..'); return { evaluation: j.adversarialEvaluation(root), rerun: j.adversarialRerun(root) } })
+// The public reads (R15): committed files under evidence/, for a visitor who is not signed in.
+publicRoute('/api/judge/demo', () => demoRecord(join(APP_ROOT, 'evidence')))
+publicRoute('/api/judge/demo/cases/:id', (r) => demoCase(join(APP_ROOT, 'evidence'), r.params[0]!))
+publicRoute('/api/judge/recorded', () => ({ runs: recordedRuns(join(APP_ROOT, 'evidence')) }))
+publicRoute('/api/judge/recorded/:run/cases/:id', (r) => recordedCase(join(APP_ROOT, 'evidence'), r.params[0]!, r.params[1]!))
+publicRoute('/api/judge/adversarial', () => adversarialSnapshot(join(APP_ROOT, 'evidence')))
+publicRoute('/api/judge/october', () => octoberSnapshot(join(APP_ROOT, 'evidence')))
 // --- end the judge's walk-through ---
 
 // --- model-proposed wallet actions (N-009) ---
@@ -1198,10 +1461,18 @@ export function clientIp(req: Pick<IncomingMessage, 'headers' | 'socket'>, hops:
   return xff.length >= hops ? xff[xff.length - hops]! : socket
 }
 
-/** Plain HTTP (locally, or behind a proxy that ends TLS), or HTTPS from the configured PEM files: TLS 1.2 at least. */
-function serve(cfg: Config, handler: RequestListener): Server {
+/**
+ * Plain HTTP (locally, or behind a proxy that ends TLS), or HTTPS from the configured PEM files: TLS 1.3 at least, and
+ * (R17, ADR-6 decision 10, A7: server/tls-policy.ts) the hybrid group X25519MLKEM768 first, by name; TLS 1.2 only for the
+ * internal hop from a load balancer under a recorded exception (in `live`, two operators' signatures).
+ */
+export function serve(cfg: Pick<Config, 'tls' | 'moneyMode'>, handler: RequestListener, env: Record<string, string | undefined> = process.env): Server {
   if (!cfg.tls) return createServer(handler)
-  return createHttpsServer({ cert: readFileSync(cfg.tls.certFile), key: readFileSync(cfg.tls.keyFile), minVersion: 'TLSv1.2' }, handler)
+  // ADR-6 A7 (accepted 10 Dec 2026): every listener QED ends is TLS 1.3 only unless a recorded exception says otherwise (server/tls-policy.ts builds it, with the groups).
+  // TLS 1.3 has only AEAD, forward-secret suites, so no suite list is set. The platform's edge, where the public host ends TLS, is configured there, not here.
+  const t = tlsPolicy(env, cfg.moneyMode)
+  if (t.exception) log('api', 'warn', 'TLS exception in force', { exception: t.exception })
+  return createHttpsServer({ cert: readFileSync(cfg.tls.certFile), key: readFileSync(cfg.tls.keyFile), minVersion: 'TLSv1.3', ...t.options }, handler)
 }
 
 /**
@@ -1213,14 +1484,14 @@ function serve(cfg: Config, handler: RequestListener): Server {
  *     which Chrome lets a script element added by any script run (seen in browser/tests/csp.spec.ts), and not 'self',
  *     which the nonce makes unnecessary. Styles only from this origin or with the nonce; no 'unsafe-inline' anywhere (React
  *     sets styles through the CSSOM, which style-src does not govern). Violations are reported to /api/csp-report.
- *   - Other files of the interface (scripts, styles, fonts, images) keep STATIC_POLICY.
+ *   - Other files of the interface (scripts, styles, fonts, images) keep staticPolicy().
  * Permissions-Policy switches off every powerful feature the wallet does not use; passkeys (publickey-credentials-*) stay
  * this origin's own.
  */
 const REPORTING = '/api/csp-report'
 const API_POLICY = "default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
-const STATIC_POLICY = `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; report-uri ${REPORTING}`
-export const pagePolicy = (nonce: string): string => `default-src 'self'; script-src 'nonce-${nonce}'; style-src 'self' 'nonce-${nonce}'; img-src 'self' data:; font-src 'self'; connect-src 'self'; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; report-uri ${REPORTING}`
+const staticPolicy = (): string => `default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src ${connectSrc(egressMode())}; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; report-uri ${REPORTING}`
+export const pagePolicy = (nonce: string): string => `default-src 'self'; script-src 'nonce-${nonce}'; style-src 'self' 'nonce-${nonce}'; img-src 'self' data:; font-src 'self'; connect-src ${connectSrc(egressMode())}; manifest-src 'self'; worker-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'; report-uri ${REPORTING}`
 /** Trusted Types, reported and not yet enforced: what would break is measured first (report-only). */
 const TRUSTED_TYPES_REPORT = `require-trusted-types-for 'script'; report-uri ${REPORTING}`
 const SECURITY_HEADERS: Record<string, string> = {
@@ -1232,7 +1503,8 @@ const SECURITY_HEADERS: Record<string, string> = {
  * Reports go to report-uri only. Chrome, given a report-to group as well, sends through the Reporting API instead, in
  * batches up to a minute late; report-uri reports are sent at once, by every current browser.
  */
-const FILE_HEADERS: Record<string, string> = { ...SECURITY_HEADERS, 'Content-Security-Policy': STATIC_POLICY }
+/** (R17 stage 2 item 5: built per response, because connect-src depends on the process's mode, which is known only once the server starts.) */
+const fileHeaders = (): Record<string, string> => ({ ...SECURITY_HEADERS, 'Content-Security-Policy': staticPolicy() })
 /** The placeholder the build writes in every nonce attribute of index.html (vite.config.ts html.cspNonce). */
 export const NONCE_PLACEHOLDER = 'qedcspnonce0'
 function send(res: ServerResponse, status: number, body: unknown): void {
@@ -1260,11 +1532,15 @@ function sendRead(res: ServerResponse, body: unknown, acceptEncoding: string): v
   res.writeHead(200, { ...SECURITY_HEADERS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Encoding': enc, Vary: 'Accept-Encoding', 'Content-Length': out.length })
   res.end(out)
 }
-function readBody(req: IncomingMessage): Promise<Json> {
+function readBody(req: IncomingMessage, res: ServerResponse): Promise<Json> {
   return new Promise((resolve, reject) => {
     const chunks: Buffer[] = []
     let size = 0
-    req.on('data', (c: Buffer) => { size += c.length; if (size > MAX_BODY) { reject(new AppError(413, 'too_large', 'That request is too large.')); req.destroy() } else chunks.push(c) })
+    // R17 (ASVS 5.0 V5.2.1): an over-long body is answered 413 and the connection is closed after the answer. The socket used to be
+    // destroyed at once, so the caller saw a reset and never the 413. Declared too long: refused before any byte is read.
+    const refuse = (): void => { res.setHeader('Connection', 'close'); res.once('finish', () => req.destroy()); reject(new AppError(413, 'too_large', 'That request is too large.')) }
+    if (Number(req.headers['content-length'] ?? 0) > MAX_BODY) return refuse()
+    req.on('data', (c: Buffer) => { if (size > MAX_BODY) return; size += c.length; if (size > MAX_BODY) { chunks.length = 0; refuse() } else chunks.push(c) })
     req.on('end', () => {
       if (size === 0) return resolve({})
       try { const v = JSON.parse(Buffer.concat(chunks).toString('utf8')) as unknown; if (typeof v !== 'object' || v === null || Array.isArray(v)) throw new Error('not an object'); resolve(v as Json) }
@@ -1335,11 +1611,11 @@ function serveStatic(cfg: Config, pathname: string, res: ServerResponse, acceptE
   const enc = encodingFor(acceptEncoding, file)
   if (enc) {
     const body = compressed(file, enc)
-    res.writeHead(200, { ...FILE_HEADERS, 'Content-Type': type, 'Cache-Control': cache, 'Content-Encoding': enc, Vary: 'Accept-Encoding', 'Content-Length': body.length })
+    res.writeHead(200, { ...fileHeaders(), 'Content-Type': type, 'Cache-Control': cache, 'Content-Encoding': enc, Vary: 'Accept-Encoding', 'Content-Length': body.length })
     res.end(body)
     return
   }
-  res.writeHead(200, { ...FILE_HEADERS, 'Content-Type': type, 'Cache-Control': cache, Vary: 'Accept-Encoding' })
+  res.writeHead(200, { ...fileHeaders(), 'Content-Type': type, 'Cache-Control': cache, Vary: 'Accept-Encoding' })
   createReadStream(file).pipe(res)
 }
 
@@ -1352,13 +1628,13 @@ function serveStatic(cfg: Config, pathname: string, res: ServerResponse, acceptE
 function servePage(file: string, res: ServerResponse): void {
   const html = readFileSync(file, 'utf8')
   if (!html.includes(NONCE_PLACEHOLDER)) {
-    res.writeHead(200, { ...FILE_HEADERS, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy-Report-Only': TRUSTED_TYPES_REPORT })
+    res.writeHead(200, { ...fileHeaders(), 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy-Report-Only': TRUSTED_TYPES_REPORT })
     res.end(html)
     return
   }
   const nonce = randomBytes(18).toString('base64url')
   const body = html.split(NONCE_PLACEHOLDER).join(nonce)
-  res.writeHead(200, { ...FILE_HEADERS, 'Content-Security-Policy': pagePolicy(nonce), 'Content-Security-Policy-Report-Only': TRUSTED_TYPES_REPORT, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Length': Buffer.byteLength(body) })
+  res.writeHead(200, { ...fileHeaders(), 'Content-Security-Policy': pagePolicy(nonce), 'Content-Security-Policy-Report-Only': TRUSTED_TYPES_REPORT, 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Length': Buffer.byteLength(body) })
   res.end(body)
 }
 
@@ -1368,24 +1644,33 @@ function servePage(file: string, res: ServerResponse): void {
  * and JSON checks, because a browser sends a report by itself, with none of the interface's headers. It stores nothing:
  * each report is one `csp-violation` line in the operational log (the directive, and the blocked and reporting addresses
  * without their query strings, server/log.ts), with a limit per address and for everyone, and a body of at most 16 KB.
+ * Past either limit a report is dropped and answered 204, as one inside it is (R17 FIX-STICKY): nothing past the limit
+ * reaches the log, as before, but a 429 was a console error in the browser that sent the report, and WebKit reports one
+ * refused style for every native dropdown it draws (RISK-117), so a busy Safari user read errors, and once everyone together
+ * passed the limit every Safari user did.
  */
 const reports = { perIp: new Map<string, { t: number; n: number }>(), all: { t: 0, n: 0 } }
 export const REPORTS_PER_IP_MINUTE = 30, REPORTS_ALL_MINUTE = 300
 function cspReport(req: IncomingMessage, res: ServerResponse, ip: string, now: number): void {
   const done = (status: number): void => { res.writeHead(status, { ...SECURITY_HEADERS, 'Cache-Control': 'no-store' }); res.end() }
-  const mine = reports.perIp.get(ip)
-  if (!mine || now - mine.t >= 60_000) reports.perIp.set(ip, { t: now, n: 0 })
+  let mine = reports.perIp.get(ip)
+  if (!mine || now - mine.t >= 60_000) { mine = { t: now, n: 0 }; reports.perIp.set(ip, mine) }
   if (now - reports.all.t >= 60_000) reports.all = { t: now, n: 0 }
-  if (reports.perIp.size > 5000) reports.perIp.clear()
-  if (++reports.perIp.get(ip)!.n > REPORTS_PER_IP_MINUTE || ++reports.all.n > REPORTS_ALL_MINUTE) { req.resume(); return done(429) }
+  // past 5,000 addresses the map is cleared and this address's own entry set again (R17 FIX-CLAIMS: it was cleared after being set, so
+  // the 5,001st address read an entry that was gone and was answered 500)
+  if (reports.perIp.size > 5000) { reports.perIp.clear(); reports.perIp.set(ip, mine) }
+  if (++mine.n > REPORTS_PER_IP_MINUTE || ++reports.all.n > REPORTS_ALL_MINUTE) { req.resume(); return done(204) }
   const type = String(req.headers['content-type'] ?? '')
   if (!/^application\/(csp-report|reports\+json|json)\b/.test(type)) { req.resume(); return done(415) }
+  // R17 round 3: too long is answered 413 at once (declared, or as soon as the stream passes the limit) and the connection closed after the answer
+  const tooLong = (): void => { res.setHeader('Connection', 'close'); res.once('finish', () => req.destroy()); done(413) }
+  if (Number(req.headers['content-length'] ?? 0) > 16 * 1024) return tooLong()
   const chunks: Buffer[] = []
   let size = 0, over = false
-  req.on('data', (c: Buffer) => { size += c.length; if (size > 16 * 1024) { over = true; req.destroy() } else chunks.push(c) })
+  req.on('data', (c: Buffer) => { if (over) return; size += c.length; if (size > 16 * 1024) { over = true; chunks.length = 0; tooLong() } else chunks.push(c) })
   req.on('error', () => { if (!res.headersSent) done(400) })
   req.on('end', () => {
-    if (over) return done(413)
+    if (over) return
     let parsed: unknown
     try { parsed = JSON.parse(Buffer.concat(chunks).toString('utf8')) } catch { return done(400) }
     const list = Array.isArray(parsed) ? parsed.map((x) => (x as { body?: unknown })?.body ?? {}) : [((parsed as { 'csp-report'?: unknown })?.['csp-report'] ?? parsed)]
@@ -1428,8 +1713,8 @@ function openStream(ctx: Ctx, userId: string, sessionHash: string, req: Incoming
       if (!live || live.revoked_at !== null || now > live.expires_at || now - live.last_seen_at > IDLE_MS) { close(); res.end(); return }
       const evs = ctx.db.all<{ id: number; ts: number; type: string; payload_json: string }>('SELECT id, ts, type, payload_json FROM events WHERE id > ? AND (user_id IS NULL OR user_id = ?) ORDER BY id LIMIT 200', lastId, userId)
       for (const e of evs) { lastId = e.id; res.write(`id: ${e.id}\nevent: ${e.type}\ndata: ${JSON.stringify({ ts: e.ts, ...parse<Json>(e.payload_json, {}) })}\n\n`) }
-      const qs = ctx.db.all<{ instrument_id: string; price_type: string; price: string; source_ts: number | null; recv_ts: number }>('SELECT instrument_id, price_type, price, source_ts, recv_ts FROM quotes WHERE recv_ts > ?', lastQuote)
-      if (qs.length) { lastQuote = Math.max(...qs.map((q) => q.recv_ts)); res.write(`event: quotes\ndata: ${JSON.stringify({ now, q: qs.map((q) => [q.instrument_id, q.price_type, q.price, q.source_ts, q.recv_ts]) })}\n\n`) }
+      const qs = ctx.db.all<{ instrument_id: string; price_type: string; price: string; source_ts: number | null; recv_ts: number; provider: string }>('SELECT instrument_id, price_type, price, source_ts, recv_ts, provider FROM quotes WHERE recv_ts > ? AND ' + allowedSql('provider'), lastQuote)
+      if (qs.length) { lastQuote = Math.max(...qs.map((q) => q.recv_ts)); res.write(`event: quotes\ndata: ${JSON.stringify({ now, q: qs.map((q) => [q.instrument_id, q.price_type, q.price, q.source_ts, q.recv_ts, q.provider]) })}\n\n`) }
       if (++beat % 10 === 0) res.write(`event: beat\ndata: ${JSON.stringify({ now, engine: engineStatus(ctx.db, now) })}\n\n`)
     } catch { /* the next tick tries again */ }
   }, 1000)
@@ -1457,14 +1742,55 @@ export interface Api {
   drain(graceMs: number): Promise<{ abandoned: number; waitedMs: number }>
 }
 
-export function startApi(cfg: Config): Api {
+/** ONE list: headers a proxy, a CDN or a tunnel adds (RFC 7239 Forwarded, RFC 9110 Via, and the common client-address headers); the owner's review build (Vite on 5174 proxying /api to 5175, no xfwd) and the Playwright stacks send none of them. */
+/**
+ * R17 G-DEPLOY (the lead, 14:30 IST): what a person reads when their request reached the owner's own local review through a proxy or a
+ * tunnel (R15 PR7): what happened, that nothing was saved or changed, and what they can do; never a setting, a file or a command (the
+ * pattern of G-START's OPERATOR_FAULT_WORDS). The operator's detail, with its fix, goes to the log: at most once a minute for each set of
+ * forwarding headers seen, so a stream of such requests cannot flood it (each refusal is also counted by the refusal monitor).
+ */
+export const PROXIED_LOCAL_WORDS = 'This copy of QED is set up for use on its own computer only, so it does not answer requests that arrive through another address. Nothing was saved or changed. Ask whoever runs it for QED\'s public address.'
+const proxiedLogged = new Map<string, number>()
+function proxiedLocalLog(now: number, headers: readonly string[]): void {
+  const key = headers.join(',')
+  if (now - (proxiedLogged.get(key) ?? -Infinity) < 60_000) return
+  if (proxiedLogged.size > 64) proxiedLogged.clear()
+  proxiedLogged.set(key, now)
+  log('api', 'warn', 'a request through a proxy or a tunnel was refused', { forwardedBy: key, detail: 'This request came through a proxy or a tunnel, but this installation runs as the owner\'s own local review (no public origin, listening on this computer only), which does not serve other people. Run it as a public installation: set QED_PUBLIC_ORIGIN to its public https:// address (docs/DEPLOY.md).' })
+}
+export const FORWARDING_HEADERS = ['x-forwarded-for', 'forwarded', 'x-real-ip', 'cf-connecting-ip', 'via', 'x-forwarded-proto', 'x-forwarded-host', 'x-forwarded-port', 'true-client-ip', 'x-client-ip', 'fastly-client-ip']
+
+export function startApi(cfg: Config, opts: { preflightOnly?: boolean } = {}): Api {
+  if (!cfg.moneyMode) throw new Error('Configuration: the API was given no money mode. The configuration must carry moneyMode (loadConfig sets it).')
+  // R17 M5 and stage 2 item 6: no caller can start a live API that is not complete, except in PREFLIGHT-ONLY mode, which serves no money route (server/mode.ts preflightOnlyAllows)
+  const preflightOnly = opts.preflightOnly === true && livePreflightRefusal(cfg.moneyMode) !== null
+  if (!preflightOnly) assertLivePreflight(cfg.moneyMode)
+  const localInstallation = !deploymentMode({ QED_PUBLIC_ORIGIN: cfg.publicOrigin ?? '', QED_HOST: cfg.host, QED_TRUST_PROXY_HOPS: String(cfg.trustProxyHops) }).public
   configureDelivery(cfg)
+  assertMetricsToken() // R17 platform: a QED_METRICS_TOKEN under 32 characters stops the start
   const db = openDb(cfg.dbPath)
+  installWriterTiming(db) // R17 platform: the write lock's wait, for /api/metrics (server/metrics.ts)
   if (cfg.presentation) assertPresentationDb(db)
   seedRegistry(db, { presentation: cfg.presentation })
+  declareDeploymentFor(db, 'api', cfg.moneyMode)
+  setEgressMode(cfg.moneyMode); recordEgressRefusals(db, () => Date.now()) // R17 stage 2: the egress door knows this process's mode and keeps what it refuses
+  const hooks = createHooks({ db, mode: cfg.moneyMode, env: process.env, readFile: (p) => readFileSync(p, 'utf8') }) // R17 ADAPTERS (ADR-3 s.4): provider webhooks, below
   const market = new Market(db, systemClock)
-  const ctx: Ctx = { db, clock: systemClock, market, venues: buildVenues(db, market, systemClock, cfg.presentation ? syntheticBook : undefined) }
+  const ctx: Ctx = { db, clock: systemClock, market, venues: buildVenues(db, market, systemClock, bookFetcher(cfg.presentation)) }
+  // the relying party whose signatures approve, for the check made on every approval before anything moves on it (R15, F-1)
+  expectRelyingParty(db, relyingParty(cfg))
+  // R17 G-DEPLOY: the relying-party id this API makes passkeys for, and since when, so a passkey made before a move of the public origin is
+  // asked for under its own id (server/origin-switch.ts). A store not yet migrated is left alone (the start path migrates first).
+  try { recordServedRelyingParty(db, relyingParty(cfg), systemClock.now()) } catch { /* the hint only: a prompt for an older passkey may then need its own sign-in path */ }
   const allowedOrigins = new Set(cfg.allowedOrigins)
+  // R15 CNHK: the China and Hong Kong desk works its resting orders every five seconds (and on every read of its page)
+  // R17 stage 2 (B1): a preflight-only API starts NO timer, NO simulator and NO market feed: nothing in it can move or fill anything
+  const stopCnhkTimer: () => void = (() => {
+    if (preflightOnly) return () => undefined
+    const cnhkTimer = setInterval(() => { try { void inServerScope('run', 'the China and Hong Kong desk timer', () => cnhkDesk(ctx).tick()).catch(() => undefined) } catch { /* the desk notes what it could not evaluate */ } }, 5000)
+    cnhkTimer.unref()
+    return () => clearInterval(cnhkTimer)
+  })()
   const live = new Set<ServerResponse>()
   // the API thread's time, per address and per person (lead L-14), and the refusal log and alert (server/guard.ts)
   const meter = new CostMeter(costBudget())
@@ -1472,14 +1798,15 @@ export function startApi(cfg: Config): Api {
   const wallet = walletProbe({ dbPath: cfg.dbPath })
   // Ask on the Anthropic API: the models this key may use, read now and every QED_AI_MODELS_REFRESH_MIN (GET /v1/models,
   // which uses no tokens); requests a stopped process left in flight are closed at what was reserved for them.
-  const stopModels = detectProvider(cfg).provider === 'anthropic-sdk' ? startModelCatalog(db, cfg.askModels, () => systemClock.now()) : () => {}
+  const stopModels = !preflightOnly && detectProvider(cfg).provider === 'anthropic-sdk' ? startModelCatalog(db, cfg.askModels, () => systemClock.now()) : () => {}
   // The two simulated paywalled services agent commerce buys from (commerce-sim.ts): on the loopback address, ports chosen by the system.
   let sim: SimServices | null = null
-  void startSimServices(settledPayment(db)).then((s) => { if (!dbOpen) { void s.close(); return } sim = s; setSimServices(s) }).catch(() => { /* commerce then answers 503: the services are not running */ })
+  if (!preflightOnly) void startSimServices(settledPayment(db)).then((s) => { if (!dbOpen) { void s.close(); return } sim = s; setSimServices(s) }).catch(() => { /* commerce then answers 503: the services are not running */ })
   let draining = false
   let inflight = 0
 
   const server = serve(cfg, (req, res) => {
+    observeRequest(req, res) // R17 platform: request counts and latency by route class, for /api/metrics
     inflight++
     let counted = true
     res.once('close', () => { if (counted) { counted = false; inflight-- } })
@@ -1495,17 +1822,46 @@ export function startApi(cfg: Config): Api {
       if (cfg.hsts) res.setHeader('Strict-Transport-Security', cfg.hsts)
       try {
         const host = str(req.headers.host)
+        // R17: a host that is no longer the public origin (QED_REDIRECT_HOSTS) is sent to the same path and query on the public origin,
+        // before anything else is considered. Where that host is also a probe host (QED_EXTRA_HOSTS) the platform's three probes are
+        // answered as ever, so a health check pointed at it keeps passing; everything else on it is redirected, not refused.
+        if (cfg.publicOrigin && cfg.redirectHosts.length && cfg.redirectHosts.includes(host.toLowerCase())) {
+          const rawPath = req.url ?? '/'
+          const bare = rawPath.split('?')[0]!
+          // R17 G-DEPLOY: where passkeys were made for this host's name (QED_PREVIOUS_RP_IDS), it answers one file itself, not by a redirect, so it
+          // does not depend on how a browser treats one: the origin that may use those passkeys now, the public origin (WebAuthn Related Origin Requests)
+          if (bare === WELL_KNOWN_WEBAUTHN && (req.method === 'GET' || req.method === 'HEAD') && cfg.previousRpIds.includes(host.toLowerCase())) {
+            const body = wellKnownWebauthn(cfg.publicOrigin)
+            res.writeHead(200, { ...SECURITY_HEADERS, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'public, max-age=300', 'Content-Length': Buffer.byteLength(body) })
+            res.end(req.method === 'HEAD' ? undefined : body); return
+          }
+          if (!(cfg.probeHosts.includes(host.toLowerCase()) && PROBES.has(bare))) {
+            res.writeHead(308, { ...SECURITY_HEADERS, Location: `${cfg.publicOrigin}${rawPath.startsWith('/') ? rawPath : '/'}`, 'Cache-Control': 'no-store', 'Content-Length': 0 })
+            res.end(); return
+          }
+        }
         if (!cfg.allowedHosts.includes(host)) return send(res, 421, { error: { code: 'wrong_host', message: 'This service answers only on its local address.' } })
+        // A request that came through a proxy or a tunnel (it carries a forwarding header) reached an installation that computed itself as the owner's own
+        // local review: that review shows every provider's data, so such a request is refused with the cause and the remedy, never answered (R15 PR7).
+        if (localInstallation && FORWARDING_HEADERS.some((h) => req.headers[h] !== undefined)) {
+          // R17 G-DEPLOY (the lead, 14:30): the person reads plain words; the operator's detail and its fix go to the log (proxiedLocalLog)
+          proxiedLocalLog(now, FORWARDING_HEADERS.filter((h) => req.headers[h] !== undefined))
+          return send(res, 421, { error: { code: 'proxied_local', message: PROXIED_LOCAL_WORDS } })
+        }
         const url = new URL(req.url ?? '/', `http://${host}`)
         const method = req.method ?? 'GET'
+        // R17 stage 2 item 6 (A5): a live installation with missing requirements answers only what preflightOnlyAllows names; every other address is closed, whatever it is, outside /api too (deny by default)
+        if (preflightOnly && !preflightOnlyAllows(method, url.pathname)) return send(res, 409, { error: { code: 'preflight_only', message: 'This installation is in its launch preflight: no money route is served until every requirement is met. Operators can sign in, enrol and sign permits.' } })
         // A platform's health-check host name reaches the probes and nothing else.
         if (cfg.probeHosts.includes(host) && !PROBES.has(url.pathname)) return send(res, 421, { error: { code: 'wrong_host', message: 'This host name answers the health probes only.' } })
         if (draining && url.pathname !== '/api/ready') { res.setHeader('Connection', 'close'); return send(res, 503, { error: { code: 'draining', message: 'QED is restarting. Try again in a moment; nothing was received.' } }) }
         // Passkeys need a domain as relying-party id, so the interface lives at localhost; a page opened at 127.0.0.1 is
         // sent there. API calls are not redirected (a page at the right address never makes them at the wrong one).
         if (host.startsWith('127.0.0.1:') && !url.pathname.startsWith('/api/') && (method === 'GET' || method === 'HEAD')) {
-          res.writeHead(308, { Location: `http://localhost:${host.split(':')[1]}${url.pathname}${url.search}` }); res.end(); return
+          res.writeHead(308, { ...SECURITY_HEADERS, Location: `http://localhost:${host.split(':')[1]}${url.pathname}${url.search}`, 'Cache-Control': 'no-store', 'Content-Length': 0 }); res.end(); return
         }
+        // R17 ADAPTERS (ADR-3 s.4, A3): the one place provider webhooks enter: after the host checks above, before the rule below that refuses non-GET outside /api/. server/hooks.ts checks each provider's signature over the raw body; the routes that need no session are listed in server/no-session.ts.
+        if (url.pathname.startsWith('/hooks/')) { if (throttled(ip, now, cfg.requestsPerMinute)) return send(res, 429, { error: { code: 'too_many', message: 'Too many requests. Wait a moment.' } }); const h = await hooks.handle(req, url.pathname, ip, now); if (h.close) res.setHeader('Connection', 'close'); if (h.close) res.once('finish', () => req.destroy()); return send(res, h.status, h.body) }
         if (!url.pathname.startsWith('/api/')) {
           if (method !== 'GET' && method !== 'HEAD') return send(res, 405, { error: { code: 'method', message: 'Not allowed.' } })
           return serveStatic(cfg, url.pathname, res, String(req.headers['accept-encoding'] ?? ''))
@@ -1536,12 +1892,13 @@ export function startApi(cfg: Config): Api {
           if (cfg.publicOrigin) return send(res, e.running ? 200 : 503, { ok: e.running, engine: { running: e.running }, now })
           // `interfaces` is how many live interface connections this API holds right now, for any owner. Zero means no page is open.
           recoverStorage(db, now)
-          return send(res, e.running ? 200 : 503, { ok: e.running, engine: e, now, interfaces: [...streams.values()].reduce((s, n) => s + n, 0) })
+          // R17: the operators' answer carries the free space of the data folder's disk (the public one, above, does not)
+          return send(res, e.running ? 200 : 503, { ok: e.running, engine: e, now, interfaces: [...streams.values()].reduce((s, n) => s + n, 0), disk: diskReading(cfg.dbPath) })
         }
         if (method === 'GET' && url.pathname === '/api/live') return send(res, 200, { live: true, now })
         if (method === 'GET' && url.pathname === '/api/ready') {
           if (draining) res.setHeader('Connection', 'close')
-          const r = readinessReport({ db, now, draining, wallet: await wallet(), requireWallet: cfg.readyRequiresWallet })
+          const r = readinessReport({ db, now, draining, wallet: await wallet(), requireWallet: cfg.readyRequiresWallet, rp: relyingParty(cfg) })
           return send(res, r.ready ? 200 : 503, cfg.publicOrigin ? publicReport(r) : { ...r, now })
         }
 
@@ -1550,7 +1907,9 @@ export function startApi(cfg: Config): Api {
         if (!rt || !match) return send(res, 404, { error: { code: 'not_found', message: 'There is nothing at that address.' } })
         const changing = method !== 'GET'
         if (changing && Number(req.headers['content-length'] ?? 0) > 0 && !str(req.headers['content-type']).startsWith('application/json')) return send(res, 415, { error: { code: 'json_only', message: 'Send JSON.' } })
-        const session = sessionFor(db, cookieOf(req, cfg.cookieName), now)
+        // R17 round 3 (ASVS 5.0 V5.2.1): a declared body over the limit is refused BEFORE the session is looked up (sessionFor writes last-seen)
+        if (changing && Number(req.headers['content-length'] ?? 0) > MAX_BODY) { res.setHeader('Connection', 'close'); res.once('finish', () => req.destroy()); return send(res, 413, { error: { code: 'too_large', message: 'That request is too large.' } }) }
+        const session = rt.public ? null : sessionFor(db, cookieOf(req, cfg.cookieName), now)
         if (rt.auth) {
           if (!session) return send(res, 401, { error: { code: 'signed_out', message: 'Sign in to continue.' } })
           if (changing && !csrfMatches(req.headers['x-qed-csrf'], session.csrf)) return send(res, 403, { error: { code: 'csrf', message: 'This request did not come from the QED interface.' } })
@@ -1560,7 +1919,6 @@ export function startApi(cfg: Config): Api {
           // Sign-in and registration carry no session yet; require the interface's own header so a plain form post cannot reach them.
           return send(res, 403, { error: { code: 'csrf', message: 'This request did not come from the QED interface.' } })
         }
-        const body = changing ? await readBody(req) : {}
         // The workspace this request acts in: the session's choice if the person is still a member, else their own.
         let workspaceId = session?.userId ?? '', role: Role = 'owner'
         if (session) {
@@ -1568,7 +1926,22 @@ export function startApi(cfg: Config): Api {
           if (m) { workspaceId = session.workspaceId; role = m.role }
           else { workspaceId = session.userId; role = membership(db, session.userId, session.userId)?.role ?? 'owner' }
           if (rt.need !== 'person' && RANK[role] < RANK[rt.need]) return send(res, 403, { error: { code: 'not_permitted', message: `Your role in this workspace (${role}) cannot do this.` } })
+          // R17 H-DEMO: an example account changes nothing outside its own household (server/example-account.ts); every other account passes
+          const asExample = exampleRefusal(db, session.userId, method, url.pathname)
+          if (asExample) return send(res, 403, { error: { code: 'example_only', message: asExample } })
         }
+        // R17 (ADR-5 decision 14, A9): what a household may use is ONE table (server/parts-table.ts). The gate reads the row of the part this
+        // route DECLARED (rt.part: server/route-parts.ts, confirmed by the table's derivation when the route was registered), not the address.
+        // It comes right after the role check and BEFORE the body is read and before the access log is written, so a refused request costs and
+        // records nothing: a route that belongs to no part is refused whoever asks; a part closed to the home currency or the country of the
+        // workspace the request acts in is refused with the row's reason, never converted; and in a store whose money mode is not paper the
+        // gate always asks that mode (server/mode.ts through server/door.ts: a changing route that leads to a posting no partner backs is
+        // refused AT THE DOOR), whose answer can only close. R17 DF-6 is a row there: the guardian's answers to another household's wallet
+        // recovery are the person's own part, open to every home currency, and only a route registered for the person can belong to it.
+        const closed = gate(rt.part, session !== null, { home: () => householdHome(db, workspaceId), country: () => jurisdictionOf(getProfile(db, workspaceId)), countryStated: () => countryOnRecord(getProfile(db, workspaceId)), words: countryWords, request: true }, storeMode(db), modeOutside(db, method, url.pathname))
+        if (closed) return send(res, closed.status, { error: { code: closed.code, message: closed.message } })
+        // Everything written for this request reads in the home currency (and counts days in the zone) of the household it acts for (home-currency.ts).
+        const body = changing ? await readBody(req, res) : {}
         // A member who reads a workspace that is not their own leaves an entry in the access log of the people it belongs to.
         if (session && method === 'GET' && workspaceId !== session.userId && rt.need !== 'person') logMemberRead(db, workspaceId, session.userId, role, url.pathname, now)
         const r: Req = { ctx, cfg, db, now, userId: workspaceId, personId: session?.userId ?? '', role, session: session ?? ({} as Session), body, query: url.searchParams, params: (match as RegExpExecArray).slice(1), ip, req, res }
@@ -1576,11 +1949,7 @@ export function startApi(cfg: Config): Api {
         // IMMEDIATE ... COMMIT, so a failure part-way (a full disk, a refusal after a first write) leaves nothing of it; its
         // rate-limit counts are kept apart and survive the rollback (Db.keep). An async handler keeps its writes in
         // transactions of its own after each wait (isAsync).
-        // Everything written for this request reads in the home currency (and counts days in the zone) of the household it acts for
-        // (home-currency.ts), and a part of QED that works in rupees only is closed to a household whose home currency is another:
-        // refused, never converted.
-        if (session && (changing ? RUPEE_ONLY : RUPEE_ONLY_READS).test(url.pathname)) { const home = householdHome(db, workspaceId); if (home !== 'INR') return send(res, 409, { error: { code: 'rupees_only', message: INR_ONLY_REASON(home, 'This part of QED') } }) }
-        const call = (): unknown => (session ? withHome(db, workspaceId, () => rt.fn(r)) : rt.fn(r))
+        const call = (): unknown => inServerScope('request', `${method} ${url.pathname}`, () => (session ? withHome(db, workspaceId, () => rt.fn(r)) : rt.fn(r)))
         const invoke = (): unknown => (changing && !rt.async ? db.tx(call) : call())
         t0 = performance.now()
         const pending = session ? actor.run({ personId: session.userId, workspaceId, role, authMethod: preparedMethod(session), session: session.sessionHash.slice(0, 12) }, invoke) : invoke()
@@ -1604,6 +1973,8 @@ export function startApi(cfg: Config): Api {
         const storage = storageErrorKind(e)
         // a fixed event and the route as a field, never the query string (ASVS 5.0 V1.3.10, V16.4.1: no request text in a format string)
         if (storage) { log('api', 'error', 'storage fault', { kind: storage, method: req.method, path: (req.url ?? '/').split('?')[0] }); return send(res, 507, { error: { code: storage === 'full' ? 'storage_full' : 'storage_error', message: apiStorageFailure(db, now, storage, `${req.method} ${(req.url ?? '').split('?')[0]}`) } }) }
+        // R17 G-START (O-26): a fault on QED's side (the register refused the write) is told plainly; its detail goes to the log and the incident
+        if (e instanceof AppError && isOperatorFault(e)) return send(res, e.status, { error: { code: e.code, message: apiOperatorFault(db, now, e, `${req.method} ${(req.url ?? '').split('?')[0]}`) } })
         if (e instanceof AppError) return send(res, e.status, { error: { code: e.code, message: e.message, ...(e.fields ? { fields: e.fields } : {}) } })
         // The route, never the query string or the body; the error's class and message, redacted (server/log.ts).
         log('api', 'error', 'request failed', { method: req.method, path: (req.url ?? '/').split('?')[0], error: e instanceof Error ? e : String(e), stack: e instanceof Error ? e.stack?.split('\n').slice(1, 4).map((l) => l.trim()).join(' < ') : undefined })
@@ -1617,7 +1988,7 @@ export function startApi(cfg: Config): Api {
   server.maxHeadersCount = 60
   server.listen(cfg.apiPort, cfg.host)
   let dbOpen = true
-  const closeDb = (): void => { if (dbOpen) { dbOpen = false; stopModels(); void sim?.close(); setSimServices(null); db.close() } }
+  const closeDb = (): void => { if (dbOpen) { dbOpen = false; stopCnhkTimer(); stopModels(); void sim?.close(); setSimServices(null); db.close() } }
   return {
     server, ctx,
     close: () => { draining = true; server.close(); server.closeAllConnections?.(); closeDb() },

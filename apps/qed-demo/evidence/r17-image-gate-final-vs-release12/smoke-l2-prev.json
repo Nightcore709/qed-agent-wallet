@@ -1,0 +1,108 @@
+{
+  "base": "http://127.0.0.1:13010",
+  "origin": "http://qed.localhost:13010",
+  "startedAt": "2026-12-13T23:47:21.086Z",
+  "steps": [
+    {
+      "name": "ready",
+      "atMs": 8,
+      "status": 200,
+      "ready": true,
+      "checks": {
+        "database": true,
+        "schema": true,
+        "engine": true,
+        "accepting": true,
+        "wallet": true
+      }
+    },
+    {
+      "name": "live",
+      "atMs": 11,
+      "status": 200
+    },
+    {
+      "name": "signed up with a passkey",
+      "atMs": 500,
+      "handle": "ownermxmhu3re",
+      "userId": "usr_1m9rwvhwd1yk3y70pcm",
+      "cookie": "qed_session",
+      "recoveryCodes": 10,
+      "rpId": "qed.localhost"
+    },
+    {
+      "name": "paper household opened",
+      "atMs": 519
+    },
+    {
+      "name": "payee added",
+      "atMs": 581,
+      "payeeId": "pye_1m9rwvjdgnjdcg9a5vn",
+      "nameCheck": "unknown"
+    },
+    {
+      "name": "payment approved with the passkey",
+      "atMs": 716,
+      "approvalId": "apr_1m9rwvjeamtsztrpm17",
+      "amountPaise": 123400,
+      "method": "passkey",
+      "complete": true
+    },
+    {
+      "name": "payment submitted to the engine",
+      "atMs": 722,
+      "actionId": "act_1m9rwvjjfm13y7s5vbf",
+      "state": "planned"
+    },
+    {
+      "name": "payment as the engine left it",
+      "atMs": 4065,
+      "state": "done",
+      "economicId": "man_1m9rwvjeahtx10t62pc",
+      "receipt": "rcp_1m9rwvnm6mwq66ahz06",
+      "rail": "settled"
+    },
+    {
+      "name": "receipts",
+      "atMs": 4069,
+      "count": 1,
+      "chain": {
+        "ok": true,
+        "count": 1,
+        "brokenAt": null,
+        "head": "9ee688ec8e444ee83ca3540fc1f1c2eeb8fe50d803745c581ec3acfac85f9835"
+      }
+    },
+    {
+      "name": "bought with the passkey",
+      "atMs": 5063,
+      "instrument": "coindcx:BTCINR",
+      "actionId": "act_1m9rwvp1tpx4zbh9xzw",
+      "state": "done"
+    },
+    {
+      "name": "sold with the passkey",
+      "atMs": 5907,
+      "instrument": "coindcx:BTCINR",
+      "actionId": "act_1m9rwvpwb0wgcj5a1s7",
+      "state": "done"
+    }
+  ],
+  "actionId": "act_1m9rwvjjfm13y7s5vbf",
+  "ok": true,
+  "buy": {
+    "instrument": "coindcx:BTCINR",
+    "actionId": "act_1m9rwvp1tpx4zbh9xzw",
+    "state": "done"
+  },
+  "sell": {
+    "instrument": "coindcx:BTCINR",
+    "actionId": "act_1m9rwvpwb0wgcj5a1s7",
+    "state": "done"
+  },
+  "readiness": {
+    "status": 200,
+    "homeContext": null
+  },
+  "finishedAt": "2026-12-13T23:47:27.074Z"
+}

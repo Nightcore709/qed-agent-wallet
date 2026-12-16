@@ -9,6 +9,7 @@ import { addAbroadPayee, INDICATIVE_BAND_BPS, payAbroad, prepareAbroad, reconcil
 import { confirmApproval, getApproval, MULTI_SIGNER_TTL_MS } from './approvals.ts'
 import { balance, verifyLedger } from './ledger.ts'
 import { makeKit } from './testkit.ts'
+import { approveWithPasskey, testSigners } from './test-passkey.ts'
 
 const T1 = Date.parse('2026-11-25T05:00:00Z')
 const MIN = 60_000
@@ -18,16 +19,21 @@ function setup(signers: number) {
   if (signers > 1) k.db.run(`UPDATE users SET kind = 'business', policy_json = ? WHERE id = ?`, JSON.stringify({ signers }), k.userId)
   const p = addAbroadPayee(k.db, k.userId, { name: 'Anita Rao', country: 'US', currency: 'USD', routing: '021000021', account: '123456789' }, k.clock.now())
   const ask = () => prepareAbroad(k.ctx, k.userId, { payeeId: p.id, amount: '1000.00', purpose: 'family', from: 'INR' })
-  const sign = (pv: { approvalId: string; docHash: string }) => confirmApproval(k.db, k.userId, pv.approvalId, { method: 'passkey', docHash: pv.docHash }, k.clock.now())
+  // R15 AUTHFIX: as many members as the policy asks each sign with their own passkey (was one confirmation that skipped the count)
+  const members = testSigners(k.db, k.userId, signers, k.clock.now())
+  const sign = (pv: { approvalId: string; docHash: string }) => { for (const m of members) approveWithPasskey(k.db, k.userId, pv.approvalId, k.clock.now(), { personId: m, role: 'approver' }) }
   return { k, p, ask, sign }
 }
+
+/** R17 G-RATES2: a fresh reference prices only as ONE COMPLETE set (fx-rates.ts freshSet), so the test's dollar comes with the set's other three, of the same instant. */
+const freshDollar = (k: { quote(id: string, type: 'reference', price: string): void }, usd: string): void => { for (const [c, v] of Object.entries({ USD: usd, EUR: '100.6385', GBP: '120.6841', JPY: '0.5738' })) k.quote(`ecb:${c}INR`, 'reference', v) }
 
 describe('a payment abroad that needs more than one signature', () => {
   it('is priced as indicative: a band and a ceiling in the signed document, no 60-second quote, an approval that stays open', () => {
     const { k, ask } = setup(2)
     const pv = ask()
     const d = JSON.parse(pv.document)
-    expect(d.v).toBe(2)
+    expect(d.v).toBe(3) // R17 EXCHANGE: format 3 (the money mode and the protective amounts); 2 before
     expect(d.quote.indicative).toMatchObject({ bandBps: INDICATIVE_BAND_BPS })
     const sell = BigInt(d.quote.sell.minor)
     expect(BigInt(d.quote.indicative.ceiling.minor)).toBe(sell + (sell * BigInt(INDICATIVE_BAND_BPS) + 9_999n) / 10_000n)
@@ -48,7 +54,7 @@ describe('a payment abroad that needs more than one signature', () => {
     const pv = ask()
     const d = JSON.parse(pv.document)
     k.clock.advance(20 * MIN) // several members, well past a 60-second quote
-    k.quote('ecb:USDINR', 'reference', '93.5000') // a slightly higher fresh reference, still inside the band
+    freshDollar(k, '93.5000') // a slightly higher fresh reference, still inside the band
     sign(pv)
     k.clock.advance(2 * MIN)
     const before = balance(k.db, k.userId, 'bank')
@@ -69,13 +75,13 @@ describe('a payment abroad that needs more than one signature', () => {
     const pv = ask()
     sign(pv)
     k.clock.advance(2 * MIN)
-    k.quote('ecb:USDINR', 'reference', '99.0000') // about 6% dearer: far outside a 1% band
+    freshDollar(k, '99.0000') // about 6% dearer: far outside a 1% band
     const before = balance(k.db, k.userId, 'bank')
     expect(() => payAbroad(k.ctx, k.userId, pv.approvalId)).toThrow(expect.objectContaining({ code: 'outside_band', message: expect.stringMatching(/Nothing was sent/) }))
     expect(balance(k.db, k.userId, 'bank')).toBe(before)
     expect(balance(k.db, k.userId, 'xb:USD')).toBe(0n)
     // the approval is not spent: with the price back inside the band it can still be used
-    k.quote('ecb:USDINR', 'reference', '93.4000')
+    freshDollar(k, '93.4000')
     expect(payAbroad(k.ctx, k.userId, pv.approvalId)).toMatchObject({ state: 'in_transit' })
   })
 

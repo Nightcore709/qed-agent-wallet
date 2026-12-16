@@ -111,6 +111,19 @@ export const showRatio = (r: Ratio): string => (r.d === 1n ? `${r.n}` : `${r.n}/
 export const mulRatio = (a: Ratio, b: Ratio): Ratio => ratio(a.n * b.n, a.d * b.d)
 export const invRatio = (a: Ratio): Ratio => ratio(a.d, a.n)
 export const cmpRatio = (a: Ratio, b: Ratio): -1 | 0 | 1 => { const l = a.n * b.d, r = b.n * a.d; return l < r ? -1 : l > r ? 1 : 0 }
+// R17 (ADR-5 A10): the rest of what a caller may do with a ratio, so that no module but this one and the rate module
+// (server/fx-rates.ts) reads a numerator or a denominator. server/rate-arithmetic-guard.r17-arith.test.ts holds every other file to it.
+export const addRatio = (a: Ratio, b: Ratio): Ratio => ratio(a.n * b.d + b.n * a.d, a.d * b.d)
+export const subRatio = (a: Ratio, b: Ratio): Ratio => ratio(a.n * b.d - b.n * a.d, a.d * b.d)
+export const absRatio = (a: Ratio): Ratio => (a.n < 0n ? ratio(-a.n, a.d) : a)
+/** The ratio as a whole number, by the named rounding mode. */
+export const roundRatio = (r: Ratio, mode: RoundingMode): bigint => divRound(r.n, r.d, mode)
+/** The ratio as a decimal with exactly `places` places, the last one by the named rounding mode ("93.3558"). */
+export const ratioDecimal = (r: Ratio, places: number, mode: RoundingMode): string => decimalText(divRound(r.n * pow10(places), r.d, mode), places)
+/** The ratio's two whole numbers as text, for a record that states an exact figure. */
+/** The two whole numbers of a ratio written as text, for a record that states an exact figure. A distinct type, which the structural guard (rate-arithmetic-guard.r17-arith.test.ts) tracks exactly as it tracks a Ratio: nobody outside this module reads its parts. */
+export interface RatioJson { readonly n: string; readonly d: string }
+export const ratioParts = (r: Ratio): RatioJson => ({ n: r.n.toString(), d: r.d.toString() })
 
 // ───────────────────────────────────────────────────────────── identities
 
@@ -173,8 +186,18 @@ export function parseAccountId(id: string): { network: NetworkId; address: strin
   return { network, address, id: `${network}:${address}` }
 }
 
+/**
+ * Currency conventions that are NOT ISO 4217 codes (R15): a market name for money that is deliverable somewhere other than
+ * where the ISO currency is. Each has its own instrument id, `convention:<CODE>`, so that it is never mistaken for, added to
+ * or converted into the ISO currency it resembles. Its minor unit is stated by reference to that currency's ISO 4217 entry.
+ * CNH is the renminbi deliverable offshore (Hong Kong and elsewhere), distinct from CNY, the onshore renminbi.
+ */
+export const CONVENTION_CURRENCIES: Readonly<Record<string, { readonly minorUnitFrom: string; readonly note: string }>> = Object.freeze({
+  CNH: { minorUnitFrom: 'CNY', note: 'Market convention for the renminbi deliverable offshore; not an ISO 4217 code. Its minor unit (2) is that of CNY in ISO 4217 List One, by reference.' },
+})
+
 export type ParsedInstrumentId =
-  | { kind: 'fiat'; code: string; id: InstrumentId }
+  | { kind: 'fiat'; code: string; id: InstrumentId; convention?: true }
   | { kind: 'token'; network: NetworkId; namespace: 'erc20' | 'slip44'; reference: string; id: InstrumentId }
   | { kind: 'security'; isin: string; id: InstrumentId }
   | { kind: 'claim'; venue: string; code: string; id: InstrumentId }
@@ -183,6 +206,11 @@ export type ParsedInstrumentId =
 export function parseInstrumentId(id: string): ParsedInstrumentId {
   const fiat = /^iso4217:([A-Z]{3})$/.exec(id)
   if (fiat) return { kind: 'fiat', code: fiat[1]!, id }
+  const conv = /^convention:([A-Z]{3})$/.exec(id)
+  if (conv) {
+    if (!Object.hasOwn(CONVENTION_CURRENCIES, conv[1]!)) throw new MoneyError('invalid-id', `${conv[1]} is not a currency convention QED knows (CNH is): ${JSON.stringify(id)}`)
+    return { kind: 'fiat', code: conv[1]!, id, convention: true }
+  }
   const sec = /^isin:([A-Z0-9]{12})$/.exec(id)
   if (sec) {
     if (!isValidIsin(sec[1]!)) throw new MoneyError('bad-checksum', `${sec[1]} is not a valid ISIN (check digit)`)
@@ -361,7 +389,7 @@ export const EXAMPLE_SECURITIES: readonly SecurityInstrument[] = [
   {
     kind: 'security', id: 'isin:US0378331005', isin: 'US0378331005', form: 'share', name: 'Apple Inc. common stock', exponent: 0,
     listings: [{ mic: 'XNGS', currency: 'iso4217:USD', localCode: 'AAPL' }],
-    source: 'ISIN check digit verified here; issuer and listing are general knowledge, not checked against ANNA or the venue (NOT VERIFIED)',
+    source: 'ISIN check digit verified by QED; the issuer and listing as publicly known',
   },
 ]
 
@@ -472,11 +500,15 @@ export function standardRegistry(): Registry {
   const fiat: FiatInstrument[] = entries.filter((e) => e.minorUnit !== null).map((e) => ({
     kind: 'fiat', id: `iso4217:${e.code}`, code: e.code, numeric: e.numeric, fund: e.fund, exponent: e.minorUnit!, name: e.code, source: ISO4217_LIST_ONE.source,
   }))
+  // Currency conventions that are not ISO codes (CNH): their own ids, their minor unit that of the ISO currency named.
+  const conventions: FiatInstrument[] = Object.entries(CONVENTION_CURRENCIES).map(([code, c]) => ({
+    kind: 'fiat', id: `convention:${code}`, code, numeric: '', fund: false, exponent: entries.find((e) => e.code === c.minorUnitFrom)!.minorUnit!, name: code, source: `Not ISO 4217. ${c.note}`,
+  }))
   return new Registry({
     venues: VENUES,
     networks: NETWORKS,
     noMinorUnit: entries.filter((e) => e.minorUnit === null).map((e) => e.code),
-    instruments: [...fiat, ...NETWORKS.map(nativeEther), ...EXAMPLE_SECURITIES],
+    instruments: [...fiat, ...conventions, ...NETWORKS.map(nativeEther), ...EXAMPLE_SECURITIES],
   })
 }
 
@@ -904,6 +936,20 @@ function usable(r: Rate, at: number, use: RateUse): void {
   if (at > r.validUntil) throw new MoneyError('stale-rate', `the rate expired at ${new Date(r.validUntil).toISOString()}; the decision time is ${new Date(at).toISOString()}`)
 }
 
+/**
+ * THE ARITHMETIC OF EVERY CONVERSION, WRITTEN ONCE (R17, ADR-5 decision 1 and A10). `minor` smallest units of `from` are worth
+ *
+ *     minor × perUnit × 10^(to's exponent) / 10^(from's exponent)
+ *
+ * smallest units of `to`, exactly, where `perUnit` is whole units of `to` for one whole unit of `from`. Both exponents are read
+ * from the two instruments here; no caller supplies one, so none can assume hundredths (the yen has no decimals, the dinar
+ * three). Nothing is rounded here: convert() below rounds by the mode its caller names, after checking the rate's direction, kind
+ * and time; shared/currency.ts convertMinor does the same for a caller that has applied its own rate rule (fx-rates.ts rateProblem).
+ */
+export function exactWorth(minor: bigint, perUnit: Ratio, from: Instrument, to: Instrument): Ratio {
+  return ratio(minor * perUnit.n * pow10(to.exponent), perUnit.d * pow10(from.exponent))
+}
+
 /** Convert an amount with a rate quoted either way round, naming the end of the band and the rounding. */
 export function convert(a: Amount, rate: Rate, from: Instrument, to: Instrument, opts: ConvertOptions): Conversion {
   if (from.id !== a.instrument || from.exponent !== a.exponent) throw new MoneyError('instrument-mismatch', `the amount is ${a.instrument}@${a.exponent}, not ${from.id}@${from.exponent}`)
@@ -911,10 +957,8 @@ export function convert(a: Amount, rate: Rate, from: Instrument, to: Instrument,
   if (r.base === to.id && r.quote === from.id) { r = invertRate(rate); inverted = true }
   if (r.base !== from.id || r.quote !== to.id) throw new MoneyError('instrument-mismatch', `a ${rate.base}/${rate.quote} rate cannot convert ${from.id} into ${to.id}`)
   usable(rate, opts.at, opts.use)
-  const x = r[opts.bound]
-  const num = a.minor * x.n * pow10(to.exponent), den = x.d * pow10(from.exponent)
-  const minor = divRound(num, den, opts.rounding)
-  const exact = ratio(num, den)
+  const exact = exactWorth(a.minor, r[opts.bound], from, to)
+  const minor = roundRatio(exact, opts.rounding)
   return Object.freeze({
     from: a, to: amount(to, minor), exact, remainder: ratio(exact.n - minor * exact.d, exact.d),
     rate, inverted, bound: opts.bound, rounding: opts.rounding, use: opts.use, at: opts.at,

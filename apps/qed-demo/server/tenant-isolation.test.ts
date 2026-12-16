@@ -21,6 +21,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { approve, authenticatorFor, signUp, stepUp } from '../scripts/lib/passkey-client.ts'
 import { startApi } from './api.ts'
 import { loadConfig } from './core.ts'
+import { rowOrder } from './pg-sql.fixtures.ts'   // one order of a table's rows on either engine (R17 PG5, PG6)
+import { exampleSetup } from './household.ts' // R17 G-SETUP: set-up takes every field
 
 type J = Record<string, any>
 const PORT = 20000 + Math.floor(Math.random() * 20000)
@@ -62,12 +64,12 @@ describe('R7-075: tenant isolation on every route class', () => {
   /** A digest of every row that belongs to a workspace or person, in every table that names an owner, and the number of rows. */
   function snapshot(owner: string): { digest: string; rows: number } {
     const h = createHash('sha256'); let rows = 0
-    for (const t of api.ctx.db.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name`)) {
+    for (const t of api.ctx.db.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table' AND LOWER(name) NOT LIKE LOWER('sqlite_%') ORDER BY name`)) {
       if (['rate_limits', 'sessions', 'audit', 'events', 'access_log'].includes(t.name)) continue // other people's calls are logged here by design; not A's records
-      const cols = api.ctx.db.all<{ name: string }>(`PRAGMA table_info(${t.name})`).map((c) => c.name)
+      const cols = api.ctx.db.all<{ name: string }>(`SELECT name FROM pragma_table_info('${t.name}')`).map((c) => c.name)
       const key = ['user_id', 'workspace_id', 'person_id'].find((c) => cols.includes(c))
       if (!key) continue
-      for (const r of api.ctx.db.all(`SELECT * FROM ${t.name} WHERE ${key} = ? ORDER BY rowid`, owner)) { h.update(t.name + JSON.stringify(r)); rows++ }
+      for (const r of api.ctx.db.all(`SELECT * FROM ${t.name} WHERE ${key} = ? ORDER BY ${rowOrder(t.name)}`, owner)) { h.update(t.name + JSON.stringify(r)); rows++ }
     }
     return { digest: h.digest('hex'), rows }
   }
@@ -78,8 +80,8 @@ describe('R7-075: tenant isolation on every route class', () => {
     const authA = authenticatorFor(PORT), authB = authenticatorFor(PORT)
     const a = client(), b = client()
     const sa = await signUp(a.ok, authA, 'tenant-a', 'Tenant A Person'), sb = await signUp(b.ok, authB, 'tenant-b', 'Tenant B Person')
-    await a.ok('POST', '/api/household', { opening: { bank: 200_000_000, fd: 0, card: 0, personalLoan: 0, homeLoan: 0 }, profile: { income: 15_000_000, spending: 5_000_000, line: 20_000_000, personalLoanEmi: 0, homeLoanEmi: 0, lateDays: 5, lostSalaries: 1, incomeDay: 1, emiDay: 5 } })
-    await b.ok('POST', '/api/household', { opening: { bank: 50_000_000, fd: 0, card: 0, personalLoan: 0, homeLoan: 0 }, profile: { income: 9_000_000, spending: 3_000_000, line: 10_000_000, personalLoanEmi: 0, homeLoanEmi: 0, lateDays: 5, lostSalaries: 1, incomeDay: 1, emiDay: 5 } })
+    await a.ok('POST', '/api/household', exampleSetup('INR', { opening: { bank: 200_000_000, fd: 0, card: 0, personalLoan: 0, homeLoan: 0 }, profile: { income: 15_000_000, spending: 5_000_000, line: 20_000_000, personalLoanEmi: 0, homeLoanEmi: 0, lateDays: 5, lostSalaries: 1, incomeDay: 1, emiDay: 5 } }))
+    await b.ok('POST', '/api/household', exampleSetup('INR', { opening: { bank: 50_000_000, fd: 0, card: 0, personalLoan: 0, homeLoan: 0 }, profile: { income: 9_000_000, spending: 3_000_000, line: 10_000_000, personalLoanEmi: 0, homeLoanEmi: 0, lateDays: 5, lostSalaries: 1, incomeDay: 1, emiDay: 5 } }))
 
     // A's records, in the household: a payee, a bill with a memo, a signed approval, the action it made, an instruction draft
     const payee = await a.ok('POST', '/api/payees', { name: 'Ravi Kumar', handle: 'ravi.kumar@upi', category: 'family' })

@@ -1,7 +1,11 @@
 /**
  * An automated accessibility and layout pass over every screen of the running interface.
  *
- *   node scripts/a11y.ts [report.json]          (the engine, the API and the interface must be running)
+ *   node scripts/a11y.ts --ui <url> [report.json] [--review-build]     (the engine, the API and the interface must be running)
+ *   QED_FIXTURE=1 node scripts/a11y.ts [report.json]                    (the design fixture's own stack, named in its file)
+ *
+ * D-268: the interface is NAMED (--ui, or the fixture file's own address; no default), unknown arguments are refused, and the review build's ports
+ * (5174 to 5176) are taken only with --review-build.
  *
  * For each screen it runs axe-core's WCAG 2.0, 2.1 and 2.2 level A and AA rules in light and dark at desktop and
  * phone width, checks at seven widths that nothing overflows sideways, and walks it with Tab and Shift+Tab at
@@ -18,14 +22,18 @@
 import { AxeBuilder } from '@axe-core/playwright'
 import { chromium, type Page } from '@playwright/test'
 import { readFileSync, writeFileSync } from 'node:fs'
+import { namedStack, parseArgs, refuse } from './lib/target.ts'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const app = join(dirname(fileURLToPath(import.meta.url)), '..')
-const out = process.argv[2] ?? join(app, 'evidence', 'accessibility.json')
-const base = process.env.QED_UI ?? 'http://localhost:5174'
+let parsedArgs: ReturnType<typeof parseArgs>
+try { parsedArgs = parseArgs(process.argv.slice(2), { value: ['ui'], positional: true }); if (parsedArgs.rest.length > 1) throw new Error('At most one report file. Nothing was done.') } catch (e) { refuse(e) }
+const out = parsedArgs.rest[0] ?? join(app, 'evidence', 'accessibility.json')
 // QED_FIXTURE=1: use the design fixture's session (scripts/design-fixture.ts) instead of the review account's password.
 const fixture = process.env.QED_FIXTURE === '1' ? JSON.parse(readFileSync(join(app, 'data', 'design-fixture.json'), 'utf8')) as { base: string; cookie: string } : null
+let base: string
+try { base = namedStack(fixture ? fixture.base : parsedArgs.flags.ui, fixture ? 'the fixture file\'s address' : '--ui', parsedArgs.bare.has('review-build')) } catch (e) { refuse(e) }
 const cred = fixture ? { handle: '', password: '' } : JSON.parse(readFileSync(join(app, 'data', 'review-account.json'), 'utf8')) as { handle: string; password: string }
 // 640 is what a 1280 px window shows at 200% zoom; 320 is the same window at 400% (the reflow criterion).
 const WIDTHS = [320, 360, 390, 640, 768, 1024, 1440]
@@ -69,7 +77,7 @@ const ids = await page.evaluate(async () => {
 const routes: [string, string][] = ([
   ['Home', '/'], ['Spend', '/pay'], ['Save', '/save'], ['Grow', '/holdings'], ['Protect', '/protect'], ['Activity', '/activity'], ['Statement', '/passbook'], ['Instructions', '/instructions'], ['Choose a kind of instruction', '/instructions/new'], ['Write an instruction', '/instructions/new?kind=invest'],
   ['An instruction in force', `/instructions/${ids.active}`], ['A protective instruction', `/instructions/${ids.guard}`], ['A draft instruction', `/instructions/${ids.draft}`],
-  ['Earn', '/earn'], ['On-chain wallet', '/vault'], ...(ids.vaultUp ? [['Wallet: pay and set aside', '/vault/treasury'], ['Wallet: convert', '/vault/convert'], ['Wallet: mandate', '/vault/mandate'], ['Wallet: automatic conversions', '/vault/policy'], ['Wallet: attack tests', '/vault/lab'], ['Wallet: scenarios', '/vault/runs'], ['Wallet: records', '/vault/records'], ['Wallet: an operation, executed', `/vault/job/${ids.vaultJob}`], ['Wallet: an operation, refused', `/vault/job/${ids.vaultRefusal}`]] as [string, string][] : []),
+  ['Earn', '/earn'], ['Blockchain wallet', '/vault'], ...(ids.vaultUp ? [['Wallet: pay and set aside', '/vault/treasury'], ['Wallet: convert', '/vault/convert'], ['Wallet: mandate', '/vault/mandate'], ['Wallet: automatic conversions', '/vault/policy'], ['Wallet: attack tests', '/vault/lab'], ['Wallet: scenarios', '/vault/runs'], ['Wallet: records', '/vault/records'], ['Wallet: an operation, executed', `/vault/job/${ids.vaultJob}`], ['Wallet: an operation, refused', `/vault/job/${ids.vaultRefusal}`]] as [string, string][] : []),
   ['Safeguards', '/safeguards'], ['Security', '/security'], ['Workspace', '/workspace'], ['Readiness', '/readiness'], ['Ask', '/ask'], ['More (phone menu)', '/more'],
   ['Evidence', '/evidence'], ['Notifications', '/notifications'],
   ['A record, done', `/record/${ids.done}`], ['A record, refused', `/record/${ids.refused}`], ['A receipt', `/receipts/${ids.receipt}`],

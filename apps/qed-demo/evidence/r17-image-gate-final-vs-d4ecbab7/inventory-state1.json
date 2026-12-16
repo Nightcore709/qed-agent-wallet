@@ -1,0 +1,146 @@
+{
+ "at": "2026-12-14T00:29:06.999Z",
+ "schema": "11",
+ "users": [
+  {
+   "id": "qed_house",
+   "handle": "~house",
+   "kind": "house"
+  },
+  {
+   "id": "usr_1m9ryyz2pgkcqr0b7tn",
+   "handle": "ownermxmj5g7n",
+   "kind": "person"
+  },
+  {
+   "id": "usr_1m9ryz4gasttd1xjr7h",
+   "handle": "ownermxmj5ki1",
+   "kind": "person"
+  },
+  {
+   "id": "usr_1m9ryz62r10y6qq8wdh",
+   "handle": "ownermxmj5lqu",
+   "kind": "person"
+  },
+  {
+   "id": "usr_1m9rz6r8y8y6z89gw41",
+   "handle": "ownermxmjax3y",
+   "kind": "person"
+  }
+ ],
+ "actions": [
+  {
+   "id": "act_1m9ryyzjwjhqr6ydzc9",
+   "user_id": "usr_1m9ryyz2pgkcqr0b7tn",
+   "state": "done"
+  },
+  {
+   "id": "act_1m9ryz4vd5g03cr5ex0",
+   "user_id": "usr_1m9ryz4gasttd1xjr7h",
+   "state": "done"
+  },
+  {
+   "id": "act_1m9rz6rrwefydy2eze4",
+   "user_id": "usr_1m9rz6r8y8y6z89gw41",
+   "state": "done"
+  },
+  {
+   "id": "act_1m9rz6wkmya7cjcafwr",
+   "user_id": "usr_1m9rz6r8y8y6z89gw41",
+   "state": "done"
+  }
+ ],
+ "receipts": 4,
+ "credentials": 4,
+ "quotesByProvider": {
+  "synthetic": 34,
+  "synthetic-markets": 41
+ },
+ "dailyBySource": {
+  "synthetic": 2565,
+  "synthetic-markets": 3302
+ },
+ "providerStatus": [
+  {
+   "provider": "synthetic",
+   "state": "idle",
+   "messages": 15,
+   "last_ok": 1797208137564,
+   "last_error_at": null
+  },
+  {
+   "provider": "synthetic-markets",
+   "state": "idle",
+   "messages": 15,
+   "last_ok": 1797208137594,
+   "last_error_at": null
+  }
+ ],
+ "holdings": [
+  {
+   "user_id": "usr_1m9rz6r8y8y6z89gw41",
+   "id": "coindcx:BTCINR",
+   "provider": "coindcx"
+  }
+ ],
+ "standIns": {
+  "coindcx": 9
+ },
+ "heldFills": {
+  "usr_1m9rz6r8y8y6z89gw41 coindcx:BTCINR": [
+   "synthetic"
+  ]
+ },
+ "chainBooks": [
+  {
+   "user_id": "usr_1m9ryyz2pgkcqr0b7tn",
+   "rail_workspace": "qed-82c742201a89cb1169eaf2e4"
+  }
+ ],
+ "boundary": {
+  "public": true,
+  "denied": [
+   "alpaca-market-data",
+   "amfi",
+   "binance",
+   "bis",
+   "cbb-recorded",
+   "coinbase",
+   "coindcx",
+   "ecb-eurofxref",
+   "fbil-recorded",
+   "fed-h10",
+   "fed-h15",
+   "finnhub",
+   "frankfurter",
+   "french-data-library",
+   "hkma-recorded",
+   "mfapi-history",
+   "nyfed"
+  ],
+  "stored": {
+   "total": 0,
+   "rows": []
+  },
+  "heldDenied": {
+   "households": 0,
+   "instruments": [],
+   "mixed": []
+  }
+ },
+ "migrationCopies": [],
+ "backups": [],
+ "secrets": {
+  "master.key": {
+   "plaintext": false,
+   "sealed": true
+  },
+  "cosigner.key": {
+   "plaintext": false,
+   "sealed": true
+  }
+ },
+ "wallet": {},
+ "walletError": "fetch failed",
+ "chainError": "connect ECONNREFUSED 127.0.0.1:6665"
+}

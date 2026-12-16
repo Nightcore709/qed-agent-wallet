@@ -1,0 +1,901 @@
+{
+ "what": "The protective table, version 2 (ADR-5 A5, A12; R17 G-RATES), worked out with exact fractions outside the application.",
+ "set": {
+  "ecbPerEur": {
+   "USD": "1.088",
+   "JPY": "175.38",
+   "GBP": "0.8339",
+   "INR": "100.6385"
+  },
+  "fileDate": "2026-12-09",
+  "rupeesPerUnit": {
+   "USD": "201277/2176",
+   "GBP": "1006385/8339",
+   "EUR": "100.6385",
+   "JPY": "201277/350760"
+  },
+  "usdPerBhd": "2.659",
+  "perUsd": {
+   "AED": "3.6725",
+   "SGD": "1.30",
+   "CNY": "6.65",
+   "CNH": "6.66",
+   "HKD": "7.8455"
+  },
+  "synthetic": [
+   "AED",
+   "SGD",
+   "CNY",
+   "CNH"
+  ],
+  "hkdBand": {
+   "limit": "7.75",
+   "minimum": "7.85"
+  },
+  "exponent": {
+   "INR": 2,
+   "USD": 2,
+   "EUR": 2,
+   "GBP": 2,
+   "AED": 2,
+   "SGD": 2,
+   "JPY": 0,
+   "BHD": 3,
+   "CNY": 2,
+   "CNH": 2,
+   "HKD": 2
+  }
+ },
+ "rows": [
+  {
+   "id": "new-passkey-limit",
+   "side": "limit",
+   "inrPaise": "1000000",
+   "figures": {
+    "INR": {
+     "figure": "1000000",
+     "ruleAtNewSet": "1000000",
+     "version1": "1000000"
+    },
+    "USD": {
+     "figure": "10000",
+     "ruleAtNewSet": "10000",
+     "version1": "10000"
+    },
+    "EUR": {
+     "figure": "9700",
+     "ruleAtNewSet": "9900",
+     "version1": "9700"
+    },
+    "GBP": {
+     "figure": "8100",
+     "ruleAtNewSet": "8200",
+     "version1": "8100"
+    },
+    "AED": {
+     "figure": "35000",
+     "ruleAtNewSet": "35000",
+     "version1": "35000"
+    },
+    "SGD": {
+     "figure": "12000",
+     "ruleAtNewSet": "12000",
+     "version1": "12000"
+    },
+    "JPY": {
+     "figure": "17000",
+     "ruleAtNewSet": "17000",
+     "version1": "17000"
+    },
+    "BHD": {
+     "figure": "40000",
+     "ruleAtNewSet": "40000",
+     "version1": "40000"
+    },
+    "CNY": {
+     "figure": "64000",
+     "ruleAtNewSet": "64000",
+     "version1": "64000"
+    },
+    "CNH": {
+     "figure": "64000",
+     "ruleAtNewSet": "64000",
+     "version1": "64000"
+    },
+    "HKD": {
+     "figure": "83000",
+     "ruleAtNewSet": "83000",
+     "version1": "83000"
+    }
+   }
+  },
+  {
+   "id": "step-up",
+   "side": "limit",
+   "inrPaise": "1000000",
+   "figures": {
+    "INR": {
+     "figure": "1000000",
+     "ruleAtNewSet": "1000000",
+     "version1": "1000000"
+    },
+    "USD": {
+     "figure": "10000",
+     "ruleAtNewSet": "10000",
+     "version1": "10000"
+    },
+    "EUR": {
+     "figure": "9700",
+     "ruleAtNewSet": "9900",
+     "version1": "9700"
+    },
+    "GBP": {
+     "figure": "8100",
+     "ruleAtNewSet": "8200",
+     "version1": "8100"
+    },
+    "AED": {
+     "figure": "35000",
+     "ruleAtNewSet": "35000",
+     "version1": "35000"
+    },
+    "SGD": {
+     "figure": "12000",
+     "ruleAtNewSet": "12000",
+     "version1": "12000"
+    },
+    "JPY": {
+     "figure": "17000",
+     "ruleAtNewSet": "17000",
+     "version1": "17000"
+    },
+    "BHD": {
+     "figure": "40000",
+     "ruleAtNewSet": "40000",
+     "version1": "40000"
+    },
+    "CNY": {
+     "figure": "64000",
+     "ruleAtNewSet": "64000",
+     "version1": "64000"
+    },
+    "CNH": {
+     "figure": "64000",
+     "ruleAtNewSet": "64000",
+     "version1": "64000"
+    },
+    "HKD": {
+     "figure": "83000",
+     "ruleAtNewSet": "83000",
+     "version1": "83000"
+    }
+   }
+  },
+  {
+   "id": "password-free-day",
+   "side": "limit",
+   "inrPaise": "1000000",
+   "figures": {
+    "INR": {
+     "figure": "1000000",
+     "ruleAtNewSet": "1000000",
+     "version1": "1000000"
+    },
+    "USD": {
+     "figure": "10000",
+     "ruleAtNewSet": "10000",
+     "version1": "10000"
+    },
+    "EUR": {
+     "figure": "9700",
+     "ruleAtNewSet": "9900",
+     "version1": "9700"
+    },
+    "GBP": {
+     "figure": "8100",
+     "ruleAtNewSet": "8200",
+     "version1": "8100"
+    },
+    "AED": {
+     "figure": "35000",
+     "ruleAtNewSet": "35000",
+     "version1": "35000"
+    },
+    "SGD": {
+     "figure": "12000",
+     "ruleAtNewSet": "12000",
+     "version1": "12000"
+    },
+    "JPY": {
+     "figure": "17000",
+     "ruleAtNewSet": "17000",
+     "version1": "17000"
+    },
+    "BHD": {
+     "figure": "40000",
+     "ruleAtNewSet": "40000",
+     "version1": "40000"
+    },
+    "CNY": {
+     "figure": "64000",
+     "ruleAtNewSet": "64000",
+     "version1": "64000"
+    },
+    "CNH": {
+     "figure": "64000",
+     "ruleAtNewSet": "64000",
+     "version1": "64000"
+    },
+    "HKD": {
+     "figure": "83000",
+     "ruleAtNewSet": "83000",
+     "version1": "83000"
+    }
+   }
+  },
+  {
+   "id": "new-payee-hold-above",
+   "side": "limit",
+   "inrPaise": "1000000",
+   "figures": {
+    "INR": {
+     "figure": "1000000",
+     "ruleAtNewSet": "1000000",
+     "version1": "1000000"
+    },
+    "USD": {
+     "figure": "10000",
+     "ruleAtNewSet": "10000",
+     "version1": "10000"
+    },
+    "EUR": {
+     "figure": "9700",
+     "ruleAtNewSet": "9900",
+     "version1": "9700"
+    },
+    "GBP": {
+     "figure": "8100",
+     "ruleAtNewSet": "8200",
+     "version1": "8100"
+    },
+    "AED": {
+     "figure": "35000",
+     "ruleAtNewSet": "35000",
+     "version1": "35000"
+    },
+    "SGD": {
+     "figure": "12000",
+     "ruleAtNewSet": "12000",
+     "version1": "12000"
+    },
+    "JPY": {
+     "figure": "17000",
+     "ruleAtNewSet": "17000",
+     "version1": "17000"
+    },
+    "BHD": {
+     "figure": "40000",
+     "ruleAtNewSet": "40000",
+     "version1": "40000"
+    },
+    "CNY": {
+     "figure": "64000",
+     "ruleAtNewSet": "64000",
+     "version1": "64000"
+    },
+    "CNH": {
+     "figure": "64000",
+     "ruleAtNewSet": "64000",
+     "version1": "64000"
+    },
+    "HKD": {
+     "figure": "83000",
+     "ruleAtNewSet": "83000",
+     "version1": "83000"
+    }
+   }
+  },
+  {
+   "id": "chain-daily-cap",
+   "side": "limit",
+   "inrPaise": "1000000",
+   "figures": {
+    "INR": {
+     "figure": "1000000",
+     "ruleAtNewSet": "1000000",
+     "version1": "1000000"
+    },
+    "USD": {
+     "figure": "10000",
+     "ruleAtNewSet": "10000",
+     "version1": "10000"
+    },
+    "EUR": {
+     "figure": "9700",
+     "ruleAtNewSet": "9900",
+     "version1": "9700"
+    },
+    "GBP": {
+     "figure": "8100",
+     "ruleAtNewSet": "8200",
+     "version1": "8100"
+    },
+    "AED": {
+     "figure": "35000",
+     "ruleAtNewSet": "35000",
+     "version1": "35000"
+    },
+    "SGD": {
+     "figure": "12000",
+     "ruleAtNewSet": "12000",
+     "version1": "12000"
+    },
+    "JPY": {
+     "figure": "17000",
+     "ruleAtNewSet": "17000",
+     "version1": "17000"
+    },
+    "BHD": {
+     "figure": "40000",
+     "ruleAtNewSet": "40000",
+     "version1": "40000"
+    },
+    "CNY": {
+     "figure": "64000",
+     "ruleAtNewSet": "64000",
+     "version1": "64000"
+    },
+    "CNH": {
+     "figure": "64000",
+     "ruleAtNewSet": "64000",
+     "version1": "64000"
+    },
+    "HKD": {
+     "figure": "83000",
+     "ruleAtNewSet": "83000",
+     "version1": "83000"
+    }
+   }
+  },
+  {
+   "id": "chain-earned-per-window",
+   "side": "limit",
+   "inrPaise": "100000",
+   "figures": {
+    "INR": {
+     "figure": "100000",
+     "ruleAtNewSet": "100000",
+     "version1": "100000"
+    },
+    "USD": {
+     "figure": "1000",
+     "ruleAtNewSet": "1000",
+     "version1": "1000"
+    },
+    "EUR": {
+     "figure": "970",
+     "ruleAtNewSet": "990",
+     "version1": "970"
+    },
+    "GBP": {
+     "figure": "810",
+     "ruleAtNewSet": "820",
+     "version1": "810"
+    },
+    "AED": {
+     "figure": "3500",
+     "ruleAtNewSet": "3500",
+     "version1": "3500"
+    },
+    "SGD": {
+     "figure": "1200",
+     "ruleAtNewSet": "1200",
+     "version1": "1200"
+    },
+    "JPY": {
+     "figure": "1700",
+     "ruleAtNewSet": "1700",
+     "version1": "1700"
+    },
+    "BHD": {
+     "figure": "4000",
+     "ruleAtNewSet": "4000",
+     "version1": "4000"
+    },
+    "CNY": {
+     "figure": "6400",
+     "ruleAtNewSet": "6400",
+     "version1": "6400"
+    },
+    "CNH": {
+     "figure": "6400",
+     "ruleAtNewSet": "6400",
+     "version1": "6400"
+    },
+    "HKD": {
+     "figure": "8300",
+     "ruleAtNewSet": "8300",
+     "version1": "8300"
+    }
+   }
+  },
+  {
+   "id": "chain-earned-per-payer",
+   "side": "limit",
+   "inrPaise": "25000",
+   "figures": {
+    "INR": {
+     "figure": "25000",
+     "ruleAtNewSet": "25000",
+     "version1": "25000"
+    },
+    "USD": {
+     "figure": "260",
+     "ruleAtNewSet": "270",
+     "version1": "260"
+    },
+    "EUR": {
+     "figure": "240",
+     "ruleAtNewSet": "240",
+     "version1": "240"
+    },
+    "GBP": {
+     "figure": "200",
+     "ruleAtNewSet": "200",
+     "version1": "200"
+    },
+    "AED": {
+     "figure": "880",
+     "ruleAtNewSet": "890",
+     "version1": "880"
+    },
+    "SGD": {
+     "figure": "310",
+     "ruleAtNewSet": "310",
+     "version1": "310"
+    },
+    "JPY": {
+     "figure": "420",
+     "ruleAtNewSet": "430",
+     "version1": "420"
+    },
+    "BHD": {
+     "figure": "1000",
+     "ruleAtNewSet": "1000",
+     "version1": "1000"
+    },
+    "CNY": {
+     "figure": "1600",
+     "ruleAtNewSet": "1600",
+     "version1": "1600"
+    },
+    "CNH": {
+     "figure": "1600",
+     "ruleAtNewSet": "1600",
+     "version1": "1600"
+    },
+    "HKD": {
+     "figure": "2000",
+     "ruleAtNewSet": "2000",
+     "version1": "2000"
+    }
+   }
+  },
+  {
+   "id": "chain-authority-base",
+   "side": "limit",
+   "inrPaise": "1000",
+   "figures": {
+    "INR": {
+     "figure": "1000",
+     "ruleAtNewSet": "1000",
+     "version1": "1000"
+    },
+    "USD": {
+     "figure": "10",
+     "ruleAtNewSet": "10",
+     "version1": "10"
+    },
+    "EUR": {
+     "figure": "9",
+     "ruleAtNewSet": "9",
+     "version1": "9"
+    },
+    "GBP": {
+     "figure": "8",
+     "ruleAtNewSet": "8",
+     "version1": "8"
+    },
+    "AED": {
+     "figure": "35",
+     "ruleAtNewSet": "35",
+     "version1": "35"
+    },
+    "SGD": {
+     "figure": "12",
+     "ruleAtNewSet": "12",
+     "version1": "12"
+    },
+    "JPY": {
+     "figure": "17",
+     "ruleAtNewSet": "17",
+     "version1": "17"
+    },
+    "BHD": {
+     "figure": "40",
+     "ruleAtNewSet": "40",
+     "version1": "40"
+    },
+    "CNY": {
+     "figure": "64",
+     "ruleAtNewSet": "64",
+     "version1": "64"
+    },
+    "CNH": {
+     "figure": "64",
+     "ruleAtNewSet": "64",
+     "version1": "64"
+    },
+    "HKD": {
+     "figure": "83",
+     "ruleAtNewSet": "83",
+     "version1": "83"
+    }
+   }
+  },
+  {
+   "id": "chain-tranche-max",
+   "side": "limit",
+   "inrPaise": "200000",
+   "figures": {
+    "INR": {
+     "figure": "200000",
+     "ruleAtNewSet": "200000",
+     "version1": "200000"
+    },
+    "USD": {
+     "figure": "2100",
+     "ruleAtNewSet": "2100",
+     "version1": "2100"
+    },
+    "EUR": {
+     "figure": "1900",
+     "ruleAtNewSet": "1900",
+     "version1": "1900"
+    },
+    "GBP": {
+     "figure": "1600",
+     "ruleAtNewSet": "1600",
+     "version1": "1600"
+    },
+    "AED": {
+     "figure": "7000",
+     "ruleAtNewSet": "7100",
+     "version1": "7000"
+    },
+    "SGD": {
+     "figure": "2500",
+     "ruleAtNewSet": "2500",
+     "version1": "2500"
+    },
+    "JPY": {
+     "figure": "3400",
+     "ruleAtNewSet": "3400",
+     "version1": "3400"
+    },
+    "BHD": {
+     "figure": "8000",
+     "ruleAtNewSet": "8100",
+     "version1": "8000"
+    },
+    "CNY": {
+     "figure": "12000",
+     "ruleAtNewSet": "12000",
+     "version1": "12000"
+    },
+    "CNH": {
+     "figure": "12000",
+     "ruleAtNewSet": "12000",
+     "version1": "12000"
+    },
+    "HKD": {
+     "figure": "16000",
+     "ruleAtNewSet": "16000",
+     "version1": "16000"
+    }
+   }
+  },
+  {
+   "id": "least-goal",
+   "side": "minimum",
+   "inrPaise": "10000",
+   "figures": {
+    "INR": {
+     "figure": "10000",
+     "ruleAtNewSet": "10000",
+     "version1": "10000"
+    },
+    "USD": {
+     "figure": "110",
+     "ruleAtNewSet": "110",
+     "version1": "110"
+    },
+    "EUR": {
+     "figure": "100",
+     "ruleAtNewSet": "100",
+     "version1": "98"
+    },
+    "GBP": {
+     "figure": "83",
+     "ruleAtNewSet": "83",
+     "version1": "82"
+    },
+    "AED": {
+     "figure": "450",
+     "ruleAtNewSet": "450",
+     "version1": "440"
+    },
+    "SGD": {
+     "figure": "160",
+     "ruleAtNewSet": "160",
+     "version1": "160"
+    },
+    "JPY": {
+     "figure": "180",
+     "ruleAtNewSet": "180",
+     "version1": "180"
+    },
+    "BHD": {
+     "figure": "410",
+     "ruleAtNewSet": "410",
+     "version1": "410"
+    },
+    "CNY": {
+     "figure": "800",
+     "ruleAtNewSet": "800",
+     "version1": "800"
+    },
+    "CNH": {
+     "figure": "810",
+     "ruleAtNewSet": "810",
+     "version1": "800"
+    },
+    "HKD": {
+     "figure": "850",
+     "ruleAtNewSet": "850",
+     "version1": "850"
+    }
+   }
+  },
+  {
+   "id": "least-bills-cap",
+   "side": "minimum",
+   "inrPaise": "100",
+   "figures": {
+    "INR": {
+     "figure": "100",
+     "ruleAtNewSet": "100",
+     "version1": "100"
+    },
+    "USD": {
+     "figure": "2",
+     "ruleAtNewSet": "2",
+     "version1": "2"
+    },
+    "EUR": {
+     "figure": "1",
+     "ruleAtNewSet": "1",
+     "version1": "1"
+    },
+    "GBP": {
+     "figure": "1",
+     "ruleAtNewSet": "1",
+     "version1": "1"
+    },
+    "AED": {
+     "figure": "5",
+     "ruleAtNewSet": "5",
+     "version1": "5"
+    },
+    "SGD": {
+     "figure": "2",
+     "ruleAtNewSet": "2",
+     "version1": "2"
+    },
+    "JPY": {
+     "figure": "2",
+     "ruleAtNewSet": "2",
+     "version1": "2"
+    },
+    "BHD": {
+     "figure": "5",
+     "ruleAtNewSet": "5",
+     "version1": "5"
+    },
+    "CNY": {
+     "figure": "8",
+     "ruleAtNewSet": "8",
+     "version1": "8"
+    },
+    "CNH": {
+     "figure": "9",
+     "ruleAtNewSet": "9",
+     "version1": "8"
+    },
+    "HKD": {
+     "figure": "9",
+     "ruleAtNewSet": "9",
+     "version1": "9"
+    }
+   }
+  },
+  {
+   "id": "default-floor",
+   "side": "minimum",
+   "inrPaise": "50000000",
+   "figures": {
+    "INR": {
+     "figure": "50000000",
+     "ruleAtNewSet": "50000000",
+     "version1": "50000000"
+    },
+    "USD": {
+     "figure": "550000",
+     "ruleAtNewSet": "550000",
+     "version1": "540000"
+    },
+    "EUR": {
+     "figure": "500000",
+     "ruleAtNewSet": "500000",
+     "version1": "490000"
+    },
+    "GBP": {
+     "figure": "420000",
+     "ruleAtNewSet": "420000",
+     "version1": "410000"
+    },
+    "AED": {
+     "figure": "2300000",
+     "ruleAtNewSet": "2300000",
+     "version1": "2200000"
+    },
+    "SGD": {
+     "figure": "790000",
+     "ruleAtNewSet": "790000",
+     "version1": "780000"
+    },
+    "JPY": {
+     "figure": "880000",
+     "ruleAtNewSet": "880000",
+     "version1": "860000"
+    },
+    "BHD": {
+     "figure": "2100000",
+     "ruleAtNewSet": "2100000",
+     "version1": "2100000"
+    },
+    "CNY": {
+     "figure": "4000000",
+     "ruleAtNewSet": "4000000",
+     "version1": "4000000"
+    },
+    "CNH": {
+     "figure": "4100000",
+     "ruleAtNewSet": "4100000",
+     "version1": "4000000"
+    },
+    "HKD": {
+     "figure": "4300000",
+     "ruleAtNewSet": "4300000",
+     "version1": "4300000"
+    }
+   }
+  },
+  {
+   "id": "desk-fee",
+   "side": "fee",
+   "inrPaise": "5000",
+   "figures": {
+    "INR": {
+     "figure": "5000",
+     "ruleAtNewSet": "5000",
+     "version1": "5000"
+    },
+    "USD": {
+     "figure": "55",
+     "ruleAtNewSet": "55",
+     "version1": "54"
+    },
+    "EUR": {
+     "figure": "50",
+     "ruleAtNewSet": "50",
+     "version1": "49"
+    },
+    "GBP": {
+     "figure": "42",
+     "ruleAtNewSet": "42",
+     "version1": "41"
+    },
+    "AED": {
+     "figure": "199",
+     "ruleAtNewSet": "199",
+     "version1": "197"
+    },
+    "SGD": {
+     "figure": "71",
+     "ruleAtNewSet": "71",
+     "version1": "70"
+    },
+    "JPY": {
+     "figure": "88",
+     "ruleAtNewSet": "88",
+     "version1": "86"
+    },
+    "BHD": {
+     "figure": "204",
+     "ruleAtNewSet": "204",
+     "version1": "202"
+    },
+    "CNY": {
+     "figure": "360",
+     "ruleAtNewSet": "360",
+     "version1": "357"
+    },
+    "CNH": {
+     "figure": "361",
+     "ruleAtNewSet": "361",
+     "version1": "357"
+    },
+    "HKD": {
+     "figure": "425",
+     "ruleAtNewSet": "425",
+     "version1": "421"
+    }
+   }
+  }
+ ],
+ "moved": [
+  "least-goal EUR 98 to 100",
+  "least-goal GBP 82 to 83",
+  "least-goal AED 440 to 450",
+  "least-goal CNH 800 to 810",
+  "least-bills-cap CNH 8 to 9",
+  "default-floor USD 540000 to 550000",
+  "default-floor EUR 490000 to 500000",
+  "default-floor GBP 410000 to 420000",
+  "default-floor AED 2200000 to 2300000",
+  "default-floor SGD 780000 to 790000",
+  "default-floor JPY 860000 to 880000",
+  "default-floor CNH 4000000 to 4100000",
+  "desk-fee USD 54 to 55",
+  "desk-fee EUR 49 to 50",
+  "desk-fee GBP 41 to 42",
+  "desk-fee AED 197 to 199",
+  "desk-fee SGD 70 to 71",
+  "desk-fee JPY 86 to 88",
+  "desk-fee BHD 202 to 204",
+  "desk-fee CNY 357 to 360",
+  "desk-fee CNH 357 to 361",
+  "desk-fee HKD 421 to 425"
+ ],
+ "held": [
+  "new-passkey-limit EUR 9700 (the rule at the new set: 9900)",
+  "new-passkey-limit GBP 8100 (the rule at the new set: 8200)",
+  "step-up EUR 9700 (the rule at the new set: 9900)",
+  "step-up GBP 8100 (the rule at the new set: 8200)",
+  "password-free-day EUR 9700 (the rule at the new set: 9900)",
+  "password-free-day GBP 8100 (the rule at the new set: 8200)",
+  "new-payee-hold-above EUR 9700 (the rule at the new set: 9900)",
+  "new-payee-hold-above GBP 8100 (the rule at the new set: 8200)",
+  "chain-daily-cap EUR 9700 (the rule at the new set: 9900)",
+  "chain-daily-cap GBP 8100 (the rule at the new set: 8200)",
+  "chain-earned-per-window EUR 970 (the rule at the new set: 990)",
+  "chain-earned-per-window GBP 810 (the rule at the new set: 820)",
+  "chain-earned-per-payer USD 260 (the rule at the new set: 270)",
+  "chain-earned-per-payer AED 880 (the rule at the new set: 890)",
+  "chain-earned-per-payer JPY 420 (the rule at the new set: 430)",
+  "chain-tranche-max AED 7000 (the rule at the new set: 7100)",
+  "chain-tranche-max BHD 8000 (the rule at the new set: 8100)"
+ ],
+ "feeBelowVersion1": []
+}

@@ -1,0 +1,846 @@
+{
+ "checks": [
+  {
+   "id": "S01",
+   "area": "session",
+   "name": "every owner route refuses a request with no session",
+   "pass": true
+  },
+  {
+   "id": "S02",
+   "area": "session",
+   "name": "every state-changing route refuses a request with no session, the passkey ceremony and workspace routes included",
+   "pass": true
+  },
+  {
+   "id": "S03",
+   "area": "session",
+   "name": "the public session route gives nothing about any owner when signed out",
+   "pass": true
+  },
+  {
+   "id": "S04",
+   "area": "csrf",
+   "name": "a state change with the cookie but no CSRF token is refused",
+   "pass": true
+  },
+  {
+   "id": "S05",
+   "area": "csrf",
+   "name": "another owner's CSRF token does not work with this owner's cookie",
+   "pass": true
+  },
+  {
+   "id": "S06",
+   "area": "csrf",
+   "name": "a request carrying a foreign Origin is refused even with a valid cookie and token",
+   "pass": true
+  },
+  {
+   "id": "S07",
+   "area": "csrf",
+   "name": "a cross-site read is refused (Sec-Fetch-Site)",
+   "pass": true
+  },
+  {
+   "id": "S08",
+   "area": "csrf",
+   "name": "a request for any other Host is refused (DNS rebinding)",
+   "pass": true
+  },
+  {
+   "id": "S09",
+   "area": "csrf",
+   "name": "sign-up, sign-in, recovery and legacy password sign-in without the interface's own header are refused (plain form post)",
+   "pass": true
+  },
+  {
+   "id": "S10",
+   "area": "csrf",
+   "name": "none of the refused requests changed anything",
+   "pass": true
+  },
+  {
+   "id": "S11",
+   "area": "session",
+   "name": "the session cookie a passkey sign-in sets is HttpOnly, SameSite=Strict and scoped to the site",
+   "pass": true
+  },
+  {
+   "id": "S12",
+   "area": "session",
+   "name": "the session token is never returned in a response body",
+   "pass": true
+  },
+  {
+   "id": "S13",
+   "area": "session",
+   "name": "the database stores only a hash of the session token",
+   "pass": true
+  },
+  {
+   "id": "S14",
+   "area": "headers",
+   "name": "every response carries a restrictive Content-Security-Policy: an API answer lets nothing load or run (the page's own policy is X01)",
+   "pass": true
+  },
+  {
+   "id": "S15",
+   "area": "headers",
+   "name": "nosniff, no framing, no referrer, no caching of API replies",
+   "pass": true
+  },
+  {
+   "id": "S39",
+   "area": "account",
+   "name": "an account cannot be created without a verified passkey: a wrong challenge, a wrong origin, a wrong relying party, no user verification and ",
+   "pass": true
+  },
+  {
+   "id": "N01",
+   "area": "account",
+   "name": "a new account has no password: it holds one ES256 passkey (with its P-256 coordinates on record) and its session was opened by that passkey",
+   "pass": true
+  },
+  {
+   "id": "N02",
+   "area": "account",
+   "name": "recovery codes: the sign-up with a passkey makes them with its first device and returns them once (R14, F1); they are ten, each 16 symbols o",
+   "pass": true
+  },
+  {
+   "id": "N03",
+   "area": "limits",
+   "name": "account creation from one address is limited: the 21st sign-up in an hour is refused",
+   "pass": true
+  },
+  {
+   "id": "N04",
+   "area": "account",
+   "name": "a passkey sign-in needs user verification, this site's origin and relying party, and an assertion (not a registration); the same passkey ans",
+   "pass": true
+  },
+  {
+   "id": "N05",
+   "area": "account",
+   "name": "a passkey this site has never seen and a known passkey with a wrong signature get the same answer",
+   "pass": true
+  },
+  {
+   "id": "S16",
+   "area": "access",
+   "name": "an owner cannot read, sign, confirm, use or change another owner's instruction, approval, bill or payee",
+   "pass": true
+  },
+  {
+   "id": "S17",
+   "area": "access",
+   "name": "after those attempts the victim's approval, bill and draft are unchanged",
+   "pass": true
+  },
+  {
+   "id": "S18",
+   "area": "access",
+   "name": "an owner cannot read, cancel or dispute another owner's payment",
+   "pass": true
+  },
+  {
+   "id": "S19",
+   "area": "access",
+   "name": "an owner cannot read another owner's receipt",
+   "pass": true
+  },
+  {
+   "id": "S20",
+   "area": "access",
+   "name": "the attacker's ledger, activity, receipts, payees, bills and instructions contain nothing of the victim's",
+   "pass": true
+  },
+  {
+   "id": "S21",
+   "area": "approval",
+   "name": "a used approval cannot be used again",
+   "pass": true
+  },
+  {
+   "id": "S22",
+   "area": "approval",
+   "name": "a valid passkey signature with a different document fingerprint echoed is refused",
+   "pass": true
+  },
+  {
+   "id": "S23",
+   "area": "approval",
+   "name": "an approval that was never confirmed cannot be used",
+   "pass": true
+  },
+  {
+   "id": "S24",
+   "area": "approval",
+   "name": "25 simultaneous uses of one approval create exactly one payment",
+   "pass": true
+  },
+  {
+   "id": "S25",
+   "area": "approval",
+   "name": "what runs is built from the approved document: parameters sent with the request are ignored",
+   "pass": true
+  },
+  {
+   "id": "S26",
+   "area": "approval",
+   "name": "an approval for one instruction cannot put another in force",
+   "pass": true
+  },
+  {
+   "id": "S27",
+   "area": "approval",
+   "name": "a draft changed after it was signed with a passkey cannot be put in force with that signature",
+   "pass": true
+  },
+  {
+   "id": "N06",
+   "area": "approval",
+   "name": "the challenge an approval's passkey signs is derived from the approval's id and the hash of its exact document",
+   "pass": true
+  },
+  {
+   "id": "N07",
+   "area": "approval",
+   "name": "an approval signed with another person's passkey is refused, even over the right challenge",
+   "pass": true
+  },
+  {
+   "id": "N08",
+   "area": "approval",
+   "name": "a passkey signature altered after signing is refused: one bit of the signature, the client data's challenge, or the authenticator data",
+   "pass": true
+  },
+  {
+   "id": "N09",
+   "area": "approval",
+   "name": "a valid signature made for one approval cannot confirm another: neither with its own challenge nor under the other's",
+   "pass": true
+  },
+  {
+   "id": "N10",
+   "area": "approval",
+   "name": "a confirmation with no passkey signature is refused, with or without a password in the body",
+   "pass": true
+  },
+  {
+   "id": "N11",
+   "area": "approval",
+   "name": "the stored record of an approval carries a signature anyone can re-verify: by this script, from the database alone, with the passkey's publi",
+   "pass": true
+  },
+  {
+   "id": "N12",
+   "area": "approval",
+   "name": "every passkey answer works once: replaying a sign-up, a sign-in, a step-up or an approval signature is refused",
+   "pass": true
+  },
+  {
+   "id": "N13",
+   "area": "approval",
+   "name": "a challenge issued for one purpose cannot be used for another (sign-in, step-up, approval)",
+   "pass": true
+  },
+  {
+   "id": "S29",
+   "area": "input",
+   "name": "a body over 64 KB is refused",
+   "pass": true
+  },
+  {
+   "id": "S30",
+   "area": "input",
+   "name": "a form-encoded body is refused: JSON only",
+   "pass": true
+  },
+  {
+   "id": "S31",
+   "area": "input",
+   "name": "malformed JSON is refused without a server error",
+   "pass": true
+  },
+  {
+   "id": "S32",
+   "area": "input",
+   "name": "a JSON body that is not an object is refused",
+   "pass": true
+  },
+  {
+   "id": "S33",
+   "area": "input",
+   "name": "an amount that is not a positive whole number of paise within range is refused",
+   "pass": true
+  },
+  {
+   "id": "S34",
+   "area": "input",
+   "name": "SQL and path metacharacters in ids and query values cause no server error and reveal nothing",
+   "pass": true
+  },
+  {
+   "id": "S35",
+   "area": "input",
+   "name": "markup in a name is stored as text and served as JSON that a browser will not sniff as HTML",
+   "pass": true
+  },
+  {
+   "id": "S36",
+   "area": "input",
+   "name": "prototype-pollution keys in a body do not pollute anything",
+   "pass": true
+  },
+  {
+   "id": "S37",
+   "area": "input",
+   "name": "no path leaves the built interface's folder",
+   "pass": true
+  },
+  {
+   "id": "S38",
+   "area": "input",
+   "name": "the static side accepts only GET and HEAD",
+   "pass": true
+  },
+  {
+   "id": "N14",
+   "area": "legacy",
+   "name": "a legacy password session cannot approve anything, before or after re-entering its password",
+   "pass": true
+  },
+  {
+   "id": "N15",
+   "area": "legacy",
+   "name": "a legacy password re-entry unlocks only adding a first passkey and, on an account whose password is its only credential (RISK-076), renewing",
+   "pass": true
+  },
+  {
+   "id": "N16",
+   "area": "legacy",
+   "name": "once the legacy account has a passkey, its password no longer unlocks adding another, and the new passkey approves",
+   "pass": true
+  },
+  {
+   "id": "S28",
+   "area": "legacy",
+   "name": "guessing a legacy account's password at re-entry is cut off after eight wrong tries, and then even the right one waits",
+   "pass": true
+  },
+  {
+   "id": "S40",
+   "area": "legacy",
+   "name": "a wrong password and an unknown handle get the same answer, and both cost a password hash",
+   "pass": true
+  },
+  {
+   "id": "N17",
+   "area": "legacy",
+   "name": "password sign-in for a passkey-only account (every account since R7) answers like an unknown handle, in the same time",
+   "pass": true
+  },
+  {
+   "id": "S41",
+   "area": "legacy",
+   "name": "after repeated wrong passwords a legacy account is locked, and the right password does not open it until the lock ends",
+   "pass": true
+  },
+  {
+   "id": "N18",
+   "area": "legacy",
+   "name": "wrong passwords against a passkey-only account never lock it (they are answered as for an unknown handle), and its owner still signs in with",
+   "pass": true
+  },
+  {
+   "id": "S42",
+   "area": "session",
+   "name": "after signing out, the old cookie is worthless",
+   "pass": true
+  },
+  {
+   "id": "S43",
+   "area": "limits",
+   "name": "one owner cannot hold more than six live connections",
+   "pass": true
+  },
+  {
+   "id": "S44",
+   "area": "protection",
+   "name": "asking the bank reserve to withstand less needs a fresh passkey confirmation; asking it to withstand more does not",
+   "pass": true
+  },
+  {
+   "id": "S45",
+   "area": "protection",
+   "name": "lowering the everyday spending figure lowers what must stay in the bank, so it needs a fresh passkey confirmation; raising it does not",
+   "pass": true
+  },
+  {
+   "id": "S46",
+   "area": "protection",
+   "name": "lowering the floor needs a fresh passkey confirmation; raising it does not",
+   "pass": true
+  },
+  {
+   "id": "S47",
+   "area": "protection",
+   "name": "removing a bill that is counted in what must stay needs a fresh passkey confirmation",
+   "pass": true
+  },
+  {
+   "id": "S48",
+   "area": "protection",
+   "name": "anyone with the session can stop everything; undoing the stop, and signing out everywhere, need a fresh passkey confirmation",
+   "pass": true
+  },
+  {
+   "id": "N19",
+   "area": "protection",
+   "name": "a plain stop holds protective selling too; keeping it running is a choice the owner states, and the record says which",
+   "pass": true
+  },
+  {
+   "id": "S49",
+   "area": "protection",
+   "name": "a session alone cannot approve any amount, however it is split: two payments of \u20b96,000 prepared together are refused without a passkey signa",
+   "pass": true
+  },
+  {
+   "id": "S50",
+   "area": "input",
+   "name": "reserve assumptions outside their range are refused with a message per field",
+   "pass": true
+  },
+  {
+   "id": "S51",
+   "area": "input",
+   "name": "the absence summary clamps its time to the life of the account and never reaches another owner",
+   "pass": true
+  },
+  {
+   "id": "S52",
+   "area": "interface",
+   "name": "a nested route of the built interface serves the page with absolute asset paths, and a missing file is 404, not the page",
+   "pass": true
+  },
+  {
+   "id": "N20",
+   "area": "passkeys",
+   "name": "removing a passkey needs a fresh passkey confirmation, and the last passkey cannot be removed",
+   "pass": true
+  },
+  {
+   "id": "N21",
+   "area": "passkeys",
+   "name": "removing a passkey waits out the delay, the passkey keeps working meanwhile, and a cancelled removal never takes effect",
+   "pass": true
+  },
+  {
+   "id": "N22",
+   "area": "passkeys",
+   "name": "when the delay ends the passkey is removed: it no longer signs in, and the sessions it opened end",
+   "pass": true
+  },
+  {
+   "id": "N46",
+   "area": "passkeys",
+   "name": "suspending a passkey needs a fresh passkey confirmation, and is refused for the passkey that opened the asking session and for the last usab",
+   "pass": true
+  },
+  {
+   "id": "N47",
+   "area": "passkeys",
+   "name": "a suspended passkey is refused at once: it cannot sign in, step up or sign an approval, the sessions it opened end, and the removal it had a",
+   "pass": true
+  },
+  {
+   "id": "N48",
+   "area": "passkeys",
+   "name": "allowing a suspended passkey again waits out the delay: refused meanwhile, usable after",
+   "pass": true
+  },
+  {
+   "id": "N23",
+   "area": "passkeys",
+   "name": "replacing the recovery codes needs a fresh passkey confirmation, and the earlier codes stop working",
+   "pass": true
+  },
+  {
+   "id": "N44",
+   "area": "recovery",
+   "name": "naming a recovery contact needs a fresh passkey confirmation, and the contact can issue a code only after accepting and after the delay",
+   "pass": true
+  },
+  {
+   "id": "N24",
+   "area": "recovery",
+   "name": "a wrong saved code and an unknown handle get identical answers, at the start and when the recovery is followed up",
+   "pass": true
+  },
+  {
+   "id": "N42",
+   "area": "recovery",
+   "name": "one saved code alone starts nothing, and for a passkey account no password stands in for the second code; the answer is the same as any othe",
+   "pass": true
+  },
+  {
+   "id": "N43",
+   "area": "recovery",
+   "name": "a wrong contact code, or one replaced by a newer one, starts nothing and does not use up the saved code",
+   "pass": true
+  },
+  {
+   "id": "N28",
+   "area": "recovery",
+   "name": "a saved code works once: using it again with a valid contact code starts nothing, says nothing, and leaves the contact code usable",
+   "pass": true
+  },
+  {
+   "id": "N26",
+   "area": "recovery",
+   "name": "while a recovery waits the owner is told in every signed-in session, and the recovery contact is told too",
+   "pass": true
+  },
+  {
+   "id": "N45",
+   "area": "recovery",
+   "name": "for an account made before passkeys its password stands in for the contact's code: a saved code and the password start a recovery, which sti",
+   "pass": true
+  },
+  {
+   "id": "N25",
+   "area": "recovery",
+   "name": "a saved code and a contact's code together grant nothing until the delay ends; then a new passkey can be created, it signs the person in, an",
+   "pass": true
+  },
+  {
+   "id": "N27",
+   "area": "recovery",
+   "name": "a signed-in owner cancels a recovery after one fresh confirmation (a stale session is asked to confirm first), and a cancelled recovery can ",
+   "pass": true
+  },
+  {
+   "id": "N29",
+   "area": "recovery",
+   "name": "recovery attempts from one address are cut off after ten in an hour, whatever the handle",
+   "pass": true
+  },
+  {
+   "id": "N30",
+   "area": "business",
+   "name": "creating a business, adding a member and changing who must sign each need a fresh passkey confirmation",
+   "pass": true
+  },
+  {
+   "id": "N36",
+   "area": "business",
+   "name": "a viewer can look but cannot change anything, nor sign",
+   "pass": true
+  },
+  {
+   "id": "N35",
+   "area": "business",
+   "name": "an operator can prepare a request but cannot sign one, its own or another member's; an approver's signature then completes it",
+   "pass": true
+  },
+  {
+   "id": "N37",
+   "area": "business",
+   "name": "with maker-checker, whoever prepared a request cannot sign it, even as owner; another member who may sign completes it",
+   "pass": true
+  },
+  {
+   "id": "N31",
+   "area": "business",
+   "name": "a member of one business cannot read another business's instructions, approvals, payees or books, and a member's personal workspace shows no",
+   "pass": true
+  },
+  {
+   "id": "N32",
+   "area": "business",
+   "name": "a member who may sign in one business cannot begin or complete a signature on another business's approval",
+   "pass": true
+  },
+  {
+   "id": "N33",
+   "area": "business",
+   "name": "switching to a workspace the person is not a member of is refused: another business, or another person's own",
+   "pass": true
+  },
+  {
+   "id": "N34",
+   "area": "business",
+   "name": "a session pointed at a workspace its person does not belong to acts only in the person's own: membership is checked on every request",
+   "pass": true
+  },
+  {
+   "id": "N38",
+   "area": "business",
+   "name": "lowering who must sign (maker-checker off) does not take effect at once: it is scheduled for after the delay",
+   "pass": true
+  },
+  {
+   "id": "N39",
+   "area": "business",
+   "name": "every member who may sign can see a scheduled lowering of the policy and cancel it (as the workspace screen and server/workspaces.ts say)",
+   "pass": true
+  },
+  {
+   "id": "N40",
+   "area": "business",
+   "name": "a member whose membership ends loses access at once, in the middle of a session",
+   "pass": true
+  },
+  {
+   "id": "N49",
+   "area": "emergency",
+   "name": "a saved code pauses QED from the signed-out page: all but protective selling, no session opened, the code not spent; a wrong code or an unkn",
+   "pass": true
+  },
+  {
+   "id": "N50",
+   "area": "emergency",
+   "name": "signing out every other session ends the person's other sessions only: the one asking stays signed in and nobody else's session ends",
+   "pass": true
+  },
+  {
+   "id": "N51",
+   "area": "emergency",
+   "name": "keeping a request open gives the same document a fresh request for its own household only; the first is withdrawn and its signature covers n",
+   "pass": true
+  },
+  {
+   "id": "N52",
+   "area": "emergency",
+   "name": "a recovery contact pauses QED for the person who trusts them only with their own fresh passkey, keeping protective selling; a stranger canno",
+   "pass": true
+  },
+  {
+   "id": "R02",
+   "area": "r13",
+   "name": "ten wrong passwords sent together lock the account as five sent one by one do",
+   "pass": true
+  },
+  {
+   "id": "R03",
+   "area": "r13",
+   "name": "a password session cannot end a session opened with a passkey that can approve; that passkey session can end the password session",
+   "pass": true
+  },
+  {
+   "id": "R04",
+   "area": "r13",
+   "name": "challenges that expired long ago are removed, so signed-out requests cannot grow the database without bound",
+   "pass": true
+  },
+  {
+   "id": "R05",
+   "area": "r13",
+   "name": "removing an address stops the reset link already sent to it, when the removal takes effect",
+   "pass": true
+  },
+  {
+   "id": "R06",
+   "area": "r13",
+   "name": "an instruction that can move more than the business's large-amount threshold needs the large-amount number of signatures",
+   "pass": true
+  },
+  {
+   "id": "R11",
+   "area": "r13",
+   "name": "an operator cannot resume an instruction the owner paused, nor revoke a protective one",
+   "pass": true
+  },
+  {
+   "id": "X03",
+   "area": "r13-hardening",
+   "name": "resuming a paused instruction needs a fresh passkey confirmation, from a session opened with a passkey too (Q-059)",
+   "pass": true
+  },
+  {
+   "id": "R07",
+   "area": "r13",
+   "name": "a lowering of the signing policy that falls due does not undo a raise made while it waited",
+   "pass": true
+  },
+  {
+   "id": "R01",
+   "area": "r13",
+   "name": "signing out everywhere from a session that acts in a business workspace ends every session of the person",
+   "pass": true
+  },
+  {
+   "id": "R08",
+   "area": "r13",
+   "name": "a revoked instruction stays revoked: an amendment signed before the revocation cannot put it back in force",
+   "pass": true
+  },
+  {
+   "id": "R09",
+   "area": "r13",
+   "name": "a payment is refunded at most once: after a refund it cannot be disputed again",
+   "pass": true
+  },
+  {
+   "id": "R10",
+   "area": "r13",
+   "name": "a bills instruction naming 50 of 120 payees is checked for look-alikes in under 0.5 s without holding up others; one naming all 120 is refus",
+   "pass": true
+  },
+  {
+   "id": "R13",
+   "area": "r13",
+   "name": "a certificate check cannot hold the API's thread for seconds: the largest bootstrap is refused at once, the usual size still runs",
+   "pass": true
+  },
+  {
+   "id": "R12",
+   "area": "r13",
+   "name": "a malformed path on the static side is a 400, with nothing on the error output",
+   "pass": true
+  },
+  {
+   "id": "R22",
+   "area": "r13",
+   "name": "a member below admin reads another member's question to Ask only as hashes: no model-written title or refusal reason in any section of the c",
+   "pass": true
+  },
+  {
+   "id": "R23",
+   "area": "r13",
+   "name": "a model's proposal is its asker's: another member below admin can neither dismiss it nor start an instruction from it",
+   "pass": true
+  },
+  {
+   "id": "R24",
+   "area": "r13",
+   "name": "an instruction's actions, a tenant's bills and a tenant's instructions are found through an index; an instruction cannot carry an arbitrary ",
+   "pass": true
+  },
+  {
+   "id": "R25",
+   "area": "r13",
+   "name": "in a business, only an owner or admin other than the member who made the change clears a notice of a change to who can act",
+   "pass": true
+  },
+  {
+   "id": "R15",
+   "area": "r13",
+   "name": "a password session can neither ask again for a protective run's approval (withdrawing the request waiting) nor withdraw it; the owner's pass",
+   "pass": true
+  },
+  {
+   "id": "R16",
+   "area": "r13",
+   "name": "one person cannot spend the vault service's host-wide budgets through many workspaces: four vault set-ups a day, and 480 requests an hour ov",
+   "pass": true
+  },
+  {
+   "id": "R17",
+   "area": "r13",
+   "name": "after the deadline, a release request the provider keeps waiting does not hold off the client's refund",
+   "pass": true
+  },
+  {
+   "id": "R18",
+   "area": "r13",
+   "name": "in a business, a vault request needs the workspace's own number of signatures when it is larger than the chain's threshold; a request that o",
+   "pass": true
+  },
+  {
+   "id": "R19",
+   "area": "r13",
+   "name": "the provider does not read what the client's vault service said about the client's refused funding (it names the client vault's free balance",
+   "pass": true
+  },
+  {
+   "id": "R20",
+   "area": "r13",
+   "name": "questions from many workspaces are bounded together: at most QED_ASK_CONCURRENT model calls at once (the next is refused, not queued), and a",
+   "pass": true
+  },
+  {
+   "id": "R21",
+   "area": "r13",
+   "name": "each workspace's tick, or its pause, is recorded as that workspace's own event, naming only its own vault",
+   "pass": true
+  },
+  {
+   "id": "R26",
+   "area": "r13",
+   "name": "with a recovery started by email under way, a backup one may start too, and the email one is still shown and finished with its own link and ",
+   "pass": true
+  },
+  {
+   "id": "R14",
+   "area": "r13",
+   "name": "no web page can use the wallet service's chain: a WebSocket from another local origin and a request after DNS rebinding reach nothing on any",
+   "pass": true
+  },
+  {
+   "id": "X01",
+   "area": "r13-hardening",
+   "name": "the built page has a policy with a nonce of its own and no unsafe-inline; it runs in Chrome with nothing blocked, and a script without the n",
+   "pass": true
+  },
+  {
+   "id": "X02",
+   "area": "r13-hardening",
+   "name": "a source map in the build folder is never served, and a script is sent with its character set",
+   "pass": true
+  },
+  {
+   "id": "X04",
+   "area": "r13-hardening",
+   "name": "giving a member authority waits out the protection delay and can be cancelled meanwhile; a viewer is added at once; lowering a role applies ",
+   "pass": true
+  },
+  {
+   "id": "X05",
+   "area": "r13-hardening",
+   "name": "a passkey added to an account cannot approve above \u20b910,000, loosen a protection or make new codes in its first 24 hours; an older passkey re",
+   "pass": true
+  },
+  {
+   "id": "X06",
+   "area": "r13-hardening",
+   "name": "every security refusal is a line in the operational log, with its status, code, route and address, never its query or body",
+   "pass": true
+  },
+  {
+   "id": "X07",
+   "area": "r13-hardening",
+   "name": "a sign-in ends the session the browser presented, and signing out sends Clear-Site-Data",
+   "pass": true
+  },
+  {
+   "id": "X08",
+   "area": "r13-hardening",
+   "name": "a changing request that fails at its last write (a full disk) changes nothing: one transaction per request; the fault is logged with its rou",
+   "pass": true
+  },
+  {
+   "id": "N41",
+   "area": "integrity",
+   "name": "every passkey challenge issued in this run had at least 64 bits; the random ones never repeated; each approval's was derived from its own id",
+   "pass": true
+  },
+  {
+   "id": "S53",
+   "area": "integrity",
+   "name": "after every attack the ledger still balances and the rail holds one payment for each action",
+   "pass": true
+  },
+  {
+   "id": "S54",
+   "area": "integrity",
+   "name": "no request produced an unhandled server error",
+   "pass": true
+  }
+ ],
+ "total": 140,
+ "failed": []
+}

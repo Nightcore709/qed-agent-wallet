@@ -1,0 +1,1440 @@
+{
+ "format": "qed-evidence-case/v2",
+ "id": "vault.c889126f-5af1-4fc4-87a3-38ed07958e80",
+ "kind": "vault-job",
+ "title": "Paid 10,000.00 tINR to CloudCo; treasury now 90,000.00 tINR.",
+ "outcome": "executed",
+ "venue": "local-chain",
+ "workspace": "usr_1m8j6dkh3386mem4nn2",
+ "assembledAt": "2026-11-30T15:30:12.657Z",
+ "sections": {
+  "1": {
+   "title": "The owner's objective and the bounded authority granted earlier",
+   "objective": {
+    "text": "Pay 10,000.00 tINR to CloudCo from the treasury, under mandate v1 and a co-signer certificate.",
+    "source": "the terms the owner was shown and signed",
+    "at": "2026-11-28T23:04:11.805Z"
+   },
+   "instruments": [
+    {
+     "kind": "mandate",
+     "id": "mandate v1 0xe2c800216b…",
+     "hash": "0xe2c800216bdbb88d80d95740df3c0688c2f1e3c6f856336d04adc41f6796a2d6",
+     "status": "active",
+     "signedAt": "2026-11-28T23:04:10.216Z",
+     "purpose": "Convert surplus tINR into the dollar reserve and pay approved payees, with best execution proved on-chain",
+     "limits": [
+      {
+       "name": "maxPerPayment",
+       "value": "1000000",
+       "text": "10000 tINR a conversion or payment"
+      },
+      {
+       "name": "maxPerPeriod",
+       "value": "1000000",
+       "text": "10000 tINR in each 24 h window"
+      },
+      {
+       "name": "maxTotal",
+       "value": "2000000",
+       "text": "20000 tINR in all"
+      },
+      {
+       "name": "requireCosign",
+       "value": true,
+       "text": "every payment needs the independent co-signer"
+      }
+     ],
+     "payees": [
+      {
+       "address": "0x3FBD63473fc30E5c2b26f20C026C6537Fc57b992",
+       "label": "QEDExecution (conversion module)"
+      },
+      {
+       "address": "0x3E7E1242205d6E7828BD4dAdE3C804fa59D74f99",
+       "label": "Dollar reserve"
+      },
+      {
+       "address": "0x8b98CE6aB551632403a90eb6D3dBAc8561f60D98",
+       "label": "CloudCo"
+      }
+     ],
+     "validFrom": "2026-11-28T23:03:10.000Z",
+     "expiresAt": "2026-12-05T23:04:10.000Z",
+     "fields": {
+      "agent": "0x3FBD63473fc30E5c2b26f20C026C6537Fc57b992",
+      "epoch": "0",
+      "maxPerPayment": "1000000",
+      "maxPerPeriod": "1000000",
+      "maxTotal": "2000000",
+      "payees": [
+       "0x3FBD63473fc30E5c2b26f20C026C6537Fc57b992",
+       "0x3E7E1242205d6E7828BD4dAdE3C804fa59D74f99",
+       "0x8b98CE6aB551632403a90eb6D3dBAc8561f60D98"
+      ],
+      "period": "86400",
+      "purpose": "0xebd03979f227963804d2cf6679deb451cc18f9959186599ec9aad124dcfc1dff",
+      "requireCosign": true,
+      "salt": "0xd7d2ef83c0973caf0d973b5bfc1b3ef00cd861811f4b206d9f581ead3ceb888c",
+      "validFrom": "1795906990",
+      "validUntil": "1796511850",
+      "vault": "0x688A1F0e632d2F93020EC1883fe4977B96ae7dE3"
+     },
+     "document": {
+      "text": "{\"action\":\"mandate\",\"kind\":\"vault-proposal\",\"network\":\"Local Anvil chain 31337 · valueless test tokens · service keys derived from this installation's secret; owners are passkey accounts\",\"note\":\"Your passkey signs the digests listed under \\\"sign\\\", one prompt for each, and nothing else. Each commits to exactly these terms on the chain; the chain checks the signature against your vault's owner account before anything runs, and the vault service only relays. The tokens are valueless test tokens on a local test chain.\",\"proposalId\":\"050f55df-a937-4323-b3d6-fa357c1666db\",\"sign\":[{\"digest\":\"0xe965ab34f43171a4bec1f14ab25b88e4e06ba156559266b8e0632f58106c0509\",\"item\":0,\"kind\":\"erc1271\",\"purpose\":\"mandate\",\"signers\":1}],\"summary\":\"Mandate v1: ≤ 10,000.00 tINR per conversion, ≤ 10,000.00 a day, ≤ 20,000.00 in total, valid 7 days, co-signature required.\",\"terms\":{\"actions\":[],\"chainId\":31337,\"genesisId\":\"f400329e-45c8-4809-ba6c-3b42d968d38b\",\"kind\":\"mandate\",\"mandate\":{\"agent\":\"0x3FBD63473fc30E5c2b26f20C026C6537Fc57b992\",\"epoch\":\"0\",\"maxPerPayment\":\"1000000\",\"maxPerPeriod\":\"1000000\",\"maxTotal\":\"2000000\",\"payees\":[\"0x3FBD63473fc30E5c2b26f20C026C6537Fc57b992\",\"0x3E7E1242205d6E7828BD4dAdE3C804fa59D74f99\",\"0x8b98CE6aB551632403a90eb6D3dBAc8561f60D98\"],\"period\":\"86400\",\"purpose\":\"0xebd03979f227963804d2cf6679deb451cc18f9959186599ec9aad124dcfc1dff\",\"requireCosign\":true,\"salt\":\"0xd7d2ef83c0973caf0d973b5bfc1b3ef00cd861811f4b206d9f581ead3ceb888c\",\"validFrom\":\"1795906990\",\"validUntil\":\"1796511850\",\"vault\":\"0x688A1F0e632d2F93020EC1883fe4977B96ae7dE3\"},\"mandateHash\":\"0xe2c800216bdbb88d80d95740df3c0688c2f1e3c6f856336d04adc41f6796a2d6\",\"payeeLabels\":[\"QEDExecution (conversion module)\",\"Dollar reserve\",\"CloudCo\"],\"purposeText\":\"Convert surplus tINR into the dollar reserve and pay approved payees, with best execution proved on-chain\",\"supersedes\":null,\"toSign\":[{\"account\":\"0x819b547C945e9d548BD5408B45bf30cB94656A9A\",\"chainId\":31337,\"digest\":\"0xe965ab34f43171a4bec1f14ab25b88e4e06ba156559266b8e0632f58106c0509\",\"hash\":\"0x93e8254c592a10b6ba4302b24a9fb05dfaa8c9680c5d92f7793c10c4a4920839\",\"kind\":\"erc1271\",\"note\":\"The passkey signs the account's replay-safe hash of the vault's EIP-712 mandate digest. The vault verifies it with ERC-1271 (QEDVault: SignatureChecker.isValidSignatureNow).\",\"purpose\":\"mandate\",\"threshold\":1}],\"version\":1},\"termsHash\":\"sha256:e1941587bcd9f10a822db7daded1f7e0d33b67583964ffaff3e304faf335e61c\",\"v\":2,\"vault\":\"qed-dbe27babc16472d22f357068\"}",
+      "sha256": "a5f9757602fc97d3a6fa04ea1876bde7f4b7b81a71dcaf30dee30bb3d0ecf5d2"
+     },
+     "approval": {
+      "id": "apr_1m8j6dppr4fdz0vt1be",
+      "docHash": "a5f9757602fc97d3a6fa04ea1876bde7f4b7b81a71dcaf30dee30bb3d0ecf5d2"
+     },
+     "signatures": [
+      {
+       "type": "webauthn-es256",
+       "credential": "sha256:18b418bc3ce0c648",
+       "publicKey": {
+        "x": "0x8454a715b35ccabd709281bb7cb8597589281afbc48ef0457adc6003833890f4",
+        "y": "0xa059662f2fe28df0657acf0c707a4e05d5fc4c5656572d665518b0e1c88514b7"
+       },
+       "challenge": "0xe965ab34f43171a4bec1f14ab25b88e4e06ba156559266b8e0632f58106c0509",
+       "challengeIs": "owner-account digest terms.toSign[0]",
+       "authenticatorData": "0x49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d97630500000005",
+       "clientDataJSON": "{\"type\":\"webauthn.get\",\"challenge\":\"6WWrNPQxcaS-wfFKsluI5OBroVZVkma44GMvWBBsBQk\",\"origin\":\"http://localhost:10400\",\"crossOrigin\":false}",
+       "signature": "0x3045022100dc4f8e7f1939326f78bd1d9fff0d7db048d4ebcff48596fe70f7ebbfd9214aaa02202a116b30b88d4f55f7a705386b0e2387b1afa5d58bb46f4fe7a585fd2360048d",
+       "rpId": "localhost"
+      }
+     ],
+     "attestation": {
+      "aaguid": "00000000-0000-0000-0000-000000000000",
+      "attested": false
+     },
+     "terms": {
+      "actions": [],
+      "chainId": 31337,
+      "genesisId": "f400329e-45c8-4809-ba6c-3b42d968d38b",
+      "kind": "mandate",
+      "mandate": {
+       "agent": "0x3FBD63473fc30E5c2b26f20C026C6537Fc57b992",
+       "epoch": "0",
+       "maxPerPayment": "1000000",
+       "maxPerPeriod": "1000000",
+       "maxTotal": "2000000",
+       "payees": [
+        "0x3FBD63473fc30E5c2b26f20C026C6537Fc57b992",
+        "0x3E7E1242205d6E7828BD4dAdE3C804fa59D74f99",
+        "0x8b98CE6aB551632403a90eb6D3dBAc8561f60D98"
+       ],
+       "period": "86400",
+       "purpose": "0xebd03979f227963804d2cf6679deb451cc18f9959186599ec9aad124dcfc1dff",
+       "requireCosign": true,
+       "salt": "0xd7d2ef83c0973caf0d973b5bfc1b3ef00cd861811f4b206d9f581ead3ceb888c",
+       "validFrom": "1795906990",
+       "validUntil": "1796511850",
+       "vault": "0x688A1F0e632d2F93020EC1883fe4977B96ae7dE3"
+      },
+      "mandateHash": "0xe2c800216bdbb88d80d95740df3c0688c2f1e3c6f856336d04adc41f6796a2d6",
+      "payeeLabels": [
+       "QEDExecution (conversion module)",
+       "Dollar reserve",
+       "CloudCo"
+      ],
+      "purposeText": "Convert surplus tINR into the dollar reserve and pay approved payees, with best execution proved on-chain",
+      "supersedes": null,
+      "toSign": [
+       {
+        "account": "0x819b547C945e9d548BD5408B45bf30cB94656A9A",
+        "chainId": 31337,
+        "digest": "0xe965ab34f43171a4bec1f14ab25b88e4e06ba156559266b8e0632f58106c0509",
+        "hash": "0x93e8254c592a10b6ba4302b24a9fb05dfaa8c9680c5d92f7793c10c4a4920839",
+        "kind": "erc1271",
+        "note": "The passkey signs the account's replay-safe hash of the vault's EIP-712 mandate digest. The vault verifies it with ERC-1271 (QEDVault: SignatureChecker.isValidSignatureNow).",
+        "purpose": "mandate",
+        "threshold": 1
+       }
+      ],
+      "version": 1
+     },
+     "termsHash": "sha256:e1941587bcd9f10a822db7daded1f7e0d33b67583964ffaff3e304faf335e61c",
+     "digests": [
+      {
+       "kind": "erc1271",
+       "digest": "0xe965ab34f43171a4bec1f14ab25b88e4e06ba156559266b8e0632f58106c0509",
+       "purpose": "mandate",
+       "threshold": 1
+      }
+     ],
+     "decisionRecord": {
+      "n": 4,
+      "at": "2026-11-28T23:04:10.216Z",
+      "kind": "owner-mandate",
+      "jobId": "547183c7-ac6a-41e4-a2b2-7bbde353007c",
+      "verdict": "SIGNED",
+      "clock": {
+       "wallTime": "2026-11-28T23:04:10.216Z",
+       "wallSeconds": 1795907050,
+       "chainSeconds": 1795907049,
+       "skewSeconds": 1,
+       "limitSeconds": 5,
+       "withinLimit": true
+      },
+      "approval": {
+       "approvalId": "apr_1m8j6dppr4fdz0vt1be",
+       "docHash": "sha256:a5f9757602fc97d3a6fa04ea1876bde7f4b7b81a71dcaf30dee30bb3d0ecf5d2",
+       "termsHash": "sha256:e1941587bcd9f10a822db7daded1f7e0d33b67583964ffaff3e304faf335e61c",
+       "confirmedAt": "2026-11-28T23:04:10.208Z",
+       "method": "passkey",
+       "signatures": [
+        {
+         "assertions": [
+          {
+           "publicKey": {
+            "x": "0x8454a715b35ccabd709281bb7cb8597589281afbc48ef0457adc6003833890f4",
+            "y": "0xa059662f2fe28df0657acf0c707a4e05d5fc4c5656572d665518b0e1c88514b7"
+           },
+           "authenticatorData": "0x49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d97630500000005",
+           "clientDataJSON": "{\"type\":\"webauthn.get\",\"challenge\":\"6WWrNPQxcaS-wfFKsluI5OBroVZVkma44GMvWBBsBQk\",\"origin\":\"http://localhost:10400\",\"crossOrigin\":false}",
+           "signature": "0x3045022100dc4f8e7f1939326f78bd1d9fff0d7db048d4ebcff48596fe70f7ebbfd9214aaa02202a116b30b88d4f55f7a705386b0e2387b1afa5d58bb46f4fe7a585fd2360048d"
+          }
+         ]
+        }
+       ]
+      },
+      "termsHash": "sha256:e1941587bcd9f10a822db7daded1f7e0d33b67583964ffaff3e304faf335e61c",
+      "record": {
+       "mandate": {
+        "agent": "0x3FBD63473fc30E5c2b26f20C026C6537Fc57b992",
+        "epoch": "0",
+        "maxPerPayment": "1000000",
+        "maxPerPeriod": "1000000",
+        "maxTotal": "2000000",
+        "payees": [
+         "0x3FBD63473fc30E5c2b26f20C026C6537Fc57b992",
+         "0x3E7E1242205d6E7828BD4dAdE3C804fa59D74f99",
+         "0x8b98CE6aB551632403a90eb6D3dBAc8561f60D98"
+        ],
+        "period": "86400",
+        "purpose": "0xebd03979f227963804d2cf6679deb451cc18f9959186599ec9aad124dcfc1dff",
+        "requireCosign": true,
+        "salt": "0xd7d2ef83c0973caf0d973b5bfc1b3ef00cd861811f4b206d9f581ead3ceb888c",
+        "validFrom": "1795906990",
+        "validUntil": "1796511850",
+        "vault": "0x688A1F0e632d2F93020EC1883fe4977B96ae7dE3"
+       },
+       "mandateHash": "0xe2c800216bdbb88d80d95740df3c0688c2f1e3c6f856336d04adc41f6796a2d6",
+       "revokeTx": null,
+       "supersedes": null,
+       "version": 1
+      },
+      "evidenceHash": null,
+      "prevHash": "6ed6d209d61b7dd927ac6470372381a80a88749dfbeb76d4426ba9c884811b3a",
+      "hash": "9682e94c814fe22687f150c27a4655800f56cd553de65c98ed9da3a74afaade5"
+     }
+    },
+    {
+     "kind": "owner-approval",
+     "id": "pay 018f030b…",
+     "signedAt": "2026-11-28T23:04:11.801Z",
+     "summary": "Pay 10,000.00 tINR to CloudCo from the treasury, under mandate v1 and a co-signer certificate.",
+     "allowedWhenPrepared": true,
+     "checksWhenPrepared": [
+      {
+       "id": "amount",
+       "rule": "Amount is positive and at most 6 decimals",
+       "limit": "1",
+       "used": null,
+       "remaining": null,
+       "pass": true
+      },
+      {
+       "id": "mandate-valid",
+       "rule": "A signed mandate is active (validity window, not revoked, current epoch)",
+       "limit": null,
+       "used": null,
+       "remaining": null,
+       "pass": true,
+       "detail": "mandate v1, valid until 2026-12-05T23:04:10.000Z"
+      },
+      {
+       "id": "per-conversion",
+       "rule": "Per-payment limit in the owner's signed mandate (the same limit as per conversion)",
+       "limit": "1000000",
+       "used": null,
+       "remaining": "1000000",
+       "pass": true
+      },
+      {
+       "id": "mandate-period",
+       "rule": "Left in the mandate's current period",
+       "limit": "1000000",
+       "used": "0",
+       "remaining": "1000000",
+       "pass": true
+      },
+      {
+       "id": "mandate-lifetime",
+       "rule": "Left in the mandate's lifetime total",
+       "limit": "2000000",
+       "used": "0",
+       "remaining": "2000000",
+       "pass": true
+      },
+      {
+       "id": "vault-daily",
+       "rule": "Left in today's spending window of the vault",
+       "limit": "1000000",
+       "used": "0",
+       "remaining": "1000000",
+       "pass": true
+      },
+      {
+       "id": "free-buffer",
+       "rule": "Free treasury balance, keeping the 5.00 tINR buffer the co-signer requires",
+       "limit": "7799500",
+       "used": null,
+       "remaining": "7799500",
+       "pass": true
+      },
+      {
+       "id": "not-paused",
+       "rule": "The treasury vault is not paused",
+       "limit": null,
+       "used": null,
+       "remaining": null,
+       "pass": true
+      },
+      {
+       "id": "authority-budget",
+       "rule": "Authority budget (co-signer check C12, R7 decision D7): what leaves the workspace's control, at reference value, stays within what the owner granted and the workspace earned",
+       "limit": "1001000",
+       "used": "0",
+       "remaining": "1001000",
+       "pass": true,
+       "detail": "10010.00 tINR available = granted 10010.00 (base 10.00, owner grants 10000.00) + earned 0.00 − used 0.00 (payments 0.00, conversion costs 0.00, promises paid 0.00) − promised and not yet paid 0.00 − reserved for certificates not yet used 0.00; earned authority counts at most 1000.00 tINR in any 30 days, at most 250.00 tINR from any one payer, and nothing of what this workspace had sent the payer first (0.00 tINR earned in the last 30 days). Earned means paid for, through the escrow, by a client this workspace does not know to be its own, counted once the payment is final; earned authority counts at most 1000.00 tINR in any 30 days, at most 250.00 tINR from any one payer, and nothing of what this workspace had sent the payer first. A client the wallet has never seen cannot be told apart from an unregistered address of a member, and two people paying each other real money cannot be told apart from trade by any rule that reads only the chain: the cap is what bounds both (D7 assumption A-ID; a second workspace counts as the workspace's own only when it shares a member's passkey)."
+      }
+     ],
+     "document": {
+      "text": "{\"action\":\"pay\",\"kind\":\"vault-proposal\",\"network\":\"Local Anvil chain 31337 · valueless test tokens · service keys derived from this installation's secret; owners are passkey accounts\",\"note\":\"Your passkey signs the digests listed under \\\"sign\\\", one prompt for each, and nothing else. Each commits to exactly these terms on the chain; the chain checks the signature against your vault's owner account before anything runs, and the vault service only relays. The tokens are valueless test tokens on a local test chain.\",\"proposalId\":\"018f030b-f7bd-4b67-b546-cfc01024b36e\",\"sign\":[{\"digest\":\"0x5ae4e9d9a7efd6bd3f8554a1484fc0bf1199d413848371640a525aa97e7de748\",\"item\":0,\"kind\":\"erc1271\",\"purpose\":\"message\",\"signers\":1}],\"summary\":\"Pay 10,000.00 tINR to CloudCo from the treasury, under mandate v1 and a co-signer certificate.\",\"terms\":{\"amount\":\"10000\",\"amountRaw\":\"1000000\",\"chainId\":31337,\"dueInDays\":0,\"genesisId\":\"f400329e-45c8-4809-ba6c-3b42d968d38b\",\"instruction\":\"Pay CloudCo 10000 tINR\",\"kind\":\"pay\",\"mandateHash\":\"0xe2c800216bdbb88d80d95740df3c0688c2f1e3c6f856336d04adc41f6796a2d6\",\"mandateVersion\":1,\"message\":\"QED owner instruction\\nvault: 0x688A1F0e632d2F93020EC1883fe4977B96ae7dE3\\npay: 0x8b98CE6aB551632403a90eb6D3dBAc8561f60D98\\namount: 1000000\\ndueInDays: 0\\nnonce: rail-f400329e-qed-dbe27babc16472d22f357068-2\",\"nonce\":\"rail-f400329e-qed-dbe27babc16472d22f357068-2\",\"payee\":\"0x8b98CE6aB551632403a90eb6D3dBAc8561f60D98\",\"payeeLabel\":\"CloudCo\",\"toSign\":[{\"account\":\"0x819b547C945e9d548BD5408B45bf30cB94656A9A\",\"chainId\":31337,\"digest\":\"0x5ae4e9d9a7efd6bd3f8554a1484fc0bf1199d413848371640a525aa97e7de748\",\"hash\":\"0xee9611d5c7c95a96f0fb3084e987340d6db7bdff263478d162d085ae4c2d3b80\",\"kind\":\"erc1271\",\"note\":\"The passkey signs the account's replay-safe hash of the EIP-191 hash of `message`.\",\"purpose\":\"message\",\"threshold\":1}],\"token\":\"0x9Fa580fdb8d694790fceBdaa99Caa656f5E8541C\",\"vault\":\"0x688A1F0e632d2F93020EC1883fe4977B96ae7dE3\",\"via\":\"QEDExecution.pay, which forwards to QEDVault.executePayment\"},\"termsHash\":\"sha256:bcff1b5409d8d05597a8ef8d95026ade178ddb362214f403a8e32b244f796e5a\",\"v\":2,\"vault\":\"qed-dbe27babc16472d22f357068\"}",
+      "sha256": "125eae4947fc93803cf316dc4a775c92edb0c2bef4a474f94153a04b57489e07"
+     },
+     "approval": {
+      "id": "apr_1m8j6dr87wxqzsh9fxx",
+      "docHash": "125eae4947fc93803cf316dc4a775c92edb0c2bef4a474f94153a04b57489e07"
+     },
+     "signatures": [
+      {
+       "type": "webauthn-es256",
+       "credential": "sha256:18b418bc3ce0c648",
+       "publicKey": {
+        "x": "0x8454a715b35ccabd709281bb7cb8597589281afbc48ef0457adc6003833890f4",
+        "y": "0xa059662f2fe28df0657acf0c707a4e05d5fc4c5656572d665518b0e1c88514b7"
+       },
+       "challenge": "0x5ae4e9d9a7efd6bd3f8554a1484fc0bf1199d413848371640a525aa97e7de748",
+       "challengeIs": "owner-account digest terms.toSign[0]",
+       "authenticatorData": "0x49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d97630500000008",
+       "clientDataJSON": "{\"type\":\"webauthn.get\",\"challenge\":\"WuTp2afv1r0_hVShSE_AvxGZ1BOEg3FkClJaqX5950g\",\"origin\":\"http://localhost:10400\",\"crossOrigin\":false}",
+       "signature": "0x304402204c5414b24c6c31c5687abc68f59601600105cd1bb90fcbd9a301b237f8ea3e8302200f022a77593510cf4ee8db9b446f41e8f13977cafbc65462bdd8d3a4f25e0550",
+       "rpId": "localhost"
+      }
+     ],
+     "attestation": {
+      "aaguid": "00000000-0000-0000-0000-000000000000",
+      "attested": false
+     },
+     "terms": {
+      "amount": "10000",
+      "amountRaw": "1000000",
+      "chainId": 31337,
+      "dueInDays": 0,
+      "genesisId": "f400329e-45c8-4809-ba6c-3b42d968d38b",
+      "instruction": "Pay CloudCo 10000 tINR",
+      "kind": "pay",
+      "mandateHash": "0xe2c800216bdbb88d80d95740df3c0688c2f1e3c6f856336d04adc41f6796a2d6",
+      "mandateVersion": 1,
+      "message": "QED owner instruction\nvault: 0x688A1F0e632d2F93020EC1883fe4977B96ae7dE3\npay: 0x8b98CE6aB551632403a90eb6D3dBAc8561f60D98\namount: 1000000\ndueInDays: 0\nnonce: rail-f400329e-qed-dbe27babc16472d22f357068-2",
+      "nonce": "rail-f400329e-qed-dbe27babc16472d22f357068-2",
+      "payee": "0x8b98CE6aB551632403a90eb6D3dBAc8561f60D98",
+      "payeeLabel": "CloudCo",
+      "toSign": [
+       {
+        "account": "0x819b547C945e9d548BD5408B45bf30cB94656A9A",
+        "chainId": 31337,
+        "digest": "0x5ae4e9d9a7efd6bd3f8554a1484fc0bf1199d413848371640a525aa97e7de748",
+        "hash": "0xee9611d5c7c95a96f0fb3084e987340d6db7bdff263478d162d085ae4c2d3b80",
+        "kind": "erc1271",
+        "note": "The passkey signs the account's replay-safe hash of the EIP-191 hash of `message`.",
+        "purpose": "message",
+        "threshold": 1
+       }
+      ],
+      "token": "0x9Fa580fdb8d694790fceBdaa99Caa656f5E8541C",
+      "vault": "0x688A1F0e632d2F93020EC1883fe4977B96ae7dE3",
+      "via": "QEDExecution.pay, which forwards to QEDVault.executePayment"
+     },
+     "termsHash": "sha256:bcff1b5409d8d05597a8ef8d95026ade178ddb362214f403a8e32b244f796e5a",
+     "digests": [
+      {
+       "kind": "erc1271",
+       "digest": "0x5ae4e9d9a7efd6bd3f8554a1484fc0bf1199d413848371640a525aa97e7de748",
+       "purpose": "message",
+       "threshold": 1
+      }
+     ]
+    }
+   ],
+   "venues": [
+    {
+     "index": null,
+     "address": "0x494011366db3832d69118853a3a9327A09010731",
+     "name": "tINR/tUSD · 0.30% · deep"
+    },
+    {
+     "index": null,
+     "address": "0x922C393dd0f38783784608b7F7aE48854533AF0f",
+     "name": "tINR/tUSD · 0.05% · thin"
+    },
+    {
+     "index": null,
+     "address": "0xf509F2cD31665355Ec6Ca315fdB7bAebF02d1d71",
+     "name": "tINR/tEUR · 0.30%"
+    },
+    {
+     "index": null,
+     "address": "0x68F092F9aC588cda8011C9eB91FD1Cd18519516a",
+     "name": "tUSD/tEUR · 0.30% · deep (the release's pool)"
+    },
+    {
+     "index": null,
+     "address": "0xF3Bb7123334cD8CEEdA86183D47F785FB98f5489",
+     "name": "tINR/tUSD · 1.00% · off-market"
+    }
+   ],
+   "decisionRecords": [
+    {
+     "n": 4,
+     "at": "2026-11-28T23:04:10.216Z",
+     "kind": "owner-mandate",
+     "jobId": "547183c7-ac6a-41e4-a2b2-7bbde353007c",
+     "verdict": "SIGNED",
+     "clock": {
+      "wallTime": "2026-11-28T23:04:10.216Z",
+      "wallSeconds": 1795907050,
+      "chainSeconds": 1795907049,
+      "skewSeconds": 1,
+      "limitSeconds": 5,
+      "withinLimit": true
+     },
+     "approval": {
+      "approvalId": "apr_1m8j6dppr4fdz0vt1be",
+      "docHash": "sha256:a5f9757602fc97d3a6fa04ea1876bde7f4b7b81a71dcaf30dee30bb3d0ecf5d2",
+      "termsHash": "sha256:e1941587bcd9f10a822db7daded1f7e0d33b67583964ffaff3e304faf335e61c",
+      "confirmedAt": "2026-11-28T23:04:10.208Z",
+      "method": "passkey",
+      "signatures": [
+       {
+        "assertions": [
+         {
+          "publicKey": {
+           "x": "0x8454a715b35ccabd709281bb7cb8597589281afbc48ef0457adc6003833890f4",
+           "y": "0xa059662f2fe28df0657acf0c707a4e05d5fc4c5656572d665518b0e1c88514b7"
+          },
+          "authenticatorData": "0x49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d97630500000005",
+          "clientDataJSON": "{\"type\":\"webauthn.get\",\"challenge\":\"6WWrNPQxcaS-wfFKsluI5OBroVZVkma44GMvWBBsBQk\",\"origin\":\"http://localhost:10400\",\"crossOrigin\":false}",
+          "signature": "0x3045022100dc4f8e7f1939326f78bd1d9fff0d7db048d4ebcff48596fe70f7ebbfd9214aaa02202a116b30b88d4f55f7a705386b0e2387b1afa5d58bb46f4fe7a585fd2360048d"
+         }
+        ]
+       }
+      ]
+     },
+     "termsHash": "sha256:e1941587bcd9f10a822db7daded1f7e0d33b67583964ffaff3e304faf335e61c",
+     "record": {
+      "mandate": {
+       "agent": "0x3FBD63473fc30E5c2b26f20C026C6537Fc57b992",
+       "epoch": "0",
+       "maxPerPayment": "1000000",
+       "maxPerPeriod": "1000000",
+       "maxTotal": "2000000",
+       "payees": [
+        "0x3FBD63473fc30E5c2b26f20C026C6537Fc57b992",
+        "0x3E7E1242205d6E7828BD4dAdE3C804fa59D74f99",
+        "0x8b98CE6aB551632403a90eb6D3dBAc8561f60D98"
+       ],
+       "period": "86400",
+       "purpose": "0xebd03979f227963804d2cf6679deb451cc18f9959186599ec9aad124dcfc1dff",
+       "requireCosign": true,
+       "salt": "0xd7d2ef83c0973caf0d973b5bfc1b3ef00cd861811f4b206d9f581ead3ceb888c",
+       "validFrom": "1795906990",
+       "validUntil": "1796511850",
+       "vault": "0x688A1F0e632d2F93020EC1883fe4977B96ae7dE3"
+      },
+      "mandateHash": "0xe2c800216bdbb88d80d95740df3c0688c2f1e3c6f856336d04adc41f6796a2d6",
+      "revokeTx": null,
+      "supersedes": null,
+      "version": 1
+     },
+     "evidenceHash": null,
+     "prevHash": "6ed6d209d61b7dd927ac6470372381a80a88749dfbeb76d4426ba9c884811b3a",
+     "hash": "9682e94c814fe22687f150c27a4655800f56cd553de65c98ed9da3a74afaade5"
+    }
+   ]
+  },
+  "2": {
+   "title": "What the model selected, and what it was given",
+   "involved": false,
+   "isModel": false,
+   "label": "none",
+   "statement": "No model took part: the owner asked for this, and the vault service's own code decided it.",
+   "decidedBy": "the vault service",
+   "information": [],
+   "constraints": []
+  },
+  "3": {
+   "title": "The independent enforcement decision",
+   "decision": "allowed",
+   "statement": "Each step as the vault service recorded it, with the co-signer's own checks from its hash-chained decision record.",
+   "checks": [
+    {
+     "by": "vault limits",
+     "name": "mandate",
+     "pass": true,
+     "detail": "Within the owner's mandate v1 (≤ 10,000.00 tINR per payment, its period and lifetime totals), today's vault window, the free balance less the buffer, and the earned allowance.",
+     "source": {
+      "step": 0
+     }
+    },
+    {
+     "by": "vault service",
+     "name": "owner",
+     "pass": true,
+     "detail": "Approval apr_1m8j6dr87wxqzsh9fxx (passkey) binds these exact terms. The owner's passkey signed “Pay CloudCo 10000 tINR” for the owner account (ERC-1271 over the EIP-191 text, nonce rail-f400329e-qed-dbe27babc16472d22f357068-2), accepted by the account on chain.",
+     "source": {
+      "step": 1
+     }
+    },
+    {
+     "by": "co-signer",
+     "name": "cosigner",
+     "pass": true,
+     "detail": "8 checks passed. Its certificate binds the payee, 10,000.00 tINR, payment now, a single-use intent and the hash of its decision record.",
+     "source": {
+      "step": 2
+     }
+    },
+    {
+     "by": "chain",
+     "name": "submit",
+     "pass": true,
+     "detail": "Broadcast acknowledged. Transaction 0xc8a46479ab9f0076301a77f98f079d87af1609ec069f70ed32d41d57b1ae964d; awaiting mined receipt.",
+     "source": {
+      "step": 3
+     }
+    },
+    {
+     "by": "chain",
+     "name": "receipt",
+     "pass": true,
+     "detail": "Status success in block 73, 257,398 gas. The vault checked the mandate, the certificate, the caps and solvency, then transferred 10,000.00 tINR to CloudCo.",
+     "source": {
+      "step": 4
+     }
+    },
+    {
+     "by": "reconciliation",
+     "name": "reconcile",
+     "pass": true,
+     "detail": "Treasury 100,000.00 → 90,000.00 tINR; CloudCo 0.00 → 10,000.00 tINR; ring-fenced 22,000.00 → 22,000.00 tINR.",
+     "source": {
+      "step": 5
+     }
+    },
+    {
+     "by": "vault limits",
+     "name": "limit: amount",
+     "pass": true,
+     "detail": "Amount is positive and at most 6 decimals: limit 1, used -, remaining -"
+    },
+    {
+     "by": "vault limits",
+     "name": "limit: mandate-valid",
+     "pass": true,
+     "detail": "A signed mandate is active (validity window, not revoked, current epoch): limit -, used -, remaining -; mandate v1, valid until 2026-12-05T23:04:10.000Z"
+    },
+    {
+     "by": "vault limits",
+     "name": "limit: per-conversion",
+     "pass": true,
+     "detail": "Per-payment limit in the owner's signed mandate (the same limit as per conversion): limit 1000000, used -, remaining 1000000"
+    },
+    {
+     "by": "vault limits",
+     "name": "limit: mandate-period",
+     "pass": true,
+     "detail": "Left in the mandate's current period: limit 1000000, used 0, remaining 1000000"
+    },
+    {
+     "by": "vault limits",
+     "name": "limit: mandate-lifetime",
+     "pass": true,
+     "detail": "Left in the mandate's lifetime total: limit 2000000, used 0, remaining 2000000"
+    },
+    {
+     "by": "vault limits",
+     "name": "limit: vault-daily",
+     "pass": true,
+     "detail": "Left in today's spending window of the vault: limit 1000000, used 0, remaining 1000000"
+    },
+    {
+     "by": "vault limits",
+     "name": "limit: free-buffer",
+     "pass": true,
+     "detail": "Free treasury balance, keeping the 5.00 tINR buffer the co-signer requires: limit 7799500, used -, remaining 7799500"
+    },
+    {
+     "by": "vault limits",
+     "name": "limit: not-paused",
+     "pass": true,
+     "detail": "The treasury vault is not paused: limit -, used -, remaining -"
+    },
+    {
+     "by": "vault limits",
+     "name": "limit: authority-budget",
+     "pass": true,
+     "detail": "Authority budget (co-signer check C12, R7 decision D7): what leaves the workspace's control, at reference value, stays within what the owner granted and the workspace earned: limit 1001000, used 0, remaining 1001000; 10010.00 tINR available = granted 10010.00 (base 10.00, owner grants 10000.00) + earned 0.00 − used 0.00 (payments 0.00, conversion costs 0.00, promises paid 0.00) − promised and not yet paid 0.00 − reserved for certificates not yet used 0.00; earned authority counts at most 1000.00 tINR in any 30 days, at most 250.00 tINR from any one payer, and nothing of what this workspace had sent the payer first (0.00 tINR earned in the last 30 days). Earned means paid for, through the escrow, by a client this workspace does not know to be its own, counted once the payment is final; earned authority counts at most 1000.00 tINR in any 30 days, at most 250.00 tINR from any one payer, and nothing of what this workspace had sent the payer first. A client the wallet has never seen cannot be told apart from an unregistered address of a member, and two people paying each other real money cannot be told apart from trade by any rule that reads only the chain: the cap is what bounds both (D7 assumption A-ID; a second workspace counts as the workspace's own only when it shares a member's passkey)."
+    },
+    {
+     "by": "co-signer (decision record #7)",
+     "name": "Mandate signed by the vault owner",
+     "pass": true,
+     "detail": "ERC-1271 owner account 0x819b547C945e9d548BD5408B45bf30cB94656A9A answered 0x1626ba7e",
+     "source": {
+      "decision": 7
+     }
+    },
+    {
+     "by": "co-signer (decision record #7)",
+     "name": "Mandate active and current epoch",
+     "pass": true,
+     "detail": "epoch 0, valid until 2026-12-05T23:04:10.000Z",
+     "source": {
+      "decision": 7
+     }
+    },
+    {
+     "by": "co-signer (decision record #7)",
+     "name": "Instruction confirmed by the owner's signature",
+     "pass": true,
+     "detail": "ERC-1271 owner account 0x819b547C945e9d548BD5408B45bf30cB94656A9A answered 0x1626ba7e",
+     "source": {
+      "decision": 7
+     }
+    },
+    {
+     "by": "co-signer (decision record #7)",
+     "name": "Instruction nonce not seen before",
+     "pass": true,
+     "detail": "rail-f400329e-qed-dbe27babc16472d22f357068-2",
+     "source": {
+      "decision": 7
+     }
+    },
+    {
+     "by": "co-signer (decision record #7)",
+     "name": "Payee is listed in the owner's mandate",
+     "pass": true,
+     "detail": "0x8b98CE6aB551632403a90eb6D3dBAc8561f60D98",
+     "source": {
+      "decision": 7
+     }
+    },
+    {
+     "by": "co-signer (decision record #7)",
+     "name": "Reserve buffer above ring-fenced liabilities preserved",
+     "pass": true,
+     "detail": "free 78000.00 − 10000.00 = 68000.00 ≥ 5.00 (ring-fenced 22000.00)",
+     "source": {
+      "decision": 7
+     }
+    },
+    {
+     "by": "co-signer (decision record #7)",
+     "name": "Sanctions / deny-list screening",
+     "pass": true,
+     "detail": "payee not on deny-list",
+     "source": {
+      "decision": 7
+     }
+    },
+    {
+     "by": "co-signer (decision record #7)",
+     "name": "Authority budget (R7 D7): what this payment takes out of the workspace's control fits in what the owner granted and the workspace earned",
+     "pass": true,
+     "detail": "10000.00 tINR to 0x8b98CE6aB551632403a90eb6D3dBAc8561f60D98, outside the workspace: it uses 10000.00 tINR; 10010.00 tINR available = granted 10010.00 (base 10.00, owner grants 10000.00) + earned 0.00 − used 0.00 (payments 0.00, conversion costs 0.00, promises paid 0.00) − promised and not yet paid 0.00 − reserved for certificates not yet used 0.00; earned authority counts at most 1000.00 tINR in any 30 days, at most 250.00 tINR from any one payer, and nothing of what this workspace had sent the payer first (0.00 tINR earned in the last 30 days)",
+     "source": {
+      "decision": 7
+     }
+    }
+   ],
+   "steps": [
+    {
+     "seq": 0,
+     "key": "mandate",
+     "label": "Signed mandate, vault limits and earned allowance",
+     "status": "ok",
+     "detail": "Within the owner's mandate v1 (≤ 10,000.00 tINR per payment, its period and lifetime totals), today's vault window, the free balance less the buffer, and the earned allowance.",
+     "data": {
+      "checks": [
+       {
+        "id": "amount",
+        "rule": "Amount is positive and at most 6 decimals",
+        "limit": "1",
+        "used": null,
+        "remaining": null,
+        "pass": true
+       },
+       {
+        "id": "mandate-valid",
+        "rule": "A signed mandate is active (validity window, not revoked, current epoch)",
+        "limit": null,
+        "used": null,
+        "remaining": null,
+        "pass": true,
+        "detail": "mandate v1, valid until 2026-12-05T23:04:10.000Z"
+       },
+       {
+        "id": "per-conversion",
+        "rule": "Per-payment limit in the owner's signed mandate (the same limit as per conversion)",
+        "limit": "1000000",
+        "used": null,
+        "remaining": "1000000",
+        "pass": true
+       },
+       {
+        "id": "mandate-period",
+        "rule": "Left in the mandate's current period",
+        "limit": "1000000",
+        "used": "0",
+        "remaining": "1000000",
+        "pass": true
+       },
+       {
+        "id": "mandate-lifetime",
+        "rule": "Left in the mandate's lifetime total",
+        "limit": "2000000",
+        "used": "0",
+        "remaining": "2000000",
+        "pass": true
+       },
+       {
+        "id": "vault-daily",
+        "rule": "Left in today's spending window of the vault",
+        "limit": "1000000",
+        "used": "0",
+        "remaining": "1000000",
+        "pass": true
+       },
+       {
+        "id": "free-buffer",
+        "rule": "Free treasury balance, keeping the 5.00 tINR buffer the co-signer requires",
+        "limit": "7799500",
+        "used": null,
+        "remaining": "7799500",
+        "pass": true
+       },
+       {
+        "id": "not-paused",
+        "rule": "The treasury vault is not paused",
+        "limit": null,
+        "used": null,
+        "remaining": null,
+        "pass": true
+       },
+       {
+        "id": "authority-budget",
+        "rule": "Authority budget (co-signer check C12, R7 decision D7): what leaves the workspace's control, at reference value, stays within what the owner granted and the workspace earned",
+        "limit": "1001000",
+        "used": "0",
+        "remaining": "1001000",
+        "pass": true,
+        "detail": "10010.00 tINR available = granted 10010.00 (base 10.00, owner grants 10000.00) + earned 0.00 − used 0.00 (payments 0.00, conversion costs 0.00, promises paid 0.00) − promised and not yet paid 0.00 − reserved for certificates not yet used 0.00; earned authority counts at most 1000.00 tINR in any 30 days, at most 250.00 tINR from any one payer, and nothing of what this workspace had sent the payer first (0.00 tINR earned in the last 30 days). Earned means paid for, through the escrow, by a client this workspace does not know to be its own, counted once the payment is final; earned authority counts at most 1000.00 tINR in any 30 days, at most 250.00 tINR from any one payer, and nothing of what this workspace had sent the payer first. A client the wallet has never seen cannot be told apart from an unregistered address of a member, and two people paying each other real money cannot be told apart from trade by any rule that reads only the chain: the cap is what bounds both (D7 assumption A-ID; a second workspace counts as the workspace's own only when it shares a member's passkey)."
+       }
+      ]
+     },
+     "at": "2026-11-28T23:04:11.818Z"
+    },
+    {
+     "seq": 1,
+     "key": "owner",
+     "label": "Owner confirms the exact payment",
+     "status": "ok",
+     "detail": "Approval apr_1m8j6dr87wxqzsh9fxx (passkey) binds these exact terms. The owner's passkey signed “Pay CloudCo 10000 tINR” for the owner account (ERC-1271 over the EIP-191 text, nonce rail-f400329e-qed-dbe27babc16472d22f357068-2), accepted by the account on chain.",
+     "data": {
+      "signer": "0x819b547C945e9d548BD5408B45bf30cB94656A9A",
+      "termsHash": "sha256:bcff1b5409d8d05597a8ef8d95026ade178ddb362214f403a8e32b244f796e5a",
+      "approvalId": "apr_1m8j6dr87wxqzsh9fxx"
+     },
+     "at": "2026-11-28T23:04:11.819Z"
+    },
+    {
+     "seq": 2,
+     "key": "cosigner",
+     "label": "Independent co-signer checks and signs",
+     "status": "ok",
+     "detail": "8 checks passed. Its certificate binds the payee, 10,000.00 tINR, payment now, a single-use intent and the hash of its decision record.",
+     "data": {
+      "checks": [
+       {
+        "id": "C1",
+        "name": "Mandate signed by the vault owner",
+        "pass": true,
+        "detail": "ERC-1271 owner account 0x819b547C945e9d548BD5408B45bf30cB94656A9A answered 0x1626ba7e"
+       },
+       {
+        "id": "C2",
+        "name": "Mandate active and current epoch",
+        "pass": true,
+        "detail": "epoch 0, valid until 2026-12-05T23:04:10.000Z"
+       },
+       {
+        "id": "C3",
+        "name": "Instruction confirmed by the owner's signature",
+        "pass": true,
+        "detail": "ERC-1271 owner account 0x819b547C945e9d548BD5408B45bf30cB94656A9A answered 0x1626ba7e"
+       },
+       {
+        "id": "C6",
+        "name": "Instruction nonce not seen before",
+        "pass": true,
+        "detail": "rail-f400329e-qed-dbe27babc16472d22f357068-2"
+       },
+       {
+        "id": "C9",
+        "name": "Payee is listed in the owner's mandate",
+        "pass": true,
+        "detail": "0x8b98CE6aB551632403a90eb6D3dBAc8561f60D98"
+       },
+       {
+        "id": "C10",
+        "name": "Reserve buffer above ring-fenced liabilities preserved",
+        "pass": true,
+        "detail": "free 78000.00 − 10000.00 = 68000.00 ≥ 5.00 (ring-fenced 22000.00)"
+       },
+       {
+        "id": "C11",
+        "name": "Sanctions / deny-list screening",
+        "pass": true,
+        "detail": "payee not on deny-list"
+       },
+       {
+        "id": "C12",
+        "name": "Authority budget (R7 D7): what this payment takes out of the workspace's control fits in what the owner granted and the workspace earned",
+        "pass": true,
+        "detail": "10000.00 tINR to 0x8b98CE6aB551632403a90eb6D3dBAc8561f60D98, outside the workspace: it uses 10000.00 tINR; 10010.00 tINR available = granted 10010.00 (base 10.00, owner grants 10000.00) + earned 0.00 − used 0.00 (payments 0.00, conversion costs 0.00, promises paid 0.00) − promised and not yet paid 0.00 − reserved for certificates not yet used 0.00; earned authority counts at most 1000.00 tINR in any 30 days, at most 250.00 tINR from any one payer, and nothing of what this workspace had sent the payer first (0.00 tINR earned in the last 30 days)"
+       }
+      ],
+      "reasons": [],
+      "evidenceHash": "0x966ddbd5db0926e5766f717517929edfda7b931c3fefe5bdca3e7f2114fada83",
+      "dueAt": "0",
+      "isolation": "separate-process"
+     },
+     "at": "2026-11-28T23:04:11.838Z"
+    },
+    {
+     "seq": 3,
+     "key": "submit",
+     "label": "Transaction broadcast",
+     "status": "ok",
+     "detail": "Broadcast acknowledged. Transaction 0xc8a46479ab9f0076301a77f98f079d87af1609ec069f70ed32d41d57b1ae964d; awaiting mined receipt.",
+     "data": {
+      "hash": "0xc8a46479ab9f0076301a77f98f079d87af1609ec069f70ed32d41d57b1ae964d"
+     },
+     "at": "2026-11-28T23:04:11.851Z"
+    },
+    {
+     "seq": 4,
+     "key": "receipt",
+     "label": "Mined: the vault paid",
+     "status": "ok",
+     "detail": "Status success in block 73, 257,398 gas. The vault checked the mandate, the certificate, the caps and solvency, then transferred 10,000.00 tINR to CloudCo.",
+     "data": {
+      "hash": "0xc8a46479ab9f0076301a77f98f079d87af1609ec069f70ed32d41d57b1ae964d",
+      "status": "success",
+      "block": "73",
+      "gasUsed": "257398",
+      "from": "0x1F115CA9c23AF65d673883D25EcA46aDa72fB9C0",
+      "to": "0x3fbd63473fc30e5c2b26f20c026c6537fc57b992",
+      "error": null,
+      "errorArgs": null,
+      "events": [
+       {
+        "name": "Transfer",
+        "args": {
+         "from": "0x688A1F0e632d2F93020EC1883fe4977B96ae7dE3",
+         "to": "0x8b98CE6aB551632403a90eb6D3dBAc8561f60D98",
+         "value": "1000000"
+        }
+       },
+       {
+        "name": "PaymentExecuted",
+        "args": {
+         "intentId": "0x938e0183658654a9ed4958632ae2263a08b74fd1faa394cdd55373717807b52b",
+         "mandateHash": "0xe2c800216bdbb88d80d95740df3c0688c2f1e3c6f856336d04adc41f6796a2d6",
+         "recipient": "0x8b98CE6aB551632403a90eb6D3dBAc8561f60D98",
+         "amount": "1000000",
+         "liabilityId": "0",
+         "evidenceHash": "0x966ddbd5db0926e5766f717517929edfda7b931c3fefe5bdca3e7f2114fada83",
+         "ref": "0x9277441b6f24e4d1f861cc963116d9948676caee4a6cb1430e79f5633b4ae6a6"
+        }
+       }
+      ]
+     },
+     "at": "2026-11-28T23:04:11.863Z"
+    },
+    {
+     "seq": 5,
+     "key": "reconcile",
+     "label": "Balances reconciled",
+     "status": "ok",
+     "detail": "Treasury 100,000.00 → 90,000.00 tINR; CloudCo 0.00 → 10,000.00 tINR; ring-fenced 22,000.00 → 22,000.00 tINR.",
+     "data": {
+      "before": {
+       "vault": "10000000",
+       "other": "0",
+       "ringFenced": "2200000"
+      },
+      "after": {
+       "vault": "9000000",
+       "other": "1000000",
+       "ringFenced": "2200000"
+      }
+     },
+     "at": "2026-11-28T23:04:11.865Z"
+    }
+   ],
+   "decisionRecords": [
+    {
+     "n": 7,
+     "at": "2026-11-28T23:04:11.837Z",
+     "kind": "cosigner-payment",
+     "jobId": "c889126f-5af1-4fc4-87a3-38ed07958e80",
+     "verdict": "APPROVED",
+     "clock": {
+      "wallTime": "2026-11-28T23:04:11.818Z",
+      "wallSeconds": 1795907051,
+      "chainSeconds": 1795907051,
+      "skewSeconds": 0,
+      "limitSeconds": 5,
+      "withinLimit": true
+     },
+     "approval": {
+      "approvalId": "apr_1m8j6dr87wxqzsh9fxx",
+      "docHash": "sha256:125eae4947fc93803cf316dc4a775c92edb0c2bef4a474f94153a04b57489e07",
+      "termsHash": "sha256:bcff1b5409d8d05597a8ef8d95026ade178ddb362214f403a8e32b244f796e5a",
+      "confirmedAt": "2026-11-28T23:04:11.801Z",
+      "method": "passkey",
+      "signatures": [
+       {
+        "assertions": [
+         {
+          "publicKey": {
+           "x": "0x8454a715b35ccabd709281bb7cb8597589281afbc48ef0457adc6003833890f4",
+           "y": "0xa059662f2fe28df0657acf0c707a4e05d5fc4c5656572d665518b0e1c88514b7"
+          },
+          "authenticatorData": "0x49960de5880e8c687434170f6476605b8fe4aeb9a28632c7995cf3ba831d97630500000008",
+          "clientDataJSON": "{\"type\":\"webauthn.get\",\"challenge\":\"WuTp2afv1r0_hVShSE_AvxGZ1BOEg3FkClJaqX5950g\",\"origin\":\"http://localhost:10400\",\"crossOrigin\":false}",
+          "signature": "0x304402204c5414b24c6c31c5687abc68f59601600105cd1bb90fcbd9a301b237f8ea3e8302200f022a77593510cf4ee8db9b446f41e8f13977cafbc65462bdd8d3a4f25e0550"
+         }
+        ]
+       }
+      ]
+     },
+     "termsHash": "sha256:bcff1b5409d8d05597a8ef8d95026ade178ddb362214f403a8e32b244f796e5a",
+     "record": {
+      "block": {
+       "number": "72",
+       "timestamp": 1795907051
+      },
+      "chainId": 31337,
+      "checks": [
+       {
+        "detail": "ERC-1271 owner account 0x819b547C945e9d548BD5408B45bf30cB94656A9A answered 0x1626ba7e",
+        "id": "C1",
+        "name": "Mandate signed by the vault owner",
+        "pass": true
+       },
+       {
+        "detail": "epoch 0, valid until 2026-12-05T23:04:10.000Z",
+        "id": "C2",
+        "name": "Mandate active and current epoch",
+        "pass": true
+       },
+       {
+        "detail": "ERC-1271 owner account 0x819b547C945e9d548BD5408B45bf30cB94656A9A answered 0x1626ba7e",
+        "id": "C3",
+        "name": "Instruction confirmed by the owner's signature",
+        "pass": true
+       },
+       {
+        "detail": "rail-f400329e-qed-dbe27babc16472d22f357068-2",
+        "id": "C6",
+        "name": "Instruction nonce not seen before",
+        "pass": true
+       },
+       {
+        "detail": "0x8b98CE6aB551632403a90eb6D3dBAc8561f60D98",
+        "id": "C9",
+        "name": "Payee is listed in the owner's mandate",
+        "pass": true
+       },
+       {
+        "detail": "free 78000.00 − 10000.00 = 68000.00 ≥ 5.00 (ring-fenced 22000.00)",
+        "id": "C10",
+        "name": "Reserve buffer above ring-fenced liabilities preserved",
+        "pass": true
+       },
+       {
+        "detail": "payee not on deny-list",
+        "id": "C11",
+        "name": "Sanctions / deny-list screening",
+        "pass": true
+       },
+       {
+        "detail": "10000.00 tINR to 0x8b98CE6aB551632403a90eb6D3dBAc8561f60D98, outside the workspace: it uses 10000.00 tINR; 10010.00 tINR available = granted 10010.00 (base 10.00, owner grants 10000.00) + earned 0.00 − used 0.00 (payments 0.00, conversion costs 0.00, promises paid 0.00) − promised and not yet paid 0.00 − reserved for certificates not yet used 0.00; earned authority counts at most 1000.00 tINR in any 30 days, at most 250.00 tINR from any one payer, and nothing of what this workspace had sent the payer first (0.00 tINR earned in the last 30 days)",
+        "id": "C12",
+        "name": "Authority budget (R7 D7): what this payment takes out of the workspace's control fits in what the owner granted and the workspace earned",
+        "pass": true
+       }
+      ],
+      "cosigner": "0xe3dD702bb18D33884C1B5d93c6ff3e48C2C71C6F",
+      "mandateHash": "0xe2c800216bdbb88d80d95740df3c0688c2f1e3c6f856336d04adc41f6796a2d6",
+      "payment": {
+       "amount": "1000000",
+       "dueAt": "0",
+       "intentId": "0x938e0183658654a9ed4958632ae2263a08b74fd1faa394cdd55373717807b52b",
+       "payee": "0x8b98CE6aB551632403a90eb6D3dBAc8561f60D98",
+       "ref": "0x9277441b6f24e4d1f861cc963116d9948676caee4a6cb1430e79f5633b4ae6a6"
+      },
+      "request": {
+       "amount": "1000000",
+       "dueInDays": 0,
+       "instruction": "Pay CloudCo 10000 tINR",
+       "kind": "owner-instructed",
+       "nonce": "rail-f400329e-qed-dbe27babc16472d22f357068-2",
+       "payee": "0x8b98CE6aB551632403a90eb6D3dBAc8561f60D98"
+      },
+      "schema": "qed.decision-record/v1",
+      "treasury": {
+       "balance": "10000000",
+       "blastRadius24h": "2000000",
+       "dailyCap": "1000000",
+       "free": "7800000",
+       "protected": "2200000",
+       "spentInWindow": "0"
+      },
+      "vault": "0x688A1F0e632d2F93020EC1883fe4977B96ae7dE3",
+      "verdict": "APPROVED"
+     },
+     "evidenceHash": "0x966ddbd5db0926e5766f717517929edfda7b931c3fefe5bdca3e7f2114fada83",
+     "prevHash": "03244ae8adfe2aa90c6369a50b45390aebb700fd15524d7e04043cb3890e7487",
+     "hash": "d5affb89cc5e72e3c1ee12d5493572db101a59e42ec1c29ea76c7cdcdaca8bc6"
+    }
+   ]
+  },
+  "4": {
+   "title": "Standing authority: what ran without a fresh owner signature",
+   "freshOwnerSignature": true,
+   "ranUnder": [
+    {
+     "kind": "mandate",
+     "id": "mandate v1 0xe2c800216b…",
+     "signedAt": "2026-11-28T23:04:10.216Z"
+    }
+   ],
+   "requestedBy": {
+    "who": "the owner, with a fresh passkey signature over these exact terms",
+    "evidence": "proposal 018f030b-f7bd-4b67-b546-cfc01024b36e; approval apr_1m8j6dr87wxqzsh9fxx",
+    "at": "2026-11-28T23:04:11.805Z"
+   },
+   "signaturesUsed": [
+    {
+     "approvalId": "apr_1m8j6dppr4fdz0vt1be",
+     "when": "2026-11-28T23:04:10.216Z",
+     "what": "mandate"
+    },
+    {
+     "approvalId": "apr_1m8j6dr87wxqzsh9fxx",
+     "when": "2026-11-28T23:04:11.801Z",
+     "what": "owner-approval"
+    }
+   ],
+   "statement": "This needed the owner's fresh passkey signature over its exact terms."
+  },
+  "5": {
+   "title": "Balances, costs and consequence",
+   "executed": true,
+   "moved": [
+    {
+     "what": "tINR from treasury vault to CloudCo (the approved payee) (step 4)",
+     "asset": "tINR",
+     "decimals": 2,
+     "amount": "1000000",
+     "from": "treasury vault",
+     "to": "CloudCo (the approved payee)",
+     "text": "10000 tINR",
+     "evidence": {
+      "tx": "0xc8a46479ab9f0076301a77f98f079d87af1609ec069f70ed32d41d57b1ae964d",
+      "event": "Transfer",
+      "arg": "value",
+      "index": 0
+     }
+    }
+   ],
+   "balances": [
+    {
+     "account": "treasury vault (step 5)",
+     "asset": "tINR",
+     "decimals": 2,
+     "before": "10000000",
+     "after": "9000000",
+     "delta": "-1000000",
+     "source": "the vault service, re-read from the chain after the transaction"
+    },
+    {
+     "account": "the other side (step 5)",
+     "asset": "tINR",
+     "decimals": 2,
+     "before": "0",
+     "after": "1000000",
+     "delta": "1000000",
+     "source": "the vault service, re-read from the chain after the transaction"
+    },
+    {
+     "account": "treasury vault, ring-fenced (step 5)",
+     "asset": "tINR",
+     "decimals": 2,
+     "before": "2200000",
+     "after": "2200000",
+     "delta": "0",
+     "source": "the vault service, re-read from the chain after the transaction"
+    }
+   ],
+   "executions": null,
+   "authorityBudget": {
+    "rule": "d7",
+    "asset": {
+     "symbol": "tINR",
+     "decimals": 2
+    },
+    "base": "1000",
+    "grants": "1000000",
+    "granted": "1001000",
+    "earned": "0",
+    "earnedLimit": {
+     "windowSeconds": 2592000,
+     "perWindow": "100000",
+     "perPayer": "25000",
+     "inWindow": "0",
+     "netted": "0",
+     "heldBack": "0"
+    },
+    "used": "1000000",
+    "usedBy": {
+     "payments": "1000000",
+     "conversions": "0",
+     "promisesPaid": "0"
+    },
+    "held": "0",
+    "reserved": "0",
+    "budget": "1000",
+    "available": "1000",
+    "rate": "1/2",
+    "confirmations": 2,
+    "pendingCredits": 0,
+    "notEarnings": 0,
+    "references": [
+     {
+      "symbol": "tUSD",
+      "lo": "83.58",
+      "mid": "84",
+      "hi": "84.42",
+      "divergenceBps": 0,
+      "source": "fixed in configuration: the test market's genesis rate, tINR/tUSD · 0.30% · deep at 84.00 tINR per tUSD, ± 0.5%; no trade moves it"
+     }
+    ],
+    "statement": "10.00 tINR available = granted 10010.00 (base 10.00, owner grants 10000.00) + earned 0.00 − used 10000.00 (payments 10000.00, conversion costs 0.00, promises paid 0.00) − promised and not yet paid 0.00 − reserved for certificates not yet used 0.00; earned authority counts at most 1000.00 tINR in any 30 days, at most 250.00 tINR from any one payer, and nothing of what this workspace had sent the payer first (0.00 tINR earned in the last 30 days)",
+    "limits": [
+     "Earned means paid for, through the escrow, by a client this workspace does not know to be its own, counted once the payment is final; earned authority counts at most 1000.00 tINR in any 30 days, at most 250.00 tINR from any one payer, and nothing of what this workspace had sent the payer first. A client the wallet has never seen cannot be told apart from an unregistered address of a member, and two people paying each other real money cannot be told apart from trade by any rule that reads only the chain: the cap is what bounds both (D7 assumption A-ID; a second workspace counts as the workspace's own only when it shares a member's passkey).",
+     "Conversions count only their cost against a fixed reference band, so the mandate's own limits on amounts per payment, per period and over its life are what bound how much can be converted."
+    ],
+    "earnedCaps": {
+     "ceiling": {
+      "windowSeconds": 2592000,
+      "perWindow": "100000",
+      "perPayer": "25000"
+     },
+     "owner": {
+      "perWindow": null,
+      "perPayer": null
+     },
+     "inForce": {
+      "perWindow": "100000",
+      "perPayer": "25000"
+     },
+     "pending": [],
+     "delaySeconds": null,
+     "signed": 0
+    },
+    "note": "The co-signer's authority budget (D7), as it stands when the case is assembled."
+   },
+   "consequence": "Paid 10,000.00 tINR to CloudCo; treasury now 90,000.00 tINR.",
+   "guidance": null,
+   "units": "Amounts are integers in the token's smallest unit: tINR has 2 decimals, tUSD 6."
+  },
+  "6": {
+   "title": "Technical record",
+   "revision": {
+    "commit": "052053cfe2409b783f6b242e9fd2d26346dc7213",
+    "uncommittedChanges": false,
+    "derivesFromRelease": "qed-20261023-health-gate-v3",
+    "source": "server/readiness.ts: the git revision the running code was started from"
+   },
+   "venue": {
+    "kind": "local-chain",
+    "network": "Local Anvil chain 31337 · valueless test tokens · service keys derived from this installation's secret; owners are passkey accounts"
+   },
+   "chain": {
+    "chainId": 31337,
+    "name": "Local Anvil chain 31337 · valueless test tokens · service keys derived from this installation's secret; owners are passkey accounts",
+    "rpc": "127.0.0.1 (loopback only)",
+    "genesisId": "f400329e-45c8-4809-ba6c-3b42d968d38b",
+    "versions": {
+     "node": "v26.12.0",
+     "anvil": "anvil Version: 1.7.1",
+     "release": "qed-20261023-health-gate-v3"
+    }
+   },
+   "contracts": {
+    "ownerAccount": "0x819b547C945e9d548BD5408B45bf30cB94656A9A",
+    "vault": "0x688A1F0e632d2F93020EC1883fe4977B96ae7dE3",
+    "reserve": "0x3E7E1242205d6E7828BD4dAdE3C804fa59D74f99",
+    "execution": "0x3FBD63473fc30E5c2b26f20C026C6537Fc57b992",
+    "treasuryPolicy": "0xdd66c84C70d5435b892164472249cfdbB8CCaa67",
+    "lens": "0xa75b9dd25D29194303622032b505BAD2Ad2F28dB",
+    "tUSD": "0x7b245A7223115aaB42025410fb5d459dd9279651",
+    "tEUR": "0xd3Ae6f2427e1Dd8884ca0e1da3F479d529E2122c",
+    "tETH": "0x21a1195336B0691D37B79eFC8Bc51ead4B342F8d",
+    "pools": [
+     "0x494011366db3832d69118853a3a9327A09010731",
+     "0x922C393dd0f38783784608b7F7aE48854533AF0f",
+     "0xf509F2cD31665355Ec6Ca315fdB7bAebF02d1d71",
+     "0x68F092F9aC588cda8011C9eB91FD1Cd18519516a",
+     "0xF3Bb7123334cD8CEEdA86183D47F785FB98f5489"
+    ],
+    "asset": "0x9Fa580fdb8d694790fceBdaa99Caa656f5E8541C",
+    "reserveAsset": "0x7b245A7223115aaB42025410fb5d459dd9279651"
+   },
+   "roles": {
+    "owner": "0x819b547C945e9d548BD5408B45bf30cB94656A9A",
+    "ownerCustody": "passkey owner account (QEDOwnerAccount): its signers are the members' passkeys; the service holds no key that can satisfy it and only relays",
+    "operator": "0x1F115CA9c23AF65d673883D25EcA46aDa72fB9C0",
+    "cosigner": "0xe3dD702bb18D33884C1B5d93c6ff3e48C2C71C6F",
+    "guardian": "0x48257209429cBF3bf71671aa6cc2a576BeD3d2F6",
+    "attacker": null,
+    "creditor": "0x8b98CE6aB551632403a90eb6D3dBAc8561f60D98",
+    "cosignerIsolation": "separate-process"
+   },
+   "keys": {
+    "agent": "0x1F115CA9c23AF65d673883D25EcA46aDa72fB9C0",
+    "guardian": "0x48257209429cBF3bf71671aa6cc2a576BeD3d2F6",
+    "relayer": "0xc8Ea5681916B31dF0E93FF500d20A02c336ca45a",
+    "derivation": "HKDF-SHA256 from this installation's master secret (mode 600); none of them is a signer of the owner account"
+   },
+   "ownerAccount": {
+    "address": "0x819b547C945e9d548BD5408B45bf30cB94656A9A",
+    "kind": "passkey-account",
+    "threshold": 1,
+    "signers": [
+     {
+      "x": "0x8454a715b35ccabd709281bb7cb8597589281afbc48ef0457adc6003833890f4",
+      "y": "0xa059662f2fe28df0657acf0c707a4e05d5fc4c5656572d665518b0e1c88514b7",
+      "role": "member"
+     }
+    ],
+    "build": {
+     "sha256": "8b0beb8ee67ee9adf63c7885d77877015dba331f12b995659274a2ec8108f5d9",
+     "solc": "0.8.38+commit.1835d247",
+     "declaredReady": true,
+     "label": "declared ready by chain/accounts/READY.json"
+    }
+   },
+   "transactions": [
+    {
+     "hash": "0xc8a46479ab9f0076301a77f98f079d87af1609ec069f70ed32d41d57b1ae964d",
+     "chain": "vault",
+     "status": "success",
+     "block": "73",
+     "gasUsed": "257398",
+     "from": "0x1F115CA9c23AF65d673883D25EcA46aDa72fB9C0",
+     "to": "0x3fbd63473fc30e5c2b26f20c026c6537fc57b992",
+     "events": [
+      {
+       "name": "Transfer",
+       "address": "0x9fa580fdb8d694790fcebdaa99caa656f5e8541c",
+       "args": {
+        "from": "0x688A1F0e632d2F93020EC1883fe4977B96ae7dE3",
+        "to": "0x8b98CE6aB551632403a90eb6D3dBAc8561f60D98",
+        "value": "1000000"
+       },
+       "contract": "TestUSD"
+      },
+      {
+       "name": "PaymentExecuted",
+       "address": "0x688a1f0e632d2f93020ec1883fe4977b96ae7de3",
+       "args": {
+        "intentId": "0x938e0183658654a9ed4958632ae2263a08b74fd1faa394cdd55373717807b52b",
+        "mandateHash": "0xe2c800216bdbb88d80d95740df3c0688c2f1e3c6f856336d04adc41f6796a2d6",
+        "recipient": "0x8b98CE6aB551632403a90eb6D3dBAc8561f60D98",
+        "amount": "1000000",
+        "liabilityId": "0",
+        "evidenceHash": "0x966ddbd5db0926e5766f717517929edfda7b931c3fefe5bdca3e7f2114fada83",
+        "ref": "0x9277441b6f24e4d1f861cc963116d9948676caee4a6cb1430e79f5633b4ae6a6"
+       },
+       "contract": "QEDVault"
+      }
+     ],
+     "eventsRecorded": "release-and-qed",
+     "network": "Local Anvil chain 31337 · valueless test tokens · service keys derived from this installation's secret; owners are passkey accounts",
+     "chainWhenAssembled": {
+      "status": "success",
+      "block": "73",
+      "gasUsed": "257398",
+      "from": "0x1f115ca9c23af65d673883d25eca46ada72fb9c0",
+      "to": "0x3fbd63473fc30e5c2b26f20c026c6537fc57b992",
+      "logs": 2
+     }
+    }
+   ],
+   "ids": {
+    "job": "c889126f-5af1-4fc4-87a3-38ed07958e80",
+    "kind": "pay",
+    "proposal": "018f030b-f7bd-4b67-b546-cfc01024b36e",
+    "vaultWorkspace": "qed-dbe27babc16472d22f357068",
+    "tick": null
+   },
+   "decisionChain": {
+    "ok": true,
+    "records": 7,
+    "brokenAt": null,
+    "head": "d5affb89cc5e72e3c1ee12d5493572db101a59e42ec1c29ea76c7cdcdaca8bc6",
+    "note": "The vault service re-hashed its whole decision chain when the case was assembled."
+   }
+  },
+  "7": {
+   "title": "Changed inputs and the decisions they produced",
+   "recorded": [],
+   "probes": [],
+   "note": "Recorded: other jobs of the same kind. Probes: the vault's own limit check now."
+  },
+  "8": {
+   "title": "Refusals that prevented execution",
+   "thisCase": [],
+   "related": [
+    {
+     "caseId": "vault.3a985027-0bf0-4fdd-8bec-2581f23aa6da",
+     "at": "2026-11-28T23:04:12.373Z",
+     "what": "withdraw",
+     "failed": [
+      {
+       "name": "refused",
+       "detail": "Refused before sending: a withdrawal of 69,000.00 tINR exceeds the free balance of 68,000.00 tINR. Ring-fenced money cannot be withdrawn, even by the owner; the vault would answer SolvencyViolation with both figures. Nothing was sent."
+      }
+     ],
+     "executed": false,
+     "proof": "no transaction was sent"
+    }
+   ]
+  }
+ },
+ "verification": {
+  "receiptChain": {
+   "genesis": "368903e5f308297e6081a47e3668763cdc6ba2870aebadd8d0ac5524129c4b24",
+   "server": {
+    "ok": true,
+    "count": 2,
+    "brokenAt": null,
+    "head": "7a883e77dbbd002a08df61d976b24547f8642726aaa091b13c8554567f6471ae",
+    "checkedAt": "when the case was assembled"
+   },
+   "entries": [],
+   "note": "Every receipt up to this case's last one: its number, its predecessor's hash and its own. Bodies are carried only for this case's receipts, so a verifier recomputes those and checks the links of the rest."
+  },
+  "ledger": {
+   "breaks": [],
+   "checkedAt": "when the case was assembled"
+  },
+  "vaultDecisions": {
+   "server": {
+    "ok": true,
+    "records": 7,
+    "brokenAt": null,
+    "head": "d5affb89cc5e72e3c1ee12d5493572db101a59e42ec1c29ea76c7cdcdaca8bc6"
+   },
+   "reHashedHere": 2
+  },
+  "note": "A vault job is recorded by the vault service, not in the wallet's receipt chain: its decision records are hash-chained there, and each one this case carries is re-hashed by the verifier. The wallet's receipt chain and ledger as a whole were verified too when the case was assembled."
+ },
+ "redactions": [
+  {
+   "what": "Credentials",
+   "how": "never read",
+   "why": "Password hashes, recovery codes, session tokens and the vault service's bearer token are not part of any case."
+  },
+  {
+   "what": "Session data",
+   "how": "omitted",
+   "why": "The hash of the session an approval was given in, sign-in times and user agents are not needed to judge a decision."
+  },
+  {
+   "what": "Recovery data",
+   "how": "never read",
+   "why": "Recovery codes, contacts and requests have nothing to do with a money decision."
+  },
+  {
+   "what": "Passkey credential ids",
+   "how": "replaced by \"sha256:\" and the first 16 hex digits of their SHA-256",
+   "why": "That is enough to tell passkeys apart; the public key, which a verifier needs, is kept."
+  },
+  {
+   "what": "Network addresses",
+   "how": "omitted",
+   "why": "The audit log's IP addresses are not needed to judge a decision."
+  },
+  {
+   "what": "The vault service's keys",
+   "how": "never held by this API; addresses only",
+   "why": "The agent, co-signer, guardian and relayer keys stay in the vault service."
+  }
+ ],
+ "cannotProve": [
+  "No model took part in this job: the owner asked for it directly, or the engine ran it under authority the owner wrote.",
+  "The transactions are on a local Anvil chain (chain id 31337) started for this installation, with valueless test tokens. Their hashes are not publicly verifiable; they can be re-read only from that chain while it runs (verify-evidence.ts --rpc).",
+  "The passkey's make is not attested (its AAGUID is all zeros): a signature proves possession of the key, not which device or software held it.",
+  "A forger who rewrites this file and recomputes every hash makes a file that is consistent in itself. Compare its root with one obtained independently (verify-evidence.ts --root), check the receipt-chain head against a fresh read (--head), or re-read the transactions from the chain (--rpc).",
+  "No one outside this work has reviewed the code that made these records (server/readiness.ts lists this as a standing blocker)."
+ ],
+ "hashes": {
+  "algorithm": "SHA-256 of the canonical JSON of each part (keys sorted, no spaces: shared/sha256.ts canonical); the root covers the envelope and every part's hash",
+  "sections": {
+   "1": "ed950b14d130d2e73d8032763de3ad4bdf948105faa84ce23a620dc5bbee6dc7",
+   "2": "dab73d16afb1a36a821590a67d18284a4dcd2f7e5c0ef0c3d2c79c730dfcc82a",
+   "3": "1dbbf79b62398ae767dc7f816f247a39b7bdbb20cb7901da54f4bbc05bc6ea82",
+   "4": "96562a841835783cc72f1196dee3b896a30c7e92edfa9e9c76b4a72d2272a859",
+   "5": "60eea7c1e505941709c457523d74ad3414cc66bfb8dc2c6590ae965b2d101f6d",
+   "6": "4d70fbd44363b492cae6d666ed81f32e178708052b81e7db1c2f31b3267e377a",
+   "7": "3071d5e29fc05b873a3b9b9168fc8a49bd15d88d0c014ff8fcc939699af65c40",
+   "8": "fcf4065d4cd753538b4e63ac65a34f56125bf3a51b10742cfa5af2574885bb96"
+  },
+  "verification": "7c2df5a657a8d1bb6c190df4c14624374bc371b5e979220331fb4f10590f6a9b",
+  "redactions": "1dde4be1ace84c813c6042e6a2d7bb38c062caaae268c2e7dd444caea666797f",
+  "cannotProve": "f8edec18b68663467d2f941b1d959f1d0d6eec60dbe826491817415e424f382d",
+  "root": "8bd529090a3f71e3c2f7aabfd5c7352fd817944872dc3108252099d167e2c5ee"
+ }
+}

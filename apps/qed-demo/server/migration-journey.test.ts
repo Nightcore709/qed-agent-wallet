@@ -44,6 +44,9 @@ import { requestRunApproval, runTick, schedulerTick, triggerTick } from './runne
 import { toSchemaV6 } from './schema-fixture.ts'
 import type { Ctx } from './types.ts'
 import { buildVenues } from './venues.ts'
+import { approveWithPasskey } from './test-passkey.ts'
+import { sqliteOnly } from './pg-sql.fixtures.ts'
+const only = sqliteOnly('it migrates an older SQLite store file in use; openDb\'s migration steps run on a SQLite file only')
 
 const folders: string[] = []
 const tempFolder = (prefix: string): string => { const d = mkdtempSync(join(tmpdir(), prefix)); folders.push(d); return d }
@@ -64,7 +67,7 @@ function contextOn(db: Db, at: number): Ctx & { clock: FakeClock } {
   return { db, clock, market, venues: buildVenues(db, market, clock) }
 }
 function nav(ctx: Ctx, date: string, value: string): void {
-  ctx.db.run('INSERT OR REPLACE INTO daily_values (instrument_id, value_date, value, recv_ts, source) VALUES (?, ?, ?, ?, ?)', 'amfi:120716', date, value, ctx.clock.now(), 'test')
+  ctx.db.run('INSERT INTO daily_values (instrument_id, value_date, value, recv_ts, source) VALUES (?, ?, ?, ?, ?) ON CONFLICT (instrument_id, value_date) DO UPDATE SET value = excluded.value, recv_ts = excluded.recv_ts, source = excluded.source', 'amfi:120716', date, value, ctx.clock.now(), 'test')
   ctx.market.update({ instrumentId: 'amfi:120716', type: 'nav', price: value, sourceTs: Date.parse(`${date}T00:00:00+05:30`), precision: 'day', recvTs: ctx.clock.now(), provider: 'test' })
 }
 async function pass(ctx: Ctx & { clock: FakeClock }, n = 3): Promise<void> {
@@ -76,7 +79,7 @@ async function pass(ctx: Ctx & { clock: FakeClock }, n = 3): Promise<void> {
 }
 async function byHand(ctx: Ctx & { clock: FakeClock }, what: Record<string, unknown>): Promise<void> {
   const pv = await previewAction(ctx, USER, what)
-  confirmApproval(ctx.db, USER, pv.approvalId, { method: 'passkey', docHash: pv.docHash }, ctx.clock.now())
+  approveWithPasskey(ctx.db, USER, pv.approvalId, ctx.clock.now())
   submitApprovedAction(ctx, USER, pv.approvalId)
 }
 
@@ -98,7 +101,7 @@ async function v6Database(): Promise<{ path: string; slowRef: string; waitingRef
   // a goal that asks first, signed; money set aside for it by hand
   const g = saveDraft(ctx, USER, { kind: 'goal', params: { name: 'Holiday in Goa', target: 5_000_000, date: '2027-03-31' }, authority: {} })
   const req = requestProgramApproval(ctx, USER, g.programId)
-  confirmApproval(db, USER, req.approvalId, { method: 'passkey', docHash: sha256hex(req.draft.document) }, ctx.clock.now())
+  approveWithPasskey(db, USER, req.approvalId, ctx.clock.now())
   activateProgram(ctx, USER, g.programId, req.approvalId)
   await byHand(ctx, { kind: 'payment', purpose: 'goal', goalId: g.programId, amount: 300_000 })
   await pass(ctx)
@@ -169,7 +172,7 @@ function expectedAfter(before: Record<string, Row[] | string>, waitingRef: strin
 }
 const timeless = (m: Record<string, Row[] | string>): Record<string, Row[] | string> => ({ ...m, recovery: (m.recovery as Row[]).map((r) => (r.id === 'rec_old' && r.cancelled_at !== null ? { ...r, cancelled_at: '(the migration\'s time)' } : r)) })
 
-describe('schema v6 to v8 on a household in use', () => {
+describe.skipIf(only.skip)('schema v6 to v8 on a household in use' + only.note, () => {
   it('first execution: a copy is sealed first, and nothing of financial meaning changes; only what the steps are meant to change does', async () => {
     const { path, waitingRef } = await v6Database()
     const before = meaning(path)
@@ -210,7 +213,7 @@ describe('schema v6 to v8 on a household in use', () => {
       // it would have without one), it runs once and its contribution is set aside once
       ctx.clock.set(istInstant('2026-12-03', '09:00'))
       const req = requestRunApproval(ctx, USER, runId)
-      confirmApproval(db, USER, req.approvalId, { method: 'passkey', docHash: req.docHash }, ctx.clock.now())
+      approveWithPasskey(db, USER, req.approvalId, ctx.clock.now())
       await pass(ctx, 4)
       expect(db.get<{ state: string }>('SELECT state FROM runs WHERE id = ?', runId)!.state).toBe('done')
       expect(count(`SELECT COUNT(*) n FROM actions WHERE run_id = ?`, runId)).toBe(1)

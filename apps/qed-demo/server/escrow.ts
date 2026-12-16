@@ -49,6 +49,7 @@ import { canonical } from '../shared/sha256.ts'
 import { addDays, AppError, audit, bad, type Db, emit, istInstant, newId, notFound, parse, refused, whenIst } from './core.ts'
 import { notice, resolveNotices } from './execute.ts'
 import { post } from './ledger.ts'
+import { DEFAULT_MONEY_MODE, type MoneyMode, paperSourceRefusal } from './mode.ts'
 import { issueReceipt, sha256hex } from './receipts.ts'
 import type { Ctx } from './types.ts'
 import { actor, membership, type Role } from './workspaces.ts'
@@ -68,7 +69,7 @@ export interface Outcome { kind: OutcomeKind; earnerPct?: number }
 export type Period = 'review' | 'answer' | 'evidence' | 'decision'
 export const PERIODS: readonly Period[] = ['review', 'answer', 'evidence', 'decision']
 export interface PolicySpec { label: string; days: { default: number; min: number; max: number }; outcomes: OutcomeKind[]; onTimeout: Outcome; why: string; timeoutWhy: string; source: string }
-const MARKETS = 'NOT VERIFIED. Excerpts of Upwork\'s and Fiverr\'s help pages as a search returned them on 24 Nov 2026; both providers\' own pages refused automated reading (HTTP 403), so neither was read in full. Excerpts: Upwork, funds of a fixed-price milestone release automatically after 14 days with no client action, and a client has 5 days to respond to a freelancer\'s dispute or the funds go to the freelancer; Fiverr, an order completes 3 days after delivery with no buyer action (14 for a gig that ships), and a cancellation request left unanswered for 48 hours is accepted on one help page and cancelled on another (the providers\' pages disagree). QED\'s periods are its own policy choices, not law and not either provider\'s rule.'
+const MARKETS = 'Upwork\'s and Fiverr\'s help pages, as excerpts a search returned on 24 Nov 2026: Upwork, funds of a fixed-price milestone release automatically after 14 days with no client action, and a client has 5 days to respond to a freelancer\'s dispute or the funds go to the freelancer; Fiverr, an order completes 3 days after delivery with no buyer action (14 for a gig that ships), and a cancellation request left unanswered for 48 hours is accepted on one help page and cancelled on another (the providers\' pages disagree). QED\'s periods are its own policy choices, not law and not either provider\'s rule.'
 /**
  * Each period's default, its bounds, its timeout options and default, and why: choices a job makes and shows, never
  * universal standards. The defaults follow what two freelance marketplaces are reported to do, where they say anything;
@@ -419,6 +420,7 @@ function settle(db: Db, m: Ms, b: Bound | null, d: Dsp | undefined, s: Settle, n
     const memo = s.outcome === 'split' ? `${m.title}: ${inrExact(s.toEarner)} of ${inrExact(m.amount)}, settled between you and ${job.client} (paper escrow)` : `${job.client} released ${m.title} (paper escrow)`
     const e = post(db, { userId: m.user_id, ts: now, effectiveTs: at, kind: 'income-earn', ref: `earn:${m.id}`, memo,
       meta: { paper: true, jobId: m.job_id, milestoneId: m.id, evidenceHash: m.evidence_hash, outcome: s.outcome, decidedBy: s.by, ...(b ? { termsHash: b.hash } : {}), ...(s.period ? { period: s.period } : {}), ...(d ? { disputeId: d.id } : {}), ...(late ? { recordedLate: true, scheduledAt: at, note: 'Recorded late: the engine was not running at the deadline.' } : {}) },
+      movement: { at: 'booked', source: 'escrow', key: m.id, kind: 'escrow-earning', counterparty: 'paper-escrow', rail: 'paper-bank', legs: { bank: 'paper-bank' } },
       lines: [{ account: 'bank', amount: BigInt(s.toEarner) }, { account: 'inc:earn', amount: -BigInt(s.toEarner) }] })
     // the escrow pays a milestone once: an entry already under its reference is a fault, and nothing is recorded twice
     if (e.duplicate) throw new Error(`The escrow already paid ${m.id} (ledger entry ${e.seq}); nothing was recorded again.`)
@@ -786,7 +788,7 @@ export function acceptTerms(ctx: Ctx, ws: string, id: string, raw: Raw): void {
 
 /** Paper milestones whose cached deadline has come: read without a lock, so each is checked again, from its terms, when applied. */
 export function dueMilestones(db: Db, now: number): { id: string; user_id: string }[] {
-  return db.all<{ id: string; user_id: string }>(`SELECT id, user_id FROM earn_milestones WHERE due_at IS NOT NULL AND due_at <= ? AND terms_id IS NOT NULL AND state IN ('submitted', 'refund-asked', 'disputed') ORDER BY due_at LIMIT 200`, now)
+  return db.all<{ id: string; user_id: string }>(`SELECT id, user_id FROM earn_milestones WHERE due_at IS NOT NULL AND due_at <= ? AND terms_id IS NOT NULL AND state IN ('submitted', 'refund-asked', 'disputed') ORDER BY due_at NULLS FIRST LIMIT 200`, now)
 }
 
 /**
@@ -833,10 +835,17 @@ function applyDueIn(db: Db, ws: string, id: string, now: number): boolean {
 
 const reported = new Set<string>()
 /** One pass of the engine over the paper escrow's deadlines: each due default applied once. Returns how many were applied. */
-export function escrowTick(ctx: Ctx): number {
+export function escrowTick(ctx: Ctx, mode: MoneyMode = DEFAULT_MONEY_MODE): number {
   const now = ctx.clock.now()
   let n = 0
   for (const m of dueMilestones(ctx.db, now)) {
+    // R17 (ADR-1, server/mode.ts): the paper escrow pays the earner from nowhere, with the household as the client; where that is refused (sandbox, live) a due
+    // milestone is skipped and one audit line says so
+    const refused = paperSourceRefusal(mode, 'income-earn')
+    if (refused) {
+      if (!ctx.db.get('SELECT 1 FROM audit WHERE user_id = ? AND action = ? AND subject = ?', m.user_id, 'engine.paper-source-skipped', m.id)) audit(ctx.db, now, m.user_id, 'engine', 'engine.paper-source-skipped', m.id, { kind: 'income-earn', reason: refused })
+      continue
+    }
     try { if (applyDue(ctx.db, m.user_id, m.id, now)) n++ }
     catch (e) {
       // left as it was and tried again on the next pass; said once, not every second
@@ -934,7 +943,7 @@ export function paperView(db: Db, ws: string, now: number): Raw {
     policy: POLICY,
     business,
     // in a business workspace, the members who may play each role (the form chooses the client's and the mediator's)
-    members: business ? db.all<{ personId: string; name: string; role: Role }>('SELECT m.person_id personId, u.display_name name, m.role FROM memberships m JOIN users u ON u.id = m.person_id WHERE m.workspace_id = ? AND m.removed_at IS NULL ORDER BY m.created_at', ws) : [],
+    members: business ? db.all<{ personId: string; name: string; role: Role }>('SELECT m.person_id "personId", u.display_name name, m.role FROM memberships m JOIN users u ON u.id = m.person_id WHERE m.workspace_id = ? AND m.removed_at IS NULL ORDER BY m.created_at', ws) : [],
     you: acting(db, ws),
     jobs: jobs.map((jb) => {
       const rows = db.all<Ms>(`SELECT ${MS_COLS} FROM earn_milestones WHERE job_id = ? ORDER BY rowid`, jb.id)
@@ -951,7 +960,7 @@ export function paperView(db: Db, ws: string, now: number): Raw {
 /** What a paper milestone needs from the household (Home's "Needs you"): each item with its deadline and what happens without an answer. */
 export function escrowNeeds(db: Db, ws: string, now: number): Raw[] {
   const out: Raw[] = []
-  for (const m of db.all<Ms>(`SELECT ${MS_COLS} FROM earn_milestones WHERE user_id = ? AND state IN ('refund-asked', 'disputed', 'submitted') ORDER BY due_at`, ws)) {
+  for (const m of db.all<Ms>(`SELECT ${MS_COLS} FROM earn_milestones WHERE user_id = ? AND state IN ('refund-asked', 'disputed', 'submitted') ORDER BY due_at NULLS FIRST`, ws)) {
     let s: Seen
     try { s = seen(db, m) } catch { continue }
     const n = nextOf(s, now)

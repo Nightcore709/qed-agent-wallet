@@ -15,6 +15,8 @@ import { buildFixture } from './backup-fixture.ts'
 import { DEFAULT_RETENTION } from './backup-retention.ts'
 import { FileKekProvider, Keyring } from './keys.ts'
 import { newestRemote, type ObjectStore, offsiteConfig, planFiles, pruneLocal, pruneRemote, push, S3Store, signV4 } from './offsite.ts'
+import { sqliteOnly } from './pg-sql.fixtures.ts'
+const only = sqliteOnly('it pushes sealed backups of the SQLite store file')
 
 const made: string[] = []
 const servers: Server[] = []
@@ -131,7 +133,7 @@ function sealedStack() {
 }
 
 describe('push and prune over real sealed backups', () => {
-  it('uploads sealed files and the keyring once, skips what is there, and refuses anything unsealed', async () => {
+  describe.skipIf(only.skip)('SQLite file' + only.note, () => { it('uploads sealed files and the keyring once, skips what is there, and refuses anything unsealed', async () => {
     const s = sealedStack()
     const ids = ['2026-11-22T10:00:00Z', '2026-11-23T10:00:00Z'].map(s.make)
     writeFileSync(join(s.out, 'bk-20261124T100000Z-aaaaaa.qedbak'), 'plaintext, not sealed') // a forged "sealed" file
@@ -147,21 +149,31 @@ describe('push and prune over real sealed backups', () => {
     // the store never held a plaintext database: every uploaded .qedbak is byte-identical to the sealed file
     expect(store.objects.get(`qed/backups/${ids[0]}.qedbak`)!.length).toBe(statSync(join(s.out, `${ids[0]}.qedbak`)).size)
     expect(await newestRemote(store, 'qed/')).toMatchObject({ id: ids[1] })
-  })
-  it('prunes both sides by the same rule, keeping the newest, and only touches backups', async () => {
+  }) })
+  describe.skipIf(only.skip)('SQLite file' + only.note, () => { it('prunes both sides by the same rule, keeping the newest, and only touches backups', async () => {
     const s = sealedStack()
     const base = Date.parse('2026-11-20T00:00:00Z')
     const ids = Array.from({ length: 5 }, (_, h) => s.make(new Date(base + h * 3_600_000).toISOString())) // five hourly backups, one day
     writeFileSync(join(s.out, 'before-restore-keep.txt'), 'x')
     const store = new MemoryStore()
     await push(store, { backupDir: s.out, keyring: s.keyring }, 'qed/')
-    const local = pruneLocal(s.out, DEFAULT_RETENTION, (p) => unlinkSync(p))
+    const local = pruneLocal(s.out, DEFAULT_RETENTION, (p) => unlinkSync(p), 1) // 1: the policy alone (R17: the volume's own prune also keeps the newest three, see backup-guard.test.ts)
     expect(local.kept).toBe(1); expect(local.deleted.length).toBe(8) // 4 backups x 2 files
     expect(readdirSync(s.out).sort()).toEqual([`${ids[4]}.manifest.json`, `${ids[4]}.qedbak`, 'before-restore-keep.txt', 'keyring.json'].sort())
-    const remote = await pruneRemote(store, 'qed/', DEFAULT_RETENTION)
+    const remote = await pruneRemote(store, 'qed/', DEFAULT_RETENTION, 1) // 1: the policy alone
     expect(remote.deleted.length).toBe(8)
     expect([...store.objects.keys()].sort()).toEqual([`qed/backups/${ids[4]}.manifest.json`, `qed/backups/${ids[4]}.qedbak`, 'qed/keys/backup.keyring.json'].sort())
-  })
+  }) })
+  describe.skipIf(only.skip)('SQLite file' + only.note, () => { it('E: the store\'s prune also keeps the newest three backups, whatever the policy says (as the volume\'s does)', async () => {
+    const s = sealedStack()
+    const base = Date.parse('2026-11-20T00:00:00Z')
+    const ids = Array.from({ length: 6 }, (_, h) => s.make(new Date(base + h * 3_600_000).toISOString()))
+    const store = new MemoryStore()
+    await push(store, { backupDir: s.out, keyring: s.keyring }, 'qed/')
+    const remote = await pruneRemote(store, 'qed/', { hourly: 0, daily: 0, weekly: 0, monthly: 0 })
+    expect(remote.deleted.length).toBe(6) // three backups, two objects each
+    expect([...store.objects.keys()].filter((k) => k.endsWith('.qedbak')).sort()).toEqual(ids.slice(3).map((i) => `qed/backups/${i}.qedbak`).sort())
+  }) })
   it('lists nothing for deletion when the store holds a single backup', async () => {
     const store = new MemoryStore()
     store.objects.set('qed/backups/bk-20261120T000000Z-aaaaaa.manifest.json', Buffer.from('{}'))
@@ -171,7 +183,7 @@ describe('push and prune over real sealed backups', () => {
   it('plans no file from a folder that does not exist', () => { expect(planFiles({ backupDir: '/nonexistent-qed', keyring: '/nonexistent-qed/k.json' }, 'p/')).toEqual({ files: [], skipped: [] }) })
 })
 
-describe('the command, end to end against the fake store', () => {
+describe.skipIf(only.skip)('the command, end to end against the fake store' + only.note, () => {
   const run = (args: string[], env: Record<string, string>) => new Promise<{ code: number | null; out: string }>((done) => {
     const c = spawn(process.execPath, [join(APP_ROOT, 'scripts', 'backup-offsite.ts'), ...args], { env: { PATH: process.env.PATH!, ...env } })
     let out = ''
@@ -191,9 +203,11 @@ describe('the command, end to end against the fake store', () => {
     expect(drilled.out).toContain('off-host restore drill passed')
     const pruned = await run(['prune'], env) // two backups in one UTC day: the newer stands for the day
     expect(pruned.code, pruned.out).toBe(0)
-    expect([...f.objects.keys()].filter((k) => k.includes(ids[0]!))).toEqual([])
+    // R17: the store also keeps its newest three backups, so with two nothing is removed there either
+    expect([...f.objects.keys()].filter((k) => k.includes(ids[0]!)).length).toBe(2)
     expect([...f.objects.keys()].filter((k) => k.includes(ids[1]!)).length).toBe(2)
-    expect(readdirSync(s.out).filter((n) => n.includes(ids[0]!))).toEqual([])
+    // R17: the volume keeps its newest three backups whatever the policy says, so with two the older stays here; the store follows the policy alone (above)
+    expect(readdirSync(s.out).filter((n) => n.includes(ids[0]!)).length).toBe(2)
     for (const r of [pushed, drilled, pruned]) expect(r.out).not.toContain('SECRET-VALUE-XYZ')
     expect(f.badSignatures).toBe(0)
     const off = await run(['push'], { ...env, QED_OFFSITE: 'off' })

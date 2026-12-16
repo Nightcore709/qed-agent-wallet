@@ -47,7 +47,7 @@ export function DeskScreen() {
     <div className="workspace desk">
       <header className="pg-head">
         <h1>Institutional desk</h1>
-        <p>Offset what workspaces owe each other, ask for quotes on a large order, and report to each client. This is QED's own capability on this installation: not a clearing house, a dealer or a regulated portfolio-management service.</p>
+        <p>Offset what workspaces owe each other, ask for quotes on a large order, and report to each client. Simulated: paper bank and simulated dealers.</p>
       </header>
       <Netting />
       <Quotes />
@@ -139,7 +139,7 @@ function CycleCard({ c, onAgree, onPrepare, onSettle, onCancel, busy }: { c: Cyc
         <p className="wk-t">{c.state === 'settled' ? 'Settled' : c.state === 'cancelled' ? 'Cancelled' : 'Open'}: {fmt.inr(c.grossPaise)} of claims become {fmt.inr(c.paidPaise)} of payments <span className="wk-tag">saves {fmt.inr(c.savedPaise)}</span></p>
         <p className="wk-d">Fingerprint {c.fingerprint.slice(0, 12)}…. {c.simulated}</p>
       </div>
-      <table className="wk-roles desk-table">
+      <table className="wk-roles desk-table stack-table">
         <caption className="sr">Positions in cycle {c.id}</caption>
         <thead><tr><th scope="col">Workspace</th><th scope="col">Net position</th><th scope="col">Agreed</th><th scope="col">Payment signed</th></tr></thead>
         <tbody>{c.participants.map((p) => <tr key={p.id} className={p.you ? 'you' : ''}><th scope="row">{p.name}{p.you ? <span className="wk-tag">you</span> : null}</th><td>{p.position > 0 ? `Receives ${fmt.inr(p.receives)}` : p.position < 0 ? `Pays ${fmt.inr(p.pays)}` : 'Nothing to pay or receive'}</td><td>{p.agreed ? 'Yes' : 'Not yet'}</td><td>{p.pays > 0 ? (p.signed ? 'Yes' : 'Not yet') : 'Not needed'}</td></tr>)}</tbody>
@@ -201,7 +201,7 @@ function RfqResult({ r }: { r: Rfq }) {
         <article key={`${l.instrumentId}-${l.side}`} className="pg-sheet">
           <div className="wk-part"><p className="wk-t">{l.side === 'buy' ? 'Buy' : 'Sell'} {fmt.inr(l.amountPaise)} of {l.name}</p>
             <p className="wk-d">{l.why ?? (l.bestAlone ? `Split across the sources: average price ₹${l.splitAvgPrice!.toLocaleString('en-IN', { maximumFractionDigits: 2 })}${l.improvementBps !== null ? `, ${l.improvementBps.toFixed(1)} basis points ${l.improvementBps >= 0 ? 'better' : 'worse'} than the best single source (${l.bestAlone.label})` : ''}.` : `Filled ${fmt.inr(l.filledPaise)} of ${fmt.inr(l.amountPaise)} asked; no single source can take it all.`)}</p></div>
-          {l.sources.length ? <table className="wk-roles desk-table">
+          {l.sources.length ? <table className="wk-roles desk-table stack-table">
             <caption className="sr">Quotes for {l.name}</caption>
             <thead><tr><th scope="col">Source</th><th scope="col">Share of the order</th><th scope="col">Average price</th><th scope="col">Slippage from mid</th><th scope="col">Alone</th></tr></thead>
             <tbody>{l.sources.map((s) => <tr key={s.id}><th scope="row">{s.label}{s.simulated ? <span className="wk-tag">simulated</span> : null}<span className="wk-d desk-note">{s.note}</span></th><td>{s.sharePaise > 0 ? fmt.inr(s.sharePaise) : '—'}</td><td>{s.avgPrice !== null ? `₹${s.avgPrice.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : '—'}</td><td>{s.slippageBps !== null ? `${s.slippageBps.toFixed(1)} bp` : '—'}</td><td>{s.aloneComplete && s.alonePrice !== null ? `₹${s.alonePrice.toLocaleString('en-IN', { maximumFractionDigits: 2 })}` : 'cannot take it all'}</td></tr>)}</tbody>
@@ -213,7 +213,7 @@ function RfqResult({ r }: { r: Rfq }) {
           <p className="wk-t">Minimum-variance check</p>
           {r.minVariance.applies ? <>
             <p className="wk-d">The solve {r.minVariance.certified ? 'passed' : 'did NOT pass'} its own optimality check ({Object.entries(r.minVariance.certificate ?? {}).map(([k, v]) => `${k} ${v.toExponential(1)}`).join(', ')}) on {r.minVariance.observations} daily returns, {r.minVariance.window?.from} to {r.minVariance.window?.to}. Your order is {r.minVariance.matches ? 'within 1 point of' : `${pctOf(r.minVariance.maxGapBps ?? 0)} away from`} the minimum-variance mix of these investments.</p>
-            <table className="wk-roles desk-table"><caption className="sr">Order against minimum variance</caption><thead><tr><th scope="col">Investment</th><th scope="col">Your order</th><th scope="col">Minimum variance</th></tr></thead><tbody>{r.minVariance.shares!.map((s) => <tr key={s.instrumentId}><th scope="row">{s.name}</th><td>{pctOf(s.orderBps)}</td><td>{pctOf(s.minVarianceBps)}</td></tr>)}</tbody></table>
+            <table className="wk-roles desk-table stack-table"><caption className="sr">Order against minimum variance</caption><thead><tr><th scope="col">Investment</th><th scope="col">Your order</th><th scope="col">Minimum variance</th></tr></thead><tbody>{r.minVariance.shares!.map((s) => <tr key={s.instrumentId}><th scope="row">{s.name}</th><td>{pctOf(s.orderBps)}</td><td>{pctOf(s.minVarianceBps)}</td></tr>)}</tbody></table>
             <p className="wk-hint">Calculated now from last year's recorded values: past covariance, not a forecast, and not advice. In the R11 study no optimiser beat equal weight after costs.</p>
           </> : <p className="wk-d">Does not apply: {r.minVariance.why}</p>}
         </div>
@@ -262,13 +262,13 @@ function Clients() {
       {rep.data ? <article className="pg-sheet desk-report" aria-label={`Report for ${rep.data.workspace.name}`}>
         <div className="wk-part"><p className="wk-t"><FileText aria-hidden="true" /> {rep.data.workspace.name}: the last {rep.data.period.days} days</p><p className="wk-d">{rep.data.outcomes.summary}</p><p className="wk-hint">Report fingerprint {rep.data.fingerprint.slice(0, 16)}…. {rep.data.attribution.method}</p>
           <div><Btn small onClick={download}>Download the report (JSON)</Btn></div></div>
-        <table className="wk-roles desk-table">
+        <table className="wk-roles desk-table stack-table">
           <caption className="sr">Gain by holding</caption>
           <thead><tr><th scope="col">Holding</th><th scope="col">Value</th><th scope="col">Share</th><th scope="col">Realised</th><th scope="col">Unrealised</th><th scope="col">Share of gain</th></tr></thead>
           <tbody>{rep.data.attribution.rows.map((a) => { const h = rep.data!.holdings.find((x) => x.instrumentId === a.instrumentId); return <tr key={a.instrumentId}><th scope="row">{a.name}</th><td>{h?.value != null ? fmt.inr(h.value) : '—'}</td><td>{h?.shareBps != null ? pctOf(h.shareBps) : '—'}</td><td>{fmt.signed(a.realised, false)}</td><td>{fmt.signed(a.unrealised, false)}</td><td>{a.shareOfGainBps != null ? pctOf(a.shareOfGainBps) : '—'}</td></tr> })}</tbody>
         </table>
         {rep.data.attribution.model ? <div className="wk-part"><p className="wk-t">Against the model "{rep.data.attribution.model.name}" (version {rep.data.attribution.model.version}, from {rep.data.attribution.model.owner})</p>
-          <table className="wk-roles desk-table"><caption className="sr">Active weights</caption><thead><tr><th scope="col">Holding</th><th scope="col">Held</th><th scope="col">Target</th><th scope="col">Active</th></tr></thead><tbody>{rep.data.attribution.model.active.map((a) => <tr key={a.instrumentId}><th scope="row">{a.name}</th><td>{pctOf(a.weightBps)}</td><td>{pctOf(a.targetBps)}</td><td>{a.activeBps > 0 ? '+' : ''}{(a.activeBps / 100).toFixed(1)} points</td></tr>)}</tbody></table></div> : null}
+          <table className="wk-roles desk-table stack-table"><caption className="sr">Active weights</caption><thead><tr><th scope="col">Holding</th><th scope="col">Held</th><th scope="col">Target</th><th scope="col">Active</th></tr></thead><tbody>{rep.data.attribution.model.active.map((a) => <tr key={a.instrumentId}><th scope="row">{a.name}</th><td>{pctOf(a.weightBps)}</td><td>{pctOf(a.targetBps)}</td><td>{a.activeBps > 0 ? '+' : ''}{(a.activeBps / 100).toFixed(1)} points</td></tr>)}</tbody></table></div> : null}
         <ul className="wk-rows" aria-label="Checks">{rep.data.compliance.map((c) => <li key={c.id}><span className="wk-glyph" aria-hidden="true">{c.ok === true ? '✓' : c.ok === false ? '!' : '·'}</span><div className="wk-main"><p className="wk-t">{c.ok === true ? 'Passed' : c.ok === false ? 'To look at' : 'For information'}</p><p className="wk-d">{c.text} <i>({c.basis})</i></p></div></li>)}</ul>
       </article> : rep.error ? <Problem error={rep.error} /> : null}
 

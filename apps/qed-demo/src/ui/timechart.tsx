@@ -1,7 +1,7 @@
 /**
  * A recorded or published value over true time (a price buyers offered, a fund's NAV, a reference rate). The points
  * are the data: no smoothing and no fill. Both axes carry their unit: the value axis says what is counted and in what
- * ("₹ per BTC"), the time axis says whose clock ("India time"). Where nothing was recorded for much longer than usual,
+ * ("₹ per BTC"), the time axis says whose clock (the household's zone; a published value's day is its publisher's, IST). Where nothing was recorded for much longer than usual,
  * the line stops and the stretch is marked by its two edges and named, so a gap in the record looks like a gap and not
  * like a flat price; nothing is painted over it. It describes what was recorded; it projects nothing. Design system
  * "Meridian" (DESIGN.md M6); styles in grow.css. Fetched as its own chunk, after the page's figures and controls are
@@ -32,12 +32,22 @@
  * sloping lines, which drew values between two NAVs that no fund ever published.
  */
 import { type KeyboardEvent, useEffect, useId, useRef, useState } from 'react'
-import { DAY, dayStart, dayWords, IST, isoDayOf, MONTHS, pointTime, WEEKDAYS } from './prices.ts'
+import { DAY, dayStart, dayWords, isoDayOf, MONTHS, pointTime, WEEKDAYS } from './prices.ts'
+import { DEFAULT_ZONE, offsetMs, zoneLabel } from '../../shared/zone.ts'
+import { getDisplayZone } from '../lib/core.ts'
 
 export { atomsText, pointTime, priceDecimals, priceText, quantityText } from './prices.ts'
 
 const MINUTE = 60_000, HOUR = 3_600_000
-const ist = (t: number): Date => new Date(t + IST)
+/**
+ * R17 (the lead's decision D-c): whose clock a time is read on. A recorded time (a price, a trade) is the household's; a published
+ * value's day (a fund's NAV, a bill, a bond, a reference rate: every daily series here is an Indian publication) is its publisher's.
+ */
+const zoneFor = (daily: boolean): string => (daily ? DEFAULT_ZONE : getDisplayZone())
+/** An instant's wall clock in a zone, read with the getUTC* methods (that instant's offset, so daylight saving is right). */
+const local = (t: number, zone: string): Date => new Date(t + offsetMs(t, zone))
+/** The instant a wall-clock time (written as UTC milliseconds) has in a zone; across a change of offset, the offset after it. */
+const instantOf = (wall: number, zone: string): number => wall - offsetMs(wall - offsetMs(wall, zone), zone)
 const p2 = (n: number): string => String(n).padStart(2, '0')
 
 /** Stretches with nothing recorded: longer than six usual steps, and never under a minute. */
@@ -157,27 +167,29 @@ export function dailyAge(day: string, now: number, stale: boolean): string {
 
 export interface TimeTick { t: number; label: string; major: boolean }
 /**
- * Round times between t0 and t1 in India time, at most `max` of them: minutes or hours over a day or two (a new day named at its
+ * Round times between t0 and t1 in a zone (the household's unless told), at most `max` of them: minutes or hours over a day or two (a new day named at its
  * midnight), days over a week or two, months over a season or a year (the year named in January), years beyond.
  */
-export function timeTicks(t0: number, t1: number, max: number): TimeTick[] {
+export function timeTicks(t0: number, t1: number, max: number, zone: string = getDisplayZone()): TimeTick[] {
   const spanMs = t1 - t0, out: TimeTick[] = []
   if (spanMs <= 2 * DAY) {
     const step = [1, 2, 5, 10, 15, 30, 60, 120, 180, 360, 720].find((m) => spanMs / (m * MINUTE) <= max) ?? 1440
-    for (let q = Math.ceil((t0 + IST) / (step * MINUTE)) * step; ; q += step) {
-      const t = q * MINUTE - IST
+    for (let q = Math.ceil((t0 + offsetMs(t0, zone)) / (step * MINUTE)) * step; ; q += step) {
+      const t = instantOf(q * MINUTE, zone)
       if (t > t1) break
-      const d = ist(t)
+      if (t < t0) continue
+      const d = local(t, zone)
       out.push(d.getUTCHours() === 0 && d.getUTCMinutes() === 0 ? { t, label: `${WEEKDAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`, major: true } : { t, label: `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}`, major: false })
     }
     return out
   }
   if (spanMs <= 62 * DAY) {
     const step = [1, 2, 7, 14].find((n) => spanMs / (n * DAY) <= max) ?? 28
-    for (let k = Math.ceil((t0 + IST) / DAY); ; k += step) {
-      const t = k * DAY - IST
+    for (let k = Math.ceil((t0 + offsetMs(t0, zone)) / DAY); ; k += step) {
+      const t = instantOf(k * DAY, zone)
       if (t > t1) break
-      const d = ist(t)
+      if (t < t0) continue
+      const d = local(t, zone)
       const first = d.getUTCDate() === 1
       out.push({ t, label: `${WEEKDAYS[d.getUTCDay()]} ${d.getUTCDate()}${first || step >= 7 ? ` ${MONTHS[d.getUTCMonth()]}` : ''}`, major: first })
     }
@@ -185,12 +197,12 @@ export function timeTicks(t0: number, t1: number, max: number): TimeTick[] {
   }
   const months = spanMs / (30.44 * DAY)
   const step = [1, 2, 3, 6, 12].find((m) => months / m <= max) ?? 24
-  const s = ist(t0)
+  const s = local(t0, zone)
   let y = s.getUTCFullYear(), m = s.getUTCMonth() + 1
   if (m > 11) { m = 0; y += 1 }
   for (let i = 0; i < 200; i++) {
     if (m % step === 0) {
-      const t = Date.UTC(y, m, 1) - IST
+      const t = instantOf(Date.UTC(y, m, 1), zone)
       if (t > t1) break
       if (t >= t0) out.push(m === 0 ? { t, label: step >= 6 ? String(y) : `Jan ${y}`, major: true } : { t, label: MONTHS[m]!, major: false })
     }
@@ -231,13 +243,13 @@ export function valueScale(vs: number[], least = 0.01, marks: number[] = []): { 
   return { lo: lo - pad, hi: hi + pad, above, below }
 }
 
-/** A recorded time in words: the day for a daily value, else the day and the minute (India time). */
-export const when = (t: number, daily: boolean): string => { const d = ist(t); return daily ? `${WEEKDAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}` : `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}, ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}` }
+/** A recorded time in words: the day for a daily value (its publisher's day), else the day and the minute (the household's zone). */
+export const when = (t: number, daily: boolean): string => { const d = local(t, zoneFor(daily)); return daily ? `${WEEKDAYS[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}` : `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}, ${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}` }
 /** The same time, short enough for a label on the time axis. */
-const axisWhen = (t: number, daily: boolean, spanMs: number): string => { const d = ist(t); return daily || spanMs > 2 * DAY ? `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}${daily && spanMs > 300 * DAY ? ` ${d.getUTCFullYear()}` : ''}` : `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}` }
+const axisWhen = (t: number, daily: boolean, spanMs: number): string => { const d = local(t, zoneFor(daily)); return daily || spanMs > 2 * DAY ? `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}${daily && spanMs > 300 * DAY ? ` ${d.getUTCFullYear()}` : ''}` : `${p2(d.getUTCHours())}:${p2(d.getUTCMinutes())}` }
 /** A stretch with nothing recorded, in words: "18:03 to 18:07" within a day, with the days otherwise. */
 export function stretch(a: number, b: number, daily: boolean): string {
-  const da = ist(a), db = ist(b)
+  const da = local(a, zoneFor(daily)), db = local(b, zoneFor(daily))
   if (daily) return `${when(a, true)} to ${when(b, true)}`
   const sameDay = da.getUTCFullYear() === db.getUTCFullYear() && da.getUTCMonth() === db.getUTCMonth() && da.getUTCDate() === db.getUTCDate()
   return sameDay ? `${p2(da.getUTCHours())}:${p2(da.getUTCMinutes())} to ${p2(db.getUTCHours())}:${p2(db.getUTCMinutes())} on ${db.getUTCDate()} ${MONTHS[db.getUTCMonth()]}` : `${when(a, false)} to ${when(b, false)}`
@@ -362,7 +374,7 @@ export function TimeChart({ points, show, tick, height = 260, describe, unit, ga
   const timeText = at === null ? '' : axisWhen(readT, daily, t1 - t0)
   const timeW = timeText.length * 7 + 14
   const timeX = cursorX === null ? 0 : Math.max(0, Math.min(plotW - timeW, cursorX - timeW / 2))
-  const xt = timeTicks(t0, t1, Math.max(2, Math.floor(plotW / (daily ? 64 : 72)))).filter((k) => x(k.t) > 24 && x(k.t) < plotW - 24)
+  const xt = timeTicks(t0, t1, Math.max(2, Math.floor(plotW / (daily ? 64 : 72))), zoneFor(daily)).filter((k) => x(k.t) > 24 && x(k.t) < plotW - 24)
     .filter((k) => cursorX === null || x(k.t) < timeX - 26 || x(k.t) > timeX + timeW + 26)
   const pointAt = (clientX: number, el: Element): Reading | null => {
     const t = t0 + ((clientX - el.getBoundingClientRect().left) / plotW) * (t1 - t0)
@@ -458,7 +470,7 @@ export function TimeChart({ points, show, tick, height = 260, describe, unit, ga
             <text className="tc-unit" x={plotW + 11} y={12}>{unit}</text>
             <line className="tc-axis" x1={0} x2={plotW} y1={padT + plotH} y2={padT + plotH} />
             {xt.map((k) => <g key={k.t}><line className={k.major ? 'tc-major' : 'tc-minor'} x1={x(k.t)} x2={x(k.t)} y1={padT + plotH} y2={padT + plotH + 5} /><text className={`tc-tick ${k.major ? 'tc-day' : ''}`} x={x(k.t)} y={H - 8} textAnchor="middle">{k.label}</text></g>)}
-            <text className="tc-unit" x={plotW + 11} y={H - 8}>India time</text>
+            <text className="tc-unit" x={plotW + 11} y={H - 8}>{zoneLabel(t1, zoneFor(daily))}</text>
             {drawn.map((m) => <g key={m.l.label} className="tc-level"><line x1={0} x2={plotW} y1={m.ly} y2={m.ly} /><text x={m.x} y={m.ty} textAnchor={m.anchor}>{m.l.label}</text></g>)}
             {beyond.map((l, i) => <text key={l.label} className="tc-level-far" x={8} y={scale.above.includes(l.v) ? padT + 12 + i * 15 : padT + plotH - 7 - i * 15}>{scale.above.includes(l.v) ? '↑ ' : '↓ '}{l.label}</text>)}
             <g className="tc-reveal" key={`${run}:${t0}:${daily ? last.t : t1}:${pts.length}`}>

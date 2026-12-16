@@ -179,7 +179,7 @@ describe('the period asked for', () => {
 describe("Activity's dates read what was done in those India days", () => {
   it('keeps the actions made from 00:00 IST of the first day to before 00:00 IST of the day after the last', () => {
     const k = makeKit({ start: OPENED })
-    const pay = (id: string, ts: number) => { k.clock.set(ts); createAction(k.ctx, { userId: k.userId, origin: 'owner', kind: 'payment', venue: 'paper-rail', economicId: id, params: { payeeHandle: 'meera.nair@upi', payeeName: 'Meera Nair', amount: '100000', purpose: 'manual' } as never, approvalId: k.approveOwner(`action:${id}`) }) }
+    const pay = (id: string, ts: number) => { k.clock.set(ts); k.ownerAction({ userId: k.userId, origin: 'owner', kind: 'payment', venue: 'paper-rail', economicId: id, params: { payeeHandle: 'meera.nair@upi', payeeName: 'Meera Nair', amount: '100000', purpose: 'manual' } as never }) }
     pay('before', at('2026-11-01 23:59:59.999')); pay('first', at('2026-11-02 00:00')); pay('last', at('2026-11-08 23:59')); pay('after', at('2026-11-09 00:00'))
     const span = periodOf('dates', NOW, { first: '2026-11-02', last: '2026-11-08' })
     expect(listActions(k.db, k.userId, { limit: 300, from: span.from, to: span.to }).map((a) => a.economicId)).toEqual(['last', 'first'])

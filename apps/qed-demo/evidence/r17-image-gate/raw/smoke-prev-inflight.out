@@ -1,0 +1,9 @@
+    17 ms  ready  {"status":200,"ready":true,"checks":{"database":true,"schema":true,"engine":true,"accepting":true,"wallet":true}}
+    22 ms  live  {"status":200}
+  1101 ms  signed up with a passkey  {"handle":"ownermxgz4jqq","userId":"usr_1m9eyj40p8wywjdg4nf","cookie":"qed_session","recoveryCodes":10,"rpId":"qed.localhost"}
+  1127 ms  paper household opened  {}
+  1154 ms  payee added  {"payeeId":"pye_1m9eyj53tcd90z189k7","nameCheck":"no_match"}
+  1226 ms  payment approved with the passkey  {"approvalId":"apr_1m9eyj54201n0nnedne","amountPaise":123400,"method":"passkey","complete":true}
+  1239 ms  payment submitted to the engine  {"actionId":"act_1m9eyj56cze9seyh46j","state":"planned"}
+  1797 ms  payment as the engine left it  {"state":"working","economicId":"man_1m9eyj542y0qaatcfbs","receipt":null,"rail":"pending"}
+  1805 ms  receipts  {"count":0,"chain":{"ok":true,"count":0,"brokenAt":null,"head":"b59efafff48713cd00b216c1e9ea0c5fc7a2aa0825e4630569b9194c26edfba7"}}

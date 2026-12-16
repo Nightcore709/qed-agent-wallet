@@ -14,11 +14,12 @@ import { sessionFor } from './auth.ts'
 import { openDb } from './core.ts'
 import { beginAddPasskey, beginSignup, finishAddPasskey, finishSignup, type RelyingParty } from './passkeys.ts'
 import { addMember, createBusiness, setPolicy } from './workspaces.ts'
-import { type Asker, railCurrenciesBegin, railExecute, railOverview, railPolicySchedule, railPropose, railRead, railRun, railSetup, railSignBegin, railSignFinish, railWorkspaceId, vaultOf } from './rail.ts'
+import { type Asker, policyRestingOn, railCurrenciesBegin, railExecute, railOverview, railPolicySchedule, railPropose, railRead, railRun, railSetup, railSignBegin, railSignFinish, railWorkspaceId, vaultOf } from './rail.ts'
 import { clearStop, setStop } from './runner.ts'
 import { SoftAuthenticator } from './softauthn.ts'
 import type { Ctx } from './types.ts'
 import { assetSetDigest, type AssetSetDocument } from '../shared/chain-assets.ts'
+import { createApproval } from './approvals.ts'
 
 const RP: RelyingParty = { id: 'localhost', name: 'QED', origins: ['http://localhost:5175', 'http://localhost:5174'] }
 const META = { ip: '127.0.0.1', ua: 'Mozilla/5.0 test' }
@@ -32,6 +33,8 @@ const workspaces = new Map<string, Record<string, unknown>>()
 let activePolicyIn: string | null = null
 /** The id the stand-in gives the active policy (a policy signed again gets a new one). */
 let policyId = 7
+/** R15 (D-225): the approval the stand-in says put the active policy in force (null: an older wallet service that does not say). */
+let policyApproval: string | null | undefined = undefined
 let server: Server
 const DIGEST = `0x${'ab'.repeat(32)}`
 const TOKEN = randomBytes(24).toString('hex')
@@ -60,7 +63,7 @@ beforeAll(async () => {
       if (!ws) return reply(res, 404, { error: { code: 'unknown_workspace', message: 'Unknown workspace.' } })
       const rest = m[2] ?? ''
       if (method === 'GET' && rest === '') return reply(res, 200, ws)
-      if (method === 'GET' && rest === '/state') return reply(res, 200, { provisioned: false, policy: activePolicyIn === m[1] ? { id: policyId, status: 'active', targetMet: false } : null })
+      if (method === 'GET' && rest === '/state') return reply(res, 200, { provisioned: false, policy: activePolicyIn === m[1] ? { id: policyId, status: 'active', targetMet: false, approvalId: policyApproval } : null })
       if (method === 'GET' && rest === '/scheduled') return reply(res, 200, { scheduled: [] })
       if (method === 'GET' && rest === '/mandates') return reply(res, 200, { mandates: [], workspace: m[1] })
       if (method === 'POST' && rest === '/proposals') {
@@ -80,7 +83,7 @@ beforeAll(async () => {
   process.env.QED_RAIL_TOKEN_FILE = join(dir, 'rail.token')
 })
 afterAll(async () => { delete process.env.QED_RAIL_URL; delete process.env.QED_RAIL_TOKEN_FILE; await new Promise<void>((r) => server.close(() => r())) })
-beforeEach(() => { seen.length = 0; workspaces.clear(); activePolicyIn = null; policyId = 7 })
+beforeEach(() => { seen.length = 0; workspaces.clear(); activePolicyIn = null; policyId = 7; policyApproval = undefined })
 
 const CFG = { dbPath: '/nowhere/qed.db' }
 async function person(db: Db, handle: string, origin = RP.origins[0]!): Promise<{ auth: SoftAuthenticator; who: Asker }> {
@@ -197,6 +200,46 @@ describe('the vault: one rail workspace per household, owned by its passkeys', (
     expect(ticks.map((s) => s.path)).toEqual([`/workspaces/${railWorkspaceId(asha.who.workspaceId)}/policy/tick`])
     expect(ticks[0]!.key).toBe(`sched-7-${Math.floor((T0 + 600_000) / 300_000)}`)
     expect(did).toMatch(/^tick job-tick in qed-/)
+  })
+
+  it('D-225: neither the engine nor a request ticks a standing policy whose approval no longer counts (its passkey since suspended)', async () => {
+    const db = openDb(':memory:')
+    const asha = await person(db, 'asha')
+    await railSetup(CFG, db, RP, asha.who, RP.origins[0], T0)
+    activePolicyIn = railWorkspaceId(asha.who.workspaceId)
+    // the approval that put the policy in force, as the wallet service reports it: signed, then its passkey suspended
+    const ap = createApproval(db, asha.who.workspaceId, { purpose: 'rail', subject: 'rail:p-policy', document: '{"v":1}', requiresStepUp: false }, T0)
+    db.run(`UPDATE approvals SET confirmed_at = ?, method = 'passkey', evidence_json = '{}' WHERE id = ?`, T0, ap.id)
+    policyApproval = ap.id
+    expect(await railPolicySchedule(CFG, db, T0 + 600_000)).toMatch(/not ticked in qed-[^:]*: the standing policy no longer counts/)
+    await expect(railRun(CFG, db, asha.who, 'policy/tick', { key: 'k-unsigned' }, T0 + 600_000)).rejects.toMatchObject({ code: 'policy_unsigned' })
+    expect(seen.filter((s) => s.path.endsWith('/policy/tick'))).toEqual([])
+    // R3A-7: a policy stored before 20 Nov, which the wallet service reports with no approval: fails closed too
+    policyApproval = null
+    expect(await railPolicySchedule(CFG, db, T0 + 900_000)).toMatch(/not ticked in qed-[^:]*: the standing policy .*before QED recorded which approval signed it/)
+    expect(seen.filter((s) => s.path.endsWith('/policy/tick'))).toEqual([])
+  })
+
+  it('AR4-1: the standing policy a passkey signed is listed before its suspension is confirmed; a wallet service that does not answer is said "could not be checked"', async () => {
+    const db = openDb(':memory:')
+    const asha = await person(db, 'asha')
+    await railSetup(CFG, db, RP, asha.who, RP.origins[0], T0)
+    const cred = db.get<{ id: string }>('SELECT id FROM webauthn_credentials WHERE person_id = ?', asha.who.personId)!.id
+    const ap = createApproval(db, asha.who.workspaceId, { purpose: 'rail', subject: 'rail:p-policy', document: '{"v":1}', requiresStepUp: false }, T0)
+    db.run('INSERT INTO approval_signatures (approval_id, person_id, credential_id, evidence_json, signed_at) VALUES (?, ?, ?, ?, ?)', ap.id, asha.who.personId, cred, '{}', T0)
+    activePolicyIn = railWorkspaceId(asha.who.workspaceId); policyApproval = ap.id
+    expect(await policyRestingOn(CFG, db, asha.who.personId, cred)).toEqual({ resting: [expect.objectContaining({ kind: 'wallet-policy', id: ap.id, title: "Your blockchain wallet's standing policy", href: '/vault' })], unchecked: [] })
+    // a policy another approval put in force: nothing of this passkey's rests on it
+    policyApproval = 'apr_someone_else'
+    expect(await policyRestingOn(CFG, db, asha.who.personId, cred)).toEqual({ resting: [], unchecked: [] })
+    // the wallet service cannot be reached: said, never taken for "nothing rests on it"
+    const was = process.env.QED_RAIL_URL
+    process.env.QED_RAIL_URL = 'http://127.0.0.1:9'
+    try {
+      const r = await policyRestingOn(CFG, db, asha.who.personId, cred, 500)
+      expect(r.resting).toEqual([])
+      expect(r.unchecked).toEqual([expect.stringMatching(/^Your blockchain wallet: its standing policy could not be checked/)])
+    } finally { process.env.QED_RAIL_URL = was }
   })
 
   it('the engine\'s half-minute pass ticks a policy signed just now, in its own slot, once: not asked again in that slot, a policy signed again is asked at once, and the next slot asks again (R13, Topic F)', async () => {

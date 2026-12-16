@@ -1,0 +1,2950 @@
+[
+ {
+  "key": "/pay|HKD|new|no-next-step|section#spend-subs > div.pay-subs-in > div.pay-subs-body:nth-of-type(2) > div.empty-state.guided",
+  "route": "/pay",
+  "pageId": "/pay",
+  "currency": "HKD",
+  "household": "new",
+  "rule": "no-next-step",
+  "severity": "low",
+  "selector": "section#spend-subs > div.pay-subs-in > div.pay-subs-body:nth-of-type(2) > div.empty-state.guided",
+  "box": {
+   "x": 52,
+   "y": 2976,
+   "w": 216,
+   "h": 129
+  },
+  "html": "<div class=\"empty-state guided compact across\"><span class=\"glyph\" aria-hidden=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-repeat\" aria",
+  "note": "an empty state with a sentence and no control that fills it",
+  "crop": "crops/no-next-step/fe8ad4847a.png",
+  "shot": "shots/HKD/new/dark-320/pay.jpg",
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/pay|HKD|new|no-next-step|main#content > div.pay-page > div.pay-history:nth-of-type(2) > section.panel.pay-paid > div.empty-state.guided:nth-of-type(2)",
+  "route": "/pay",
+  "pageId": "/pay",
+  "currency": "HKD",
+  "household": "new",
+  "rule": "no-next-step",
+  "severity": "low",
+  "selector": "main#content > div.pay-page > div.pay-history:nth-of-type(2) > section.panel.pay-paid > div.empty-state.guided:nth-of-type(2)",
+  "box": {
+   "x": 52,
+   "y": 3267,
+   "w": 216,
+   "h": 192
+  },
+  "html": "<div class=\"empty-state guided compact across\"><span class=\"glyph\" aria-hidden=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-arrow-up-rig",
+  "note": "an empty state with a sentence and no control that fills it",
+  "crop": "crops/no-next-step/d77b128b97.png",
+  "shot": "shots/HKD/new/dark-320/pay.jpg",
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/workspace|HKD|new|empty-collection|main#content > div.workspace > section.pg-sec:nth-of-type(3) > div.pg-sheet:nth-of-type(2) > table.wk-roles.stack-table",
+  "route": "/workspace",
+  "pageId": "/workspace",
+  "currency": "HKD",
+  "household": "new",
+  "rule": "empty-collection",
+  "severity": "medium",
+  "selector": "main#content > div.workspace > section.pg-sec:nth-of-type(3) > div.pg-sheet:nth-of-type(2) > table.wk-roles.stack-table",
+  "box": {
+   "x": 44,
+   "y": 1439,
+   "w": 232,
+   "h": 753
+  },
+  "html": "<table class=\"wk-roles stack-table\"><thead><tr><th scope=\"col\">Member</th><th scope=\"col\">May do</th><th scope=\"col\" class=\"c\">Signs</th></tr></thead><tbody><tr class=\"\"><th scope=\"row\" data-label=\"Member\">Owner</th><td data-label=\"May do\">Everything, including members and policy</td><td class=\"c\" d",
+  "note": "a table with headers and no rows",
+  "crop": "crops/empty-collection/c5f9d7119b.png",
+  "shot": "shots/HKD/new/dark-320/workspace.jpg",
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|HKD|new|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(2) > td.num.pb-out:nth-of-type(3)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "HKD",
+  "household": "new",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(2) > td.num.pb-out:nth-of-type(3)",
+  "box": {
+   "x": 344,
+   "y": 1163,
+   "w": 108,
+   "h": 90
+  },
+  "html": "<td class=\"num pb-out pb-wide\"></td>",
+  "crop": "crops/empty-box/3ab3cc57db.png",
+  "shot": "shots/HKD/new/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|HKD|new|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(3) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "HKD",
+  "household": "new",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(3) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 452,
+   "y": 1253,
+   "w": 131,
+   "h": 70
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/f1e9261cda.png",
+  "shot": "shots/HKD/new/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|HKD|new|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(4) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "HKD",
+  "household": "new",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(4) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 452,
+   "y": 1323,
+   "w": 131,
+   "h": 69
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/c7b01a8bda.png",
+  "shot": "shots/HKD/new/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/pay|HKD|new|hollow|li#pay-free",
+  "route": "/pay",
+  "pageId": "/pay",
+  "currency": "HKD",
+  "household": "new",
+  "rule": "hollow",
+  "severity": "medium",
+  "selector": "li#pay-free",
+  "box": {
+   "x": 111,
+   "y": 1310,
+   "w": 798,
+   "h": 175
+  },
+  "html": "<li class=\"pay-step\" id=\"pay-free\"><div class=\"pay-label\"><span class=\"pay-n\" aria-hidden=\"true\">5</span><h3 id=\"pay-free-h\">Review</h3></div><div class=\"pay-body \"><div class=\"pay-free\"><div class=\"mbar pay-bar\"><div class=\"mbar-row\" role=\"img\" aria-label=\"Your bank at true scale: HKD&nbsp;0.00 fre",
+  "note": "content covers 10.8% of 798x175",
+  "crop": "crops/hollow/ed7ca8b31f.png",
+  "shot": "shots/HKD/new/dark-1440/pay.jpg",
+  "where": [
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/pay|HKD|seeded|no-next-step|section#spend-subs > div.pay-subs-in > div.pay-subs-body:nth-of-type(2) > div.empty-state.guided",
+  "route": "/pay",
+  "pageId": "/pay",
+  "currency": "HKD",
+  "household": "seeded",
+  "rule": "no-next-step",
+  "severity": "low",
+  "selector": "section#spend-subs > div.pay-subs-in > div.pay-subs-body:nth-of-type(2) > div.empty-state.guided",
+  "box": {
+   "x": 52,
+   "y": 3050,
+   "w": 216,
+   "h": 129
+  },
+  "html": "<div class=\"empty-state guided compact across\"><span class=\"glyph\" aria-hidden=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-repeat\" aria",
+  "note": "an empty state with a sentence and no control that fills it",
+  "crop": "crops/no-next-step/f60da0b07d.png",
+  "shot": "shots/HKD/seeded/dark-320/pay.jpg",
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/workspace|HKD|seeded|empty-collection|main#content > div.workspace > section.pg-sec:nth-of-type(3) > div.pg-sheet:nth-of-type(2) > table.wk-roles.stack-table",
+  "route": "/workspace",
+  "pageId": "/workspace",
+  "currency": "HKD",
+  "household": "seeded",
+  "rule": "empty-collection",
+  "severity": "medium",
+  "selector": "main#content > div.workspace > section.pg-sec:nth-of-type(3) > div.pg-sheet:nth-of-type(2) > table.wk-roles.stack-table",
+  "box": {
+   "x": 44,
+   "y": 1439,
+   "w": 232,
+   "h": 753
+  },
+  "html": "<table class=\"wk-roles stack-table\"><thead><tr><th scope=\"col\">Member</th><th scope=\"col\">May do</th><th scope=\"col\" class=\"c\">Signs</th></tr></thead><tbody><tr class=\"\"><th scope=\"row\" data-label=\"Member\">Owner</th><td data-label=\"May do\">Everything, including members and policy</td><td class=\"c\" d",
+  "note": "a table with headers and no rows",
+  "crop": "crops/empty-collection/157464179e.png",
+  "shot": "shots/HKD/seeded/dark-320/workspace.jpg",
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|HKD|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-day:nth-of-type(1) > tr.pb-line:nth-of-type(2) > td.num.pb-out:nth-of-type(3)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "HKD",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-day:nth-of-type(1) > tr.pb-line:nth-of-type(2) > td.num.pb-out:nth-of-type(3)",
+  "box": {
+   "x": 344,
+   "y": 1020,
+   "w": 108,
+   "h": 93
+  },
+  "html": "<td class=\"num pb-out pb-wide\"></td>",
+  "crop": "crops/empty-box/14eb117cdd.png",
+  "shot": "shots/HKD/seeded/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|HKD|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(2) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "HKD",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(2) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 452,
+   "y": 1236,
+   "w": 131,
+   "h": 109
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/00bad6e5dd.png",
+  "shot": "shots/HKD/seeded/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|HKD|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(3) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "HKD",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(3) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 452,
+   "y": 1345,
+   "w": 131,
+   "h": 109
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/4274ef18dd.png",
+  "shot": "shots/HKD/seeded/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|HKD|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(4) > td.num.pb-out:nth-of-type(3)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "HKD",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(4) > td.num.pb-out:nth-of-type(3)",
+  "box": {
+   "x": 344,
+   "y": 1454,
+   "w": 108,
+   "h": 90
+  },
+  "html": "<td class=\"num pb-out pb-wide\"></td>",
+  "crop": "crops/empty-box/eb62a885de.png",
+  "shot": "shots/HKD/seeded/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|HKD|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(5) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "HKD",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(5) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 452,
+   "y": 1544,
+   "w": 131,
+   "h": 90
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/ae073b8add.png",
+  "shot": "shots/HKD/seeded/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|HKD|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(6) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "HKD",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(6) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 452,
+   "y": 1633,
+   "w": 131,
+   "h": 90
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/ff70b6f9dd.png",
+  "shot": "shots/HKD/seeded/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|HKD|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(7) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "HKD",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(7) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 452,
+   "y": 1723,
+   "w": 131,
+   "h": 70
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/c0965f3cdd.png",
+  "shot": "shots/HKD/seeded/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|HKD|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(8) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "HKD",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(8) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 452,
+   "y": 1793,
+   "w": 131,
+   "h": 69
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/40e04173dd.png",
+  "shot": "shots/HKD/seeded/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/instructions|HKD|seeded|hollow|main#content > div.pr.pr-il:nth-of-type(2) > section.panel.pr-il-figs:nth-of-type(1) > div.tile:nth-of-type(3)",
+  "route": "/instructions",
+  "pageId": "/instructions",
+  "currency": "HKD",
+  "household": "seeded",
+  "rule": "hollow",
+  "severity": "medium",
+  "selector": "main#content > div.pr.pr-il:nth-of-type(2) > section.panel.pr-il-figs:nth-of-type(1) > div.tile:nth-of-type(3)",
+  "box": {
+   "x": 789,
+   "y": 419,
+   "w": 254,
+   "h": 168
+  },
+  "html": "<div class=\"tile\"><p class=\"k\">Not signed</p><p class=\"v\">0</p><p class=\"s\">No draft is waiting</p></div>",
+  "note": "content covers 10.7% of 254x168",
+  "crop": "crops/hollow/83d0fb8d8e.png",
+  "shot": "shots/HKD/seeded/dark-1440/instructions.jpg",
+  "where": [
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/pay|CNH|new|no-next-step|section#spend-subs > div.pay-subs-in > div.pay-subs-body:nth-of-type(2) > div.empty-state.guided",
+  "route": "/pay",
+  "pageId": "/pay",
+  "currency": "CNH",
+  "household": "new",
+  "rule": "no-next-step",
+  "severity": "low",
+  "selector": "section#spend-subs > div.pay-subs-in > div.pay-subs-body:nth-of-type(2) > div.empty-state.guided",
+  "box": {
+   "x": 52,
+   "y": 2976,
+   "w": 216,
+   "h": 129
+  },
+  "html": "<div class=\"empty-state guided compact across\"><span class=\"glyph\" aria-hidden=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-repeat\" aria",
+  "note": "an empty state with a sentence and no control that fills it",
+  "crop": "crops/no-next-step/1198ab647a.png",
+  "shot": "shots/CNH/new/dark-320/pay.jpg",
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/pay|CNH|new|no-next-step|main#content > div.pay-page > div.pay-history:nth-of-type(2) > section.panel.pay-paid > div.empty-state.guided:nth-of-type(2)",
+  "route": "/pay",
+  "pageId": "/pay",
+  "currency": "CNH",
+  "household": "new",
+  "rule": "no-next-step",
+  "severity": "low",
+  "selector": "main#content > div.pay-page > div.pay-history:nth-of-type(2) > section.panel.pay-paid > div.empty-state.guided:nth-of-type(2)",
+  "box": {
+   "x": 52,
+   "y": 3267,
+   "w": 216,
+   "h": 192
+  },
+  "html": "<div class=\"empty-state guided compact across\"><span class=\"glyph\" aria-hidden=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-arrow-up-rig",
+  "note": "an empty state with a sentence and no control that fills it",
+  "crop": "crops/no-next-step/b4e47a6b97.png",
+  "shot": "shots/CNH/new/dark-320/pay.jpg",
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/workspace|CNH|new|empty-collection|main#content > div.workspace > section.pg-sec:nth-of-type(3) > div.pg-sheet:nth-of-type(2) > table.wk-roles.stack-table",
+  "route": "/workspace",
+  "pageId": "/workspace",
+  "currency": "CNH",
+  "household": "new",
+  "rule": "empty-collection",
+  "severity": "medium",
+  "selector": "main#content > div.workspace > section.pg-sec:nth-of-type(3) > div.pg-sheet:nth-of-type(2) > table.wk-roles.stack-table",
+  "box": {
+   "x": 44,
+   "y": 1439,
+   "w": 232,
+   "h": 753
+  },
+  "html": "<table class=\"wk-roles stack-table\"><thead><tr><th scope=\"col\">Member</th><th scope=\"col\">May do</th><th scope=\"col\" class=\"c\">Signs</th></tr></thead><tbody><tr class=\"\"><th scope=\"row\" data-label=\"Member\">Owner</th><td data-label=\"May do\">Everything, including members and policy</td><td class=\"c\" d",
+  "note": "a table with headers and no rows",
+  "crop": "crops/empty-collection/273bf8fd9b.png",
+  "shot": "shots/CNH/new/dark-320/workspace.jpg",
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|CNH|new|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(2) > td.num.pb-out:nth-of-type(3)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "CNH",
+  "household": "new",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(2) > td.num.pb-out:nth-of-type(3)",
+  "box": {
+   "x": 340,
+   "y": 1163,
+   "w": 109,
+   "h": 90
+  },
+  "html": "<td class=\"num pb-out pb-wide\"></td>",
+  "crop": "crops/empty-box/4c71d3ebdb.png",
+  "shot": "shots/CNH/new/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|CNH|new|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(3) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "CNH",
+  "household": "new",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(3) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 449,
+   "y": 1253,
+   "w": 132,
+   "h": 70
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/8fd44e90da.png",
+  "shot": "shots/CNH/new/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|CNH|new|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(4) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "CNH",
+  "household": "new",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(4) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 449,
+   "y": 1323,
+   "w": 132,
+   "h": 69
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/d144ff47da.png",
+  "shot": "shots/CNH/new/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/pay|CNH|new|hollow|li#pay-free",
+  "route": "/pay",
+  "pageId": "/pay",
+  "currency": "CNH",
+  "household": "new",
+  "rule": "hollow",
+  "severity": "medium",
+  "selector": "li#pay-free",
+  "box": {
+   "x": 111,
+   "y": 1310,
+   "w": 798,
+   "h": 175
+  },
+  "html": "<li class=\"pay-step\" id=\"pay-free\"><div class=\"pay-label\"><span class=\"pay-n\" aria-hidden=\"true\">5</span><h3 id=\"pay-free-h\">Review</h3></div><div class=\"pay-body \"><div class=\"pay-free\"><div class=\"mbar pay-bar\"><div class=\"mbar-row\" role=\"img\" aria-label=\"Your bank at true scale: CNH&nbsp;0.00 fre",
+  "note": "content covers 10.8% of 798x175",
+  "crop": "crops/hollow/d5e687131f.png",
+  "shot": "shots/CNH/new/dark-1440/pay.jpg",
+  "where": [
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/pay|CNH|seeded|no-next-step|section#spend-subs > div.pay-subs-in > div.pay-subs-body:nth-of-type(2) > div.empty-state.guided",
+  "route": "/pay",
+  "pageId": "/pay",
+  "currency": "CNH",
+  "household": "seeded",
+  "rule": "no-next-step",
+  "severity": "low",
+  "selector": "section#spend-subs > div.pay-subs-in > div.pay-subs-body:nth-of-type(2) > div.empty-state.guided",
+  "box": {
+   "x": 52,
+   "y": 3050,
+   "w": 216,
+   "h": 129
+  },
+  "html": "<div class=\"empty-state guided compact across\"><span class=\"glyph\" aria-hidden=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-repeat\" aria",
+  "note": "an empty state with a sentence and no control that fills it",
+  "crop": "crops/no-next-step/aae49d107d.png",
+  "shot": "shots/CNH/seeded/dark-320/pay.jpg",
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/workspace|CNH|seeded|empty-collection|main#content > div.workspace > section.pg-sec:nth-of-type(3) > div.pg-sheet:nth-of-type(2) > table.wk-roles.stack-table",
+  "route": "/workspace",
+  "pageId": "/workspace",
+  "currency": "CNH",
+  "household": "seeded",
+  "rule": "empty-collection",
+  "severity": "medium",
+  "selector": "main#content > div.workspace > section.pg-sec:nth-of-type(3) > div.pg-sheet:nth-of-type(2) > table.wk-roles.stack-table",
+  "box": {
+   "x": 44,
+   "y": 1439,
+   "w": 232,
+   "h": 753
+  },
+  "html": "<table class=\"wk-roles stack-table\"><thead><tr><th scope=\"col\">Member</th><th scope=\"col\">May do</th><th scope=\"col\" class=\"c\">Signs</th></tr></thead><tbody><tr class=\"\"><th scope=\"row\" data-label=\"Member\">Owner</th><td data-label=\"May do\">Everything, including members and policy</td><td class=\"c\" d",
+  "note": "a table with headers and no rows",
+  "crop": "crops/empty-collection/96fb076b9e.png",
+  "shot": "shots/CNH/seeded/dark-320/workspace.jpg",
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|CNH|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-day:nth-of-type(1) > tr.pb-line:nth-of-type(2) > td.num.pb-out:nth-of-type(3)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "CNH",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-day:nth-of-type(1) > tr.pb-line:nth-of-type(2) > td.num.pb-out:nth-of-type(3)",
+  "box": {
+   "x": 340,
+   "y": 1020,
+   "w": 109,
+   "h": 93
+  },
+  "html": "<td class=\"num pb-out pb-wide\"></td>",
+  "crop": "crops/empty-box/e6b6e928dd.png",
+  "shot": "shots/CNH/seeded/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|CNH|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(2) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "CNH",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(2) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 449,
+   "y": 1236,
+   "w": 132,
+   "h": 109
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/50e1c211dd.png",
+  "shot": "shots/CNH/seeded/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|CNH|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(3) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "CNH",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(3) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 449,
+   "y": 1345,
+   "w": 132,
+   "h": 109
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/f632da14dd.png",
+  "shot": "shots/CNH/seeded/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|CNH|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(4) > td.num.pb-out:nth-of-type(3)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "CNH",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(4) > td.num.pb-out:nth-of-type(3)",
+  "box": {
+   "x": 340,
+   "y": 1454,
+   "w": 109,
+   "h": 90
+  },
+  "html": "<td class=\"num pb-out pb-wide\"></td>",
+  "crop": "crops/empty-box/2e768b09de.png",
+  "shot": "shots/CNH/seeded/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|CNH|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(5) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "CNH",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(5) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 449,
+   "y": 1544,
+   "w": 132,
+   "h": 90
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/be9569cedd.png",
+  "shot": "shots/CNH/seeded/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|CNH|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(6) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "CNH",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(6) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 449,
+   "y": 1633,
+   "w": 132,
+   "h": 90
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/5338e8fddd.png",
+  "shot": "shots/CNH/seeded/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|CNH|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(7) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "CNH",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(7) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 449,
+   "y": 1723,
+   "w": 132,
+   "h": 70
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/b0274c10dd.png",
+  "shot": "shots/CNH/seeded/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|CNH|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(8) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "CNH",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(8) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 449,
+   "y": 1793,
+   "w": 132,
+   "h": 69
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/c426ecbfdd.png",
+  "shot": "shots/CNH/seeded/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/instructions|CNH|seeded|hollow|main#content > div.pr.pr-il:nth-of-type(2) > section.panel.pr-il-figs:nth-of-type(1) > div.tile:nth-of-type(3)",
+  "route": "/instructions",
+  "pageId": "/instructions",
+  "currency": "CNH",
+  "household": "seeded",
+  "rule": "hollow",
+  "severity": "medium",
+  "selector": "main#content > div.pr.pr-il:nth-of-type(2) > section.panel.pr-il-figs:nth-of-type(1) > div.tile:nth-of-type(3)",
+  "box": {
+   "x": 789,
+   "y": 419,
+   "w": 254,
+   "h": 168
+  },
+  "html": "<div class=\"tile\"><p class=\"k\">Not signed</p><p class=\"v\">0</p><p class=\"s\">No draft is waiting</p></div>",
+  "note": "content covers 10.7% of 254x168",
+  "crop": "crops/hollow/dd1bf3298e.png",
+  "shot": "shots/CNH/seeded/dark-1440/instructions.jpg",
+  "where": [
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/pay|AED|new|no-next-step|section#spend-subs > div.pay-subs-in > div.pay-subs-body:nth-of-type(2) > div.empty-state.guided",
+  "route": "/pay",
+  "pageId": "/pay",
+  "currency": "AED",
+  "household": "new",
+  "rule": "no-next-step",
+  "severity": "low",
+  "selector": "section#spend-subs > div.pay-subs-in > div.pay-subs-body:nth-of-type(2) > div.empty-state.guided",
+  "box": {
+   "x": 52,
+   "y": 2976,
+   "w": 216,
+   "h": 129
+  },
+  "html": "<div class=\"empty-state guided compact across\"><span class=\"glyph\" aria-hidden=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-repeat\" aria",
+  "note": "an empty state with a sentence and no control that fills it",
+  "crop": "crops/no-next-step/b6f12a997a.png",
+  "shot": "shots/AED/new/dark-320/pay.jpg",
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/pay|AED|new|no-next-step|main#content > div.pay-page > div.pay-history:nth-of-type(2) > section.panel.pay-paid > div.empty-state.guided:nth-of-type(2)",
+  "route": "/pay",
+  "pageId": "/pay",
+  "currency": "AED",
+  "household": "new",
+  "rule": "no-next-step",
+  "severity": "low",
+  "selector": "main#content > div.pay-page > div.pay-history:nth-of-type(2) > section.panel.pay-paid > div.empty-state.guided:nth-of-type(2)",
+  "box": {
+   "x": 52,
+   "y": 3267,
+   "w": 216,
+   "h": 192
+  },
+  "html": "<div class=\"empty-state guided compact across\"><span class=\"glyph\" aria-hidden=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-arrow-up-rig",
+  "note": "an empty state with a sentence and no control that fills it",
+  "crop": "crops/no-next-step/81c701d897.png",
+  "shot": "shots/AED/new/dark-320/pay.jpg",
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/workspace|AED|new|empty-collection|main#content > div.workspace > section.pg-sec:nth-of-type(3) > div.pg-sheet:nth-of-type(2) > table.wk-roles.stack-table",
+  "route": "/workspace",
+  "pageId": "/workspace",
+  "currency": "AED",
+  "household": "new",
+  "rule": "empty-collection",
+  "severity": "medium",
+  "selector": "main#content > div.workspace > section.pg-sec:nth-of-type(3) > div.pg-sheet:nth-of-type(2) > table.wk-roles.stack-table",
+  "box": {
+   "x": 44,
+   "y": 1439,
+   "w": 232,
+   "h": 753
+  },
+  "html": "<table class=\"wk-roles stack-table\"><thead><tr><th scope=\"col\">Member</th><th scope=\"col\">May do</th><th scope=\"col\" class=\"c\">Signs</th></tr></thead><tbody><tr class=\"\"><th scope=\"row\" data-label=\"Member\">Owner</th><td data-label=\"May do\">Everything, including members and policy</td><td class=\"c\" d",
+  "note": "a table with headers and no rows",
+  "crop": "crops/empty-collection/b98a01da9b.png",
+  "shot": "shots/AED/new/dark-320/workspace.jpg",
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|AED|new|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(2) > td.num.pb-out:nth-of-type(3)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "AED",
+  "household": "new",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(2) > td.num.pb-out:nth-of-type(3)",
+  "box": {
+   "x": 348,
+   "y": 1163,
+   "w": 107,
+   "h": 90
+  },
+  "html": "<td class=\"num pb-out pb-wide\"></td>",
+  "crop": "crops/empty-box/bf9b2c7adb.png",
+  "shot": "shots/AED/new/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|AED|new|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(3) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "AED",
+  "household": "new",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(3) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 454,
+   "y": 1253,
+   "w": 129,
+   "h": 70
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/0175d11fda.png",
+  "shot": "shots/AED/new/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|AED|new|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(4) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "AED",
+  "household": "new",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(4) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 454,
+   "y": 1323,
+   "w": 129,
+   "h": 69
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/35a60f28da.png",
+  "shot": "shots/AED/new/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/pay|AED|new|hollow|li#pay-free",
+  "route": "/pay",
+  "pageId": "/pay",
+  "currency": "AED",
+  "household": "new",
+  "rule": "hollow",
+  "severity": "medium",
+  "selector": "li#pay-free",
+  "box": {
+   "x": 111,
+   "y": 1310,
+   "w": 798,
+   "h": 175
+  },
+  "html": "<li class=\"pay-step\" id=\"pay-free\"><div class=\"pay-label\"><span class=\"pay-n\" aria-hidden=\"true\">5</span><h3 id=\"pay-free-h\">Review</h3></div><div class=\"pay-body \"><div class=\"pay-free\"><div class=\"mbar pay-bar\"><div class=\"mbar-row\" role=\"img\" aria-label=\"Your bank at true scale: AED&nbsp;0.00 fre",
+  "note": "content covers 10.8% of 798x175",
+  "crop": "crops/hollow/8fbef2101f.png",
+  "shot": "shots/AED/new/dark-1440/pay.jpg",
+  "where": [
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/pay|AED|seeded|no-next-step|section#spend-subs > div.pay-subs-in > div.pay-subs-body:nth-of-type(2) > div.empty-state.guided",
+  "route": "/pay",
+  "pageId": "/pay",
+  "currency": "AED",
+  "household": "seeded",
+  "rule": "no-next-step",
+  "severity": "low",
+  "selector": "section#spend-subs > div.pay-subs-in > div.pay-subs-body:nth-of-type(2) > div.empty-state.guided",
+  "box": {
+   "x": 52,
+   "y": 3050,
+   "w": 216,
+   "h": 129
+  },
+  "html": "<div class=\"empty-state guided compact across\"><span class=\"glyph\" aria-hidden=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-repeat\" aria",
+  "note": "an empty state with a sentence and no control that fills it",
+  "crop": "crops/no-next-step/9bb5a9a77d.png",
+  "shot": "shots/AED/seeded/dark-320/pay.jpg",
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/workspace|AED|seeded|empty-collection|main#content > div.workspace > section.pg-sec:nth-of-type(3) > div.pg-sheet:nth-of-type(2) > table.wk-roles.stack-table",
+  "route": "/workspace",
+  "pageId": "/workspace",
+  "currency": "AED",
+  "household": "seeded",
+  "rule": "empty-collection",
+  "severity": "medium",
+  "selector": "main#content > div.workspace > section.pg-sec:nth-of-type(3) > div.pg-sheet:nth-of-type(2) > table.wk-roles.stack-table",
+  "box": {
+   "x": 44,
+   "y": 1439,
+   "w": 232,
+   "h": 753
+  },
+  "html": "<table class=\"wk-roles stack-table\"><thead><tr><th scope=\"col\">Member</th><th scope=\"col\">May do</th><th scope=\"col\" class=\"c\">Signs</th></tr></thead><tbody><tr class=\"\"><th scope=\"row\" data-label=\"Member\">Owner</th><td data-label=\"May do\">Everything, including members and policy</td><td class=\"c\" d",
+  "note": "a table with headers and no rows",
+  "crop": "crops/empty-collection/4835ff169e.png",
+  "shot": "shots/AED/seeded/dark-320/workspace.jpg",
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|AED|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-day:nth-of-type(1) > tr.pb-line:nth-of-type(2) > td.num.pb-out:nth-of-type(3)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "AED",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-day:nth-of-type(1) > tr.pb-line:nth-of-type(2) > td.num.pb-out:nth-of-type(3)",
+  "box": {
+   "x": 348,
+   "y": 1020,
+   "w": 107,
+   "h": 93
+  },
+  "html": "<td class=\"num pb-out pb-wide\"></td>",
+  "crop": "crops/empty-box/76b7a0f5dd.png",
+  "shot": "shots/AED/seeded/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|AED|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(2) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "AED",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(2) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 454,
+   "y": 1236,
+   "w": 129,
+   "h": 109
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/502340fcdd.png",
+  "shot": "shots/AED/seeded/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|AED|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(3) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "AED",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(3) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 454,
+   "y": 1345,
+   "w": 129,
+   "h": 109
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/911627b9dd.png",
+  "shot": "shots/AED/seeded/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|AED|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(4) > td.num.pb-out:nth-of-type(3)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "AED",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(4) > td.num.pb-out:nth-of-type(3)",
+  "box": {
+   "x": 348,
+   "y": 1454,
+   "w": 107,
+   "h": 90
+  },
+  "html": "<td class=\"num pb-out pb-wide\"></td>",
+  "crop": "crops/empty-box/4e7f5f36de.png",
+  "shot": "shots/AED/seeded/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|AED|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(5) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "AED",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(5) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 454,
+   "y": 1544,
+   "w": 129,
+   "h": 90
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/5b08616bdd.png",
+  "shot": "shots/AED/seeded/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|AED|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(6) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "AED",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(6) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 454,
+   "y": 1633,
+   "w": 129,
+   "h": 90
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/555174d8dd.png",
+  "shot": "shots/AED/seeded/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|AED|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(7) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "AED",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(7) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 454,
+   "y": 1723,
+   "w": 129,
+   "h": 70
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/c852aea5dd.png",
+  "shot": "shots/AED/seeded/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|AED|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(8) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "AED",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(8) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 454,
+   "y": 1793,
+   "w": 129,
+   "h": 69
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/e4a821f2dd.png",
+  "shot": "shots/AED/seeded/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/instructions|AED|seeded|hollow|main#content > div.pr.pr-il:nth-of-type(2) > section.panel.pr-il-figs:nth-of-type(1) > div.tile:nth-of-type(3)",
+  "route": "/instructions",
+  "pageId": "/instructions",
+  "currency": "AED",
+  "household": "seeded",
+  "rule": "hollow",
+  "severity": "medium",
+  "selector": "main#content > div.pr.pr-il:nth-of-type(2) > section.panel.pr-il-figs:nth-of-type(1) > div.tile:nth-of-type(3)",
+  "box": {
+   "x": 789,
+   "y": 419,
+   "w": 254,
+   "h": 168
+  },
+  "html": "<div class=\"tile\"><p class=\"k\">Not signed</p><p class=\"v\">0</p><p class=\"s\">No draft is waiting</p></div>",
+  "note": "content covers 10.7% of 254x168",
+  "crop": "crops/hollow/9d6e04668e.png",
+  "shot": "shots/AED/seeded/dark-1440/instructions.jpg",
+  "where": [
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/pay|SGD|new|no-next-step|section#spend-subs > div.pay-subs-in > div.pay-subs-body:nth-of-type(2) > div.empty-state.guided",
+  "route": "/pay",
+  "pageId": "/pay",
+  "currency": "SGD",
+  "household": "new",
+  "rule": "no-next-step",
+  "severity": "low",
+  "selector": "section#spend-subs > div.pay-subs-in > div.pay-subs-body:nth-of-type(2) > div.empty-state.guided",
+  "box": {
+   "x": 52,
+   "y": 2976,
+   "w": 216,
+   "h": 129
+  },
+  "html": "<div class=\"empty-state guided compact across\"><span class=\"glyph\" aria-hidden=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-repeat\" aria",
+  "note": "an empty state with a sentence and no control that fills it",
+  "crop": "crops/no-next-step/9c487f517a.png",
+  "shot": "shots/SGD/new/dark-320/pay.jpg",
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/pay|SGD|new|no-next-step|main#content > div.pay-page > div.pay-history:nth-of-type(2) > section.panel.pay-paid > div.empty-state.guided:nth-of-type(2)",
+  "route": "/pay",
+  "pageId": "/pay",
+  "currency": "SGD",
+  "household": "new",
+  "rule": "no-next-step",
+  "severity": "low",
+  "selector": "main#content > div.pay-page > div.pay-history:nth-of-type(2) > section.panel.pay-paid > div.empty-state.guided:nth-of-type(2)",
+  "box": {
+   "x": 52,
+   "y": 3267,
+   "w": 216,
+   "h": 192
+  },
+  "html": "<div class=\"empty-state guided compact across\"><span class=\"glyph\" aria-hidden=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-arrow-up-rig",
+  "note": "an empty state with a sentence and no control that fills it",
+  "crop": "crops/no-next-step/470d62b097.png",
+  "shot": "shots/SGD/new/dark-320/pay.jpg",
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/workspace|SGD|new|empty-collection|main#content > div.workspace > section.pg-sec:nth-of-type(3) > div.pg-sheet:nth-of-type(2) > table.wk-roles.stack-table",
+  "route": "/workspace",
+  "pageId": "/workspace",
+  "currency": "SGD",
+  "household": "new",
+  "rule": "empty-collection",
+  "severity": "medium",
+  "selector": "main#content > div.workspace > section.pg-sec:nth-of-type(3) > div.pg-sheet:nth-of-type(2) > table.wk-roles.stack-table",
+  "box": {
+   "x": 44,
+   "y": 1439,
+   "w": 232,
+   "h": 753
+  },
+  "html": "<table class=\"wk-roles stack-table\"><thead><tr><th scope=\"col\">Member</th><th scope=\"col\">May do</th><th scope=\"col\" class=\"c\">Signs</th></tr></thead><tbody><tr class=\"\"><th scope=\"row\" data-label=\"Member\">Owner</th><td data-label=\"May do\">Everything, including members and policy</td><td class=\"c\" d",
+  "note": "a table with headers and no rows",
+  "crop": "crops/empty-collection/7fc94ff69b.png",
+  "shot": "shots/SGD/new/dark-320/workspace.jpg",
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|SGD|new|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(2) > td.num.pb-out:nth-of-type(3)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "SGD",
+  "household": "new",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(2) > td.num.pb-out:nth-of-type(3)",
+  "box": {
+   "x": 316,
+   "y": 1163,
+   "w": 108,
+   "h": 109
+  },
+  "html": "<td class=\"num pb-out pb-wide\"></td>",
+  "crop": "crops/empty-box/ebdecf12db.png",
+  "shot": "shots/SGD/new/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|SGD|new|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(3) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "SGD",
+  "household": "new",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(3) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 424,
+   "y": 1272,
+   "w": 130,
+   "h": 93
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/a1a45557da.png",
+  "shot": "shots/SGD/new/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|SGD|new|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp.short:nth-of-type(4) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "SGD",
+  "household": "new",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp.short:nth-of-type(4) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 424,
+   "y": 1365,
+   "w": 130,
+   "h": 69
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/a8f302a4e0.png",
+  "shot": "shots/SGD/new/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/pay|SGD|new|hollow|li#pay-free",
+  "route": "/pay",
+  "pageId": "/pay",
+  "currency": "SGD",
+  "household": "new",
+  "rule": "hollow",
+  "severity": "medium",
+  "selector": "li#pay-free",
+  "box": {
+   "x": 111,
+   "y": 1310,
+   "w": 798,
+   "h": 175
+  },
+  "html": "<li class=\"pay-step\" id=\"pay-free\"><div class=\"pay-label\"><span class=\"pay-n\" aria-hidden=\"true\">5</span><h3 id=\"pay-free-h\">Review</h3></div><div class=\"pay-body \"><div class=\"pay-free\"><div class=\"mbar pay-bar\"><div class=\"mbar-row\" role=\"img\" aria-label=\"Your bank at true scale: SGD&nbsp;0.00 fre",
+  "note": "content covers 10.8% of 798x175",
+  "crop": "crops/hollow/cf117e881f.png",
+  "shot": "shots/SGD/new/dark-1440/pay.jpg",
+  "where": [
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/pay|SGD|seeded|no-next-step|section#spend-subs > div.pay-subs-in > div.pay-subs-body:nth-of-type(2) > div.empty-state.guided",
+  "route": "/pay",
+  "pageId": "/pay",
+  "currency": "SGD",
+  "household": "seeded",
+  "rule": "no-next-step",
+  "severity": "low",
+  "selector": "section#spend-subs > div.pay-subs-in > div.pay-subs-body:nth-of-type(2) > div.empty-state.guided",
+  "box": {
+   "x": 52,
+   "y": 3050,
+   "w": 216,
+   "h": 129
+  },
+  "html": "<div class=\"empty-state guided compact across\"><span class=\"glyph\" aria-hidden=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-repeat\" aria",
+  "note": "an empty state with a sentence and no control that fills it",
+  "crop": "crops/no-next-step/f7a4a35f7d.png",
+  "shot": "shots/SGD/seeded/dark-320/pay.jpg",
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/workspace|SGD|seeded|empty-collection|main#content > div.workspace > section.pg-sec:nth-of-type(3) > div.pg-sheet:nth-of-type(2) > table.wk-roles.stack-table",
+  "route": "/workspace",
+  "pageId": "/workspace",
+  "currency": "SGD",
+  "household": "seeded",
+  "rule": "empty-collection",
+  "severity": "medium",
+  "selector": "main#content > div.workspace > section.pg-sec:nth-of-type(3) > div.pg-sheet:nth-of-type(2) > table.wk-roles.stack-table",
+  "box": {
+   "x": 44,
+   "y": 1439,
+   "w": 232,
+   "h": 753
+  },
+  "html": "<table class=\"wk-roles stack-table\"><thead><tr><th scope=\"col\">Member</th><th scope=\"col\">May do</th><th scope=\"col\" class=\"c\">Signs</th></tr></thead><tbody><tr class=\"\"><th scope=\"row\" data-label=\"Member\">Owner</th><td data-label=\"May do\">Everything, including members and policy</td><td class=\"c\" d",
+  "note": "a table with headers and no rows",
+  "crop": "crops/empty-collection/b3cc3d5a9e.png",
+  "shot": "shots/SGD/seeded/dark-320/workspace.jpg",
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|SGD|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-day:nth-of-type(1) > tr.pb-line:nth-of-type(2) > td.num.pb-out:nth-of-type(3)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "SGD",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-day:nth-of-type(1) > tr.pb-line:nth-of-type(2) > td.num.pb-out:nth-of-type(3)",
+  "box": {
+   "x": 354,
+   "y": 1020,
+   "w": 98,
+   "h": 93
+  },
+  "html": "<td class=\"num pb-out pb-wide\"></td>",
+  "crop": "crops/empty-box/4aa98fdddd.png",
+  "shot": "shots/SGD/seeded/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|SGD|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(2) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "SGD",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(2) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 452,
+   "y": 1236,
+   "w": 130,
+   "h": 109
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/8c449f74dd.png",
+  "shot": "shots/SGD/seeded/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|SGD|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(3) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "SGD",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(3) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 452,
+   "y": 1345,
+   "w": 130,
+   "h": 109
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/f04a4371dd.png",
+  "shot": "shots/SGD/seeded/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|SGD|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(4) > td.num.pb-out:nth-of-type(3)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "SGD",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(4) > td.num.pb-out:nth-of-type(3)",
+  "box": {
+   "x": 354,
+   "y": 1454,
+   "w": 98,
+   "h": 90
+  },
+  "html": "<td class=\"num pb-out pb-wide\"></td>",
+  "crop": "crops/empty-box/5022ebeede.png",
+  "shot": "shots/SGD/seeded/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|SGD|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(5) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "SGD",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(5) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 452,
+   "y": 1544,
+   "w": 130,
+   "h": 90
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/197afc43dd.png",
+  "shot": "shots/SGD/seeded/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|SGD|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(6) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "SGD",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(6) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 452,
+   "y": 1633,
+   "w": 130,
+   "h": 90
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/0139b470dd.png",
+  "shot": "shots/SGD/seeded/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|SGD|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(7) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "SGD",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(7) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 452,
+   "y": 1723,
+   "w": 130,
+   "h": 70
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/78e31fdddd.png",
+  "shot": "shots/SGD/seeded/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|SGD|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(8) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "SGD",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(8) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 452,
+   "y": 1793,
+   "w": 130,
+   "h": 69
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/5677e5dadd.png",
+  "shot": "shots/SGD/seeded/dark-768/passbook.jpg",
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/instructions|SGD|seeded|hollow|main#content > div.pr.pr-il:nth-of-type(2) > section.panel.pr-il-figs:nth-of-type(1) > div.tile:nth-of-type(3)",
+  "route": "/instructions",
+  "pageId": "/instructions",
+  "currency": "SGD",
+  "household": "seeded",
+  "rule": "hollow",
+  "severity": "medium",
+  "selector": "main#content > div.pr.pr-il:nth-of-type(2) > section.panel.pr-il-figs:nth-of-type(1) > div.tile:nth-of-type(3)",
+  "box": {
+   "x": 789,
+   "y": 419,
+   "w": 254,
+   "h": 168
+  },
+  "html": "<div class=\"tile\"><p class=\"k\">Not signed</p><p class=\"v\">0</p><p class=\"s\">No draft is waiting</p></div>",
+  "note": "content covers 10.7% of 254x168",
+  "crop": "crops/hollow/428f53a28e.png",
+  "shot": "shots/SGD/seeded/dark-1440/instructions.jpg",
+  "where": [
+   {
+    "width": 1440,
+    "theme": "dark"
+   },
+   {
+    "width": 1440,
+    "theme": "light"
+   }
+  ]
+ }
+]

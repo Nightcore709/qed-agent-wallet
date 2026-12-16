@@ -1,0 +1,103 @@
+{
+ "at": "2026-11-28T14:23:08.453Z",
+ "schema": "11",
+ "users": [
+  {
+   "id": "usr_1m8h88zpdcn296jsdy8",
+   "handle": "ownermx0hv83b",
+   "kind": "person"
+  }
+ ],
+ "actions": [
+  {
+   "id": "act_1m8h890b7gme1knewwe",
+   "user_id": "usr_1m8h88zpdcn296jsdy8",
+   "state": "done"
+  }
+ ],
+ "receipts": 1,
+ "credentials": 1,
+ "quotesByProvider": {
+  "synthetic": 34,
+  "synthetic-markets": 41
+ },
+ "dailyBySource": {
+  "synthetic": 2574,
+  "synthetic-markets": 3293
+ },
+ "providerStatus": [
+  {
+   "provider": "synthetic",
+   "state": "live",
+   "messages": 51,
+   "last_ok": 1795875787101,
+   "last_error_at": null
+  },
+  {
+   "provider": "synthetic-markets",
+   "state": "live",
+   "messages": 50,
+   "last_ok": 1795875787142,
+   "last_error_at": null
+  }
+ ],
+ "holdings": [],
+ "standIns": {},
+ "chainBooks": [
+  {
+   "user_id": "usr_1m8h88zpdcn296jsdy8",
+   "rail_workspace": "qed-67712a063bf0ccf383ff9e0a"
+  }
+ ],
+ "boundary": {
+  "public": true,
+  "denied": [
+   "amfi",
+   "binance",
+   "bis",
+   "cbb-recorded",
+   "coinbase",
+   "coindcx",
+   "fbil-recorded",
+   "fed-h10",
+   "fed-h15",
+   "finnhub",
+   "frankfurter",
+   "french-data-library",
+   "hkma-recorded",
+   "mfapi-history",
+   "nyfed"
+  ],
+  "stored": {
+   "total": 0,
+   "rows": []
+  },
+  "heldDenied": {
+   "households": 0,
+   "instruments": []
+  }
+ },
+ "migrationCopies": [],
+ "backups": [
+  "bk-20261128T142004Z-3dc721.manifest.json"
+ ],
+ "secrets": {
+  "master.key": {
+   "plaintext": false,
+   "sealed": true
+  },
+  "cosigner.key": {
+   "plaintext": false,
+   "sealed": false
+  }
+ },
+ "wallet": {
+  "qed-67712a063bf0ccf383ff9e0a": {
+   "status": 404,
+   "treasury": null,
+   "contracts": null,
+   "mandate": null
+  }
+ },
+ "chainBlock": 58
+}

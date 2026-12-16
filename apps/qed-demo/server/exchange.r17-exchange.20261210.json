@@ -1,0 +1,2257 @@
+{
+ "what": "Executable quotes of the exchange for every home (ADR-5 decisions 3, 5; A3, A8), worked out with exact fractions outside the application.",
+ "script": "apps/qed-demo/server/exchange.r17-exchange.py",
+ "date": "2026-12-10",
+ "inputs": {
+  "fbilRupeesPerUnit": {
+   "USD": "1006385/10880",
+   "GBP": "1006385/8339",
+   "EUR": "100.6385",
+   "JPY": "1006385/1753800"
+  },
+  "usdPerBhd": "2.659",
+  "aedPerUsd": {
+   "low": "3.672",
+   "high": "3.673",
+   "mid": "3.6725"
+  },
+  "hkdPerUsd": {
+   "low": "7.75",
+   "high": "7.85",
+   "mid": "7.8455"
+  },
+  "syntheticPerUsd": {
+   "SGD": "1.30",
+   "CNY": "6.65",
+   "CNH": "6.66"
+  },
+  "exponent": {
+   "INR": 2,
+   "USD": 2,
+   "EUR": 2,
+   "GBP": 2,
+   "AED": 2,
+   "SGD": 2,
+   "JPY": 0,
+   "BHD": 3,
+   "CNY": 2,
+   "CNH": 2,
+   "HKD": 2
+  },
+  "tierBps": {
+   "INR": 0,
+   "USD": 50,
+   "EUR": 50,
+   "GBP": 50,
+   "JPY": 50,
+   "AED": 75,
+   "SGD": 75,
+   "BHD": 75,
+   "CNY": 75,
+   "CNH": 75,
+   "HKD": 75
+  },
+  "feeMinor": {
+   "INR": 5000,
+   "USD": 55,
+   "EUR": 50,
+   "GBP": 42,
+   "AED": 199,
+   "SGD": 71,
+   "JPY": 88,
+   "BHD": 204,
+   "CNY": 360,
+   "CNH": 361,
+   "HKD": 425
+  },
+  "significantFigures": 9
+ },
+ "spreads": {
+  "INR/USD": 50,
+  "INR/EUR": 50,
+  "INR/GBP": 50,
+  "INR/AED": 75,
+  "INR/SGD": 75,
+  "INR/JPY": 50,
+  "INR/BHD": 75,
+  "INR/CNY": 75,
+  "INR/CNH": 75,
+  "INR/HKD": 75,
+  "USD/EUR": 50,
+  "USD/GBP": 50,
+  "USD/AED": 75,
+  "USD/SGD": 75,
+  "USD/JPY": 50,
+  "USD/BHD": 75,
+  "USD/CNY": 75,
+  "USD/CNH": 75,
+  "USD/HKD": 75,
+  "EUR/GBP": 50,
+  "EUR/AED": 75,
+  "EUR/SGD": 75,
+  "EUR/JPY": 50,
+  "EUR/BHD": 75,
+  "EUR/CNY": 75,
+  "EUR/CNH": 75,
+  "EUR/HKD": 75,
+  "GBP/AED": 75,
+  "GBP/SGD": 75,
+  "GBP/JPY": 50,
+  "GBP/BHD": 75,
+  "GBP/CNY": 75,
+  "GBP/CNH": 75,
+  "GBP/HKD": 75,
+  "AED/SGD": 75,
+  "AED/JPY": 75,
+  "AED/BHD": 75,
+  "AED/CNY": 75,
+  "AED/CNH": 75,
+  "AED/HKD": 75,
+  "SGD/JPY": 75,
+  "SGD/BHD": 75,
+  "SGD/CNY": 75,
+  "SGD/CNH": 75,
+  "SGD/HKD": 75,
+  "JPY/BHD": 75,
+  "JPY/CNY": 75,
+  "JPY/CNH": 75,
+  "JPY/HKD": 75,
+  "BHD/CNY": 75,
+  "BHD/CNH": 75,
+  "BHD/HKD": 75,
+  "CNY/CNH": 75,
+  "CNY/HKD": 75,
+  "CNH/HKD": 75
+ },
+ "quotes": [
+  {
+   "home": "INR",
+   "other": "USD",
+   "ownerBuys": true,
+   "fixed": "other",
+   "amount": "100000",
+   "reference": "201277/2176",
+   "spreadBps": 50,
+   "stated": "185922229/2000000",
+   "homeMinor": "9296112",
+   "otherMinor": "100000",
+   "feeMinor": "5000"
+  },
+  {
+   "home": "INR",
+   "other": "JPY",
+   "ownerBuys": false,
+   "fixed": "other",
+   "amount": "159310",
+   "reference": "201277/350760",
+   "spreadBps": 50,
+   "stated": "285480977/500000000",
+   "homeMinor": "9095994",
+   "otherMinor": "159310",
+   "feeMinor": "5000"
+  },
+  {
+   "home": "INR",
+   "other": "HKD",
+   "ownerBuys": true,
+   "fixed": "other",
+   "amount": "100000",
+   "reference": "25159625/2133976",
+   "spreadBps": 75,
+   "stated": "118784477/10000000",
+   "homeMinor": "1187845",
+   "otherMinor": "100000",
+   "feeMinor": "5000"
+  },
+  {
+   "home": "USD",
+   "other": "EUR",
+   "ownerBuys": true,
+   "fixed": "other",
+   "amount": "100000",
+   "reference": "136/125",
+   "spreadBps": 50,
+   "stated": "3417/3125",
+   "homeMinor": "109344",
+   "otherMinor": "100000",
+   "feeMinor": "55"
+  },
+  {
+   "home": "USD",
+   "other": "EUR",
+   "ownerBuys": false,
+   "fixed": "other",
+   "amount": "100000",
+   "reference": "136/125",
+   "spreadBps": 50,
+   "stated": "3383/3125",
+   "homeMinor": "108256",
+   "otherMinor": "100000",
+   "feeMinor": "55"
+  },
+  {
+   "home": "USD",
+   "other": "JPY",
+   "ownerBuys": true,
+   "fixed": "other",
+   "amount": "159310",
+   "reference": "272/43845",
+   "spreadBps": 50,
+   "stated": "623469039/100000000000",
+   "homeMinor": "99325",
+   "otherMinor": "159310",
+   "feeMinor": "55"
+  },
+  {
+   "home": "USD",
+   "other": "BHD",
+   "ownerBuys": false,
+   "fixed": "home",
+   "amount": "100000",
+   "reference": "2659/1000",
+   "spreadBps": 75,
+   "stated": "1055623/400000",
+   "homeMinor": "100000",
+   "otherMinor": "378924",
+   "feeMinor": "55"
+  },
+  {
+   "home": "USD",
+   "other": "INR",
+   "ownerBuys": false,
+   "fixed": "other",
+   "amount": "1000000",
+   "reference": "2176/201277",
+   "spreadBps": 50,
+   "stated": "10756917/1000000000",
+   "homeMinor": "10756",
+   "otherMinor": "1000000",
+   "feeMinor": "55"
+  },
+  {
+   "home": "GBP",
+   "other": "HKD",
+   "ownerBuys": true,
+   "fixed": "other",
+   "amount": "100000",
+   "reference": "269/2720",
+   "spreadBps": 75,
+   "stated": "249096967/2500000000",
+   "homeMinor": "9964",
+   "otherMinor": "100000",
+   "feeMinor": "42"
+  },
+  {
+   "home": "AED",
+   "other": "USD",
+   "ownerBuys": false,
+   "fixed": "other",
+   "amount": "10000",
+   "reference": "459/125",
+   "spreadBps": 75,
+   "stated": "182223/50000",
+   "homeMinor": "36444",
+   "otherMinor": "10000",
+   "feeMinor": "199"
+  },
+  {
+   "home": "AED",
+   "other": "USD",
+   "ownerBuys": true,
+   "fixed": "home",
+   "amount": "100000",
+   "reference": "3673/1000",
+   "spreadBps": 75,
+   "stated": "1480219/400000",
+   "homeMinor": "100000",
+   "otherMinor": "27023",
+   "feeMinor": "199"
+  },
+  {
+   "home": "HKD",
+   "other": "INR",
+   "ownerBuys": true,
+   "fixed": "other",
+   "amount": "1000000",
+   "reference": "85408/1006385",
+   "spreadBps": 75,
+   "stated": "427513129/5000000000",
+   "homeMinor": "85503",
+   "otherMinor": "1000000",
+   "feeMinor": "425"
+  },
+  {
+   "home": "BHD",
+   "other": "JPY",
+   "ownerBuys": true,
+   "fixed": "other",
+   "amount": "100000",
+   "reference": "54400/23316771",
+   "spreadBps": 75,
+   "stated": "235058277/100000000000",
+   "homeMinor": "235059",
+   "otherMinor": "100000",
+   "feeMinor": "204"
+  },
+  {
+   "home": "JPY",
+   "other": "USD",
+   "ownerBuys": false,
+   "fixed": "home",
+   "amount": "1000000",
+   "reference": "43845/272",
+   "spreadBps": 50,
+   "stated": "80194439/500000",
+   "homeMinor": "1000000",
+   "otherMinor": "623485",
+   "feeMinor": "88"
+  }
+ ],
+ "roundTrips": [
+  {
+   "home": "INR",
+   "other": "USD",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "INR",
+   "other": "USD",
+   "start": "1000",
+   "end": "920"
+  },
+  {
+   "home": "INR",
+   "other": "USD",
+   "start": "10000000",
+   "end": "9900418"
+  },
+  {
+   "home": "INR",
+   "other": "EUR",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "INR",
+   "other": "EUR",
+   "start": "1000",
+   "end": "901"
+  },
+  {
+   "home": "INR",
+   "other": "EUR",
+   "start": "10000000",
+   "end": "9900477"
+  },
+  {
+   "home": "INR",
+   "other": "GBP",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "INR",
+   "other": "GBP",
+   "start": "1000",
+   "end": "960"
+  },
+  {
+   "home": "INR",
+   "other": "GBP",
+   "start": "10000000",
+   "end": "9900414"
+  },
+  {
+   "home": "INR",
+   "other": "AED",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "INR",
+   "other": "AED",
+   "start": "1000",
+   "end": "974"
+  },
+  {
+   "home": "INR",
+   "other": "AED",
+   "start": "10000000",
+   "end": "9851107"
+  },
+  {
+   "home": "INR",
+   "other": "SGD",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "INR",
+   "other": "SGD",
+   "start": "1000",
+   "end": "918"
+  },
+  {
+   "home": "INR",
+   "other": "SGD",
+   "start": "10000000",
+   "end": "9851087"
+  },
+  {
+   "home": "INR",
+   "other": "JPY",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "INR",
+   "other": "JPY",
+   "start": "1000",
+   "end": "970"
+  },
+  {
+   "home": "INR",
+   "other": "JPY",
+   "start": "10000000",
+   "end": "9900480"
+  },
+  {
+   "home": "INR",
+   "other": "BHD",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "INR",
+   "other": "BHD",
+   "start": "1000",
+   "end": "976"
+  },
+  {
+   "home": "INR",
+   "other": "BHD",
+   "start": "10000000",
+   "end": "9851099"
+  },
+  {
+   "home": "INR",
+   "other": "CNY",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "INR",
+   "other": "CNY",
+   "start": "1000",
+   "end": "980"
+  },
+  {
+   "home": "INR",
+   "other": "CNY",
+   "start": "10000000",
+   "end": "9851105"
+  },
+  {
+   "home": "INR",
+   "other": "CNH",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "INR",
+   "other": "CNH",
+   "start": "1000",
+   "end": "978"
+  },
+  {
+   "home": "INR",
+   "other": "CNH",
+   "start": "10000000",
+   "end": "9851104"
+  },
+  {
+   "home": "INR",
+   "other": "HKD",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "INR",
+   "other": "HKD",
+   "start": "1000",
+   "end": "982"
+  },
+  {
+   "home": "INR",
+   "other": "HKD",
+   "start": "10000000",
+   "end": "9851106"
+  },
+  {
+   "home": "USD",
+   "other": "INR",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "USD",
+   "other": "INR",
+   "start": "1000",
+   "end": "990"
+  },
+  {
+   "home": "USD",
+   "other": "INR",
+   "start": "10000000",
+   "end": "9900497"
+  },
+  {
+   "home": "USD",
+   "other": "EUR",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "USD",
+   "other": "EUR",
+   "start": "1000",
+   "end": "989"
+  },
+  {
+   "home": "USD",
+   "other": "EUR",
+   "start": "10000000",
+   "end": "9900497"
+  },
+  {
+   "home": "USD",
+   "other": "GBP",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "USD",
+   "other": "GBP",
+   "start": "1000",
+   "end": "989"
+  },
+  {
+   "home": "USD",
+   "other": "GBP",
+   "start": "10000000",
+   "end": "9900497"
+  },
+  {
+   "home": "USD",
+   "other": "AED",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "USD",
+   "other": "AED",
+   "start": "1000",
+   "end": "984"
+  },
+  {
+   "home": "USD",
+   "other": "AED",
+   "start": "10000000",
+   "end": "9848434"
+  },
+  {
+   "home": "USD",
+   "other": "SGD",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "USD",
+   "other": "SGD",
+   "start": "1000",
+   "end": "984"
+  },
+  {
+   "home": "USD",
+   "other": "SGD",
+   "start": "10000000",
+   "end": "9851116"
+  },
+  {
+   "home": "USD",
+   "other": "JPY",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "USD",
+   "other": "JPY",
+   "start": "1000",
+   "end": "989"
+  },
+  {
+   "home": "USD",
+   "other": "JPY",
+   "start": "10000000",
+   "end": "9900496"
+  },
+  {
+   "home": "USD",
+   "other": "BHD",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "USD",
+   "other": "BHD",
+   "start": "1000",
+   "end": "984"
+  },
+  {
+   "home": "USD",
+   "other": "BHD",
+   "start": "10000000",
+   "end": "9851116"
+  },
+  {
+   "home": "USD",
+   "other": "CNY",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "USD",
+   "other": "CNY",
+   "start": "1000",
+   "end": "985"
+  },
+  {
+   "home": "USD",
+   "other": "CNY",
+   "start": "10000000",
+   "end": "9851116"
+  },
+  {
+   "home": "USD",
+   "other": "CNH",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "USD",
+   "other": "CNH",
+   "start": "1000",
+   "end": "985"
+  },
+  {
+   "home": "USD",
+   "other": "CNH",
+   "start": "10000000",
+   "end": "9851116"
+  },
+  {
+   "home": "USD",
+   "other": "HKD",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "USD",
+   "other": "HKD",
+   "start": "1000",
+   "end": "972"
+  },
+  {
+   "home": "USD",
+   "other": "HKD",
+   "start": "10000000",
+   "end": "9725624"
+  },
+  {
+   "home": "EUR",
+   "other": "INR",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "EUR",
+   "other": "INR",
+   "start": "1000",
+   "end": "990"
+  },
+  {
+   "home": "EUR",
+   "other": "INR",
+   "start": "10000000",
+   "end": "9900497"
+  },
+  {
+   "home": "EUR",
+   "other": "USD",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "EUR",
+   "other": "USD",
+   "start": "1000",
+   "end": "989"
+  },
+  {
+   "home": "EUR",
+   "other": "USD",
+   "start": "10000000",
+   "end": "9900496"
+  },
+  {
+   "home": "EUR",
+   "other": "GBP",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "EUR",
+   "other": "GBP",
+   "start": "1000",
+   "end": "989"
+  },
+  {
+   "home": "EUR",
+   "other": "GBP",
+   "start": "10000000",
+   "end": "9900496"
+  },
+  {
+   "home": "EUR",
+   "other": "AED",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "EUR",
+   "other": "AED",
+   "start": "1000",
+   "end": "984"
+  },
+  {
+   "home": "EUR",
+   "other": "AED",
+   "start": "10000000",
+   "end": "9848434"
+  },
+  {
+   "home": "EUR",
+   "other": "SGD",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "EUR",
+   "other": "SGD",
+   "start": "1000",
+   "end": "984"
+  },
+  {
+   "home": "EUR",
+   "other": "SGD",
+   "start": "10000000",
+   "end": "9851116"
+  },
+  {
+   "home": "EUR",
+   "other": "JPY",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "EUR",
+   "other": "JPY",
+   "start": "1000",
+   "end": "990"
+  },
+  {
+   "home": "EUR",
+   "other": "JPY",
+   "start": "10000000",
+   "end": "9900497"
+  },
+  {
+   "home": "EUR",
+   "other": "BHD",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "EUR",
+   "other": "BHD",
+   "start": "1000",
+   "end": "985"
+  },
+  {
+   "home": "EUR",
+   "other": "BHD",
+   "start": "10000000",
+   "end": "9851116"
+  },
+  {
+   "home": "EUR",
+   "other": "CNY",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "EUR",
+   "other": "CNY",
+   "start": "1000",
+   "end": "985"
+  },
+  {
+   "home": "EUR",
+   "other": "CNY",
+   "start": "10000000",
+   "end": "9851116"
+  },
+  {
+   "home": "EUR",
+   "other": "CNH",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "EUR",
+   "other": "CNH",
+   "start": "1000",
+   "end": "985"
+  },
+  {
+   "home": "EUR",
+   "other": "CNH",
+   "start": "10000000",
+   "end": "9851116"
+  },
+  {
+   "home": "EUR",
+   "other": "HKD",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "EUR",
+   "other": "HKD",
+   "start": "1000",
+   "end": "972"
+  },
+  {
+   "home": "EUR",
+   "other": "HKD",
+   "start": "10000000",
+   "end": "9725624"
+  },
+  {
+   "home": "GBP",
+   "other": "INR",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "GBP",
+   "other": "INR",
+   "start": "1000",
+   "end": "990"
+  },
+  {
+   "home": "GBP",
+   "other": "INR",
+   "start": "10000000",
+   "end": "9900497"
+  },
+  {
+   "home": "GBP",
+   "other": "USD",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "GBP",
+   "other": "USD",
+   "start": "1000",
+   "end": "989"
+  },
+  {
+   "home": "GBP",
+   "other": "USD",
+   "start": "10000000",
+   "end": "9900496"
+  },
+  {
+   "home": "GBP",
+   "other": "EUR",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "GBP",
+   "other": "EUR",
+   "start": "1000",
+   "end": "989"
+  },
+  {
+   "home": "GBP",
+   "other": "EUR",
+   "start": "10000000",
+   "end": "9900496"
+  },
+  {
+   "home": "GBP",
+   "other": "AED",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "GBP",
+   "other": "AED",
+   "start": "1000",
+   "end": "984"
+  },
+  {
+   "home": "GBP",
+   "other": "AED",
+   "start": "10000000",
+   "end": "9848434"
+  },
+  {
+   "home": "GBP",
+   "other": "SGD",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "GBP",
+   "other": "SGD",
+   "start": "1000",
+   "end": "984"
+  },
+  {
+   "home": "GBP",
+   "other": "SGD",
+   "start": "10000000",
+   "end": "9851116"
+  },
+  {
+   "home": "GBP",
+   "other": "JPY",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "GBP",
+   "other": "JPY",
+   "start": "1000",
+   "end": "989"
+  },
+  {
+   "home": "GBP",
+   "other": "JPY",
+   "start": "10000000",
+   "end": "9900497"
+  },
+  {
+   "home": "GBP",
+   "other": "BHD",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "GBP",
+   "other": "BHD",
+   "start": "1000",
+   "end": "985"
+  },
+  {
+   "home": "GBP",
+   "other": "BHD",
+   "start": "10000000",
+   "end": "9851116"
+  },
+  {
+   "home": "GBP",
+   "other": "CNY",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "GBP",
+   "other": "CNY",
+   "start": "1000",
+   "end": "985"
+  },
+  {
+   "home": "GBP",
+   "other": "CNY",
+   "start": "10000000",
+   "end": "9851116"
+  },
+  {
+   "home": "GBP",
+   "other": "CNH",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "GBP",
+   "other": "CNH",
+   "start": "1000",
+   "end": "985"
+  },
+  {
+   "home": "GBP",
+   "other": "CNH",
+   "start": "10000000",
+   "end": "9851116"
+  },
+  {
+   "home": "GBP",
+   "other": "HKD",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "GBP",
+   "other": "HKD",
+   "start": "1000",
+   "end": "972"
+  },
+  {
+   "home": "GBP",
+   "other": "HKD",
+   "start": "10000000",
+   "end": "9725624"
+  },
+  {
+   "home": "AED",
+   "other": "INR",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "AED",
+   "other": "INR",
+   "start": "1000",
+   "end": "984"
+  },
+  {
+   "home": "AED",
+   "other": "INR",
+   "start": "10000000",
+   "end": "9848434"
+  },
+  {
+   "home": "AED",
+   "other": "USD",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "AED",
+   "other": "USD",
+   "start": "1000",
+   "end": "984"
+  },
+  {
+   "home": "AED",
+   "other": "USD",
+   "start": "10000000",
+   "end": "9848431"
+  },
+  {
+   "home": "AED",
+   "other": "EUR",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "AED",
+   "other": "EUR",
+   "start": "1000",
+   "end": "983"
+  },
+  {
+   "home": "AED",
+   "other": "EUR",
+   "start": "10000000",
+   "end": "9848433"
+  },
+  {
+   "home": "AED",
+   "other": "GBP",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "AED",
+   "other": "GBP",
+   "start": "1000",
+   "end": "984"
+  },
+  {
+   "home": "AED",
+   "other": "GBP",
+   "start": "10000000",
+   "end": "9848429"
+  },
+  {
+   "home": "AED",
+   "other": "SGD",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "AED",
+   "other": "SGD",
+   "start": "1000",
+   "end": "984"
+  },
+  {
+   "home": "AED",
+   "other": "SGD",
+   "start": "10000000",
+   "end": "9848432"
+  },
+  {
+   "home": "AED",
+   "other": "JPY",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "AED",
+   "other": "JPY",
+   "start": "1000",
+   "end": "983"
+  },
+  {
+   "home": "AED",
+   "other": "JPY",
+   "start": "10000000",
+   "end": "9848434"
+  },
+  {
+   "home": "AED",
+   "other": "BHD",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "AED",
+   "other": "BHD",
+   "start": "1000",
+   "end": "984"
+  },
+  {
+   "home": "AED",
+   "other": "BHD",
+   "start": "10000000",
+   "end": "9848433"
+  },
+  {
+   "home": "AED",
+   "other": "CNY",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "AED",
+   "other": "CNY",
+   "start": "1000",
+   "end": "984"
+  },
+  {
+   "home": "AED",
+   "other": "CNY",
+   "start": "10000000",
+   "end": "9848434"
+  },
+  {
+   "home": "AED",
+   "other": "CNH",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "AED",
+   "other": "CNH",
+   "start": "1000",
+   "end": "984"
+  },
+  {
+   "home": "AED",
+   "other": "CNH",
+   "start": "10000000",
+   "end": "9848434"
+  },
+  {
+   "home": "AED",
+   "other": "HKD",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "AED",
+   "other": "HKD",
+   "start": "1000",
+   "end": "972"
+  },
+  {
+   "home": "AED",
+   "other": "HKD",
+   "start": "10000000",
+   "end": "9722976"
+  },
+  {
+   "home": "SGD",
+   "other": "INR",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "SGD",
+   "other": "INR",
+   "start": "1000",
+   "end": "985"
+  },
+  {
+   "home": "SGD",
+   "other": "INR",
+   "start": "10000000",
+   "end": "9851116"
+  },
+  {
+   "home": "SGD",
+   "other": "USD",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "SGD",
+   "other": "USD",
+   "start": "1000",
+   "end": "984"
+  },
+  {
+   "home": "SGD",
+   "other": "USD",
+   "start": "10000000",
+   "end": "9851115"
+  },
+  {
+   "home": "SGD",
+   "other": "EUR",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "SGD",
+   "other": "EUR",
+   "start": "1000",
+   "end": "984"
+  },
+  {
+   "home": "SGD",
+   "other": "EUR",
+   "start": "10000000",
+   "end": "9851115"
+  },
+  {
+   "home": "SGD",
+   "other": "GBP",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "SGD",
+   "other": "GBP",
+   "start": "1000",
+   "end": "984"
+  },
+  {
+   "home": "SGD",
+   "other": "GBP",
+   "start": "10000000",
+   "end": "9851114"
+  },
+  {
+   "home": "SGD",
+   "other": "AED",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "SGD",
+   "other": "AED",
+   "start": "1000",
+   "end": "984"
+  },
+  {
+   "home": "SGD",
+   "other": "AED",
+   "start": "10000000",
+   "end": "9848434"
+  },
+  {
+   "home": "SGD",
+   "other": "JPY",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "SGD",
+   "other": "JPY",
+   "start": "1000",
+   "end": "984"
+  },
+  {
+   "home": "SGD",
+   "other": "JPY",
+   "start": "10000000",
+   "end": "9851116"
+  },
+  {
+   "home": "SGD",
+   "other": "BHD",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "SGD",
+   "other": "BHD",
+   "start": "1000",
+   "end": "984"
+  },
+  {
+   "home": "SGD",
+   "other": "BHD",
+   "start": "10000000",
+   "end": "9851116"
+  },
+  {
+   "home": "SGD",
+   "other": "CNY",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "SGD",
+   "other": "CNY",
+   "start": "1000",
+   "end": "985"
+  },
+  {
+   "home": "SGD",
+   "other": "CNY",
+   "start": "10000000",
+   "end": "9851116"
+  },
+  {
+   "home": "SGD",
+   "other": "CNH",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "SGD",
+   "other": "CNH",
+   "start": "1000",
+   "end": "984"
+  },
+  {
+   "home": "SGD",
+   "other": "CNH",
+   "start": "10000000",
+   "end": "9851116"
+  },
+  {
+   "home": "SGD",
+   "other": "HKD",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "SGD",
+   "other": "HKD",
+   "start": "1000",
+   "end": "972"
+  },
+  {
+   "home": "SGD",
+   "other": "HKD",
+   "start": "10000000",
+   "end": "9725624"
+  },
+  {
+   "home": "JPY",
+   "other": "INR",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "JPY",
+   "other": "INR",
+   "start": "1000",
+   "end": "990"
+  },
+  {
+   "home": "JPY",
+   "other": "INR",
+   "start": "100000",
+   "end": "99004"
+  },
+  {
+   "home": "JPY",
+   "other": "USD",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "JPY",
+   "other": "USD",
+   "start": "1000",
+   "end": "989"
+  },
+  {
+   "home": "JPY",
+   "other": "USD",
+   "start": "100000",
+   "end": "99004"
+  },
+  {
+   "home": "JPY",
+   "other": "EUR",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "JPY",
+   "other": "EUR",
+   "start": "1000",
+   "end": "989"
+  },
+  {
+   "home": "JPY",
+   "other": "EUR",
+   "start": "100000",
+   "end": "99004"
+  },
+  {
+   "home": "JPY",
+   "other": "GBP",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "JPY",
+   "other": "GBP",
+   "start": "1000",
+   "end": "989"
+  },
+  {
+   "home": "JPY",
+   "other": "GBP",
+   "start": "100000",
+   "end": "99003"
+  },
+  {
+   "home": "JPY",
+   "other": "AED",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "JPY",
+   "other": "AED",
+   "start": "1000",
+   "end": "984"
+  },
+  {
+   "home": "JPY",
+   "other": "AED",
+   "start": "100000",
+   "end": "98484"
+  },
+  {
+   "home": "JPY",
+   "other": "SGD",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "JPY",
+   "other": "SGD",
+   "start": "1000",
+   "end": "984"
+  },
+  {
+   "home": "JPY",
+   "other": "SGD",
+   "start": "100000",
+   "end": "98510"
+  },
+  {
+   "home": "JPY",
+   "other": "BHD",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "JPY",
+   "other": "BHD",
+   "start": "1000",
+   "end": "984"
+  },
+  {
+   "home": "JPY",
+   "other": "BHD",
+   "start": "100000",
+   "end": "98510"
+  },
+  {
+   "home": "JPY",
+   "other": "CNY",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "JPY",
+   "other": "CNY",
+   "start": "1000",
+   "end": "984"
+  },
+  {
+   "home": "JPY",
+   "other": "CNY",
+   "start": "100000",
+   "end": "98511"
+  },
+  {
+   "home": "JPY",
+   "other": "CNH",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "JPY",
+   "other": "CNH",
+   "start": "1000",
+   "end": "984"
+  },
+  {
+   "home": "JPY",
+   "other": "CNH",
+   "start": "100000",
+   "end": "98510"
+  },
+  {
+   "home": "JPY",
+   "other": "HKD",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "JPY",
+   "other": "HKD",
+   "start": "1000",
+   "end": "972"
+  },
+  {
+   "home": "JPY",
+   "other": "HKD",
+   "start": "100000",
+   "end": "97256"
+  },
+  {
+   "home": "BHD",
+   "other": "INR",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "BHD",
+   "other": "INR",
+   "start": "1000",
+   "end": "985"
+  },
+  {
+   "home": "BHD",
+   "other": "INR",
+   "start": "100000000",
+   "end": "98511165"
+  },
+  {
+   "home": "BHD",
+   "other": "USD",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "BHD",
+   "other": "USD",
+   "start": "1000",
+   "end": "981"
+  },
+  {
+   "home": "BHD",
+   "other": "USD",
+   "start": "100000000",
+   "end": "98511164"
+  },
+  {
+   "home": "BHD",
+   "other": "EUR",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "BHD",
+   "other": "EUR",
+   "start": "1000",
+   "end": "982"
+  },
+  {
+   "home": "BHD",
+   "other": "EUR",
+   "start": "100000000",
+   "end": "98511163"
+  },
+  {
+   "home": "BHD",
+   "other": "GBP",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "BHD",
+   "other": "GBP",
+   "start": "1000",
+   "end": "983"
+  },
+  {
+   "home": "BHD",
+   "other": "GBP",
+   "start": "100000000",
+   "end": "98511164"
+  },
+  {
+   "home": "BHD",
+   "other": "AED",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "BHD",
+   "other": "AED",
+   "start": "1000",
+   "end": "984"
+  },
+  {
+   "home": "BHD",
+   "other": "AED",
+   "start": "100000000",
+   "end": "98484344"
+  },
+  {
+   "home": "BHD",
+   "other": "SGD",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "BHD",
+   "other": "SGD",
+   "start": "1000",
+   "end": "984"
+  },
+  {
+   "home": "BHD",
+   "other": "SGD",
+   "start": "100000000",
+   "end": "98511164"
+  },
+  {
+   "home": "BHD",
+   "other": "JPY",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "BHD",
+   "other": "JPY",
+   "start": "1000",
+   "end": "984"
+  },
+  {
+   "home": "BHD",
+   "other": "JPY",
+   "start": "100000000",
+   "end": "98511164"
+  },
+  {
+   "home": "BHD",
+   "other": "CNY",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "BHD",
+   "other": "CNY",
+   "start": "1000",
+   "end": "985"
+  },
+  {
+   "home": "BHD",
+   "other": "CNY",
+   "start": "100000000",
+   "end": "98511165"
+  },
+  {
+   "home": "BHD",
+   "other": "CNH",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "BHD",
+   "other": "CNH",
+   "start": "1000",
+   "end": "984"
+  },
+  {
+   "home": "BHD",
+   "other": "CNH",
+   "start": "100000000",
+   "end": "98511165"
+  },
+  {
+   "home": "BHD",
+   "other": "HKD",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "BHD",
+   "other": "HKD",
+   "start": "1000",
+   "end": "972"
+  },
+  {
+   "home": "BHD",
+   "other": "HKD",
+   "start": "100000000",
+   "end": "97256246"
+  },
+  {
+   "home": "CNY",
+   "other": "INR",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "CNY",
+   "other": "INR",
+   "start": "1000",
+   "end": "985"
+  },
+  {
+   "home": "CNY",
+   "other": "INR",
+   "start": "10000000",
+   "end": "9851116"
+  },
+  {
+   "home": "CNY",
+   "other": "USD",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "CNY",
+   "other": "USD",
+   "start": "1000",
+   "end": "983"
+  },
+  {
+   "home": "CNY",
+   "other": "USD",
+   "start": "10000000",
+   "end": "9851115"
+  },
+  {
+   "home": "CNY",
+   "other": "EUR",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "CNY",
+   "other": "EUR",
+   "start": "1000",
+   "end": "983"
+  },
+  {
+   "home": "CNY",
+   "other": "EUR",
+   "start": "10000000",
+   "end": "9851109"
+  },
+  {
+   "home": "CNY",
+   "other": "GBP",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "CNY",
+   "other": "GBP",
+   "start": "1000",
+   "end": "981"
+  },
+  {
+   "home": "CNY",
+   "other": "GBP",
+   "start": "10000000",
+   "end": "9851109"
+  },
+  {
+   "home": "CNY",
+   "other": "AED",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "CNY",
+   "other": "AED",
+   "start": "1000",
+   "end": "984"
+  },
+  {
+   "home": "CNY",
+   "other": "AED",
+   "start": "10000000",
+   "end": "9848434"
+  },
+  {
+   "home": "CNY",
+   "other": "SGD",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "CNY",
+   "other": "SGD",
+   "start": "1000",
+   "end": "984"
+  },
+  {
+   "home": "CNY",
+   "other": "SGD",
+   "start": "10000000",
+   "end": "9851113"
+  },
+  {
+   "home": "CNY",
+   "other": "JPY",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "CNY",
+   "other": "JPY",
+   "start": "1000",
+   "end": "982"
+  },
+  {
+   "home": "CNY",
+   "other": "JPY",
+   "start": "10000000",
+   "end": "9851115"
+  },
+  {
+   "home": "CNY",
+   "other": "BHD",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "CNY",
+   "other": "BHD",
+   "start": "1000",
+   "end": "984"
+  },
+  {
+   "home": "CNY",
+   "other": "BHD",
+   "start": "10000000",
+   "end": "9851115"
+  },
+  {
+   "home": "CNY",
+   "other": "HKD",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "CNY",
+   "other": "HKD",
+   "start": "1000",
+   "end": "971"
+  },
+  {
+   "home": "CNY",
+   "other": "HKD",
+   "start": "10000000",
+   "end": "9725623"
+  },
+  {
+   "home": "CNH",
+   "other": "INR",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "CNH",
+   "other": "INR",
+   "start": "1000",
+   "end": "985"
+  },
+  {
+   "home": "CNH",
+   "other": "INR",
+   "start": "10000000",
+   "end": "9851116"
+  },
+  {
+   "home": "CNH",
+   "other": "USD",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "CNH",
+   "other": "USD",
+   "start": "1000",
+   "end": "984"
+  },
+  {
+   "home": "CNH",
+   "other": "USD",
+   "start": "10000000",
+   "end": "9851116"
+  },
+  {
+   "home": "CNH",
+   "other": "EUR",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "CNH",
+   "other": "EUR",
+   "start": "1000",
+   "end": "978"
+  },
+  {
+   "home": "CNH",
+   "other": "EUR",
+   "start": "10000000",
+   "end": "9851115"
+  },
+  {
+   "home": "CNH",
+   "other": "GBP",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "CNH",
+   "other": "GBP",
+   "start": "1000",
+   "end": "983"
+  },
+  {
+   "home": "CNH",
+   "other": "GBP",
+   "start": "10000000",
+   "end": "9851115"
+  },
+  {
+   "home": "CNH",
+   "other": "AED",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "CNH",
+   "other": "AED",
+   "start": "1000",
+   "end": "984"
+  },
+  {
+   "home": "CNH",
+   "other": "AED",
+   "start": "10000000",
+   "end": "9848432"
+  },
+  {
+   "home": "CNH",
+   "other": "SGD",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "CNH",
+   "other": "SGD",
+   "start": "1000",
+   "end": "981"
+  },
+  {
+   "home": "CNH",
+   "other": "SGD",
+   "start": "10000000",
+   "end": "9851115"
+  },
+  {
+   "home": "CNH",
+   "other": "JPY",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "CNH",
+   "other": "JPY",
+   "start": "1000",
+   "end": "984"
+  },
+  {
+   "home": "CNH",
+   "other": "JPY",
+   "start": "10000000",
+   "end": "9851113"
+  },
+  {
+   "home": "CNH",
+   "other": "BHD",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "CNH",
+   "other": "BHD",
+   "start": "1000",
+   "end": "984"
+  },
+  {
+   "home": "CNH",
+   "other": "BHD",
+   "start": "10000000",
+   "end": "9851116"
+  },
+  {
+   "home": "CNH",
+   "other": "HKD",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "CNH",
+   "other": "HKD",
+   "start": "1000",
+   "end": "972"
+  },
+  {
+   "home": "CNH",
+   "other": "HKD",
+   "start": "10000000",
+   "end": "9725624"
+  },
+  {
+   "home": "HKD",
+   "other": "INR",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "HKD",
+   "other": "INR",
+   "start": "1000",
+   "end": "972"
+  },
+  {
+   "home": "HKD",
+   "other": "INR",
+   "start": "10000000",
+   "end": "9725624"
+  },
+  {
+   "home": "HKD",
+   "other": "USD",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "HKD",
+   "other": "USD",
+   "start": "1000",
+   "end": "969"
+  },
+  {
+   "home": "HKD",
+   "other": "USD",
+   "start": "10000000",
+   "end": "9725622"
+  },
+  {
+   "home": "HKD",
+   "other": "EUR",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "HKD",
+   "other": "EUR",
+   "start": "1000",
+   "end": "970"
+  },
+  {
+   "home": "HKD",
+   "other": "EUR",
+   "start": "10000000",
+   "end": "9725620"
+  },
+  {
+   "home": "HKD",
+   "other": "GBP",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "HKD",
+   "other": "GBP",
+   "start": "1000",
+   "end": "963"
+  },
+  {
+   "home": "HKD",
+   "other": "GBP",
+   "start": "10000000",
+   "end": "9725615"
+  },
+  {
+   "home": "HKD",
+   "other": "AED",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "HKD",
+   "other": "AED",
+   "start": "1000",
+   "end": "971"
+  },
+  {
+   "home": "HKD",
+   "other": "AED",
+   "start": "10000000",
+   "end": "9722976"
+  },
+  {
+   "home": "HKD",
+   "other": "SGD",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "HKD",
+   "other": "SGD",
+   "start": "1000",
+   "end": "970"
+  },
+  {
+   "home": "HKD",
+   "other": "SGD",
+   "start": "10000000",
+   "end": "9725624"
+  },
+  {
+   "home": "HKD",
+   "other": "JPY",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "HKD",
+   "other": "JPY",
+   "start": "1000",
+   "end": "968"
+  },
+  {
+   "home": "HKD",
+   "other": "JPY",
+   "start": "10000000",
+   "end": "9725622"
+  },
+  {
+   "home": "HKD",
+   "other": "BHD",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "HKD",
+   "other": "BHD",
+   "start": "1000",
+   "end": "971"
+  },
+  {
+   "home": "HKD",
+   "other": "BHD",
+   "start": "10000000",
+   "end": "9725622"
+  },
+  {
+   "home": "HKD",
+   "other": "CNY",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "HKD",
+   "other": "CNY",
+   "start": "1000",
+   "end": "971"
+  },
+  {
+   "home": "HKD",
+   "other": "CNY",
+   "start": "10000000",
+   "end": "9725624"
+  },
+  {
+   "home": "HKD",
+   "other": "CNH",
+   "start": "1",
+   "end": "0"
+  },
+  {
+   "home": "HKD",
+   "other": "CNH",
+   "start": "1000",
+   "end": "972"
+  },
+  {
+   "home": "HKD",
+   "other": "CNH",
+   "start": "10000000",
+   "end": "9725624"
+  }
+ ],
+ "scriptSha256": "87df93132238b4569866818463fd0e068de8cf5fa4ffabed46ce34f793dd101c"
+}

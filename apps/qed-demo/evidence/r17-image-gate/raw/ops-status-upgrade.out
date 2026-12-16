@@ -1,0 +1,707 @@
+{
+ "engine": {
+  "running": true,
+  "pid": 162,
+  "startedAt": 1796872492770,
+  "lastBeat": 1796872630527,
+  "ageMs": 1763,
+  "ticks": 138,
+  "lastTickMs": 3
+ },
+ "providers": [
+  {
+   "provider": "amfi",
+   "state": "idle",
+   "since": 1796872158861,
+   "last_ok": 1796872124760,
+   "last_error": null,
+   "messages": 2,
+   "reconnects": 0
+  },
+  {
+   "provider": "binance",
+   "state": "idle",
+   "since": 1796872158856,
+   "last_ok": 1796872157697,
+   "last_error": null,
+   "messages": 17520,
+   "reconnects": 0
+  },
+  {
+   "provider": "coinbase",
+   "state": "idle",
+   "since": 1796872158858,
+   "last_ok": 1796872157709,
+   "last_error": null,
+   "messages": 867,
+   "reconnects": 0
+  },
+  {
+   "provider": "coindcx",
+   "state": "live",
+   "since": 1796872494401,
+   "last_ok": 1796872632034,
+   "last_error": null,
+   "messages": 369,
+   "reconnects": 0
+  },
+  {
+   "provider": "frankfurter",
+   "state": "idle",
+   "since": 1796872158862,
+   "last_ok": 1796872124168,
+   "last_error": null,
+   "messages": 560,
+   "reconnects": 0
+  },
+  {
+   "provider": "nyfed",
+   "state": "idle",
+   "since": 1796872158864,
+   "last_ok": 1796872124677,
+   "last_error": null,
+   "messages": 60,
+   "reconnects": 0
+  },
+  {
+   "provider": "synthetic",
+   "state": "live",
+   "since": 1796872492860,
+   "last_ok": 1796872631040,
+   "last_error": null,
+   "messages": 46,
+   "reconnects": 0
+  },
+  {
+   "provider": "synthetic-markets",
+   "state": "live",
+   "since": 1796872492902,
+   "last_ok": 1796872631057,
+   "last_error": null,
+   "messages": 67,
+   "reconnects": 0
+  }
+ ],
+ "quotes": [
+  {
+   "instrument_id": "amfi:118701",
+   "price_type": "nav",
+   "price": "105.3331",
+   "source_ts": 1796754600000,
+   "recv_ts": 1796872631038,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "amfi:118719",
+   "price_type": "nav",
+   "price": "105.2511",
+   "source_ts": 1796754600000,
+   "recv_ts": 1796872631038,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "amfi:119110",
+   "price_type": "nav",
+   "price": "104.8256",
+   "source_ts": 1796754600000,
+   "recv_ts": 1796872631038,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "amfi:119771",
+   "price_type": "nav",
+   "price": "104.5959",
+   "source_ts": 1796754600000,
+   "recv_ts": 1796872631038,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "amfi:119788",
+   "price_type": "nav",
+   "price": "92.5202",
+   "source_ts": 1796754600000,
+   "recv_ts": 1796872631038,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "amfi:120684",
+   "price_type": "nav",
+   "price": "135.9489",
+   "source_ts": 1796754600000,
+   "recv_ts": 1796872631038,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "amfi:120716",
+   "price_type": "nav",
+   "price": "102.8392",
+   "source_ts": 1796754600000,
+   "recv_ts": 1796872631038,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "amfi:122639",
+   "price_type": "nav",
+   "price": "110.3084",
+   "source_ts": 1796754600000,
+   "recv_ts": 1796872631038,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "amfi:148381",
+   "price_type": "nav",
+   "price": "132.0387",
+   "source_ts": 1796754600000,
+   "recv_ts": 1796872631038,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "binance:BTCUSDT",
+   "price_type": "ask",
+   "price": "59961.59",
+   "source_ts": 1796872631038,
+   "recv_ts": 1796872631038,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "binance:BTCUSDT",
+   "price_type": "bid",
+   "price": "59937.61",
+   "source_ts": 1796872631038,
+   "recv_ts": 1796872631038,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "binance:BTCUSDT",
+   "price_type": "last",
+   "price": "59949.60",
+   "source_ts": 1796872631038,
+   "recv_ts": 1796872631038,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "binance:ETHUSDT",
+   "price_type": "ask",
+   "price": "3003.27",
+   "source_ts": 1796872631038,
+   "recv_ts": 1796872631038,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "binance:ETHUSDT",
+   "price_type": "bid",
+   "price": "3002.07",
+   "source_ts": 1796872631038,
+   "recv_ts": 1796872631038,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "binance:ETHUSDT",
+   "price_type": "last",
+   "price": "3002.67",
+   "source_ts": 1796872631038,
+   "recv_ts": 1796872631038,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "binance:PAXGUSDT",
+   "price_type": "ask",
+   "price": "2500.05",
+   "source_ts": 1796872631038,
+   "recv_ts": 1796872631038,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "binance:PAXGUSDT",
+   "price_type": "bid",
+   "price": "2499.05",
+   "source_ts": 1796872631038,
+   "recv_ts": 1796872631038,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "binance:PAXGUSDT",
+   "price_type": "last",
+   "price": "2499.55",
+   "source_ts": 1796872631038,
+   "recv_ts": 1796872631038,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "coinbase:BTCUSD",
+   "price_type": "ask",
+   "price": "59993.33",
+   "source_ts": 1796872631038,
+   "recv_ts": 1796872631038,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "coinbase:BTCUSD",
+   "price_type": "bid",
+   "price": "59969.34",
+   "source_ts": 1796872631038,
+   "recv_ts": 1796872631038,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "coinbase:BTCUSD",
+   "price_type": "last",
+   "price": "59981.33",
+   "source_ts": 1796872631038,
+   "recv_ts": 1796872631038,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "coindcx:BTCINR",
+   "price_type": "ask",
+   "price": "5014390.6",
+   "source_ts": 1796872626000,
+   "recv_ts": 1796872626880,
+   "provider": "coindcx"
+  },
+  {
+   "instrument_id": "coindcx:BTCINR",
+   "price_type": "bid",
+   "price": "4989789",
+   "source_ts": 1796872626000,
+   "recv_ts": 1796872626880,
+   "provider": "coindcx"
+  },
+  {
+   "instrument_id": "coindcx:BTCINR",
+   "price_type": "last",
+   "price": "5014390.5",
+   "source_ts": 1796872626000,
+   "recv_ts": 1796872626880,
+   "provider": "coindcx"
+  },
+  {
+   "instrument_id": "coindcx:ETHINR",
+   "price_type": "ask",
+   "price": "151596.2",
+   "source_ts": 1796872626000,
+   "recv_ts": 1796872626880,
+   "provider": "coindcx"
+  },
+  {
+   "instrument_id": "coindcx:ETHINR",
+   "price_type": "bid",
+   "price": "150814.4",
+   "source_ts": 1796872626000,
+   "recv_ts": 1796872626880,
+   "provider": "coindcx"
+  },
+  {
+   "instrument_id": "coindcx:ETHINR",
+   "price_type": "last",
+   "price": "151641.7",
+   "source_ts": 1796872626000,
+   "recv_ts": 1796872626880,
+   "provider": "coindcx"
+  },
+  {
+   "instrument_id": "coindcx:USDTINR",
+   "price_type": "ask",
+   "price": "101.76",
+   "source_ts": 1796872626000,
+   "recv_ts": 1796872626880,
+   "provider": "coindcx"
+  },
+  {
+   "instrument_id": "coindcx:USDTINR",
+   "price_type": "bid",
+   "price": "101.74",
+   "source_ts": 1796872626000,
+   "recv_ts": 1796872626880,
+   "provider": "coindcx"
+  },
+  {
+   "instrument_id": "coindcx:USDTINR",
+   "price_type": "last",
+   "price": "101.74",
+   "source_ts": 1796872626000,
+   "recv_ts": 1796872626880,
+   "provider": "coindcx"
+  },
+  {
+   "instrument_id": "ecb:EURINR",
+   "price_type": "reference",
+   "price": "95.0270",
+   "source_ts": 1796841000000,
+   "recv_ts": 1796872631038,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "ecb:USDINR",
+   "price_type": "reference",
+   "price": "85.0125",
+   "source_ts": 1796841000000,
+   "recv_ts": 1796872631038,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "gsec:GS2036",
+   "price_type": "ask",
+   "price": "100.8203",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "gsec:GS2036",
+   "price_type": "bid",
+   "price": "100.7195",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "gsec:GS2036",
+   "price_type": "last",
+   "price": "100.7699",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "gsec:GS2036",
+   "price_type": "rate",
+   "price": "6.4500",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "gsec:TB91",
+   "price_type": "ask",
+   "price": "98.9852",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "gsec:TB91",
+   "price_type": "bid",
+   "price": "98.9358",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "gsec:TB91",
+   "price_type": "last",
+   "price": "98.9605",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "gsec:TB91",
+   "price_type": "rate",
+   "price": "5.4000",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "nyfed:EFFR",
+   "price_type": "rate",
+   "price": "4.10",
+   "source_ts": 1796841000000,
+   "recv_ts": 1796872631038,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "nyfed:SOFR",
+   "price_type": "rate",
+   "price": "4.00",
+   "source_ts": 1796841000000,
+   "recv_ts": 1796872631038,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "xchg:GOLDBEES",
+   "price_type": "ask",
+   "price": "102.70",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xchg:GOLDBEES",
+   "price_type": "bid",
+   "price": "102.68",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xchg:GOLDBEES",
+   "price_type": "last",
+   "price": "102.69",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xchg:HDFCBANK",
+   "price_type": "ask",
+   "price": "1500.45",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xchg:HDFCBANK",
+   "price_type": "bid",
+   "price": "1499.55",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xchg:HDFCBANK",
+   "price_type": "last",
+   "price": "1500.00",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xchg:NIFTYBEES",
+   "price_type": "ask",
+   "price": "289.36",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xchg:NIFTYBEES",
+   "price_type": "bid",
+   "price": "289.30",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xchg:NIFTYBEES",
+   "price_type": "last",
+   "price": "289.33",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xchg:RELIANCE",
+   "price_type": "ask",
+   "price": "1000.30",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xchg:RELIANCE",
+   "price_type": "bid",
+   "price": "999.70",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xchg:RELIANCE",
+   "price_type": "last",
+   "price": "1000.00",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xchg:TCS",
+   "price_type": "ask",
+   "price": "3000.90",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xchg:TCS",
+   "price_type": "bid",
+   "price": "2999.10",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xchg:TCS",
+   "price_type": "last",
+   "price": "3000.00",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xus:AAPL",
+   "price_type": "ask",
+   "price": "200.06",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xus:AAPL",
+   "price_type": "bid",
+   "price": "199.94",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xus:AAPL",
+   "price_type": "last",
+   "price": "200.00",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xus:MSFT",
+   "price_type": "ask",
+   "price": "400.12",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xus:MSFT",
+   "price_type": "bid",
+   "price": "399.88",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xus:MSFT",
+   "price_type": "last",
+   "price": "400.00",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xus:NVDA",
+   "price_type": "ask",
+   "price": "120.04",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xus:NVDA",
+   "price_type": "bid",
+   "price": "119.96",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xus:NVDA",
+   "price_type": "last",
+   "price": "120.00",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xus:QQQ",
+   "price_type": "ask",
+   "price": "450.05",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xus:QQQ",
+   "price_type": "bid",
+   "price": "449.95",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xus:QQQ",
+   "price_type": "last",
+   "price": "450.00",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xus:SPY",
+   "price_type": "ask",
+   "price": "500.05",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xus:SPY",
+   "price_type": "bid",
+   "price": "499.95",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xus:SPY",
+   "price_type": "last",
+   "price": "500.00",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xus:VTI",
+   "price_type": "ask",
+   "price": "270.03",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xus:VTI",
+   "price_type": "bid",
+   "price": "269.97",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xus:VTI",
+   "price_type": "last",
+   "price": "270.00",
+   "source_ts": 1796872631052,
+   "recv_ts": 1796872631052,
+   "provider": "synthetic-markets"
+  }
+ ],
+ "clock": {
+  "ts": 1796872124828,
+  "reference": "binance server time",
+  "offset_ms": -49.180419921875,
+  "uncertainty_ms": 67.18044000000009
+ },
+ "downtime": [
+  {
+   "service": "engine",
+   "from_ts": 1796872158867,
+   "to_ts": 1796872492739,
+   "missed_runs": 0
+  },
+  {
+   "service": "engine",
+   "from_ts": 1796871885989,
+   "to_ts": 1796872122525,
+   "missed_runs": 0
+  }
+ ]
+}

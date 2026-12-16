@@ -36,6 +36,7 @@ import { type Kit, makeKit } from './testkit.ts'
 import { ist } from './core.ts'
 import { overview } from './valuation.ts'
 import { istInstant } from './core.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 const DAY = 86_400_000
 const ack = (name: string, handle: string): { nameCheckAccepted?: string } => { const o = checkPayeeName(name, handle).outcome; return o === 'match' ? {} : { nameCheckAccepted: o } }
@@ -51,13 +52,13 @@ async function cycle(k: Kit): Promise<void> {
 }
 function sign(k: Kit, programId: string): void {
   const req = requestProgramApproval(k.ctx, k.userId, programId, ['schedule-over-limit'])
-  confirmApproval(k.db, k.userId, req.approvalId, { method: 'passkey', docHash: sha256hex(req.draft.document) }, k.clock.now())
+  approveWithPasskey(k.db, k.userId, req.approvalId, k.clock.now())
   activateProgram(k.ctx, k.userId, programId, req.approvalId)
 }
 async function byHand(k: Kit, what: Record<string, unknown>): Promise<boolean> {
   let pv: Awaited<ReturnType<typeof previewAction>>
   try { pv = await previewAction(k.ctx, k.userId, what) } catch { return false }
-  confirmApproval(k.db, k.userId, pv.approvalId, { method: 'passkey', docHash: pv.docHash }, k.clock.now())
+  approveWithPasskey(k.db, k.userId, pv.approvalId, k.clock.now())
   try { submitApprovedAction(k.ctx, k.userId, pv.approvalId) } catch { return false }
   await cycle(k); k.clock.advance(3000); await cycle(k)
   return true

@@ -16,7 +16,7 @@
  */
 import { type KeyboardEvent, type PointerEvent, type ReactNode, useEffect, useId, useMemo, useRef, useState } from 'react'
 import { fmt } from '../lib/core.ts'
-import { axisTicks, compactInr, dayName, type RunwayBasis, type RunwayDay, runwayDays, runwayRows, useWidth, type WhatIfResult } from './charts.tsx'
+import { axisLabel, axisTicks, dayName, type RunwayBasis, type RunwayDay, runwayDays, runwayRows, useWidth, type WhatIfResult } from './charts.tsx'
 import { ChartEvents, chartEvents, Mark, placeMarks, tipPlace, useTipSize } from './chart-marks.tsx'
 import { Link } from './kit.tsx'
 
@@ -183,7 +183,7 @@ export function Score({ path, start, free, short, lowDate, lanes, basis, whatIf,
           <>
             <p className="sr" aria-live="polite">{readText}</p>
             <div className="sc-frame">
-              <div className="sc-axis" aria-hidden="true">{ticks.map((t) => <span key={t} style={{ top: y(t) }}>{compactInr(t)}</span>)}</div>
+              <div className="sc-axis" aria-hidden="true">{ticks.map((t) => <span key={t} style={{ top: y(t) }}>{axisLabel(t, t === Math.max(...ticks))}</span>)}</div>
               <div className="sc-plot" ref={box} tabIndex={0} role="img" aria-label={summary}
                 onPointerMove={pick} onPointerDown={pick} onPointerLeave={() => setAt(null)} onKeyDown={key} onBlur={() => setAt(null)} style={{ height: H }}>
                 {width > 0 ? (

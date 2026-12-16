@@ -206,6 +206,21 @@ describe('the wallet service\'s secrets at rest', () => {
     expect(readFileSync(join(w.rail, KEYRING_COPY)).equals(copy)).toBe(true)
   })
 
+  it('prepare on a first start, before the wallet service has ever made its folder, makes the folder owner-only and the keyring copy in it', () => {
+    // 28 Nov 2026: scripts/review-build.sh runs prepare before the wallet service's first start. On an empty data folder the
+    // copy's partial file had no folder to be written in (ENOENT), prepare failed, and the service started with its secrets
+    // in plaintext although a key-encryption key existed.
+    const w = world()
+    expect(existsSync(w.rail)).toBe(false)
+    const r = spawnSync(process.execPath, [join(APP_ROOT, 'scripts', 'wallet-sealing.ts'), 'prepare', '--rail-dir', w.rail], { encoding: 'utf8', env: { PATH: process.env.PATH ?? '', ...w.keys.env } })
+    expect([r.status, r.stderr]).toEqual([0, ''])
+    expect(statSync(w.rail).mode & 0o777).toBe(0o700)
+    expect(statSync(join(w.rail, KEYRING_COPY)).mode & 0o777).toBe(0o600)
+    // and the copy opens, so a first secret sealed after it can be read back with the key folder lost
+    const s = loadOrCreateMasterSecret(w.master, { seal: true, ring: w.ring })
+    expect(loadOrCreateMasterSecret(w.master, { seal: false, ring: () => Keyring.load(join(w.rail, KEYRING_COPY), kekProvider(w.keys.env).load(), 'wallet-secret') }).equals(s)).toBe(true)
+  })
+
   it('after a rewrap, a process still holding the keyring from before never writes its older copy over the newer one (re-check N-4)', () => {
     const w = world()
     const before = w.ring() // held by a running service

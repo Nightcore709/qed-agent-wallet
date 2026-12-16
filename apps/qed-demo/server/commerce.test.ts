@@ -15,17 +15,20 @@ import { DEFAULT_OPENING } from './household.ts'
 import { sha256hex } from './receipts.ts'
 import { makeKit, type Kit } from './testkit.ts'
 import type { PaymentParams } from './types.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 let sim: SimServices
 /** Every household a test makes: the services ask whichever one holds the payment, as one QED would ask its own database. */
 const kits: Kit[] = []
 const kitOf = (o?: Parameters<typeof makeKit>[0]): Kit => { const x = makeKit(o); kits.push(x); return x }
-beforeAll(async () => { sim = await startSimServices((ref, amount, payTo) => kits.some((x) => settledPayment(x.db)(ref, amount, payTo))); setSimServices(sim) })
+// a kit whose test has ended may be closed (on PostgreSQL its handle is, when the test ends: R17 PG5); it holds no payment of a later test
+const settledIn = (x: { db: Kit['db'] }, ref: string, amount: number, payTo: string): boolean => { try { return settledPayment(x.db)(ref, amount, payTo) } catch { return false } }
+beforeAll(async () => { sim = await startSimServices((ref, amount, payTo) => kits.some((x) => settledIn(x, ref, amount, payTo))); setSimServices(sim) })
 afterAll(async () => { setSimServices(null); await sim.close() })
 
 function sign(kit: Kit, terms: Record<string, unknown>): void {
   const p = prepareMandate(kit.ctx, kit.userId, terms)
-  confirmApproval(kit.db, kit.userId, p.approvalId, { method: 'passkey', docHash: sha256hex(p.document) }, kit.clock.now())
+  approveWithPasskey(kit.db, kit.userId, p.approvalId, kit.clock.now())
   activateMandate(kit.ctx, kit.userId, p.approvalId)
 }
 /** A purchase with the paper rail and the engine's step run beside it, as the engine process does in service. */
@@ -74,7 +77,7 @@ describe('the mandate', () => {
     // unconfirmed: nothing is in force
     expect(() => activateMandate(kit.ctx, kit.userId, p.approvalId)).toThrow(/not been confirmed/)
     expect(activeMandate(kit.db, kit.userId, kit.clock.now())).toBeNull()
-    confirmApproval(kit.db, kit.userId, p.approvalId, { method: 'passkey', docHash: sha256hex(p.document) }, kit.clock.now())
+    approveWithPasskey(kit.db, kit.userId, p.approvalId, kit.clock.now())
     const m = activateMandate(kit.ctx, kit.userId, p.approvalId)
     expect(m).toMatchObject({ version: 1, perPurchase: 5000, perMonth: 9000, services: [ALPHA, BETA] })
     // an approval is used once

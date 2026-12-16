@@ -1,5 +1,5 @@
 /**
- * Money-model S5: the household's books of an on-chain wallet whose two test tokens are any of the shared chain's, at
+ * Money-model S5: the household's books of a blockchain wallet whose two test tokens are any of the shared chain's, at
  * 0, 2, 3, 6 or 18 decimals (server/chain-books.ts against the fake wallet service, server/rail-fake.ts). For random
  * histories of grants, payments, receipts, moves between the wallet's own holders and conversions, once every block has
  * its two confirmations:
@@ -33,7 +33,7 @@ beforeAll(async () => { process.env.QED_KEY_DIR = keys.dir; await fake.start() }
 afterAll(async () => { await fake.stop(); if (keyDirBefore === undefined) delete process.env.QED_KEY_DIR; else process.env.QED_KEY_DIR = keyDirBefore; rmSync(keyDir, { recursive: true, force: true }) })
 
 /** The shared chain's test tokens by their decimals: 0, 2, 3, 6 and 18. */
-const BY_DECIMALS: Record<number, string[]> = { 0: ['tJPY'], 2: ['tINR', 'tGBP', 'tAED', 'tSGD'], 3: ['tBHD'], 6: ['tUSD', 'tEUR'], 18: ['tETH'] }
+const BY_DECIMALS: Record<number, string[]> = { 0: ['tJPY'], 2: ['tINR', 'tGBP', 'tAED', 'tSGD', 'tCNY', 'tCNH', 'tHKD'], 3: ['tBHD'], 6: ['tUSD', 'tEUR'], 18: ['tETH'] }
 const token = fc.constantFrom(0, 2, 3, 6, 18).chain((d) => fc.constantFrom(...BY_DECIMALS[d]!).map((symbol) => ({ symbol, decimals: d })))
 const pair = fc.tuple(token, token).filter(([a, b]) => a.symbol !== b.symbol).map(([asset, reserve]) => ({ asset, reserve }))
 /** One transaction of a history, its amounts as fractions of the opening grant (so that every holder stays solvent). */

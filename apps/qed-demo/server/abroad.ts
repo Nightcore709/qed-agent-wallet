@@ -19,23 +19,31 @@
  * Tax collected at source is computed from the Income-tax Act 2025's own text, from 1 April 2026 (TCS_RULE); before that, not.
  * Modelled from the cited texts, not advice. Paper only: no real money moves, no bank or network is asked.
  */
+import { refusesDebit } from './cases/debit-hold.ts' // R17 RISK hook
 import { consumeApproval, createApproval, getApproval, MULTI_SIGNER_TTL_MS } from './approvals.ts'
 import { CALENDARS, addBusinessDays, calendarWords, sendDate } from './calendars.ts'
 import { AppError, audit, bad, type Db, newId, notFound, refused } from './core.ts'
+import { approvalDocumentFormat, readApprovalDocument } from './document-versions.ts'
 import { assertOffered, type Offer } from './eligibility.ts'
-import { assertWithinLrs, balanceAccount, bookConversion, clockText, DESK, ensureCurrencyAccounts, financialYearStart, FX_QUOTE_TTL_MS, LRS, makeQuote, type QuoteDoc, quoteLines, referenceRates, rupeeOutflowWarnings, type SheetLine, TZ_VERSION, usdCents } from './fx.ts'
+import { offeredInOf } from './parts-table.ts'
+import { assertPart } from './parts-effect.ts'
+import { assertWithinLrs, balanceAccount, bookConversion, clockText, DESK, ensureCurrencyAccounts, financialYearStart, FX_QUOTE_TTL_MS, LRS, makeQuote, type QuoteDoc, quoteLines, referenceRates, rupeeOutflowChanged, rupeeOutflowWarnings, type SheetLine, TZ_VERSION, usdCents } from './fx.ts'
 import { getProfile, jurisdictionOf, zoneOf } from './household.ts'
 import { requiredSigners } from './workspaces.ts'
 import { account, available, ensureAccount, post } from './ledger.ts'
+import { paperHolders } from './movements.ts'
 import { foreignLookalikeWarning } from './abroad-lookalike.ts'
 import { DUPLICATE_WINDOW_MS, repeatsEarlier } from './duplicates.ts'
 import { checkIbanLayout, IBAN_REGISTRY, ibanRegistryNote } from './iban-registry.ts'
+import { format3 } from './document-format3.ts'
+import { householdHome } from './home-currency.ts'
 import { sha256hex } from './receipts.ts'
 import type { Ctx } from './types.ts'
 import { type Currency, CURRENCY_NAMES, isPaperCurrency, minorUnit, money, moneyFromDecimal, moneyText } from '../shared/currency.ts'
 import { type Amount, amountToJSON } from '../shared/instrument.ts'
 import { canonical } from '../shared/sha256.ts'
 import { dateWords, whenIn, zonedInstant } from '../shared/zone.ts'
+import { assertNoOutgoingStop } from './statement-recon.ts'
 
 type Raw = Record<string, unknown>
 type Foreign = Exclude<Currency, 'INR'>
@@ -51,6 +59,7 @@ export const COUNTRIES: Readonly<Record<string, { name: string; scheme: Scheme }
   AE: { name: 'the United Arab Emirates', scheme: 'iban' }, BH: { name: 'Bahrain', scheme: 'iban' },
   SG: { name: 'Singapore', scheme: 'bic-account' }, JP: { name: 'Japan', scheme: 'bic-account' },
   CH: { name: 'Switzerland', scheme: 'iban' }, CA: { name: 'Canada', scheme: 'bic-account' },
+  CN: { name: 'mainland China', scheme: 'bic-account' }, HK: { name: 'Hong Kong', scheme: 'bic-account' },
 }
 const countryName = (c: string): string => COUNTRIES[c]?.name ?? c
 
@@ -92,7 +101,7 @@ export const masked = (account: string): string => `•••• ${account.repla
 export function addAbroadPayee(db: Db, userId: string, raw: Raw, now: number): AbroadPayee {
   const name = typeof raw.name === 'string' ? raw.name.trim().replace(/\s+/g, ' ').slice(0, 60) : ''
   const country = compact(raw.country).slice(0, 2), currency = compact(raw.currency).slice(0, 3)
-  if (!isPaperCurrency(currency) || currency === 'INR') throw new AppError(400, 'currency_not_held', `The paper bank pays abroad in ${['USD', 'EUR', 'GBP', 'AED', 'SGD', 'JPY', 'BHD'].join(', ')}; it cannot pay in ${currency || 'that currency'}.`, { currency: 'Choose a currency the paper bank holds.' })
+  if (!isPaperCurrency(currency) || currency === 'INR') throw new AppError(400, 'currency_not_held', `The paper bank pays abroad in ${ROUTES.map((r) => r.currency).join(', ')}; it cannot pay in ${currency || 'that currency'}.`, { currency: 'Choose a currency the paper bank holds.' })
   const where = COUNTRIES[country]
   if (!where) throw bad(`Choose the payee's country from the list. ${country || 'That country'} is not one QED knows the account scheme of.`, { country: 'Choose a country from the list.' })
   if (name.length < 2) throw bad('Enter the payee\'s name.', { name: 'Enter the payee\'s name.' })
@@ -135,7 +144,7 @@ export interface Route { id: string; name: string; currency: Foreign; countries:
 
 const route = (id: string, name: string, currency: Foreign, countries: string[], feeRupees: number, valueDays: number, calendar: string): Route => ({
   id, name, currency, countries, feeMinor: BigInt(feeRupees * 100), valueDays, calendar, cutoff: '15:00',
-  offer: { id, name, capability: 'C4', offeredIn: ['IN'], basedIn: 'IN', integration: { status: 'paper', dependency: 'A paper route: no bank is asked and no money moves. A real one would need a licensed partner for cross-border payments (capability C4); no agreement is recorded.' } },
+  offer: { id, name, capability: 'C4', get offeredIn() { return offeredInOf('abroad.pay') }, basedIn: 'IN', integration: { status: 'paper', dependency: 'A paper route: no bank is asked and no money moves. A real one would need a licensed partner for cross-border payments (capability C4); no agreement is recorded.' } },
 })
 
 /** The paper routes: one per currency, to the countries listed. Fees, value days and cut-offs are the paper bank's modelled figures. */
@@ -147,6 +156,11 @@ export const ROUTES: readonly Route[] = [
   route('paper-sgd-sg', 'Paper transfer to Singapore', 'SGD', ['SG'], 400, 1, 'SG'),
   route('paper-jpy-jp', 'Paper transfer to Japan', 'JPY', ['JP'], 600, 2, 'JP'),
   route('paper-bhd-bh', 'Paper transfer to Bahrain', 'BHD', ['BH'], 450, 2, 'BH'),
+  // R15: onshore renminbi to mainland China, offshore renminbi and Hong Kong dollars to Hong Kong. CNY and CNH are different money:
+  // there is no route that pays one into the other's country. Modelled paper routes: nothing here says a real remittance is allowed.
+  route('paper-cny-cn', 'Paper transfer to mainland China (onshore renminbi)', 'CNY', ['CN'], 500, 2, 'CN'),
+  route('paper-cnh-hk', 'Paper transfer to Hong Kong (offshore renminbi)', 'CNH', ['HK'], 500, 1, 'HK'),
+  route('paper-hkd-hk', 'Paper transfer to Hong Kong (Hong Kong dollars)', 'HKD', ['HK'], 450, 1, 'HK'),
 ]
 
 /** The purposes the paper routes carry: current-account purposes as the RBI text lists them (LRS Master Direction; "gift/donation" written out). */
@@ -255,6 +269,7 @@ export interface AbroadPreview { approvalId: string; document: string; docHash: 
 /** Price a payment abroad and open the approval of its exact terms (POST /api/abroad/prepare). */
 export function prepareAbroad(ctx: Ctx, userId: string, raw: Raw): AbroadPreview {
   const { db } = ctx
+  assertPart(db, 'abroad.pay', userId, { country: false }) // R17 ACCESS (M6): the payment's row, asked again behind the gate; the country is asked below by assertOffered, of the same row, in the route's own words
   const now = ctx.clock.now()
   const profile = getProfile(db, userId)
   const zone = zoneOf(profile)
@@ -308,12 +323,12 @@ export function prepareAbroad(ctx: Ctx, userId: string, raw: Raw): AbroadPreview
   lines.push({ label: 'Tax collected at source', value: tcs.computed ? moneyText(money('INR', tcs.paise)) : 'Not computed', basis: 'rule', note: tcs.computed ? tcs.words : tcs.why })
   const free = available(db, userId, 'bank')
   if (rupeesOut > free) throw new AppError(409, 'insufficient_funds', `You have ${moneyText(money('INR', free))} free in your bank account; this needs ${moneyText(money('INR', rupeesOut))} with the fee.`)
-  const guard = rupeeOutflowWarnings(ctx, userId, rupeesOut, now)
+  const guard = rupeeOutflowWarnings(ctx, userId, rupeesOut, now, undefined, from === 'INR' ? undefined : debit)
   const look = foreignLookalikeWarning(payee, abroadPayees(db, userId).filter((o) => o.id !== payee.id))
   if (look) guard.warnings.push(look)
   let lrs: Record<string, string> | null = null
   if (from === 'INR') {
-    const cents = usdCents(amt, referenceRates(ctx.market, now))
+    const cents = usdCents(amt, referenceRates(ctx.market, now), now)
     const st = assertWithinLrs(db, userId, cents, now)
     lrs = { after: moneyText(money('USD', st.usedCents + cents)), ceiling: moneyText(money('USD', st.ceilingCents)) }
     lines.push({ label: 'Liberalised Remittance Scheme', value: `${lrs.after} of ${lrs.ceiling} this financial year`, basis: 'rule', note: `${LRS.source}. ${LRS.label}` })
@@ -331,7 +346,7 @@ export function prepareAbroad(ctx: Ctx, userId: string, raw: Raw): AbroadPreview
   const id = newId('xbq', now)
   const summary = `Pay ${moneyText(amt)} to ${payee.name} in ${countryName(payee.country)}`
   const doc = canonical({
-    v: 2, kind: 'xb-payment', id, what: summary,
+    ...format3(db, householdHome(db, userId)), kind: 'xb-payment', id, what: summary,
     payee: { id: payee.id, name: payee.name, country: payee.country, currency: payee.currency, scheme: payee.scheme, account: payee.account, bank: payee.bank },
     route: { id: r.id, name: r.name, fee: amountToJSON(money('INR', r.feeMinor)), valueDays: r.valueDays, cutoff: r.cutoff },
     purpose, receives: amountToJSON(amt), from, debit: amountToJSON(debit), ...(quote ? { quote } : {}),
@@ -361,16 +376,20 @@ interface PayDoc { id: string; payee: { id: string; name: string; currency: Curr
 /** Send the approved payment (POST /api/abroad/pay). Once: the same approval again returns the same payment. */
 export function payAbroad(ctx: Ctx, userId: string, approvalId: string): PaymentView {
   const { db } = ctx
+  assertPart(db, 'abroad.pay', userId, { country: false }) // R17 ACCESS (M6): the home currency and the mode; the country is asked where the approval is spent (consumeApproval), and was never asked here before
   const done = db.get<PaymentRow>('SELECT * FROM xb_payments WHERE user_id = ? AND approval_id = ?', userId, approvalId)
   if (done) return { ...paymentView(db, userId, done.id)!, duplicate: true }
+  const held = refusesDebit(db, userId) // R17 RISK hook (RR-5, M2): a debit hold stops this outward movement too
+  if (held) throw new AppError(409, 'payment_not_sent', held)
   const now = ctx.clock.now()
+  assertNoOutgoingStop(db, 'paper-abroad', 'abroad-payment', null, now) // R17 LEDGER (ADR-2 decision 9)
   const zone = zoneOf(getProfile(db, userId))
   const a = getApproval(db, userId, approvalId)
   if (!a || a.purpose !== 'xb-payment') throw notFound('That payment')
   if (!a.confirmed_at || a.cancelled_at) throw refused('approval_missing', 'Approve the payment with your passkey first.')
   if (a.consumed_at) throw refused('approval_used', 'That approval has already been used.')
   if (sha256hex(a.document) !== a.doc_hash) throw new AppError(500, 'approval_corrupt', 'The stored terms do not match their hash. Nothing was sent.')
-  const d = JSON.parse(a.document) as PayDoc
+  const d = readApprovalDocument<PayDoc>(a).doc // R17 DOCV
   if (d.quote && !d.quote.indicative && now > d.quote.expiresAt) throw refused('quote_expired', `This quote expired at ${clockText(d.quote.expiresAt, zone)}. Nothing was sent. Ask for a new quote.`)
   return db.tx(() => {
     // checked again as it is sent: a duplicate paid since this one was previewed is held here too
@@ -389,18 +408,24 @@ export function payAbroad(ctx: Ctx, userId: string, approvalId: string): Payment
     // the fee from the approved terms: the quote's (the route's fee, priced in) or the route's as approved, never today's table
     const fee = BigInt(quote ? quote.fee.minor : d.route.fee.minor)
     const tcs = d.tcs.computed && d.tcs.amount ? BigInt(d.tcs.amount.minor) : 0n
+    // R17 (P6): decided again as it is sent, on the rupees that leave the bank account now (what is changed at the quote that is used, the
+    // fee and the tax collected), against what the signed terms say the owner accepted (fx.ts rupeeOutflowChanged). Thrown inside this
+    // transaction, so the approval is not used up.
+    const changed = rupeeOutflowChanged(ctx, userId, (quote ? BigInt(quote.sell.minor) : 0n) + fee + tcs, now, (d as { acknowledged?: unknown }).acknowledged, { nothingWas: 'sent', ...(quote ? {} : { spentForeign: money(c, amount) }) })
+    if (changed) throw refused('prepare_again', changed)
     const tcsLines = tcs > 0n ? (ensureAccount(db, userId, 'tcs', 'asset', 'INR', 'Tax collected at source (a credit against your tax)', true), [{ account: 'bank', amount: -tcs }, { account: 'tcs', amount: tcs }]) : []
     const pid = newId('xbt', now)
     const memo = `Paid ${moneyText(money(c, amount))} to ${d.payee.name} abroad (paper route)`
     let entryId: string, fillId: string | null = null
     if (quote) {
-      assertWithinLrs(db, userId, usdCents(money(c, amount), referenceRates(ctx.market, now)), now)
+      assertWithinLrs(db, userId, usdCents(money(c, amount), referenceRates(ctx.market, now), now), now)
       const b = bookConversion(ctx, userId, quote, { approvalId, now, purpose: 'payment', ref: `xb:${pid}`, kind: 'xb-payment', memo, toAccount: `xb:${c}`, extraLines: tcsLines })
       entryId = b.entryId; fillId = b.fill.id
     } else {
       ensureCurrencyAccounts(db, userId, c)
       entryId = post(db, { userId, ts: now, kind: 'xb-payment', ref: `xb:${pid}`, memo, meta: { paper: true, route: d.route.id, valueDate: d.valueDate }, lines: [
-        { account: `bank:${c}`, amount: -amount }, { account: `xb:${c}`, amount }, { account: 'bank', amount: -fee }, { account: 'exp:fees', amount: fee }, ...tcsLines] }).id
+        { account: `bank:${c}`, amount: -amount }, { account: `xb:${c}`, amount }, { account: 'bank', amount: -fee }, { account: 'exp:fees', amount: fee }, ...tcsLines],
+        movement: { at: 'opened', source: 'desk:abroad', kind: 'abroad-payment', counterparty: 'paper-abroad', rail: 'paper-abroad', legs: paperHolders([{ account: `bank:${c}` }, { account: `xb:${c}` }, { account: 'bank' }, ...tcsLines]), approvalId } }).id
     }
     db.run(`INSERT INTO xb_payments (id, user_id, payee_id, route, purpose, currency, amount_text, funded_from, debit_text, fee_text, tcs_text, fill_id, value_date, calendar, time_zone, approval_id, entry_id, duplicate_of, state, created_at)
             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'in_transit', ?)`,
@@ -424,7 +449,8 @@ export function abroadTick(ctx: Ctx): number {
     if (now < creditAt(p)) continue
     db.tx(() => {
       const amount = BigInt(p.amount_text)
-      post(db, { userId: p.user_id, ts: now, effectiveTs: Math.min(now, creditAt(p)), kind: 'xb-credited', ref: `xb-credited:${p.id}`, memo: `Credited to the payee on paper, value date ${dateWords(p.value_date)}`, meta: { paper: true, paymentId: p.id }, lines: [{ account: `xb:${p.currency}`, amount: -amount }, { account: `exp:abroad:${p.currency}`, amount }] })
+      post(db, { userId: p.user_id, ts: now, effectiveTs: Math.min(now, creditAt(p)), kind: 'xb-credited', ref: `xb-credited:${p.id}`, memo: `Credited to the payee on paper, value date ${dateWords(p.value_date)}`, meta: { paper: true, paymentId: p.id }, lines: [{ account: `xb:${p.currency}`, amount: -amount }, { account: `exp:abroad:${p.currency}`, amount }],
+        movement: { at: 'booked', source: 'desk:abroad', key: `xb:${p.id}`, kind: 'abroad-payment', counterparty: 'paper-abroad', rail: 'paper-abroad', legs: { [`xb:${p.currency}`]: 'transit:abroad' } } })
       if (db.run(`UPDATE xb_payments SET state = 'credited', credited_at = ? WHERE id = ? AND state = 'in_transit'`, now, p.id).changes) n++
     })
   }

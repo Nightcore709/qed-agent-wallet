@@ -19,6 +19,7 @@ import { join } from 'node:path'
 import { expect, type Locator, type Page, test } from '../support/test.ts'
 import { addAuthenticator } from '../support/passkey.ts'
 import { extraPort, startExtraStack } from '../support/stack.ts'
+import { fillHousehold } from '../support/household.ts' // R17 G-SETUP: every set-up field, typed
 
 const PORT = Number(process.env.QED_GLOBAL_PORT ?? extraPort(38))
 let s: Awaited<ReturnType<typeof startExtraStack>>
@@ -59,12 +60,13 @@ test('converts and pays across zero, two and three decimal places; refuses a rou
   await page.getByLabel('Name to sign with').fill('Meera Iyer')
   await page.getByRole('button', { name: 'Create account with a passkey' }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
-  await page.getByRole('button', { name: 'Open the household' }).click()
+  await fillHousehold(page); await page.getByRole('button', { name: 'Open the household' }).click()
   await expect(page.getByRole('button', { name: 'Open the household' })).toHaveCount(0)
   const [me] = s.query<{ id: string }>('SELECT id FROM users WHERE handle = ?', handle)
 
   // ---- Save: change rupees into yen (0 places) and dinars (3 places) at executable quotes, each approved with the passkey
-  await page.goto(`${s.base}/save`)
+  await page.goto(`${s.base}/accounts`) // R15 final: the balances by currency and the paper FX desk are on My accounts, not Save
+  await page.getByRole('button', { name: 'Change money between currencies' }).click() // R16: the desk opens from this button on My accounts
   const desk = page.locator('section.fx-desk')
   await expect(desk.getByRole('heading', { name: 'Change money between currencies' })).toBeVisible()
   for (const [code, amount, shown] of [['JPY', '50000', 'JPY 50,000'], ['BHD', '25.500', 'BHD 25.500']] as const) {
@@ -97,8 +99,9 @@ test('converts and pays across zero, two and three decimal places; refuses a rou
   await expect(balances.locator('[data-currency="JPY"] .ccy-bal')).toHaveText('JPY 50,000')
   await expect(balances.locator('[data-currency="BHD"] .ccy-bal')).toHaveText('BHD 25.500')
   await expect(balances.getByTestId('ccy-total')).toHaveText(/^about ₹[\d,]+\.\d\d$/)
-  await expect(balances.locator('[data-currency="JPY"] .ccy-val')).toContainText('at ₹0.586 per JPY')
-  await expect(balances.locator('[data-currency="JPY"] .ccy-val')).toContainText('recorded reference, observed 18 Nov 2026')
+  // R17 G-RATES (f2df7ae5): the yen is priced from the one recorded set, the ECB's of 9 Dec 2026 (its rupee rate QED's own cross of two figures)
+  await expect(balances.locator('[data-currency="JPY"] .ccy-val')).toContainText('at ₹0.573831 per JPY')
+  await expect(balances.locator('[data-currency="JPY"] .ccy-val')).toContainText('recorded reference, observed 9 Dec 2026')
   await expect(balances.locator('[data-currency="BHD"] .ccy-val')).toContainText('recorded reference')
   await shot(page, 'r13-save-currencies', page.locator('.ccy-save'))
 
@@ -111,10 +114,10 @@ test('converts and pays across zero, two and three decimal places; refuses a rou
   await expect(stale.getByRole('button', { name: 'Approve and convert with your passkey' })).toBeDisabled()
   await stale.getByRole('button', { name: 'Not now' }).click()
 
-  // ---- Home: holdings by currency, with a total that names its rates and their time
-  await page.goto(`${s.base}/`)
-  const home = page.getByTestId('by-currency-home')
-  await expect(home.getByRole('heading', { name: 'Holdings by currency' })).toBeVisible()
+  // ---- My accounts (R15 final: the balances by currency moved off Home and Save to My accounts): with a total that names its rates and their time
+  await page.goto(`${s.base}/accounts`)
+  const home = page.getByTestId('by-currency-save')
+  await expect(home.getByRole('heading', { name: 'Balances by currency' })).toBeVisible()
   await expect(home.locator('[data-currency="INR"] .ccy-bal')).toHaveText(/^₹/)
   await expect(home.locator('[data-currency="JPY"] .ccy-bal')).toHaveText('JPY 50,000')
   await expect(home.getByTestId('ccy-total')).toHaveText(/^about ₹/)
@@ -123,11 +126,15 @@ test('converts and pays across zero, two and three decimal places; refuses a rou
 
   // ---- Spend: a payee in the United States, paid in dollars (2 places) from rupees at a quote
   await page.goto(`${s.base}/pay`)
+  await page.getByRole('button', { name: 'Abroad', exact: true }).click() // R16: Pay has one flow; "In India" and "Abroad" are its two ways
   const ab = page.locator('section#abroad')
-  await expect(ab.getByRole('heading', { name: 'Pay someone abroad' })).toBeVisible()
+  await expect(ab.getByText('On a paper route: the payee receives nothing real.')).toBeVisible() // R16: inside Pay the part has no heading of its own
   const addPayee = async (name: string, country: string, currency: string, fields: [string, string][]) => {
-    await ab.getByRole('button', { name: 'Add a payee abroad' }).click()
+    // in Pay's flow the form stands open while no payee abroad exists; after that a button opens it (src/screens/Abroad.tsx PayAbroad, inline)
     const form = ab.getByRole('form', { name: 'Add a payee abroad' })
+    const opener = ab.getByRole('button', { name: 'Add a payee abroad' })
+    await expect(form.or(opener)).toBeVisible()
+    if (!(await form.isVisible())) await opener.click()
     await form.getByLabel('Payee\'s name').fill(name)
     await form.getByLabel('Country').selectOption({ label: country })
     await form.getByLabel('Currency they receive').selectOption(currency)
@@ -182,6 +189,8 @@ test('converts and pays across zero, two and three decimal places; refuses a rou
   // ---- a payee that looks like one already held needs the owner's confirmation, in the server's words
   await ab.getByRole('button', { name: 'Add a payee abroad' }).click()
   const twin = ab.getByRole('form', { name: 'Add a payee abroad' })
+  await twin.getByLabel('Country').selectOption({ label: 'United States' }) // I-MINOR: the form starts empty
+  await twin.getByLabel('Currency they receive').selectOption('USD')
   await twin.getByLabel('Payee\'s name').fill('Anita Rao')
   await twin.getByLabel('Routing number').fill('021000021')
   await twin.getByLabel('Account number').fill('123456788')

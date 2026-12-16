@@ -22,6 +22,8 @@ import { verifyChain } from './receipts.ts'
 import { assetInstrumentId, INSTRUMENTS } from './registry.ts'
 import { toSchemaV5 } from './schema-fixture.ts'
 import { type Kit, makeKit, settle } from './testkit.ts'
+import { sqliteOnly } from './pg-sql.fixtures.ts'
+const only = sqliteOnly('it migrates a v4 SQLite store file; openDb\'s migration steps run on a SQLite file only')
 
 type Row = Record<string, unknown>
 type Table = 'accounts' | 'postings'
@@ -51,10 +53,10 @@ const sha256 = (p: string): string => createHash('sha256').update(readFileSync(p
 async function tradedBooks(): Promise<Kit> {
   const k = makeKit()
   k.btc(6_600_000)
-  createAction(k.ctx, { userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-crypto', economicId: 'buy-1', params: { instrumentId: 'coindcx:BTCINR', side: 'buy', type: 'market', amount: '1000000', maxSlippageBps: 100, purpose: 'manual' }, approvalId: k.approveOwner('action:buy-1') })
+  k.ownerAction({ userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-crypto', economicId: 'buy-1', params: { instrumentId: 'coindcx:BTCINR', side: 'buy', type: 'market', amount: '1000000', maxSlippageBps: 100, purpose: 'manual' } })
   await settle(k)
   k.nav('amfi:120716', '2026-11-17', '178.8713')
-  createAction(k.ctx, { userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-mf', economicId: 'mf-1', params: { instrumentId: 'amfi:120716', side: 'buy', type: 'nav', amount: '500000', purpose: 'manual' }, approvalId: k.approveOwner('action:mf-1') })
+  k.ownerAction({ userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-mf', economicId: 'mf-1', params: { instrumentId: 'amfi:120716', side: 'buy', type: 'nav', amount: '500000', purpose: 'manual' } })
   await settle(k)
   k.clock.advance(12 * 3600_000)
   k.nav('amfi:120716', '2026-11-18', '180.0000')
@@ -68,7 +70,7 @@ async function tradedBooks(): Promise<Kit> {
  * in PCT, is added by hand: the wallet never opens one, and it shows what the fill does with an asset that has no id.
  */
 /** Only what existed at schema v4: the money-market fund and the securities desks' instruments came later (R13), and the v5 step keeps its own frozen list. */
-const LATER = (x: { base: string }): boolean => x.base.startsWith('EQ:') || x.base.startsWith('GS:') || x.base === 'MF:118719'
+const LATER = (x: { base: string }): boolean => x.base.startsWith('EQ:') || x.base.startsWith('GS:') || x.base.startsWith('US:') || x.base === 'MF:118719'
 async function v4Database(): Promise<{ path: string; userId: string }> {
   const k = await tradedBooks()
   for (const i of INSTRUMENTS.filter((x) => x.tradable && !LATER(x) && x.id !== 'coindcx:BTCINR' && x.id !== 'amfi:120716')) {
@@ -90,7 +92,7 @@ async function v4Database(): Promise<{ path: string; userId: string }> {
   return { path, userId: k.userId }
 }
 
-describe('schema v5: instrument_id beside asset_id in the books', () => {
+describe.skipIf(only.skip)('schema v5: instrument_id beside asset_id in the books' + only.note, () => {
   it('a database at v4, with a household\'s books, moves through v5 with each row given its asset\'s canonical id and nothing else changed', async () => {
     const { path, userId } = await v4Database()
     const before = new DatabaseSync(path, { readOnly: true })

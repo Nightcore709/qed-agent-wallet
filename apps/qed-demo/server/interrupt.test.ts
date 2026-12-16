@@ -18,9 +18,11 @@ import { openKeyring } from './key-config.ts'
 import { testKeys } from './key-fixture.ts'
 import { MigrationRefused, sealMigrationCopy } from './migration-copy.ts'
 import { archivePlaintext } from './plaintext-archive.ts'
-import { toSchemaV9 } from './schema-fixture.ts'
+import { toSchemaV10 } from './schema-fixture.ts'
 import { createBackup, listManifests, verifySealed } from './sealed.ts'
 import { sweepOne, sweepScratch } from './scratch.ts'
+import { sqliteOnly } from './pg-sql.fixtures.ts'
+const only = sqliteOnly('it interrupts seals, restores and drills of the SQLite store file')
 
 const made: string[] = []
 const children: ChildProcess[] = []
@@ -79,7 +81,7 @@ function world(o: { padMb?: number; older?: boolean; keys?: boolean } = {}) {
     raw.exec('COMMIT')
   }
   raw.close()
-  if (o.older) toSchemaV9(db)
+  if (o.older) toSchemaV10(db)
   const keys = o.keys === false ? undefined : testKeys(root)
   const env = { PATH: process.env.PATH ?? '', HOME: root, QED_DB: db, QED_KEY_DIR: join(root, 'keys'), QED_BACKUP_DIR: join(root, 'backups'), TMPDIR: join(root, 'tmp') }
   mkdirSync(env.TMPDIR, { mode: 0o700 })
@@ -104,7 +106,7 @@ const MAIN = join(APP_ROOT, 'server', 'main.ts')
 const BACKUP = join(APP_ROOT, 'scripts', 'backup.ts')
 
 describe('the fixture', () => {
-  it('an "older" world is a real database of the version before this build\'s: a start seals its copy, migrates it and verifies', () => {
+  describe.skipIf(only.skip)('SQLite file' + only.note, () => { it('an "older" world is a real database of the version before this build\'s: a start seals its copy, migrates it and verifies', () => {
     const w = world({ older: true })
     const read = (): unknown => { const d = new DatabaseSync(w.db, { readOnly: true }); try { return d.prepare(`SELECT value FROM meta WHERE key = 'schema_version'`).get() } finally { d.close() } }
     expect(read()).toEqual({ value: String(Number(SCHEMA_VERSION) - 1) })
@@ -113,12 +115,12 @@ describe('the fixture', () => {
     expect(out.stdout).toContain('ledger consistent')
     expect(read()).toEqual({ value: SCHEMA_VERSION })
     expect(listManifests(join(w.data, 'migration-copies'))).toHaveLength(1)
-  }, 60_000)
+  }, 60_000) })
 })
 
 describe('a signal during a seal waits for it, so the seal cleans up after itself', () => {
   for (const sig of ['SIGTERM', 'SIGINT'] as const) {
-    it(`${sig} while a start-up migration seals its copy: the copy is completed and verified, no plaintext snapshot is left`, async () => {
+    describe.skipIf(only.skip)('SQLite file' + only.note, () => { it(`${sig} while a start-up migration seals its copy: the copy is completed and verified, no plaintext snapshot is left`, async () => {
       const w = world({ padMb: 48, older: true })
       const r = await interrupt([MAIN, 'verify'], w.env, () => snapshotIn(w.data), sig)
       expect(r.sent).toBe(true)
@@ -127,7 +129,7 @@ describe('a signal during a seal waits for it, so the seal cleans up after itsel
       const copies = listManifests(join(w.data, 'migration-copies'))
       expect(copies).toHaveLength(1)
       expect(verifySealed(copies[0]!, openKeyring('migration-copy', { env: w.env })).manifest.purpose).toBe('migration-copy')
-    }, 120_000)
+    }, 120_000) })
   }
 
   it('SIGTERM while `npm run backup` seals: the backup completes, no plaintext snapshot is left', async () => {
@@ -148,7 +150,7 @@ describe('a signal during a seal waits for it, so the seal cleans up after itsel
 })
 
 describe('what a SIGKILL or a power cut leaves is swept by the next operation in the same place', () => {
-  it('a seal removes the plaintext snapshots of interrupted seals (owner gone, or an old folder with no owner record), says so, and leaves a running one', () => {
+  describe.skipIf(only.skip)('SQLite file' + only.note, () => { it('a seal removes the plaintext snapshots of interrupted seals (owner gone, or an old folder with no owner record), says so, and leaves a running one', () => {
     const w = world()
     const dead = leftover(w.data, '.qed-backup-dead01', { pid: deadPid(), what: 'migration copy' })
     const legacy = leftover(w.data, '.qed-backup-legacy', null)
@@ -166,7 +168,7 @@ describe('what a SIGKILL or a power cut leaves is swept by the next operation in
     expect(logs).toContain(`left ${busy}`)
     expect(logs).toContain(`process ${busyPid} is still running`)
     expect(logs).not.toContain(MARKER)
-  })
+  }) })
 
   it('a seal refuses, naming the folder, when a stale plaintext snapshot cannot be removed', () => {
     const w = world()
@@ -181,7 +183,7 @@ describe('what a SIGKILL or a power cut leaves is swept by the next operation in
     expect(existsSync(join(w.data, 'migration-copies')) ? listManifests(join(w.data, 'migration-copies')) : []).toEqual([])
   })
 
-  it('a restore removes an interrupted restore\'s partial plaintext in its folder, and says so', () => {
+  describe.skipIf(only.skip)('SQLite file' + only.note, () => { it('a restore removes an interrupted restore\'s partial plaintext in its folder, and says so', () => {
     const w = world()
     const b = createBackup({ db: w.db, outDir: join(w.root, 'backups'), keyring: openKeyring('backup', { env: w.env }) })
     const into = join(w.root, 'restored')
@@ -191,20 +193,20 @@ describe('what a SIGKILL or a power cut leaves is swept by the next operation in
     expect(r.verification.ok).toBe(true)
     expect(readdirSync(into)).toEqual(['qed.db'])
     expect(w.logs.join('\n')).toContain(`removed ${stale}`)
-  })
+  }) })
 })
 
 describe('backup:drill (finding 4)', () => {
-  it('SIGINT while the drill holds its restored plaintext copy: the drill finishes and removes it', async () => {
+  describe.skipIf(only.skip)('SQLite file' + only.note, () => { it('SIGINT while the drill holds its restored plaintext copy: the drill finishes and removes it', async () => {
     const w = world({ padMb: 32 })
     createBackup({ db: w.db, outDir: join(w.root, 'backups'), keyring: openKeyring('backup', { env: w.env }) })
     const restored = (): boolean => readdirSync(w.env.TMPDIR).some((d) => d.startsWith('qed-drill-') && existsSync(join(w.env.TMPDIR, d, 'data', 'qed.db')))
     const r = await interrupt([BACKUP, 'drill'], w.env, restored, 'SIGINT')
     expect([r.sent, r.signal]).toEqual([true, null])
     expect(readdirSync(w.env.TMPDIR).filter((d) => d.startsWith('qed-drill-'))).toEqual([])
-  }, 120_000)
+  }, 120_000) })
 
-  it('the next drill removes a drill folder an interrupted drill left (its owner gone), and says so', () => {
+  describe.skipIf(only.skip)('SQLite file' + only.note, () => { it('the next drill removes a drill folder an interrupted drill left (its owner gone), and says so', () => {
     const w = world()
     createBackup({ db: w.db, outDir: join(w.root, 'backups'), keyring: openKeyring('backup', { env: w.env }) })
     const stale = leftover(w.env.TMPDIR, 'qed-drill-dead01', { pid: deadPid(), what: 'drill' }, join('data', 'qed.db'))
@@ -214,11 +216,11 @@ describe('backup:drill (finding 4)', () => {
     expect(r.stdout).not.toContain(MARKER)
     expect(readdirSync(w.env.TMPDIR).filter((d) => d.startsWith('qed-drill-'))).toEqual([])
     expect(filesUnder(w.env.TMPDIR)).toEqual([])
-  }, 60_000)
+  }, 60_000) })
 })
 
 describe('the sweep itself', () => {
-  it('overwrites a stale file before removing it, never follows a symbolic link, and leaves folders of other users and other computers', () => {
+  describe.skipIf(only.skip)('SQLite file' + only.note, () => { it('overwrites a stale file before removing it, never follows a symbolic link, and leaves folders of other users and other computers', () => {
     const w = world()
     const outside = join(w.root, 'outside.txt')
     writeFileSync(outside, 'keep me', { mode: 0o600 })
@@ -232,7 +234,7 @@ describe('the sweep itself', () => {
     expect(statSync(outside).size).toBe(7)
     expect(existsSync(remote)).toBe(true)
     expect(w.logs.join('\n')).toContain(`left ${remote}: made on another-computer.example`)
-  })
+  }) })
 })
 
 describe('sealed partials an interrupted run left (review suspicion: orphaned .qedbak.partial files)', () => {

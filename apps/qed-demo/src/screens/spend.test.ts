@@ -11,7 +11,8 @@ import { describe, expect, it } from 'vitest'
 import { liquidity, staysLiquid } from '../../server/liquidity.ts'
 import { previewAction } from '../../server/owner.ts'
 import { type Kit, makeKit } from '../../server/testkit.ts'
-import { ARRIVES, chargeFor, freeAfter, newPayeeRule, RAIL_NAME, railLimits, routeFor, sentTo } from './Pay.tsx'
+import { available, balance } from '../../server/ledger.ts'
+import { amountRefusal, ARRIVES, chargeFor, freeAfter, newPayeeRule, RAIL_NAME, railLimits, routeFor, sentTo } from './Pay.tsx'
 import { HOLD_CHOICES } from './Safeguards.tsx'
 import { HOLD_HOURS } from '../../server/new-payee.ts'
 import type { ActionView } from '../lib/types.ts'
@@ -144,5 +145,31 @@ describe('a new payee\'s first day, as Spend and Safeguards say it (server/new-p
     expect(newPayeeRule({ newPayeeHoldAbove: 0, newPayeeHoldHours: 1 }, 20_000)).toEqual({ above: 0, wait: '20 seconds (shortened on this test installation; set to 1 hour)', short: '20 seconds', off: false })
     // switched off in Safeguards: nothing waits, whatever a test stack's shortening says
     expect(newPayeeRule({ newPayeeHoldAbove: 1_000_000, newPayeeHoldHours: 0 }, 20_000)).toMatchObject({ off: true })
+  })
+})
+
+describe('an amount that cannot be paid is refused before any summary (G-WALK W-05)', () => {
+  it('says what is owed or available and the most that can be paid, exactly where the server refuses', async () => {
+    const k = makeKit()
+    const card = Number(balance(k.db, k.userId, 'card')), bank = Number(available(k.db, k.userId, 'bank'))
+    expect(card).toBeGreaterThan(0); expect(bank).toBeGreaterThan(card)
+    // the walk's amount: 999,999,999 rupees against a card that owes far less
+    const huge = amountRefusal('card', 99_999_999_900, 0, card, bank)
+    expect(huge).toMatch(/^You owe ₹[\d,.]+ on the card\. The most you can repay is ₹[\d,.]+\.$/)
+    expect(paise(huge!.match(/repay is (₹[\d,.]+)\.$/)![1]!)).toBe(card)
+    expect(amountRefusal('card', card + 1, 0, card, bank)).not.toBeNull()
+    expect(amountRefusal('card', card, 0, card, bank)).toBeNull()
+    await expect(previewAction(k.ctx, k.userId, { kind: 'payment', purpose: 'card', amount: card + 1 })).rejects.toThrow(/more than you owe/)
+    // more than the bank account has: refused for every kind, with the charge counted
+    const over = amountRefusal('fd', bank + 1, 0, card, bank)
+    expect(over).toMatch(/^Your bank account has ₹[\d,.]+ available; this needs ₹[\d,.]+\. The most you can move is ₹[\d,.]+\.$/)
+    expect(amountRefusal('fd', bank, 0, card, bank)).toBeNull()
+    await expect(previewAction(k.ctx, k.userId, { kind: 'payment', purpose: 'fd', amount: bank + 1 })).rejects.toThrow(/available in your bank account/)
+    expect(amountRefusal('loan:personal', 100_000, bank, card, bank)).toMatch(/with the prepayment charge/)
+    // nothing typed, or an amount that can be paid: no refusal
+    expect(amountRefusal('spend', 0, 0, card, bank)).toBeNull()
+    expect(amountRefusal('spend', 100_000, 0, card, bank)).toBeNull()
+    // a card that owes more than the bank has: the most is what the bank has
+    expect(paise(amountRefusal('card', bank + 5, 0, bank + 1, bank)!.match(/repay is (₹[\d,.]+)\.$/)![1]!)).toBe(bank)
   })
 })

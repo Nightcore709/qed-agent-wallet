@@ -19,7 +19,10 @@ import { mkdtempSync, rmSync, unlinkSync, writeFileSync, mkdirSync } from 'node:
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { keyPaths } from '../server/key-config.ts'
+import { loadConfig } from '../server/core.ts'
+import { keyPaths, migrationCopyDir } from '../server/key-config.ts'
+import { archiveVerifier } from '../server/archive-verify.ts'
+import { pruneMigrationCopies, pruneWalletArchives } from '../server/space-retention.ts'
 import { newestRemote, offsiteConfig, policyFromEnv, pruneLocal, pruneRemote, push, retentionOn, S3Store } from '../server/offsite.ts'
 
 const APP = join(dirname(fileURLToPath(import.meta.url)), '..')
@@ -58,6 +61,13 @@ async function main(): Promise<void> {
       const l = pruneLocal(folders.backupDir, policy, (p) => unlinkSync(p))
       out({ level: l.failed.length ? 'error' : 'info', event: 'pruned the volume', policy, kept: l.kept, deleted: l.deleted.length, failed: l.failed })
       let bad = l.failed.length > 0
+      // R17: the wallet-service archives and the migration copies have a rule of their own (the newest three, and every one under 14 days; server/space-retention.ts)
+      const now = Date.now()
+      const mc = pruneMigrationCopies(migrationCopyDir(process.env.QED_DB ?? loadConfig().dbPath), now, (p) => unlinkSync(p))
+      const ar = pruneWalletArchives(join(folders.backupDir, 'wallet-service'), now, (p) => rmSync(p, { recursive: true, force: true }), archiveVerifier(join(folders.backupDir, 'wallet-service')))
+      for (const x of [l, mc, ar]) if (x.refused) out({ level: 'warn', event: 'retention refused', reason: x.refused })
+      out({ level: mc.failed.length + ar.failed.length ? 'error' : 'info', event: 'pruned old migration copies and wallet-service archives', migrationCopies: mc.deleted.length, walletArchives: ar.deleted.length, failed: [...mc.failed, ...ar.failed] })
+      bad ||= mc.failed.length + ar.failed.length > 0
       if (process.env.QED_OFFSITE_PRUNE === 'off') out({ level: 'info', event: 'the off-host store is not pruned here (QED_OFFSITE_PRUNE=off); the provider\'s lifecycle rule keeps its own retention' })
       else if (store && cfg) { // the store is pruned only after this volume's newest backups were pushed (the supervisor runs push first)
         const r = await pruneRemote(store, cfg.prefix, policy)

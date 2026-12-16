@@ -52,6 +52,8 @@
 
 /* ------------------------------------------------------------------------------------------------ Protect: the top row */
 .pr-top { display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr); gap: var(--s5); align-items: stretch; }
+/* R15: where the blockchain wallet is not offered (a household in another home currency) the spending limit stands alone, and the path has four steps */
+.pr-top.one { grid-template-columns: minmax(0, 1fr); }
 .pr-fails { display: flex; flex-direction: column; padding: var(--s6); background: linear-gradient(152deg, var(--gloss), transparent 40%), var(--sheet); border-color: var(--rule-2); box-shadow: var(--lift-2); }
 .pr-holds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s2); margin-top: auto; padding-top: var(--s5); }
 .pr-holds li { display: flex; align-items: flex-start; gap: var(--s2); padding: 10px 12px; border-radius: var(--r-sm); background: color-mix(in oklab, var(--well) 50%, transparent); border: 1px solid var(--rule); font-size: var(--t-small); font-weight: 600; line-height: 1.35; color: var(--ink); }
@@ -74,13 +76,15 @@
 .pr-wins dt { font-size: var(--t-small); font-weight: 600; color: var(--ink-2); }
 .pr-wins dd { margin-top: 2px; font-size: var(--t-fig-s); font-weight: 650; line-height: 1.15; letter-spacing: var(--track-fig); font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
 
-/* who enforces what: five stops on one line, from the model (no force) through QED's server, the co-signer and the
-   chain, to the bank, rails and venues (paper here). A dashed stop or link has no force. */
+/* the path of a payment: five stops on one line, from Ask (no force) through your approval, QED's server and the chain
+   to the money moving (practice money here). A dashed stop or link has no force of its own; the chain's stop is dashed
+   too while there is no blockchain wallet (R15). */
 .pr-ladder { padding: var(--s5) var(--s6) var(--s6); }
 .pr-ladder-head { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: var(--s1) var(--s3); }
 .pr-ladder-head h2 { font-size: var(--t-h3); font-weight: 650; }
 .pr-ladder-head p { font-size: var(--t-small); color: var(--ink-3); }
 .pr-steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--s5); margin-top: var(--s4); }
+.pr-steps[data-n="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .pr-steps > li { position: relative; display: grid; align-content: start; gap: var(--s2); min-width: 0; }
 .pr-steps > li > .pr-node { margin-bottom: 4px; }
 .pr-steps > li::before { content: ""; position: absolute; top: 19px; left: 48px; right: calc(-1 * var(--s5) + 8px); height: 2px; border-radius: 1px; background: var(--rule-2); }
@@ -89,15 +93,14 @@
 .pr-node { position: relative; z-index: 1; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; color: var(--ink); background: color-mix(in oklab, var(--pane-2) 90%, transparent); border: 1px solid var(--rim); box-shadow: var(--lift-1); }
 .pr-node svg { width: 18px; height: 18px; stroke-width: 1.8; }
 .pr-steps > li[data-stop="model"] .pr-node, .pr-steps > li[data-stop="paper"] .pr-node { color: var(--ink-3); background: transparent; border: 1.5px dashed var(--edge); box-shadow: none; }
-.pr-steps > li[data-stop="cosigner"] .pr-node { background: var(--sheet); border-color: var(--edge); }
 .pr-steps > li[data-stop="chain"] .pr-node { background: var(--ink); color: var(--sheet); border-color: transparent; }
+.pr-steps > li[data-stop="chain"][data-off] .pr-node { color: var(--ink-3); background: transparent; border: 1.5px dashed var(--edge); box-shadow: none; }
 .pr-step-n { font-weight: 650; line-height: 1.3; }
 .pr-step-d { font-size: var(--t-small); line-height: 1.45; color: var(--ink-2); }
-.pr-step-c { justify-self: start; }
 /* where a rule holds: a neutral chip with its enforcer's mark, never a passed check's green (R13) */
 .chip.pr-scope { color: var(--ink-2); }
 .chip.pr-scope svg { color: var(--ink-3); }
-.pr-steps > li[data-stop="model"] .pr-step-n, .pr-steps > li[data-stop="paper"] .pr-step-n { color: var(--ink-2); }
+.pr-steps > li[data-stop="model"] .pr-step-n, .pr-steps > li[data-stop="paper"] .pr-step-n, .pr-steps > li[data-off] .pr-step-n { color: var(--ink-2); }
 
 /* ------------------------------------------------------------------------------------------------ Protect: the bands */
 .pr-band { display: grid; gap: var(--s5); padding: var(--s6); scroll-margin-top: calc(var(--bar-top, 0px) + var(--s4)); }
@@ -134,20 +137,8 @@
 .pr-tile-now > .pr-left { flex: 1 1 100%; }
 .pr-tile-now .pr-v { font-size: var(--t-lead); }
 .pr-tile-d { font-size: var(--t-small); line-height: 1.45; color: var(--ink-2); max-width: 60ch; }
-.pr-meta { display: grid; gap: var(--s2); margin-top: var(--s1); padding-top: var(--s3); border-top: 1px solid var(--rule); }
-.pr-meta > div { display: grid; gap: 1px; align-content: start; }
-.pr-meta dt { font-size: var(--t-small); font-weight: 620; color: var(--ink-3); }
-.pr-meta dd { font-size: var(--t-small); line-height: 1.45; color: var(--ink); }
 .pr-tile-act { margin-top: auto; padding-top: var(--s1); }
-/* a phone folds a tile's explanation and facts behind one line that names them */
-.pr-more > summary { display: flex; align-items: center; gap: 10px; min-height: 44px; margin: -6px 0; font-size: var(--t-small); font-weight: 600; color: var(--ink-2); list-style: none; }
-.pr-more > summary::-webkit-details-marker { display: none; }
-.pr-more > summary::before { content: ""; flex: none; width: 7px; height: 7px; border-right: 1.75px solid currentColor; border-bottom: 1.75px solid currentColor; transform: rotate(-45deg); transition: transform var(--d1) var(--ease-out); }
-.pr-more[open] > summary::before { transform: rotate(45deg); }
-.pr-more[open] { display: grid; gap: var(--s2); }
-.pr-more .pr-meta { margin-top: 0; }
 .pr-tile { container-type: inline-size; }
-@container (min-width: 520px) { .pr-meta:has(> div + div) { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s6); } .pr-meta:has(> div + div + div) { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 
 /* set by you: the standing instructions as lanes, each with what is left of its month */
 .pr-ins { display: grid; gap: var(--s4); padding: var(--s5); border-radius: var(--r-md); background: color-mix(in oklab, var(--pane-2) 72%, transparent); border: 1px solid var(--rim); scroll-margin-top: calc(var(--bar-top, 0px) + var(--s4)); }
@@ -169,7 +160,6 @@
 .pr-lane-sells { font-size: var(--t-small); line-height: 1.45; color: var(--ink-3); }
 .pr-ins-none { color: var(--ink-2); max-width: 80ch; }
 .pr-ins-none b { color: var(--ink); }
-.pr-ins .pr-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: var(--s6); margin-top: 0; }
 .pr-ins-note { font-size: var(--t-small); line-height: 1.5; color: var(--ink-3); }
 .pr-ins-note b { color: var(--ink); font-weight: 640; }
 .pr-ins-note a { font-weight: 600; padding-block: 8px; margin-block: -8px; }
@@ -211,10 +201,10 @@ p.pr-empty .stamp { margin-right: var(--s2); }
   .pr-steps { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .pr-steps > li { grid-template-columns: 40px minmax(0, 1fr); column-gap: var(--s3); row-gap: 6px; padding: var(--s2) 0 var(--s3); }
   .pr-steps > li > .pr-node { margin-bottom: 0; }
-  .pr-steps > li > .pr-step-n, .pr-steps > li > .pr-step-c, .pr-steps > li > .pr-step-d { grid-column: 2; }
+  .pr-steps > li > .pr-step-n, .pr-steps > li > .pr-step-d { grid-column: 2; }
   .pr-steps > li::before { top: 48px; bottom: -6px; left: 19px; right: auto; width: 2px; height: auto; }
   .pr-steps > li[data-stop="model"]::before, .pr-steps > li[data-stop="chain"]::before { background: repeating-linear-gradient(180deg, var(--rule-2) 0 5px, transparent 5px 10px); }
-  .pr-steps > li > .pr-node { grid-row: 1 / span 3; }
+  .pr-steps > li > .pr-node { grid-row: 1 / span 2; }
 }
 @media (max-width: 759px) {
   .pr { gap: var(--s5); }
@@ -227,7 +217,6 @@ p.pr-empty .stamp { margin-right: var(--s2); }
   .pr-band-t h2 { font-size: var(--t-h2); }
   .pr-seal { width: 36px; height: 36px; border-radius: 12px; }
   .pr-tile { padding: var(--s4); }
-  .pr-ins .pr-meta { grid-template-columns: minmax(0, 1fr); }
   .pr-tiles, .pr-rules, .pr-tiles[data-n] , .pr-rules[data-n] { grid-template-columns: minmax(0, 1fr); }
   .pr-holds { grid-template-columns: minmax(0, 1fr); }
   .pr-fails { padding: var(--s5) var(--s4); }
@@ -261,8 +250,10 @@ p.pr-empty .stamp { margin-right: var(--s2); }
 .pr-il-figs .k { font-size: var(--t-small); font-weight: 600; color: var(--ink-2); }
 .pr-il-figs .v { font-size: var(--t-fig-m); font-weight: 650; line-height: 1.1; letter-spacing: var(--track-fig); font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
 .pr-il-figs .s { font-size: var(--t-small); line-height: 1.4; color: var(--ink-3); }
-.pr-il-hero { display: grid; align-content: start; gap: 6px; padding: var(--s2) var(--s4) var(--s2) var(--s2); }
-.pr-il-hero .v { font-size: var(--t-fig-l); letter-spacing: var(--track-hero); }
+/* R17 W1: one column no wider than the hero (an auto column grew to the figure's width at 200% text and took the line under
+   it past the panel), and a container, so the figure grows with the text only up to the hero's width */
+.pr-il-hero { display: grid; grid-template-columns: minmax(0, 1fr); container-type: inline-size; align-content: start; gap: 6px; padding: var(--s2) var(--s4) var(--s2) var(--s2); }
+.pr-il-hero .v { font-size: var(--t-fig-l-grow); letter-spacing: var(--track-hero); }
 .pr-il-hero .pr-kinds { margin-top: var(--s1); }
 .pr-il-list { padding: var(--s4) var(--s6) var(--s5); }
 .pr-il-held { margin-bottom: var(--s2); padding: var(--s3) var(--s4); border-radius: var(--r-sm); background: color-mix(in oklab, var(--well) 45%, transparent); border: 1px solid var(--rule); font-size: var(--t-small); line-height: 1.5; color: var(--ink-2); }
@@ -380,8 +371,16 @@ p.pr-empty .stamp { margin-right: var(--s2); }
 .pr-wk-day .n { font-size: var(--t-small); color: var(--ink-3); }
 .pr-wk-day.today { box-shadow: inset 0 2px 0 var(--brand), inset -1px -1px 0 var(--rule); }
 .pr-wk-day.today .n { font-weight: 700; color: var(--brand); }
+.pr-wk-tn { display: none; }
+/* R17 FIX-V1 (C-3): the grid is one image to a screen reader (role="img", its label says the weeks), so the word "Today" is not
+   kept clipped in a 1 px box on the narrowest phones (the sweep read it as text cut by 32 px): the day's number stands for it */
+@media (max-width: 359px) {
+  .pr-wk-tw { display: none; }
+  .pr-wk-tn { display: inline; }
+}
 .pr-wk-day .v { display: flex; align-items: center; gap: 5px; font-size: var(--t-small); line-height: 1.3; color: var(--ink-2); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .pr-wk-day .v.over { display: block; font-size: var(--t-micro); color: var(--loss); }
+.pr-wk-day .v.over .pr-wk-sq { display: none; }
 .pr-wk-day.limit { background: var(--loss-bg); }
 .pr-wk-day.ended { background: var(--hatch), color-mix(in oklab, var(--well) 40%, transparent); color: var(--ink-3); }
 /* text over the hatch sits on a solid label, so it reads at full contrast */
@@ -415,7 +414,9 @@ p.pr-empty .stamp { margin-right: var(--s2); }
 .pr-cq-plain li { position: relative; padding-left: 14px; }
 .pr-cq-plain li::before { content: ""; position: absolute; left: 1px; top: .62em; width: 5px; height: 5px; border-radius: 50%; background: var(--ink-4); }
 .pr-cq-plain p { margin-top: 6px; font-size: var(--t-small); color: var(--ink-3); }
-.pr-cq-kv { display: grid; grid-template-columns: minmax(130px, max-content) minmax(0, 1fr); gap: var(--s1) var(--s5); margin-top: var(--s2); font-size: var(--t-small); }
+/* R17 FIX-V1 (C-9): the label column grew to its whole width before the figure's had any, so at 320 px the figure ran past the panel
+   and "a month" stood one word to a line; now the free space is shared, the figure's column reaching its one-line width first */
+.pr-cq-kv { display: grid; grid-template-columns: minmax(0, max-content) auto; gap: var(--s1) var(--s5); margin-top: var(--s2); font-size: var(--t-small); }
 .pr-cq-kv > div { display: contents; }
 .pr-cq-kv dt { color: var(--ink-3); }
 
@@ -431,12 +432,18 @@ p.pr-empty .stamp { margin-right: var(--s2); }
   .pr-ix-figs, .pr-ix-figs.five { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pr-ix-figs.five > :last-child { grid-column: 1 / -1; }
 }
+/* R17 W1: the hero over the three figures by the text's size too (1099 px at the default size, 2198 px at 200%: at 1280 px
+   "HKD 25,782" was drawn over the next tile's figure) */
+@media (max-width: 68.6875em) {
+  .pr-il-figs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .pr-il-hero { grid-column: 1 / -1; padding: 0 0 var(--s2); }
+}
 @media (max-width: 759px) {
   .pr-il-figs { grid-template-columns: minmax(0, 1fr); padding: var(--s4); }
   .pr-il-figs .tile { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: baseline; gap: 2px var(--s3); }
   .pr-il-figs .tile .v { font-size: var(--t-lead); }
   .pr-il-figs .tile .s { grid-column: 1 / -1; }
-  .pr-il-hero .v { font-size: var(--t-fig-m); }
+  .pr-il-hero .v { font-size: var(--t-fig-m-grow); }
   .pr-il-list { padding: var(--s3) var(--s4) var(--s4); }
   .pr-il-row { grid-template-columns: minmax(0, 1fr); grid-template-areas: "what" "state" "mode" "next" "bound"; gap: var(--s2); }
   .pr-il-state { justify-items: start; grid-auto-flow: column; justify-content: start; align-items: center; gap: var(--s3); }
@@ -450,9 +457,21 @@ p.pr-empty .stamp { margin-right: var(--s2); }
   .pr-ix-run-list > li { grid-template-columns: minmax(0, 1fr) auto; }
   .pr-ix-run-list .what { grid-column: 1 / -1; grid-row: 2; }
   .pr-wk-day { min-height: 50px; padding: 4px 4px 6px; }
+  /* R17: "Today" fits its day on a phone (it ran 4 px into the next day's number) */
+  .pr-wk-day.today .n { font-size: var(--t-micro); letter-spacing: -.02em; }
   .pr-wk-wd { padding: 6px 4px; }
   .pr-wk-day .v { overflow-wrap: normal; }
   .pr-wk-amt { display: none; }
+  /* R17 FIX-V1 (C-3): "refused: monthly limit" ran 10 to 13 px over the next day at 320 px and was cut at the grid's edge: a refused
+     day shows the key's mark (the key says which limit), and the 1st's month takes its own line under the number */
+  .pr-wk-day .v.over .pr-wk-why { display: none; }
+  .pr-wk-day .v.over .pr-wk-sq { display: inline-block; }
+  .pr-wk-mo { display: block; font-size: var(--t-micro); }
+}
+/* R17 FIX-V1 (C-8): on a phone "One run" shared a row with "How it acts", and its figure ("HKD 12,501") ran 25 px out of a
+   half-width tile at 320 px: each tile has its own row there */
+@media (max-width: 479px) {
+  .pr-ix-figs, .pr-ix-figs.five { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* ------------------------------------------------------------------------------------------------ Compose: a guided form */
@@ -554,6 +573,8 @@ p.pr-empty .stamp { margin-right: var(--s2); }
   .pr-cw-step { padding: var(--s5) 0; }
   .pr-cw-live { padding: var(--s4); }
   .pr-cw-leg { flex-wrap: wrap; }
+  .pr-cw-leg-what { flex: 1 1 100%; }
+  .pr-cw-leg-what:empty { display: none; }
   .pr-cw-go .btn { flex: 1 1 100%; }
 }
 
@@ -597,6 +618,9 @@ p.pr-empty .stamp { margin-right: var(--s2); }
 .pr-sg-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s3); }
 .pr-sg-row { display: grid; align-content: start; gap: var(--s3); min-width: 0; padding: var(--s4) var(--s5) var(--s5); border-radius: var(--r-md); background: color-mix(in oklab, var(--pane-2) 72%, transparent); border: 1px solid var(--rim); scroll-margin-top: calc(var(--bar-top, 0px) + var(--s4)); }
 .pr-sg-row.wide { grid-column: 1 / -1; }
+/* R17 (D-b): a band left with an odd number of cards (India's charges are not shown to a household in another currency) closes
+   with its last card across the row, never one card beside a hole */
+.pr-sg-rows:not(:has(> .wide)) > .pr-sg-row:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .pr-sg-row-head { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
 .pr-sg-row-head h3 { font-size: var(--t-h3); font-weight: 650; margin-right: var(--s1); }
 .pr-sg-row-status { margin-left: auto; }
@@ -630,7 +654,7 @@ p.pr-empty .stamp { margin-right: var(--s2); }
 .pr-sg-limit-list dt { font-size: var(--t-small); color: var(--ink-3); }
 .pr-sg-limit-list dd { font-weight: 640; font-variant-numeric: tabular-nums; }
 .pr-sg-sub { font-size: var(--t-body); font-weight: 640; }
-.pr-sg-more-d > summary { display: inline-flex; align-items: center; min-height: 44px; font-size: var(--t-small); font-weight: 600; color: var(--ink-2); }
+.pr-sg-more-d > summary { display: list-item; min-height: 44px; padding-block: 12px; line-height: 20px; font-size: var(--t-small); font-weight: 600; color: var(--ink-2); }
 .pr-sg-sources .src { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); }
 .pr-sg-records { font-size: var(--t-small); line-height: 1.5; }
 .pr-sg-records dd .stamp { margin-right: 6px; }
@@ -660,7 +684,7 @@ p.pr-empty .stamp { margin-right: var(--s2); }
    The verdict in the loss colour, its four counts as tiles that add up to the total, then each part on glass. */
 .pr-rd-verdict { display: grid; gap: var(--s5); padding: var(--s6); border-color: color-mix(in oklab, var(--loss) 28%, transparent); background: radial-gradient(80% 90% at 0% 0%, color-mix(in oklab, var(--loss) 10%, transparent), transparent 60%), linear-gradient(152deg, var(--gloss), transparent 34% 78%), var(--pane); }
 .pr-rd-top { display: grid; gap: var(--s3); }
-.pr-rd-stamp { justify-self: start; display: inline-flex; align-items: center; gap: var(--s3); padding: 10px 20px 10px 14px; border-radius: var(--r-pill); background: color-mix(in oklab, var(--loss) 12%, var(--sheet)); border: 1px solid color-mix(in oklab, var(--loss) 45%, transparent); color: var(--loss); font-size: var(--t-h1); font-weight: 700; letter-spacing: var(--track-h); line-height: 1.1; }
+.pr-rd-stamp { justify-self: start; max-width: 100%; min-width: 0; overflow-wrap: anywhere; display: inline-flex; align-items: center; gap: var(--s3); padding: 10px 20px 10px 14px; border-radius: var(--r-pill); background: color-mix(in oklab, var(--loss) 12%, var(--sheet)); border: 1px solid color-mix(in oklab, var(--loss) 45%, transparent); color: var(--loss); font-size: var(--t-h1); font-weight: 700; letter-spacing: var(--track-h); line-height: 1.1; }
 .pr-rd-stamp svg { width: 26px; height: 26px; stroke-width: 2.6; }
 .pr-rd-why { font-size: var(--t-lead); line-height: 1.5; color: var(--ink); max-width: 80ch; }
 .pr-rd-figs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.15fr); gap: var(--s3); }
@@ -726,11 +750,14 @@ p.pr-empty .stamp { margin-right: var(--s2); }
 .pr-rd-area { break-inside: avoid; padding-bottom: var(--s4); }
 .pr-rd-area h3 { padding: var(--s2) 0 var(--s1); font-size: var(--t-small); font-weight: 650; color: var(--ink-2); }
 .pr-rd-areas .pr-rd-rows > li { padding: var(--s3) 0; border-top: 1px solid var(--rule); }
-@media (max-width: 1099px) {
+/* R17 W1: in em, so a larger text size takes this step at a wider window (1099 px at the default size, 2198 px at 200%) */
+@media (max-width: 68.6875em) {
   .pr-rd-figs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .pr-rd-figs .pr-rd-total { grid-column: 1 / -1; }
   .pr-rd-areas { columns: 1; }
 }
+/* R17 FIX-V3: at 320 px "Requirements" ran 17 px past its tile, so the figures stand one to a row */
+@media (max-width: 400px) { .pr-rd-figs { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 759px) {
   .pr-rd-verdict, .pr-rd-part { padding: var(--s5) var(--s4); }
   .pr-rd-stamp { font-size: var(--t-h2); }
@@ -764,6 +791,8 @@ dialog.sheet .idoc.review { border-top: 2px solid var(--qed); }
 .doc-pay { margin-top: var(--s1); font-size: var(--t-h2); font-weight: 640; line-height: 1.3; letter-spacing: -.016em; color: var(--ink); overflow-wrap: anywhere; }
 .doc-pay + .doc-pay { margin-top: var(--s2); }
 .doc-words { margin-top: var(--s1); color: var(--ink-2); }
+/* R17 review: the amount in words, QED's reading of the figure, under the document and outside its box (it is not signed) */
+.doc-reading { margin-top: var(--s2); font-size: var(--t-small); line-height: 1.5; color: var(--ink-2); }
 /* the most it may ever move and until when: the money bar's span (DESIGN.md M14) on a tide-tinted pill, no outline */
 .doc-bound { display: inline-flex; align-items: center; gap: var(--s3); max-width: 100%; margin: var(--s3) 0 var(--s4); padding: 7px 14px 7px 12px; border-radius: var(--r-pill); background: var(--qed-bg); border: 1px solid transparent; color: var(--ink); font-size: var(--t-small); font-weight: 620; line-height: 1.35; font-variant-numeric: tabular-nums; }
 .doc-bound i { flex: none; width: 14px; height: 9px; border: solid var(--part-reach); border-width: 0 2px; background: linear-gradient(var(--part-reach), var(--part-reach)) bottom / 100% 3px no-repeat; }
@@ -822,4 +851,146 @@ dialog.sheet .idoc.review { border-top: 2px solid var(--qed); }
   .pr { grid-template-columns: minmax(0, 1fr); }
   .pr > * { min-width: 0; }
   .pr-band-fig .v, .pr-band-fig .k { white-space: normal; overflow-wrap: anywhere; max-width: 100%; }
+}
+
+/* ------------------------------------------------------------------------------------------------ R15 (lane UX-B)
+   Your data on Overview is three links into the Your data page; the page itself (YourData.tsx) keeps the whole of it. */
+.pr-data { display: grid; gap: var(--s4); padding: var(--s5) var(--s6); }
+.pr-data-head { grid-template-columns: minmax(0, 1fr); }
+.pr-data-go { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s3); margin: 0; padding: 0; list-style: none; }
+.pr-data-go .pr-go { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--s4); border-radius: var(--r-pill); border: 1px solid var(--rim); background: color-mix(in oklab, var(--pane-2) 70%, transparent); }
+.pr-data-go .pr-go:hover { border-color: var(--edge); }
+@media (max-width: 759px) { .pr-data { padding: var(--s5) var(--s4); } .pr-data-go .pr-go { flex: 1 1 100%; } }
+@media (pointer: coarse), (max-width: 759px) { .pr-go { min-height: 44px; } }
+
+/* R15 (UX-B): a grid column may shrink below its content's width, so a source's note and its status stay inside the row on a
+   phone (found by element right edges: they ran 49 px past the edge at 320) */
+.pr-sg-list, .pr-sg-row-body { grid-template-columns: minmax(0, 1fr); }
+.pr-sg-list .sub, .pr-sg-list .t { overflow-wrap: anywhere; }
+.pr-sg-sources .src { white-space: normal; min-width: 0; }
+.pr-sg-sources .src b { white-space: normal; min-width: 0; overflow-wrap: anywhere; }
+
+/* AR4-3: what was accepted before, asked again on the sheet that signs the same terms again */
+.pr-ix-reask { border: 1px solid var(--rule-2); border-radius: 6px; padding: 12px 14px; margin: 0 0 16px; display: grid; gap: 8px; }
+.pr-ix-reask legend { padding: 0 4px; font-weight: 600; }
+.pr-ix-reask label { display: flex; gap: 8px; align-items: flex-start; min-height: 24px; }
+
+/* ---------------------------------------------------------------------------------------------------------------------
+   R16: Protect as a security centre. A status row of four tiles (a state and one action each), who enforces what in
+   three stops beside what holds even if QED fails, then one link each to the pages that hold the detail. And `how`:
+   an explanation behind its own line, on every Protect page.
+   ------------------------------------------------------------------------------------------------------------------ */
+.pr-status { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--s4); }
+.pr-st { display: flex; flex-direction: column; gap: var(--s2); min-width: 0; container-type: inline-size; padding: var(--s5); border-radius: var(--r-lg); background: linear-gradient(152deg, var(--gloss), transparent 40%), var(--pane); border: 1px solid var(--rim); box-shadow: var(--lift-1); scroll-margin-top: calc(var(--bar-top, 0px) + var(--s4)); }
+.pr-st[data-tone="wait"] { border-color: color-mix(in oklab, var(--due) 40%, transparent); }
+.pr-st[data-tone="void"] { border-color: color-mix(in oklab, var(--loss) 42%, transparent); }
+.pr-st-h { display: flex; align-items: center; gap: var(--s2); font-size: var(--t-small); font-weight: 620; color: var(--ink-2); letter-spacing: 0; }
+.pr-st-h > span { display: inline-flex; }
+.pr-st-h svg { width: 16px; height: 16px; stroke-width: 1.9; }
+.pr-st-v { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s2); min-height: 36px; font-size: var(--t-fig-m-grow); line-height: 1.15; font-weight: 640; letter-spacing: -.01em; font-variant-numeric: tabular-nums lining-nums; }
+.pr-st-v small { font-size: var(--t-small); font-weight: 560; color: var(--ink-3); letter-spacing: 0; }
+.pr-st-v .stamp { align-self: center; }
+.pr-st-w { font-size: var(--t-lead); }
+.pr-st-d { font-size: var(--t-small); line-height: 1.45; color: var(--ink-2); }
+.pr-st-act { display: flex; align-items: center; margin-top: auto; padding-top: var(--s1); min-height: 44px; }
+.pr-st-act .pr-go { min-height: 44px; }
+.pr-core { grid-template-columns: minmax(0, 1fr); }
+.pr-fails.wide { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr); column-gap: var(--s7); align-items: start; }
+.pr-fails.wide > * { grid-column: 1; }
+.pr-fails.wide > .pr-holds { grid-column: 2; grid-row: 1 / span 5; align-self: center; margin-top: 0; padding-top: 0; }
+.pr-steps[data-n="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.pr-steps[data-n="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pr-step-c { justify-self: start; }
+.pr-rules-how { margin-top: var(--s3); }
+.pr-rules-how .how-b { max-width: none; gap: var(--s4); }
+.pr-rules[data-n="4"] { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.pr-holds.marks li::before { display: none; }
+.pr-holds.marks svg { flex: none; width: 15px; height: 15px; margin-top: 1px; stroke-width: 2.2; color: var(--ink-2); }
+.pr-fails-paused { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); margin-top: var(--s3); font-size: var(--t-small); color: var(--ink-2); }
+.pr-fails-go { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s2) var(--s3); }
+.pr-fails-go .pr-go { min-height: 44px; }
+.pr-links ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: var(--s3); }
+.pr-links a { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: start; gap: var(--s3); min-height: 68px; height: 100%; padding: var(--s3) var(--s4); border-radius: var(--r-md); background: color-mix(in oklab, var(--pane-2) 72%, transparent); border: 1px solid var(--rim); color: var(--ink); text-decoration: none; }
+.pr-links a:hover { border-color: var(--edge); }
+.pr-links svg { width: 18px; height: 18px; stroke-width: 1.8; color: var(--ink-2); }
+.pr-links strong { display: block; font-weight: 640; line-height: 1.3; }
+.pr-links small { display: block; font-size: var(--t-small); line-height: 1.4; color: var(--ink-2); }
+/* R17 K-UI: the titles of one row of tiles on one line (a two-line title, "Security and recovery", started 10 px above its neighbours'
+   at 768 and 1440 px): each tile's words start at its top, its icon beside the title's first line, the arrow centred on the tile */
+.pr-links a > svg:first-child { margin-block-start: calc((1.3em - 18px) / 2); }
+.pr-links a > svg:last-child { align-self: center; }
+.pr-faults { margin-top: calc(-1 * var(--s3)); padding: 0 var(--s2); }
+.how { min-width: 0; }
+.how > summary { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; font-size: var(--t-small); font-weight: 600; color: var(--ink-2); cursor: pointer; list-style: none; }
+/* R17 review: a fold is drawn as one (Security's thirteen read as plain text): the house disclosure's chevron, turned when open */
+.how > summary::-webkit-details-marker { display: none; }
+.how > summary::before { content: ""; flex: none; width: 6px; height: 6px; border-right: 1.75px solid currentColor; border-bottom: 1.75px solid currentColor; transform: rotate(-45deg); transition: transform var(--d1) var(--ease-out); }
+.how[open] > summary::before { transform: rotate(45deg); }
+.how > summary:hover { color: var(--ink); }
+.how-b { display: grid; gap: var(--s3); padding: var(--s1) 0 var(--s3); font-size: var(--t-small); line-height: 1.5; color: var(--ink-2); max-width: 90ch; }
+/* R17 W1: the status tiles take their steps by the text's size, not only the window's (in em: 1199 and 559 px at the default
+   size, twice that at 200% text, where four tiles at 1280 px drew "HKD 43,000" over the next tile's "1 passkey") */
+@media (max-width: 74.9375em) {
+  .pr-status { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 1099px) {
+  .pr-fails.wide { display: flex; }
+  .pr-fails.wide > .pr-holds { margin-top: var(--s4); }
+  .pr-steps[data-n="3"], .pr-steps[data-n="2"] { grid-template-columns: minmax(0, 1fr); }
+  .pr-steps > li > .pr-step-c { grid-column: 2; }
+  .pr-steps > li > .pr-node { grid-row: 1 / span 3; }
+}
+@media (max-width: 759px) {
+  .pr-status { gap: var(--s3); }
+  .pr-st { padding: var(--s4); }
+  .pr-rules[data-n="4"] { grid-template-columns: minmax(0, 1fr); }
+}
+/* a phone: one tile to a row, each a line that wraps (R17 W1: it was a grid whose name column shrank to nothing at 200% text,
+   so "Security events" was drawn over "Monitoring"; now the action goes under the name, on the right, when both do not fit) */
+@media (max-width: 34.9375em) {
+  .pr-status { grid-template-columns: minmax(0, 1fr); }
+  .pr-st { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 2px var(--s3); }
+  .pr-st-v { min-height: 0; }
+  .pr-st-act { margin-top: 0; padding-top: 0; }
+}
+.pr-fails.wide > .pr-may-head, .pr-fails.wide > .pr-fails-go { justify-content: flex-start; gap: var(--s2) var(--s4); }
+.pr-st-act .btn { min-height: 44px; }
+/* on a phone the tile's action stands beside its name, so its figure has the whole width */
+@media (max-width: 34.9375em) {
+  /* min-width auto: base.css gives every heading min-width 0, which let the name shrink under the action (R17 W1). R17 I-UX: the
+     name keeps its one line (up to the tile's width) and the action goes under it when both do not fit; it shrank to its longest
+     word beside the example's "Create your own account" ("Passkeys / and / recovery" at 375 px) */
+  .pr-st-h { order: 1; flex: 1 0 auto; max-width: 100%; min-width: auto; }
+  .pr-st-act { order: 2; flex: none; margin-inline-start: auto; }
+  .pr-st-v { order: 3; flex: 1 1 100%; }
+  .pr-st-d { order: 4; flex: 1 1 100%; }
+}
+
+/* R16: Safeguards as a settings page for two limits: two level cards, what QED may spend, then one list of folds */
+.pr-sg-levels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); }
+.pr-sg-level { display: flex; flex-direction: column; gap: var(--s2); padding: var(--s5) var(--s6); }
+.pr-sg-level-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s3); }
+.pr-sg-level h2, .pr-sg-spend h2 { font-size: var(--t-body); font-weight: 620; color: var(--ink-2); letter-spacing: -.005em; }
+.pr-sg-level-v { font-size: var(--t-fig-l); line-height: 1.05; font-weight: 640; letter-spacing: -.02em; font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
+/* R17: on a narrow phone the figure is sized to its card (at 320 px "₹2,04,246.71" ran 40 px past the card's edge, its last digit cut) */
+@media (max-width: 479px) { .pr-sg-level { container-type: inline-size; } .pr-sg-level-v { font-size: min(var(--t-fig-l), 13cqi); } }
+.pr-sg-level-d { font-size: var(--t-small); line-height: 1.45; color: var(--ink-2); }
+.pr-sg-level-act { margin-top: auto; padding-top: var(--s2); }
+.pr-sg-level-act .btn { min-height: 44px; }
+.pr-sg-spend { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: var(--s2) var(--s6); padding: var(--s5) var(--s6); }
+.pr-sg-spend .pr-sg-level-act { margin: 0; padding: 0; }
+.pr-sg-pause { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s3); padding: var(--s3) var(--s5); border-radius: var(--r-lg); border: 1px solid color-mix(in oklab, var(--due) 40%, transparent); font-size: var(--t-small); }
+.pr-sg-folds { display: grid; border: 1px solid var(--rim); border-radius: var(--r-lg); background: color-mix(in oklab, var(--pane-2) 72%, transparent); }
+.pr-sg-fold { min-width: 0; padding: 0 var(--s5); border-top: 1px solid var(--rule); }
+.pr-sg-fold:first-child { border-top: 0; }
+.pr-sg-fold > summary { display: flex; align-items: center; gap: var(--s3); min-height: 52px; font-weight: 620; cursor: pointer; }
+.pr-sg-fold[open] { padding-bottom: var(--s5); }
+.pr-sg-fold[open] > summary { margin-bottom: var(--s2); }
+/* R17 W1: in em (759 px at the default size, 1518 px at 200% text, where two levels at 1280 px drew "HKD 15,959.49" 68 px past
+   its card) */
+@media (max-width: 47.4375em) {
+  .pr-sg-levels { grid-template-columns: minmax(0, 1fr); }
+  .pr-sg-level, .pr-sg-spend { padding: var(--s4); }
+  .pr-sg-spend { grid-template-columns: minmax(0, 1fr); }
+  .pr-sg-fold { padding: 0 var(--s4); }
 }

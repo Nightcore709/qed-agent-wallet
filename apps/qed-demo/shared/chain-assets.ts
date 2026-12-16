@@ -1,5 +1,5 @@
 /**
- * Money-model stage S5: the on-chain wallet's test tokens for the eight currencies the paper bank holds
+ * Money-model stage S5: the blockchain wallet's test tokens for the eleven currencies the paper bank holds
  * (shared/currency.ts), and a workspace's currency set. Valueless test tokens on a local chain: never money, never a
  * currency balance, never a price.
  *
@@ -26,12 +26,16 @@
  */
 import { canonical, sha256 } from './sha256.ts'
 
-/** The paper bank's eight currencies (shared/currency.ts PAPER_CURRENCIES), in its order. */
-export const CHAIN_CURRENCIES = ['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD', 'JPY', 'BHD'] as const
+/**
+ * The paper bank's eleven currencies (shared/currency.ts PAPER_CURRENCIES), in its order. R15 adds CNY, CNH and HKD: three more
+ * labelled test tokens (tCNY, tCNH, tHKD), deployed on demand like the other added ones. tCNY and tCNH are two different tokens,
+ * as the onshore and the offshore renminbi are two different kinds of money; CNH is a market convention, not an ISO 4217 code.
+ */
+export const CHAIN_CURRENCIES = ['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD', 'JPY', 'BHD', 'CNY', 'CNH', 'HKD'] as const
 export type Currency = (typeof CHAIN_CURRENCIES)[number]
 const isCurrency = (c: unknown): c is Currency => typeof c === 'string' && (CHAIN_CURRENCIES as readonly string[]).includes(c)
 /** ISO 4217 List One's minor units of the five currencies added in S5 (held to shared/currency.ts minorUnit by the test). */
-const ISO_MINOR: Readonly<Record<'GBP' | 'AED' | 'SGD' | 'JPY' | 'BHD', number>> = { GBP: 2, AED: 2, SGD: 2, JPY: 0, BHD: 3 }
+const ISO_MINOR: Readonly<Record<'GBP' | 'AED' | 'SGD' | 'JPY' | 'BHD' | 'CNY' | 'CNH' | 'HKD', number>> = { GBP: 2, AED: 2, SGD: 2, JPY: 0, BHD: 3, CNY: 2, CNH: 2, HKD: 2 } // CNH: CNY's two places, by reference (it has no ISO 4217 entry)
 
 // exact rational arithmetic on bigints (as shared/instrument.ts, which this module may not import)
 const pow10 = (e: number): bigint => 10n ** BigInt(e)
@@ -74,6 +78,11 @@ export const CHAIN_TOKENS: Readonly<Record<Currency, ChainToken>> = Object.freez
   SGD: added('SGD', 'tSGD', 'QED Test Singapore Dollar', '1.30', 'test Singapore dollar', 'test Singapore dollars', 'Singapore dollar reserve', ['singapore dollar', 'singapore dollars', 'sgd', 'tsgd']),
   JPY: added('JPY', 'tJPY', 'QED Test Yen', '150', 'test yen', 'test yen', 'yen reserve', ['yen', 'jpy', 'tjpy']),
   BHD: added('BHD', 'tBHD', 'QED Test Dinar', '0.376', 'test dinar', 'test dinars', 'dinar reserve', ['dinar', 'dinars', 'bhd', 'tbhd']),
+  // R15. Each perUsd below is the SYNTHETIC genesis ratio that seeds a test pool: a labelled fixture, not a reference rate, and
+  // never read as one (the paper bank's rates are in server/fx-rates.ts, where none is recorded yet for these three).
+  CNY: added('CNY', 'tCNY', 'QED Test Onshore Renminbi', '7.10', 'test onshore renminbi', 'test onshore renminbi', 'onshore renminbi reserve', ['onshore renminbi', 'onshore yuan', 'cny', 'tcny']),
+  CNH: added('CNH', 'tCNH', 'QED Test Offshore Renminbi', '7.10', 'test offshore renminbi', 'test offshore renminbi', 'offshore renminbi reserve', ['offshore renminbi', 'offshore yuan', 'cnh', 'tcnh']),
+  HKD: added('HKD', 'tHKD', 'QED Test Hong Kong Dollar', '7.80', 'test Hong Kong dollar', 'test Hong Kong dollars', 'Hong Kong dollar reserve', ['hong kong dollar', 'hong kong dollars', 'hkd', 'thkd']),
 })
 
 export interface TokenWords { symbol: string; decimals: number; currency: Currency | null; minor: number; one: string; many: string; reserveWords: string | null }
@@ -99,10 +108,10 @@ export class AssetSetError extends Error {
   constructor(message: string) { super(message); this.name = 'AssetSetError' }
 }
 
-/** { treasury, reserve, route }: three different currencies of the eight, and nothing else. */
+/** { treasury, reserve, route }: three different currencies of the eleven, and nothing else. */
 export function checkAssetSet(x: unknown): AssetSet {
   const bad = (m: string) => new AssetSetError(m)
-  if (!x || typeof x !== 'object' || Array.isArray(x)) throw bad('currencies is { treasury, reserve, route }: three different currencies of the eight the paper bank holds.')
+  if (!x || typeof x !== 'object' || Array.isArray(x)) throw bad('currencies is { treasury, reserve, route }: three different currencies of the eleven the paper bank holds.')
   const o = x as Record<string, unknown>
   if (Object.keys(o).some((k) => !['treasury', 'reserve', 'route'].includes(k))) throw bad('currencies takes treasury, reserve and route, and nothing else.')
   for (const k of ['treasury', 'reserve', 'route'] as const) if (!isCurrency(o[k])) throw bad(`currencies.${k} must be one of ${CHAIN_CURRENCIES.join(', ')}.`)
@@ -198,7 +207,7 @@ export interface AssetSetDocument {
 }
 
 const word = (h: string): string => `0x${BigInt(h).toString(16).padStart(64, '0')}`
-export const ASSET_SET_STATEMENT = 'I choose these test tokens for this workspace\'s on-chain wallet. They are valueless test tokens on a local chain, not money; no real-money route is opened. Amounts the service sets in test rupees are carried into the treasury\'s token at the test market\'s genesis rates, rounded down.'
+export const ASSET_SET_STATEMENT = 'I choose these test tokens for this workspace\'s blockchain wallet. They are valueless test tokens on a local chain, not money; no real-money route is opened. Amounts the service sets in test rupees are carried into the treasury\'s token at the test market\'s genesis rates, rounded down.'
 
 /** What the owner's passkeys sign before a workspace takes a currency set other than the default. */
 export function assetSetDocument(i: { workspaceId: string; rpIdHash: string; origin: string; members: { x: string; y: string }[]; threshold: number; adminThreshold: number; currencies: AssetSet }): AssetSetDocument {

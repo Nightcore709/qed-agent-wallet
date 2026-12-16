@@ -1,0 +1,11 @@
+chrome | select made by script, not attached | console errors 0 | reports 0
+chrome | select made by script, attached | console errors 0 | reports 0
+chrome | select with an option, attached | console errors 0 | reports 0
+chrome | select made in another document (createHTMLDocument) | console errors 0 | reports 0
+chrome | input made by script, attached | console errors 0 | reports 0
+chrome | textarea made by script, attached | console errors 0 | reports 0
+chrome | details made by script, attached | console errors 0 | reports 0
+chrome | input type=date, attached | console errors 0 | reports 0
+chrome | nothing (control) | console errors 0 | reports 0
+chrome | select parsed from the page | reports 0
+chrome version 158.0.8127.108

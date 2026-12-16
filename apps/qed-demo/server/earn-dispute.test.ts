@@ -79,7 +79,7 @@ describe('the dispute step on the chain, from the Earn flow', () => {
     const { db, asha, ravi, meera } = await world()
     const refusal = (over: Record<string, unknown>) => createChainJob(CFG, db, asha.who, JOB({ ...DISPUTE, ...over }), T0).then(() => null, (e: { code: string; fields?: Record<string, string>; message: string }) => e)
     const answers = await Promise.all(['ravi', 'asha', 'kiran', 'nobody'].map((h) => refusal({ deciderHandle: h })))
-    for (const a of answers) expect(a).toMatchObject({ code: 'invalid', fields: { deciderHandle: 'Name a third household with an on-chain wallet, sharing no member with you or the client.' } })
+    for (const a of answers) expect(a).toMatchObject({ code: 'invalid', fields: { deciderHandle: 'Name a third household with a blockchain wallet, sharing no member with you or the client.' } })
     expect((await refusal({ reviewDays: 0 }))?.fields).toHaveProperty('reviewDays')
     expect((await refusal({ reviewDays: 15 }))?.fields).toHaveProperty('reviewDays')
     expect((await refusal({ evidenceDays: 5, decisionDays: 4 }))?.fields).toHaveProperty('decisionDays')

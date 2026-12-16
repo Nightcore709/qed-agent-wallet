@@ -34,6 +34,7 @@
  * did not choose (Claude Opus 4.8, Claude Opus 5 or Claude Sonnet 5), whose cost would then be reserved on every request
  * (about 60% more on Claude Fable 5.2's), and here a refusal is an answer, recorded and shown as one, not a failure.
  */
+import { egressFetch } from './egress.ts'
 import Anthropic from '@anthropic-ai/sdk'
 import { createHash } from 'node:crypto'
 import { AppError, type AskModelsConfig, type Db, j, newId } from './core.ts'
@@ -96,7 +97,7 @@ export interface ModelApi {
 }
 export function anthropicApi(): ModelApi {
   // the credential is read from this process's environment by the SDK; QED never reads, prints or logs it
-  const client = new Anthropic({ maxRetries: 0 })
+  const client = new Anthropic({ maxRetries: 0, fetch: ((u: Parameters<typeof fetch>[0], i?: RequestInit) => egressFetch('anthropic', u as string, i)) as typeof fetch })
   return {
     async listModels() { const ids: string[] = []; for await (const m of client.models.list({ limit: 100 })) ids.push(m.id); return ids },
     async create(params, timeoutMs) { return (await client.beta.messages.create(params, { timeout: timeoutMs })) as unknown as ApiResponse },
@@ -168,6 +169,14 @@ export function useModelApiForTests(api: ModelApi | null, refreshMs = 30 * 60_00
 // ------------------------------------------------------------------------------------------------ what has been spent
 
 export interface Who { userId: string; personId: string; sessionKey: string }
+/** R17 H-DEMO4 (SEC-H M1): the one budget every example household's questions spend together. */
+export const EXAMPLES_ASK_BUDGET = 'examples'
+/**
+ * Whose budget a question spends: a person's own; for an example household (users.kind 'example'), the one budget all examples
+ * share, so each new example is never a new person's budget (an example is opened with one tap, many in an hour).
+ */
+export const askBudgetPerson = (db: Db, personId: string): string =>
+  db.get<{ kind: string }>('SELECT kind FROM users WHERE id = ?', personId)?.kind === 'example' ? EXAMPLES_ASK_BUDGET : personId
 /** The session as the records name it: a one-way digest of the session's stored hash, so the two cannot be matched. */
 export const sessionKeyOf = (sessionHash: string): string => createHash('sha256').update(`qed/ask-session/v1\n${sessionHash}`).digest('hex').slice(0, 32)
 
@@ -203,7 +212,7 @@ export function capWords(b: Blocked, cfg: AskModelsConfig): string {
     case 'session': return `This sign-in has used ${usdText(b.used)} of its ${usdText(b.limit)} allowance for model answers, and ${set}. Nothing was asked. Signing in again starts a new allowance, within ${usdText(cfg.personDay)} a person in 24 hours.`
     case 'person': return `You have used ${usdText(b.used)} of your ${usdText(b.limit)} allowance for model answers in 24 hours, and ${set}. Nothing was asked. It frees up as your questions pass 24 hours old.`
     case 'hour': return `Everyone together has used ${usdText(b.used)} of QED's ${usdText(b.limit)} allowance for model answers in the last hour, and ${set}. Nothing was asked. Try again later in the hour.`
-    default: return `QED's budget for model answers on this installation is spent: ${usdText(b.used)} of ${usdText(cfg.budget)}, counted from every model request it has recorded. Ask is read-only until the owner adds to it: nothing new is asked of a model, and your conversations and proposals stay as they are.`
+    default: return `QED's budget for model answers on this installation is spent: ${usdText(b.used)} of ${usdText(cfg.budget)}, counted from every model request it has recorded. No model is asked until the owner adds to it; QED still answers from your records the questions they decide, and your conversations and proposals stay as they are.`
   }
 }
 /** Why a model was passed over for a cheaper one. */
@@ -334,7 +343,11 @@ export async function answerViaApi<T>(o: AskCall<T>): Promise<ApiReply<T>> {
   if (estIn > cfg.maxInputTokens) throw new AskModelError(413, 'ai_prompt_too_large', `This question, with your records and the conversation so far, comes to about ${estIn.toLocaleString('en-IN')} tokens: more than the ${cfg.maxInputTokens.toLocaleString('en-IN')} QED sends to a model at once. Nothing was asked. Start a new conversation, or ask about one thing at a time.`, null)
   await catalog.ensure(o.now())
   const list = catalog.view()
-  if (!list.listed) throw new AskModelError(503, 'no_model', `QED could not read which models this installation's key may use (GET /v1/models: ${list.error ?? 'no answer'}). Nothing was asked; try again in a minute.`, null)
+  if (!list.listed) {
+    // R17 G-START: the operator's detail to the log; the person is not shown the provider's address
+    log('ask', 'warn', 'the models this installation\'s key may use could not be read (GET /v1/models)', { error: list.error ?? 'no answer' })
+    throw new AskModelError(503, 'no_model', 'Ask cannot answer now: QED could not check which models it may use. Nothing was asked; try again in a minute.', null)
+  }
   const economical = cfg.order[cfg.order.length - 1]!
   const chain = route.tier === 'demanding' ? [...cfg.order] : [[...cfg.order].reverse().find((m) => catalog.available(m)) ?? economical]
   const passedOver: { model: string; why: string }[] = []
@@ -424,7 +437,7 @@ export async function answerViaApi<T>(o: AskCall<T>): Promise<ApiReply<T>> {
   }
   if (!attempts.length) {
     if (lastBlocked) throw new AskModelError(429, CODES[lastBlocked.cap], capWords(lastBlocked, cfg), null)
-    throw new AskModelError(503, 'no_model', `None of the models QED may use (${cfg.order.map(modelName).join(', ')}) is listed for this installation's key by GET /v1/models. Nothing was asked.`, null)
+    throw new AskModelError(503, 'no_model', `Ask cannot answer now: none of the models QED may use (${cfg.order.map(modelName).join(', ')}) is available to it. Nothing was asked. QED's operator can change which models it uses; try again later.`, null)
   }
   const tried = attempts.map((a) => `${modelName(a.model)}: ${OUTCOME_WORDS[a.outcome]}`).join('; ')
   const fl = lastFailure!

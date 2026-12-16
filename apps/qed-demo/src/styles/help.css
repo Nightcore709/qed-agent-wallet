@@ -1,0 +1,19 @@
+/* Help (R17 DRAFTS): answers that open in place. Tokens only; class names start hp- so no other screen's rule meets them. */
+.hp-jump ul { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); list-style: none; margin: 0; padding: 0; }
+.hp-jump a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; color: var(--brand); }
+.hp-group { display: grid; gap: var(--s2); }
+.hp-group > h2 { font-size: var(--t-lead); margin-bottom: var(--s2); }
+.hp-topic { border-top: 1px solid var(--rule); scroll-margin-top: var(--s8); }
+.hp-topic:last-of-type { border-bottom: 1px solid var(--rule); }
+.hp-topic summary { display: flex; align-items: center; justify-content: space-between; gap: var(--s3); list-style: none; min-height: 48px; padding: var(--s2) 0; font-weight: 600; cursor: pointer; }
+.hp-topic summary:focus-visible, .hp-jump a:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.hp-answer { display: grid; gap: var(--s3); padding: 0 0 var(--s4); max-width: 62ch; color: var(--ink-2); line-height: 1.5; }
+.hp-links { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s4); }
+.hp-links a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; color: var(--brand); }
+/* the open or closed marker: a chevron in the text colour (at least 3:1 against the ground, as the words are), turned when open; the summary itself is the keyboard stop */
+.hp-topic summary::-webkit-details-marker { display: none; }
+.hp-topic summary::after { content: ''; flex: none; width: 9px; height: 9px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(45deg); margin-right: 6px; transition: transform .15s ease; }
+.hp-topic[open] > summary::after { transform: rotate(-135deg); }
+@media (prefers-reduced-motion: reduce) { .hp-topic summary::after { transition: none; } }
+.hp-unknown { padding: var(--s3) var(--s4); border: 1px solid var(--rule); border-radius: var(--r-xs); max-width: 62ch; }
+.hp-group { scroll-margin-top: var(--s8); }

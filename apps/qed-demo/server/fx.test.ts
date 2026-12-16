@@ -6,33 +6,35 @@
  */
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
+import { FBIL_RECORDED } from './fx-rates.ts'
 import { confirmApproval } from './approvals.ts'
 import { AppError } from './core.ts'
 import { balance, verifyLedger } from './ledger.ts'
 import { makeKit } from './testkit.ts'
 import { worstCase } from './valuation.ts'
-import { balancesByCurrency, CBB_PEG, convertApproved, LRS_HELD_NOTE, moneyView, FX_RECORDED, prepareConversion, priceConversion, pricedTotal, referenceRates, SYNTHETIC_CROSSES } from './fx.ts'
+import { balancesByCurrency, CBB_PEG, convertApproved, LRS_HELD_NOTE, moneyView, prepareConversion, priceConversion, pricedTotal, referenceRates, SYNTHETIC_CROSSES } from './fx.ts'
 import { money, plainMoney } from '../shared/currency.ts'
 import { divRound, parseRatio, pow10, ratio } from '../shared/instrument.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 /** 20 Nov 2026, 10:30 IST: after the recorded reference rates (18 Nov, 13:00 IST). */
 const T1 = Date.parse('2026-11-20T05:00:00Z')
 const kitAt = (opts: Parameters<typeof makeKit>[0] = {}) => makeKit({ start: T1, ...opts })
 
 function approve(k: ReturnType<typeof makeKit>, q: { approvalId: string; docHash: string }): void {
-  confirmApproval(k.db, k.userId, q.approvalId, { method: 'passkey', docHash: q.docHash }, k.clock.now())
+  approveWithPasskey(k.db, k.userId, q.approvalId, k.clock.now())
 }
 const assetSums = (k: ReturnType<typeof makeKit>) => k.db.all<{ asset_id: string; s: string }>('SELECT asset_id, amount_sum(amount_text) s FROM postings GROUP BY asset_id')
 
 describe('reference rates: labelled as reference, never as a price anyone can trade at', () => {
-  it('prices from the recorded FBIL rates of 18 Nov 2026, and labels the crosses it makes up as synthetic', () => {
+  it('prices from the recorded FBIL rates of 18 Nov 2026, and labels the crosses it makes up as synthetic (at 20 Nov 2026, when that set was in force: R17 G-RATES)', () => {
     const k = kitAt()
     const r = referenceRates(k.market, k.clock.now())
     for (const c of ['USD', 'EUR', 'GBP', 'JPY'] as const) {
       expect(r.get(c)!.kind).toBe('reference')
       expect(r.get(c)!.label).toBe('historical')
       expect(r.get(c)!.source).toMatch(/FBIL.*18 Nov 2026/)
-      expect(r.get(c)!.observedAt).toBe(FX_RECORDED.observedAt)
+      expect(r.get(c)!.observedAt).toBe(FBIL_RECORDED.observedAt)
     }
     expect(r.get('USD')!.mid).toEqual(parseRatio('93.3558'))
     expect(r.get('JPY')!.mid).toEqual(parseRatio('0.586')) // FBIL quotes 100 yen at 58.6000
@@ -53,17 +55,27 @@ describe('reference rates: labelled as reference, never as a price anyone can tr
     expect(CBB_PEG.pageSha256).toMatch(/^[0-9a-f]{64}$/)
   })
   it('keeps the dirham and the Singapore dollar synthetic, and says why a central bank\'s figure was not used', () => {
-    expect(SYNTHETIC_CROSSES.AED.words).toMatch(/Central Bank of the UAE.*403/)
+    expect(SYNTHETIC_CROSSES.AED.words).toMatch(/Central Bank of the UAE.*3\.673.*3\.672/)
     expect(SYNTHETIC_CROSSES.SGD.words).toMatch(/Monetary Authority of Singapore/)
     expect(Object.keys(SYNTHETIC_CROSSES).sort()).toEqual(['AED', 'SGD'])
   })
 
-  it('uses a live or test reference for USD and EUR when the market has a fresh one, but never the synthetic walk', () => {
+  it('uses a live or test reference only as one complete set (R17 G-RATES2), and never the synthetic walk', () => {
     const k = kitAt()
+    // the dollar alone is not a set: every entry stays the recorded one
     k.quote('ecb:USDINR', 'reference', '84.5000')
-    expect(referenceRates(k.market, k.clock.now()).get('USD')!.mid).toEqual(parseRatio('84.5'))
+    expect(referenceRates(k.market, k.clock.now()).get('USD')!.source).toMatch(/FBIL/)
+    // all four, of one instant: the set is used whole
+    k.quote('ecb:EURINR', 'reference', '91.5000'); k.quote('ecb:GBPINR', 'reference', '110.2500'); k.quote('ecb:JPYINR', 'reference', '0.5500')
+    const whole = referenceRates(k.market, k.clock.now())
+    expect(whole.get('USD')!.mid).toEqual(parseRatio('84.5'))
+    expect(whole.get('GBP')!.mid).toEqual(parseRatio('110.25'))
+    expect(new Set(['USD', 'EUR', 'GBP', 'JPY'].map((c) => whole.get(c as 'USD')!.source)).size).toBe(1)
+    // one line from the synthetic walk: the whole set falls back, the dollar with it
     k.market.update({ instrumentId: 'ecb:EURINR', type: 'reference', price: '91.0000', sourceTs: k.clock.now(), precision: 'day', recvTs: k.clock.now(), provider: 'synthetic' })
-    expect(referenceRates(k.market, k.clock.now()).get('EUR')!.source).toMatch(/FBIL/)
+    const back = referenceRates(k.market, k.clock.now())
+    expect(back.get('EUR')!.source).toMatch(/FBIL/)
+    expect(back.get('USD')!.source).toMatch(/FBIL/)
   })
 })
 
@@ -92,7 +104,7 @@ describe('an executable paper quote', () => {
     const k = kitAt()
     const q = prepareConversion(k.ctx, k.userId, { sell: 'INR', buy: 'USD', amount: '1000.00', fixed: 'buy' })
     const d = JSON.parse(q.document)
-    expect(d.v).toBe(2)
+    expect(d.v).toBe(3) // R17 EXCHANGE: format 3 (the money mode and the protective amounts); 2 before
     expect(d.kind).toBe('fx-conversion')
     expect(d.quote.rate.kind).toBe('executable')
     expect(d.quote.reference.kind).toBe('reference')
@@ -174,11 +186,11 @@ describe('the protections a payment has', () => {
     const calm = prepareConversion(k.ctx, k.userId, { sell: 'INR', buy: 'USD', amount: '100.00', fixed: 'buy' })
     expect(calm.warnings).toEqual([])
     expect(JSON.parse(calm.document).acknowledged).toEqual({ belowFloor: false, intoReserve: false })
-    // what a conversion keeps counts too (the dollars bought count at 90% of their value), so only its cost, the haircut and the fee, lowers the worst case: put the floor just above it
+    // what a conversion keeps counts too (the dollars bought count at 88% of their value), so only its cost, the haircut and the fee, lowers the worst case: put the floor just above it
     const w = worstCase(k.db, k.market, k.userId, k.clock.now())
-    k.db.run(`UPDATE users SET profile_json = json_set(profile_json, '$.line', ?) WHERE id = ?`, Math.round(w.gHat) - 1_000_000, k.userId)
+    k.db.run(`UPDATE users SET profile_json = json_set(profile_json, '$.line', CAST(? AS BIGINT)) WHERE id = ?`, Math.round(w.gHat) - 1_000_000, k.userId)
     const deep = prepareConversion(k.ctx, k.userId, { sell: 'INR', buy: 'USD', amount: '2100.00', fixed: 'buy' })
-    expect(deep.warnings.join(' ')).toMatch(/below your floor of ₹[\d,]+\.00\. You may do it yourself; QED's instructions may not\. The worst case counts money held in other currencies at its reference rate less 10%/)
+    expect(deep.warnings.join(' ')).toMatch(/below your floor of ₹[\d,]+\.00\. You may do it yourself; QED's instructions may not\. The worst case counts money held in other currencies at its reference rate less QED's allowance \(12% for US dollars, Hong Kong dollars and Bahraini dinars, 19% for pounds, 21% for euros and 25% for yen\)/)
     expect(JSON.parse(deep.document).acknowledged.belowFloor).toBe(true)
     const all = prepareConversion(k.ctx, k.userId, { sell: 'INR', buy: 'USD', amount: '750000.00', fixed: 'sell' })
     expect(all.warnings[0]).toMatch(/^This leaves ₹49,950\.00 in your bank account, and ₹[\d,.]+ is needed for what is due/)

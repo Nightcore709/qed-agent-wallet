@@ -4,7 +4,7 @@ The kernel is the part of QED that decides, by fixed rules, whether money may mo
 not the wallet (QED_CONTEXT non-negotiable 1). It has one entry point, `shared/kernel/index.ts`, and every caller
 reaches it through that module.
 
-Status: research prototype. Not externally audited. Local chain and test tokens only.
+Status: running in QED today, in paper mode (practice money, local chain, valueless test tokens).
 
 ## Boundary
 

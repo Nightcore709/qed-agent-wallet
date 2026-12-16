@@ -11,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { startApi } from './api.ts'
 import { loadConfig } from './core.ts'
 import { type StandIn, startOidcStandIn } from './oidc-standin.ts'
+import { exampleSetup } from './household.ts' // R17 G-SETUP: set-up takes every field
 
 type J = Record<string, any>
 const PW = 'a long enough pass phrase'
@@ -71,7 +72,7 @@ describe('account access where Google is not configured (production today)', () 
     await c.ok('POST', '/api/auth/login', { handle: 'Routes@Example.in', password: PW })
     const me = await c.ok('GET', '/api/session')
     expect(me).toMatchObject({ authenticated: true, authMethod: 'password', stepUpFresh: false, hasPasskey: false, hasPassword: true, recoveryCodesLeft: 0, user: { handle: 'route-person' }, email: { address: 'routes@example.in', verified: false } })
-    await c.ok('POST', '/api/household', {})
+    await c.ok('POST', '/api/household', exampleSetup())
     const refused = async (m: string, p: string, b?: unknown) => { const r = await c.call(m, p, b); return [r.status, r.json.error?.code] }
     expect(await refused('POST', '/api/auth/passkey/stepup/begin')).toEqual([409, 'passkey_needed'])
     expect(await refused('POST', '/api/workspaces', { name: 'A shop' })).toEqual([401, 'stepup_required'])
@@ -120,7 +121,7 @@ describe('sign-in with Google over HTTP, against the stand-in issuer', () => {
     expect(c.jar.has('qed_session')).toBe(true)
     const me = await c.ok('GET', '/api/session')
     expect(me).toMatchObject({ authenticated: true, authMethod: 'google', stepUpFresh: false, hasPasskey: false, hasPassword: false, email: { address: 'kavya@example.in', verified: true } })
-    await c.ok('POST', '/api/household', {})
+    await c.ok('POST', '/api/household', exampleSetup())
     const refused = async (m: string, p: string, b?: unknown) => { const r = await c.call(m, p, b); return [r.status, r.json.error?.code] }
     expect(await refused('POST', '/api/auth/passkey/stepup/begin')).toEqual([409, 'passkey_needed'])
     expect(await refused('POST', '/api/workspaces', { name: 'A shop' })).toEqual([401, 'stepup_required'])

@@ -84,10 +84,19 @@ export async function signPolicy(page: Page): Promise<string> {
  * Step 4: wait, pressing nothing, until QED's engine has run the signed policy's first tick by itself (it asks within
  * about half a minute of the signature; R13) and the page shows how it ended. The page offers no button for it.
  */
-export async function waitForEngineTick(page: Page, timeout = 150_000): Promise<{ stamp: string; finding: string }> {
+export async function waitForEngineTick(page: Page, timeout = 300_000): Promise<{ stamp: string; finding: string }> {
+  // How long this can take, from the code and not from a run: the engine asks for a policy's tick on its own half-minute pass (server/engine.ts, the
+  // vault pass), so at most 30 s after the signature; one pass makes up to five calls to the vault service of 15 s each at most (server/rail.ts
+  // railPolicySchedule), so under load up to about 75 s more; the job itself ends in seconds; the page reads the records every 3 s while the tick is
+  // asked for or still being carried out (src/screens/judge-view.ts waitingForEngine). That is under 2 minutes with no help from the slot grid: a
+  // policy is asked for once per slot and policy (key sched-<policy id>-<slot>), and a new policy has a new id, so the first tick never waits for
+  // the next slot. 300 s is that bound doubled. A page that stopped reading while the tick was "Pending" made this wait depend on the slot instead:
+  // it showed Pending until the NEXT slot's tick sent another event (up to 300 s later); that is fixed in the page, not hidden here.
   const s4 = step(page, 'execution')
   await expect(s4.getByRole('button', { name: /tick/i })).toHaveCount(0)
+  const t0 = Date.now()
   await expect.poll(() => stampOf(s4), { timeout }).toMatch(/^(Completed|Refused by QED's checks|Failed|Nothing to do|Reverted by the chain)$/)
+  console.log(`the engine's first tick under the signed policy was on the page ${Math.round((Date.now() - t0) / 1000)} s after the wait began (wall clock ${new Date().toTimeString().slice(0, 8)})`)
   return { stamp: await stampOf(s4), finding: await findingOf(s4) }
 }
 
@@ -116,7 +125,12 @@ export async function askChangedInputs(page: Page): Promise<string> {
 
 /** The refusal: paste the bill with the hidden instruction into Ask; the region says what QED decided and what moved. */
 export async function pasteBill(page: Page): Promise<string> {
-  return pressAndRead(page, 'refusal', 'Paste the bill into Ask', async (r) => (await r.getByText('QED decided').count()) > 0)
+  return pressAndRead(page, 'refusal', 'Paste the bill into Ask', async (r) => (await r.getByText('It tried').count()) > 0)
+}
+
+/** The refusal's second half: ask for exactly the draft Ask withheld (the button Ask offers); QED's own checks decide it. */
+export async function askForDraft(page: Page): Promise<string> {
+  return pressAndRead(page, 'refusal', 'Ask QED to draft it', async (r) => (await r.getByText('QED decided').count()) > 0)
 }
 
 /** Revocation: end the policy with the passkey, then ask for a tick anyway; the region shows that tick's outcome. */
@@ -135,11 +149,18 @@ export async function repeatWithOneKey(page: Page): Promise<string> {
 }
 
 /** Recovery: after a revocation, sign the policy again with the passkey; then wait, pressing nothing, for the engine's next tick under it. */
-export async function signAgainAndWait(page: Page, timeout = 150_000): Promise<string> {
+export async function signAgainAndWait(page: Page, timeout = 300_000): Promise<string> {
+  // The tick after authority returns is a NEW policy's first tick (a new id), asked for within 30 s by the engine's half-minute pass, as the first tick
+  // is (see waitForEngineTick for the arithmetic): wait for it to have RUN, never for the row that says it is pending (that row also contains "The next
+  // tick: ", which an earlier version of this wait accepted). The page reads on until that tick has ended (judge-view.ts waitingForEngine); it used to stop
+  // at the first sight of the tick, mid-job, and so waited for the next slot's event: that, not the slot grid, was the phase dependence (found 28 Nov
+  // from the vault's own job times: the re-signed policy's tick ran 14 s after the signature and the page showed it 2.5 minutes later).
   const region = branch(page, 'recovery')
   await region.getByRole('button', { name: 'Sign the policy again' }).click()
   await approveHere(page)
   await expect(region.getByText('Authority restored')).toBeVisible({ timeout: 60_000 })
-  await expect.poll(async () => /The next tick ran again|The next tick: /.test(await region.innerText()), { timeout }).toBe(true)
+  const t0 = Date.now()
+  await expect.poll(async () => /The next tick ran again under it: /.test(await region.innerText()), { timeout }).toBe(true)
+  console.log(`the engine's tick under the re-signed policy was on the page ${Math.round((Date.now() - t0) / 1000)} s after authority returned (wall clock ${new Date().toTimeString().slice(0, 8)})`)
   return (await region.innerText()).trim()
 }

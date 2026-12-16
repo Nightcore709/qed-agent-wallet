@@ -42,6 +42,7 @@ import { notice } from './execute.ts'
 import { activeContacts, approvingCredentials, beginReauth, COOL_OFF_MS, coolingOffUntil, type Credential, finishReauth, type RelyingParty, RESTRICTED_WORDS, securityEvent, settledCredentials } from './passkeys.ts'
 import { at, type Asker, must, mustVault, proposeOnRail, type RailCfg, rail as railCall, rememberSigners, sameKey, vaultOf } from './rail.ts'
 import { canSign, policyOf } from './workspaces.ts'
+import { assertPart } from './parts-effect.ts'
 
 type Json = Record<string, unknown>
 interface RailSigner { signerId: string; x: string; y: string; role: 'member' | 'recovery' | 'guardian'; frozen?: boolean; pendingRemoval: string | null; pendingRecovery: string | null }
@@ -87,7 +88,7 @@ async function chainSigners(cfg: RailCfg, db: Db, ws: string, now: number): Prom
   // every change of the signer set, whoever made it (through QED or not), is told to the workspace (NIST 800-63B-4 §4.1.2.1, §4.6: in-app only)
   if (before) {
     const was = (k: { x: string; y: string }) => before.some((b) => sameKey({ x: b.x.slice(2), y: b.y.slice(2) }, k))
-    for (const k of s.signers.filter((k) => !was(k))) notice(db, ws, { level: 'warning', kind: 'vault-signer-added', title: k.role === 'member' ? 'A passkey was added as a signer of the vault' : 'A recovery key was added to the vault', body: `${k.role === 'member' ? 'A new key now signs for this on-chain wallet' : 'A new recovery key is on this on-chain wallet'}. If nobody here added it, remove it under Security, "Who can sign for your on-chain wallet".`, dedupe: `vault-signer:${k.signerId}` }, now)
+    for (const k of s.signers.filter((k) => !was(k))) notice(db, ws, { level: 'warning', kind: 'vault-signer-added', title: k.role === 'member' ? 'A passkey was added as a signer of the vault' : 'A recovery key was added to the vault', body: `${k.role === 'member' ? 'A new key now signs for this blockchain wallet' : 'A new recovery key is on this blockchain wallet'}. If nobody here added it, remove it under Security, "Who can sign for your blockchain wallet".`, dedupe: `vault-signer:${k.signerId}` }, now)
   }
   return s
 }
@@ -211,7 +212,7 @@ export async function containVault(cfg: RailCfg, db: Db, ws: string, now: number
       out.frozen.push(c.name)
       if (outcome === 'executed') {
         db.tx(() => {
-          notice(db, ws, { level: 'warning', kind: 'vault-signer-frozen', title: 'A suspended passkey was frozen on the on-chain wallet', body: `"${c.name}" is ${stateOf(c)} in QED, so QED froze it on the chain: its signature moves no money and changes nothing on this wallet from now. It can still cancel a change and stop things until it is removed under Security, "Who can sign for your on-chain wallet".`, dedupe: `vault-frozen:${k.signerId}` }, now)
+          notice(db, ws, { level: 'warning', kind: 'vault-signer-frozen', title: 'A suspended passkey was frozen on the blockchain wallet', body: `"${c.name}" is ${stateOf(c)} in QED, so QED froze it on the chain: its signature moves no money and changes nothing on this wallet from now. It can still cancel a change and stop things until it is removed under Security, "Who can sign for your blockchain wallet".`, dedupe: `vault-frozen:${k.signerId}` }, now)
           securityEvent(db, c.person_id, 'vault-signer-frozen', { workspace: ws, passkey: c.name }, now)
           audit(db, now, ws, 'system', 'vault.signer-freeze', c.id, { signerId: k.signerId, jobId: a.jobId })
         })
@@ -434,7 +435,7 @@ export async function finishVaultRecovery(cfg: RailCfg, db: Db, rp: RelyingParty
       const contact = personOf(db, r.guardian.personId), me = personOf(db, who.personId)
       db.tx(() => {
         db.run('UPDATE meta SET value = ? WHERE key = ?', j(r), key)
-        notice(db, r.guardian!.personId, { level: 'warning', kind: 'vault-guardian-request', title: `${me.name} asks you to co-sign a recovery of their wallet`, body: `You are the guardian of ${me.name}'s on-chain wallet. A recovery with one of its recovery codes is waiting for your co-signature, until ${new Date(r.expiresAt).toISOString()}. Before you co-sign, check with ${me.name} in person or by a call that they asked for it. Open Security, "Recoveries waiting for you".`, dedupe: `vault-guardian-request:${b.requestId as string}` }, now)
+        notice(db, r.guardian!.personId, { level: 'warning', kind: 'vault-guardian-request', title: `${me.name} asks you to co-sign a recovery of their wallet`, body: `You are the guardian of ${me.name}'s blockchain wallet. A recovery with one of its recovery codes is waiting for your co-signature, until ${new Date(r.expiresAt).toISOString()}. Before you co-sign, check with ${me.name} in person or by a call that they asked for it. Open Security, "Recoveries waiting for you".`, dedupe: `vault-guardian-request:${b.requestId as string}` }, now)
         notice(db, who.workspaceId, { level: 'warning', kind: 'vault-recovery', title: 'A recovery of the vault is waiting for the guardian', body: `${me.name} started a recovery with a recovery code. It is sent only when ${contact.name}, this wallet's guardian, co-signs it. If nobody here started it, tell ${contact.name} not to co-sign; the code itself is not spent until the recovery is sent.`, subject: r.recoverySignerId, dedupe: `vault-recovery-waiting:${b.requestId as string}` }, now)
         securityEvent(db, who.personId, 'vault-recovery-awaiting-guardian', { workspace: who.workspaceId, guardian: contact.name }, now)
         audit(db, now, who.workspaceId, 'owner', 'vault.recovery.awaiting-guardian', null, { requestId: b.requestId, guardian: r.guardian!.personId })
@@ -448,7 +449,7 @@ export async function finishVaultRecovery(cfg: RailCfg, db: Db, rp: RelyingParty
   db.tx(() => {
     db.run('UPDATE meta SET value = ? WHERE key = ?', j(r), key)
     const name = db.get<{ name: string }>('SELECT name FROM webauthn_credentials WHERE id = ?', r.credentialId)?.name ?? 'a passkey'
-    notice(db, who.workspaceId, { level: 'warning', kind: 'vault-recovery', title: 'A recovery of the vault has started', body: `${personOf(db, who.personId).name} started a recovery with a recovery code: "${name}" becomes a signer of the vault when its delay ends. If nobody here started it, cancel it under Security, "Who can sign for your on-chain wallet", with any passkey that signs for the wallet: that also spends the code.`, subject: r.recoverySignerId, dedupe: `vault-recovery:${b.requestId as string}:by:${who.personId}` }, now) // its starter may not clear it (api.ts mayClearWhoCanAct, lead L-10)
+    notice(db, who.workspaceId, { level: 'warning', kind: 'vault-recovery', title: 'A recovery of the vault has started', body: `${personOf(db, who.personId).name} started a recovery with a recovery code: "${name}" becomes a signer of the vault when its delay ends. If nobody here started it, cancel it under Security, "Who can sign for your blockchain wallet", with any passkey that signs for the wallet: that also spends the code.`, subject: r.recoverySignerId, dedupe: `vault-recovery:${b.requestId as string}:by:${who.personId}` }, now) // its starter may not clear it (api.ts mayClearWhoCanAct, lead L-10)
     securityEvent(db, who.personId, 'vault-recovery-started', { workspace: who.workspaceId, passkey: name }, now)
     audit(db, now, who.workspaceId, 'owner', 'vault.recovery.start', String(accepted.jobId), { duplicate: accepted.duplicate === true })
   })
@@ -504,7 +505,7 @@ export async function proposeGuardian(cfg: RailCfg, db: Db, who: Asker, raw: unk
   if (s.signers.some((k) => sameKey(c, k))) throw refused('already_a_signer', `${contact.name}'s passkey is already on this wallet.`)
   const out = await proposeOnRail(cfg, db, who, 'set-guardian', pub(c), now, { guardian: { person: contact.name, handle: contact.handle, delaySeconds: s.delaySeconds } })
   db.tx(() => {
-    notice(db, b.contactId as string, { level: 'info', kind: 'vault-guardian-named', title: `${personOf(db, who.personId).name} is making you the guardian of their wallet`, body: `Once ${personOf(db, who.personId).name} approves it and the wallet's delay has passed, a recovery of their on-chain wallet starts only when you co-sign it with your passkey, in your own QED session. You approve, cancel or move nothing on their wallet. You will be asked only when they start a recovery.`, dedupe: `vault-guardian-named:${who.workspaceId}:${c.id}` }, now)
+    notice(db, b.contactId as string, { level: 'info', kind: 'vault-guardian-named', title: `${personOf(db, who.personId).name} is making you the guardian of their wallet`, body: `Once ${personOf(db, who.personId).name} approves it and the wallet's delay has passed, a recovery of their blockchain wallet starts only when you co-sign it with your passkey, in your own QED session. You approve, cancel or move nothing on their wallet. You will be asked only when they start a recovery.`, dedupe: `vault-guardian-named:${who.workspaceId}:${c.id}` }, now)
     audit(db, now, who.workspaceId, 'owner', 'vault.guardian.propose', c.id, { contact: b.contactId })
   })
   return out
@@ -534,7 +535,7 @@ const guardianRequest = (db: Db, who: Asker, id: unknown): { key: string; r: Rec
 /** Recoveries of other people's wallets waiting for this person's co-signature as their guardian (R13). */
 export function guardianRequests(db: Db, who: Asker, now: number): Json {
   const out: Json[] = [], cosigned: Json[] = []
-  for (const row of db.all<{ key: string; value: string }>(`SELECT key, value FROM meta WHERE key LIKE 'vault.recovery-request:%'`)) {
+  for (const row of db.all<{ key: string; value: string }>(`SELECT key, value FROM meta WHERE LOWER(key) LIKE LOWER('vault.recovery-request:%')`)) {
     const r = parse<RecoveryRequest | null>(row.value, null)
     if (!r?.guardian || r.guardian.personId !== who.personId) continue
     const asker = personOf(db, r.person), requestId = row.key.slice('vault.recovery-request:'.length)
@@ -549,6 +550,7 @@ export function guardianRequests(db: Db, who: Asker, now: number): Json {
 /** The passkey prompt for the guardian's co-signature: the challenge is the recovery's own digest, offered to the guardian's passkey only. */
 export async function beginGuardianCosign(db: Db, rp: RelyingParty, who: Asker, id: unknown, now: number): Promise<Json> {
   const { r } = guardianRequest(db, who, id)
+  assertPart(db, 'vault.change', r.ws) // R17 ACCESS (M2): the guardian's answer acts on ANOTHER household's wallet: that household's wallet part, not the guardian's own currency
   if (!r.awaitingGuardianSince || r.jobId || r.declinedAt || now > r.expiresAt) throw refused('request_closed', 'This recovery is no longer waiting for you.')
   const c = db.get<Credential>('SELECT * FROM webauthn_credentials WHERE id = ?', r.guardian!.credentialId)
   if (!c || stateOf(c) !== 'active') throw refused('passkey_not_usable', 'The passkey that is this wallet\'s guardian can no longer sign in QED. The wallet\'s owner must replace the guardian.')
@@ -563,6 +565,7 @@ const b64 = (v: unknown): Buffer => { if (typeof v !== 'string' || !/^[A-Za-z0-9
  */
 export async function finishGuardianCosign(cfg: RailCfg, db: Db, rp: RelyingParty, who: Asker, id: unknown, raw: unknown, now: number): Promise<Json> {
   const { key, r } = guardianRequest(db, who, id)
+  assertPart(db, 'vault.change', r.ws) // R17 ACCESS (M2): the TARGET household's wallet part
   const b = only(raw, ['challengeId', 'response'], 'A co-signature')
   if (r.jobId) return { requestId: id, jobId: r.jobId, duplicate: true }
   if (!r.awaitingGuardianSince || !r.signature || r.declinedAt || now > r.expiresAt) throw refused('request_closed', 'This recovery is no longer waiting for you.')
@@ -602,6 +605,7 @@ async function recoveryIdOf(cfg: RailCfg, v: { railId: string }, r: RecoveryRequ
  */
 export async function beginGuardianWithdraw(cfg: RailCfg, db: Db, rp: RelyingParty, who: Asker, id: unknown, now: number): Promise<Json> {
   const { r } = guardianRequest(db, who, id)
+  assertPart(db, 'vault.change', r.ws, { protective: 'guardian-withdraw' }) // R17 ACCESS (M2): the TARGET household's wallet part; taking a signature away is protective
   if (!r.jobId || !r.cosignedAt) throw refused('not_cosigned', 'You have not co-signed this recovery: there is nothing to withdraw.')
   if (r.withdrawnAt) throw refused('already_withdrawn', 'You withdrew your co-signature of this recovery already.')
   const c = db.get<Credential>('SELECT * FROM webauthn_credentials WHERE id = ?', r.guardian!.credentialId)
@@ -615,6 +619,7 @@ export async function beginGuardianWithdraw(cfg: RailCfg, db: Db, rp: RelyingPar
 /** The guardian's withdrawal, checked here (this request, the guardian's passkey, the wallet's origin), then relayed; the chain checks it again. */
 export async function finishGuardianWithdraw(cfg: RailCfg, db: Db, rp: RelyingParty, who: Asker, id: unknown, raw: unknown, now: number): Promise<Json> {
   const { key, r } = guardianRequest(db, who, id)
+  assertPart(db, 'vault.change', r.ws, { protective: 'guardian-withdraw' }) // R17 ACCESS (M2): the TARGET household's wallet part; taking a signature away is protective
   const b = only(raw, ['challengeId', 'response'], 'A withdrawal')
   if (r.withdrawJobId) return { requestId: id, jobId: r.withdrawJobId, duplicate: true }
   if (!r.jobId || !r.cosignedAt) throw refused('not_cosigned', 'You have not co-signed this recovery: there is nothing to withdraw.')
@@ -668,6 +673,7 @@ export async function stopVaultRecovery(cfg: RailCfg, db: Db, who: Asker, id: un
 /** The guardian declines: nothing is sent, the recovery code is not spent, and the wallet's household is told. */
 export function declineGuardianCosign(db: Db, who: Asker, id: unknown, now: number): Json {
   const { key, r } = guardianRequest(db, who, id)
+  assertPart(db, 'vault.change', r.ws, { protective: 'guardian-decline' }) // R17 ACCESS (round 3): protective, so never refused for the money mode
   if (r.jobId) throw refused('already_cosigned', 'You co-signed this recovery already; it was sent.')
   if (r.declinedAt) return { requestId: id, declined: true }
   r.declinedAt = now

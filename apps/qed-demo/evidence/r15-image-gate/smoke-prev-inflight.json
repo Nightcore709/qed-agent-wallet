@@ -1,0 +1,80 @@
+{
+  "base": "http://127.0.0.1:13010",
+  "origin": "http://qed.localhost:13010",
+  "startedAt": "2026-11-28T14:26:30.568Z",
+  "steps": [
+    {
+      "name": "ready",
+      "atMs": 17,
+      "status": 200,
+      "ready": true,
+      "checks": {
+        "database": true,
+        "schema": true,
+        "engine": true,
+        "accepting": true,
+        "wallet": true
+      }
+    },
+    {
+      "name": "live",
+      "atMs": 21,
+      "status": 200
+    },
+    {
+      "name": "signed up with a passkey",
+      "atMs": 380,
+      "handle": "ownermx0i72v1",
+      "userId": "usr_1m8h8sv7pz193wg2s5v",
+      "cookie": "qed_session",
+      "recoveryCodes": 10,
+      "rpId": "qed.localhost"
+    },
+    {
+      "name": "paper household opened",
+      "atMs": 386
+    },
+    {
+      "name": "payee added",
+      "atMs": 397,
+      "payeeId": "pye_1m8h8svkf916xrh14mv",
+      "nameCheck": "no_match"
+    },
+    {
+      "name": "payment approved with the passkey",
+      "atMs": 431,
+      "approvalId": "apr_1m8h8svkqm9k945hhkr",
+      "amountPaise": 123400,
+      "method": "passkey",
+      "complete": true
+    },
+    {
+      "name": "payment submitted to the engine",
+      "atMs": 436,
+      "actionId": "act_1m8h8svmrcbz8tknf76",
+      "state": "planned"
+    },
+    {
+      "name": "payment as the engine left it",
+      "atMs": 697,
+      "state": "working",
+      "economicId": "man_1m8h8svkq4s95e2pmn0",
+      "receipt": null,
+      "rail": "pending"
+    },
+    {
+      "name": "receipts",
+      "atMs": 700,
+      "count": 0,
+      "chain": {
+        "ok": true,
+        "count": 0,
+        "brokenAt": null,
+        "head": "7f4c97ec2570120b7136e4a8011e62bab6cc305c99b49100c0893c18fe2d9a44"
+      }
+    }
+  ],
+  "actionId": "act_1m8h8svmrcbz8tknf76",
+  "ok": true,
+  "finishedAt": "2026-11-28T14:26:31.268Z"
+}

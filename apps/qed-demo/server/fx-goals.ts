@@ -1,5 +1,5 @@
 /**
- * A goal in another currency (R13 section 7, Save): "Kyoto in spring, JPY 3,00,000 by 1 Apr 2027". Its money is the
+ * A goal in another currency (R13 section 7, Save): "Kyoto in spring, JPY 300,000 by 1 Apr 2027". Its money is the
  * household's balance in that currency at the paper bank, counted at the currency's own precision; one goal per currency,
  * so a balance is never counted twice. What is left, and a month's share of it, are also said in rupees at a named
  * reference rate, rounded once, as an estimate: a reference rate is not a price anyone can trade at.
@@ -8,7 +8,7 @@
  * it. A goal in rupees stays a signed instruction with its set-aside (server/goals.ts).
  */
 import { AppError, audit, bad, type Db, newId, notFound } from './core.ts'
-import { amountIn, balanceAccount, rateText, referenceRates } from './fx.ts'
+import { amountIn, balanceAccount, noRateReason, rateText, referenceRates } from './fx.ts'
 import { getProfile, zoneOf } from './household.ts'
 import { account, balance } from './ledger.ts'
 import type { Ctx } from './types.ts'
@@ -67,6 +67,7 @@ export function fxGoalsView(ctx: Ctx, userId: string): { goals: Record<string, u
       const months = monthsBetween(today, g.by_date)
       const perMonth = money(c, divRound(leftMinor, BigInt(months), 'ceil'))
       const r = refs.get(c as Exclude<Currency, 'INR'>)
+      const noRate = noRateReason(c)
       const inRupees = (a: ReturnType<typeof money>) => {
         if (!r) return null
         try {
@@ -78,8 +79,8 @@ export function fxGoalsView(ctx: Ctx, userId: string): { goals: Record<string, u
       return {
         id: g.id, name: g.name, currency: c, currencyName: CURRENCY_NAMES[c], targetText: moneyText(target), by: g.by_date, byText: dateWords(g.by_date),
         heldText: moneyText(held), leftText: moneyText(left), progressPermille: Number(target.minor > 0n ? (held.minor >= target.minor ? 1000n : (held.minor * 1000n) / target.minor) : 0n),
-        monthsLeft: months, perMonthText: moneyText(perMonth), leftInRupees: inRupees(left), perMonthInRupees: inRupees(perMonth), status,
-        words: `Counted from your ${CURRENCY_NAMES[c]} balance at the paper bank. This goal moves no money: change rupees into ${c} at a quote to put money toward it. In rupees, the figures are estimates at a reference rate, which nobody can trade at.`,
+        monthsLeft: months, perMonthText: moneyText(perMonth), leftInRupees: inRupees(left), perMonthInRupees: inRupees(perMonth), rupeesUnavailable: r ? null : noRate, status,
+        words: `Counted from your ${CURRENCY_NAMES[c]} balance at the paper bank. This goal moves no money: change rupees into ${c} at a quote to put money toward it. In rupees, the figures are estimates at a reference rate, which nobody can trade at.${r || !noRate ? '' : ` No estimate in rupees is given for this goal: ${noRate}`}`,
       }
     }),
   }

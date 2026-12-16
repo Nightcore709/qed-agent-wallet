@@ -1,0 +1,594 @@
+{
+ "inr-empty-home-1440.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-empty-pay-1440.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-empty-save-1440.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-empty-home-1024.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-empty-pay-1024.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-empty-save-1024.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-empty-home-768.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-empty-pay-768.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-empty-save-768.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-empty-home-390.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-empty-pay-390.png": {
+  "errors": [],
+  "overflow": [
+   "li. 125px",
+   "a. 125px"
+  ]
+ },
+ "inr-empty-save-390.png": {
+  "errors": [],
+  "overflow": [
+   "li. 37px",
+   "a. 37px",
+   "li. 134px",
+   "a. 134px",
+   "li. 295px",
+   "a. 295px"
+  ]
+ },
+ "inr-empty-home-320.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-empty-pay-320.png": {
+  "errors": [],
+  "overflow": [
+   "li. 32px",
+   "a. 32px",
+   "li. 194px",
+   "a. 194px"
+  ]
+ },
+ "inr-empty-save-320.png": {
+  "errors": [],
+  "overflow": [
+   "li. 107px",
+   "a. 107px",
+   "li. 204px",
+   "a. 204px",
+   "li. 365px",
+   "a. 365px"
+  ]
+ },
+ "inr-empty-home-640x2.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-empty-pay-640x2.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-empty-save-640x2.png": {
+  "errors": [],
+  "overflow": [
+   "li. 46px",
+   "a. 46px"
+  ]
+ },
+ "inr-data-home-1440.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-data-pay-1440.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-data-save-1440.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-data-home-1024.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-data-pay-1024.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-data-save-1024.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-data-home-768.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-data-pay-768.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-data-save-768.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-data-home-390.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-data-pay-390.png": {
+  "errors": [],
+  "overflow": [
+   "li. 125px",
+   "a. 125px"
+  ]
+ },
+ "inr-data-save-390.png": {
+  "errors": [],
+  "overflow": [
+   "li. 37px",
+   "a. 37px",
+   "li. 134px",
+   "a. 134px",
+   "li. 295px",
+   "a. 295px"
+  ]
+ },
+ "inr-data-home-320.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-data-pay-320.png": {
+  "errors": [],
+  "overflow": [
+   "li. 32px",
+   "a. 32px",
+   "li. 194px",
+   "a. 194px"
+  ]
+ },
+ "inr-data-save-320.png": {
+  "errors": [],
+  "overflow": [
+   "li. 107px",
+   "a. 107px",
+   "li. 204px",
+   "a. 204px",
+   "li. 365px",
+   "a. 365px"
+  ]
+ },
+ "inr-data-home-640x2.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-data-pay-640x2.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-data-save-640x2.png": {
+  "errors": [],
+  "overflow": [
+   "li. 46px",
+   "a. 46px"
+  ]
+ },
+ "usd-data-home-1440.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "usd-data-pay-1440.png": {
+  "errors": [
+   "Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ],
+  "overflow": []
+ },
+ "usd-data-save-1440.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "usd-data-home-1024.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "usd-data-pay-1024.png": {
+  "errors": [
+   "Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ],
+  "overflow": []
+ },
+ "usd-data-save-1024.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "usd-data-home-768.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "usd-data-pay-768.png": {
+  "errors": [
+   "Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ],
+  "overflow": []
+ },
+ "usd-data-save-768.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "usd-data-home-390.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "usd-data-pay-390.png": {
+  "errors": [
+   "Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ],
+  "overflow": [
+   "li. 41px",
+   "a. 41px"
+  ]
+ },
+ "usd-data-save-390.png": {
+  "errors": [],
+  "overflow": [
+   "li. 29px",
+   "a. 29px",
+   "li. 190px",
+   "a. 190px"
+  ]
+ },
+ "usd-data-home-320.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "usd-data-pay-320.png": {
+  "errors": [
+   "Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ],
+  "overflow": [
+   "li. 110px",
+   "a. 110px"
+  ]
+ },
+ "usd-data-save-320.png": {
+  "errors": [],
+  "overflow": [
+   "li. 2px",
+   "a. 2px",
+   "li. 99px",
+   "a. 99px",
+   "li. 260px",
+   "a. 260px"
+  ]
+ },
+ "usd-data-home-640x2.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "usd-data-pay-640x2.png": {
+  "errors": [
+   "Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ],
+  "overflow": []
+ },
+ "usd-data-save-640x2.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-empty-home-1440-light.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-empty-pay-1440-light.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-empty-save-1440-light.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-empty-home-1024-light.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-empty-pay-1024-light.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-empty-save-1024-light.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-empty-home-768-light.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-empty-pay-768-light.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-empty-save-768-light.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-empty-home-390-light.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-empty-pay-390-light.png": {
+  "errors": [],
+  "overflow": [
+   "li. 125px",
+   "a. 125px"
+  ]
+ },
+ "inr-empty-save-390-light.png": {
+  "errors": [],
+  "overflow": [
+   "li. 37px",
+   "a. 37px",
+   "li. 134px",
+   "a. 134px",
+   "li. 295px",
+   "a. 295px"
+  ]
+ },
+ "inr-empty-home-320-light.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-empty-pay-320-light.png": {
+  "errors": [],
+  "overflow": [
+   "li. 32px",
+   "a. 32px",
+   "li. 194px",
+   "a. 194px"
+  ]
+ },
+ "inr-empty-save-320-light.png": {
+  "errors": [],
+  "overflow": [
+   "li. 107px",
+   "a. 107px",
+   "li. 204px",
+   "a. 204px",
+   "li. 365px",
+   "a. 365px"
+  ]
+ },
+ "inr-empty-home-640x2-light.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-empty-pay-640x2-light.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-empty-save-640x2-light.png": {
+  "errors": [],
+  "overflow": [
+   "li. 46px",
+   "a. 46px"
+  ]
+ },
+ "inr-data-home-1440-light.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-data-pay-1440-light.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-data-save-1440-light.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-data-home-1024-light.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-data-pay-1024-light.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-data-save-1024-light.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-data-home-768-light.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-data-pay-768-light.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-data-save-768-light.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-data-home-390-light.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-data-pay-390-light.png": {
+  "errors": [],
+  "overflow": [
+   "li. 125px",
+   "a. 125px"
+  ]
+ },
+ "inr-data-save-390-light.png": {
+  "errors": [],
+  "overflow": [
+   "li. 37px",
+   "a. 37px",
+   "li. 134px",
+   "a. 134px",
+   "li. 295px",
+   "a. 295px"
+  ]
+ },
+ "inr-data-home-320-light.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-data-pay-320-light.png": {
+  "errors": [],
+  "overflow": [
+   "li. 32px",
+   "a. 32px",
+   "li. 194px",
+   "a. 194px"
+  ]
+ },
+ "inr-data-save-320-light.png": {
+  "errors": [],
+  "overflow": [
+   "li. 107px",
+   "a. 107px",
+   "li. 204px",
+   "a. 204px",
+   "li. 365px",
+   "a. 365px"
+  ]
+ },
+ "inr-data-home-640x2-light.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-data-pay-640x2-light.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "inr-data-save-640x2-light.png": {
+  "errors": [],
+  "overflow": [
+   "li. 46px",
+   "a. 46px"
+  ]
+ },
+ "usd-data-home-1440-light.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "usd-data-pay-1440-light.png": {
+  "errors": [
+   "Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ],
+  "overflow": []
+ },
+ "usd-data-save-1440-light.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "usd-data-home-1024-light.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "usd-data-pay-1024-light.png": {
+  "errors": [
+   "Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ],
+  "overflow": []
+ },
+ "usd-data-save-1024-light.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "usd-data-home-768-light.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "usd-data-pay-768-light.png": {
+  "errors": [
+   "Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ],
+  "overflow": []
+ },
+ "usd-data-save-768-light.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "usd-data-home-390-light.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "usd-data-pay-390-light.png": {
+  "errors": [
+   "Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ],
+  "overflow": [
+   "li. 41px",
+   "a. 41px"
+  ]
+ },
+ "usd-data-save-390-light.png": {
+  "errors": [],
+  "overflow": [
+   "li. 29px",
+   "a. 29px",
+   "li. 190px",
+   "a. 190px"
+  ]
+ },
+ "usd-data-home-320-light.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "usd-data-pay-320-light.png": {
+  "errors": [
+   "Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ],
+  "overflow": [
+   "li. 110px",
+   "a. 110px"
+  ]
+ },
+ "usd-data-save-320-light.png": {
+  "errors": [],
+  "overflow": [
+   "li. 2px",
+   "a. 2px",
+   "li. 99px",
+   "a. 99px",
+   "li. 260px",
+   "a. 260px"
+  ]
+ },
+ "usd-data-home-640x2-light.png": {
+  "errors": [],
+  "overflow": []
+ },
+ "usd-data-pay-640x2-light.png": {
+  "errors": [
+   "Failed to load resource: the server responded with a status of 409 (Conflict)"
+  ],
+  "overflow": []
+ },
+ "usd-data-save-640x2-light.png": {
+  "errors": [],
+  "overflow": []
+ }
+}

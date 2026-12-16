@@ -14,7 +14,8 @@
  */
 import { type ReactNode, useEffect, useId, useRef, useState } from 'react'
 import { homeMoneyCompact } from '../../shared/home-money.ts'
-import { fmt } from '../lib/core.ts'
+import { fmt, keepFigure, zoneDay } from '../lib/core.ts'
+import { waitingClause } from '../lib/waiting.ts'
 import type { Liquidity, PassbookView, ProgramSummary, Worst } from '../lib/types.ts'
 import type { Lane } from './score.tsx'
 
@@ -38,7 +39,13 @@ function span(a: string, b: string): string {
 }
 
 /** A rupee figure short enough for an axis: ₹45k, ₹8.7 lakh, ₹1.2 crore (the one formatter of sums, shared/money.ts). */
-export const compactInr = (paise: number): string => homeMoneyCompact(paise)
+export const compactInr = (paise: number): string => keepFigure(homeMoneyCompact(paise))
+/**
+ * R17 review: an axis tick as short as it can be. A currency written with its code names it once, on the top tick ("USD 8k"),
+ * and the ticks under it are bare figures ("7k"): at 320 px "USD 4k" ran into the last day's label. A currency with a symbol
+ * keeps it on every tick (₹45k, £8k), as short as a bare figure.
+ */
+export const axisLabel = (minor: number, top: boolean): string => { const s = keepFigure(homeMoneyCompact(minor)); return top ? s : s.replace(/^(−?)[A-Z]{3}\s/, '$1') }
 
 /** Round steps (1, 2 or 5 times a power of ten) from the first at or below `lo` to the first at or above `hi`. */
 export function axisTicks(lo: number, hi: number, n = 4): number[] {
@@ -145,7 +152,9 @@ export function runwayDays(path: { date: string; low: number }[], basis?: Runway
   })
 }
 
-const istDay = (ms: number): string => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(ms)
+// R17 D-c: the day a bill, an instalment or a salary falls on is the household's, as the server's days are (liquidity.ts: one step
+// is one calendar day of the household's zone)
+const istDay = zoneDay
 type Expected = { dueAt: number; label: string; amount: number; kind: string }[]
 
 /**
@@ -369,7 +378,7 @@ function runDays(p: ProgramSummary, today: string, days: number): { runs: string
 }
 const MODE: Record<string, string> = { auto: 'acts on its own', approve: 'asks you each time', notify: 'tells you first, then acts' }
 
-/** The on-chain wallet's grants, as the score draws them (raw token units as strings). */
+/** The blockchain wallet's grants, as the score draws them (raw token units as strings). */
 export interface WalletGrants {
   mandate: { status: string; usage: { lifetime: { limit: string; remaining: string }; validity: { validUntil: number } } } | null
   policy: { status: string; targetFree: string } | null
@@ -399,11 +408,11 @@ export function scoreLanes({ programs, expected, today, stopped, protectiveConti
       waiting: p.kind === 'bills' && bills.length === 1 ? unpaid.map((e) => ({ date: istDay(e.dueAt), label: e.label })) : [],
       until: p.authority ? istDay(p.authority.expiresAt) : null,
       left: l ? { ...l, per: 'this month' } : null,
-      note: protective ? (worst.valid && p.kind === 'floor' ? `${fmt.money(Math.abs(worst.cushion), true)} ${worst.cushion >= 0 ? 'above' : 'below'} your floor` : 'watching') : null,
+      note: protective ? (worst.valid && p.kind === 'floor' ? `${fmt.money(Math.abs(worst.cushion), true)} ${worst.cushion >= 0 ? 'above' : 'below'} your floor${waitingClause(worst, (m) => fmt.money(m, true)) ? `; the worst case ${waitingClause(worst, (m) => fmt.money(m, true))}` : ''}` : 'watching') : null,
     }
   })
   if (wallet?.mandate?.status === 'active') lanes.push({
-    id: 'wallet-mandate', title: 'Pay from your on-chain wallet', to: '/vault', mode: 'chain', modeText: "enforced by the wallet's contract", runs: [],
+    id: 'wallet-mandate', title: 'Pay from your blockchain wallet', to: '/vault', mode: 'chain', modeText: "enforced by the wallet's contract", runs: [],
     until: istDay(wallet.mandate.usage.validity.validUntil * 1000),
     left: { left: Number(wallet.mandate.usage.lifetime.remaining), of: Number(wallet.mandate.usage.lifetime.limit), per: 'in all' },
   })

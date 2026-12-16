@@ -14,7 +14,7 @@
  */
 import { type KeyboardEvent, type ReactNode, useId, useMemo, useState } from 'react'
 import { fmt } from '../lib/core.ts'
-import { axisTicks, compactInr, dayName, runwayDays, runwayRows, type RunwayBasis, useWidth } from './charts.tsx'
+import { axisLabel, axisTicks, dayName, runwayDays, runwayRows, type RunwayBasis, useWidth } from './charts.tsx'
 import { ChartEvents, chartEvents, Mark, placeMarks, tipPlace, useTipSize } from './chart-marks.tsx'
 
 // the server draws 120 days (server/liquidity.ts), so no button may ask for more
@@ -60,8 +60,19 @@ export function Horizon({ path, start, free, short, lowDate, basis, title, sub, 
   const cx = (k: number) => x(k) + x(1) / 2
   const events = useMemo(() => chartEvents(days), [days])
   const placed = placeMarks(events, { x, dayW: x(1), n, lineY: (k) => y(days[k]!.low), startY: y(start), W, top: 2, bottom: H - PAD_B - 2, ...(lowBeyond ? {} : { avoid: [{ x: cx(lowAt), y: y(lowV), r: 12 }] }) })
-  const months: { k: number; text: string }[] = []
-  shown.forEach((p, k) => { if (k > 0 && p.date.endsWith('-01') && x(k) > 56) months.push({ k, text: dayName(p.date).replace(/^\w+ /, '') }) })
+  // R17 FIX-V2 (C-6): a month's name stands right of its line while it fits inside the plot; near the right edge it stands left
+  // of the line if the month before leaves room, and otherwise the line stands alone. It never runs into the axis column,
+  // where at 320 px "1 Apr" was drawn over the lowest axis label. Its width is reckoned from the text size (0.62 em a letter).
+  const letter = (typeof document === 'undefined' ? 16 : parseFloat(getComputedStyle(document.documentElement).fontSize) || 16) * 0.75 * 0.62
+  const months: { k: number; text: string; end?: boolean; bare?: boolean }[] = []
+  let monthsTo = 56 // the right edge of the label before: "Today" first
+  shown.forEach((p, k) => {
+    if (!(k > 0 && p.date.endsWith('-01') && x(k) > 56)) return
+    const text = dayName(p.date).replace(/^\w+ /, ''), w = text.length * letter
+    if (x(k) + 4 + w <= W) { months.push({ k, text }); monthsTo = x(k) + 4 + w }
+    else if (x(k) - 4 - w >= monthsTo + 4) { months.push({ k, text, end: true }); monthsTo = x(k) }
+    else months.push({ k, text, bare: true })
+  })
 
   const reading = at === null ? null : days[at] ?? null
   const readText = reading
@@ -94,7 +105,7 @@ export function Horizon({ path, start, free, short, lowDate, basis, title, sub, 
         <>
           <p className="sr" aria-live="polite">{readText}</p>
           <div className="hz-frame">
-            <div className="hz-axis" aria-hidden="true">{ticks.map((t) => <span key={t} style={{ top: y(t) }}>{compactInr(t)}</span>)}</div>
+            <div className="hz-axis" aria-hidden="true">{ticks.map((t) => <span key={t} style={{ top: y(t) }}>{axisLabel(t, t === Math.max(...ticks))}</span>)}</div>
             <div className="hz-plot" ref={box} tabIndex={0} role="img"
               aria-label={`Bank balance at worst, day by day, from ${fmt.money(start, true)} today to ${fmt.money(shown[n - 1]?.low ?? start, true)} on ${dayName(shown[n - 1]?.date ?? path[0]!.date)}. ${readText} Focus here and use the arrow keys to read each day.`}
               onPointerMove={move} onPointerDown={move} onPointerLeave={() => setAt(null)} onKeyDown={key} onBlur={() => setAt(null)} style={{ height: H }}>
@@ -121,7 +132,7 @@ export function Horizon({ path, start, free, short, lowDate, basis, title, sub, 
                   </g>}
                   <g className="hz-reveal">{placed.map((m, i) => <Mark key={m.k} m={m} e={events[i]!} on={at === m.k} tickX={cx(m.k)} lineY={y(days[m.k]!.low)} />)}</g>
                   <text className="hz-today" x={2} y={H - 8}>Today</text>
-                  {months.map((m) => <text key={m.k} className="hz-month-text" x={x(m.k) + 4} y={H - 8}>{m.text}</text>)}
+                  {months.map((m) => m.bare ? null : <text key={m.k} className="hz-month-text" x={m.end ? x(m.k) - 4 : x(m.k) + 4} y={H - 8} textAnchor={m.end ? 'end' : undefined}>{m.text}</text>)}
                   {reading ? <g className="hz-reading">
                     <line className="hz-cursor" x1={cx(reading.k)} x2={cx(reading.k)} y1={PAD_T - 6} y2={H - PAD_B} />
                     <circle className="hz-dot" cx={cx(reading.k)} cy={y(reading.low)} r={5} />

@@ -4,8 +4,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { openDb, testClockOffset } from './core.ts'
+import { sqliteOnly } from './pg-sql.fixtures.ts'
+const only = sqliteOnly('it checks the SQLite store file\'s mode on disk')
 
-describe('database files', () => {
+describe.skipIf(only.skip)('database files' + only.note, () => {
   it('a database file is created readable and writable by its user only (mode 600)', () => {
     const dir = mkdtempSync(join(tmpdir(), 'qed-mode-'))
     const path = join(dir, 'qed.db')

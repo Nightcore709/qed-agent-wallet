@@ -1,0 +1,2237 @@
+[
+ {
+  "key": "/pay|INR|new|no-next-step|section#spend-bills > div.empty-state.guided:nth-of-type(2)",
+  "route": "/pay",
+  "pageId": "/pay",
+  "currency": "INR",
+  "household": "new",
+  "rule": "no-next-step",
+  "severity": "low",
+  "selector": "section#spend-bills > div.empty-state.guided:nth-of-type(2)",
+  "box": {
+   "x": 52,
+   "y": 2827,
+   "w": 216,
+   "h": 172
+  },
+  "html": "<div class=\"empty-state guided compact across\"><span class=\"glyph\" aria-hidden=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-calendar-clo",
+  "note": "an empty state with a sentence and no control that fills it",
+  "crop": "crops/no-next-step/cf82be9b2d.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/pay|INR|new|no-next-step|section#spend-subs > div.pay-subs-in > div.pay-subs-body:nth-of-type(2) > div.empty-state.guided",
+  "route": "/pay",
+  "pageId": "/pay",
+  "currency": "INR",
+  "household": "new",
+  "rule": "no-next-step",
+  "severity": "low",
+  "selector": "section#spend-subs > div.pay-subs-in > div.pay-subs-body:nth-of-type(2) > div.empty-state.guided",
+  "box": {
+   "x": 52,
+   "y": 3146,
+   "w": 216,
+   "h": 129
+  },
+  "html": "<div class=\"empty-state guided compact across\"><span class=\"glyph\" aria-hidden=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-repeat\" aria",
+  "note": "an empty state with a sentence and no control that fills it",
+  "crop": "crops/no-next-step/bec264e8f5.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/pay|INR|new|no-next-step|main#content > div.pay-page > div.pay-history:nth-of-type(2) > section.panel.pay-paid > div.empty-state.guided:nth-of-type(2)",
+  "route": "/pay",
+  "pageId": "/pay",
+  "currency": "INR",
+  "household": "new",
+  "rule": "no-next-step",
+  "severity": "low",
+  "selector": "main#content > div.pay-page > div.pay-history:nth-of-type(2) > section.panel.pay-paid > div.empty-state.guided:nth-of-type(2)",
+  "box": {
+   "x": 52,
+   "y": 3492,
+   "w": 216,
+   "h": 192
+  },
+  "html": "<div class=\"empty-state guided compact across\"><span class=\"glyph\" aria-hidden=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-arrow-up-rig",
+  "note": "an empty state with a sentence and no control that fills it",
+  "crop": "crops/no-next-step/59a1e30fdf.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/holdings?tab=trade|INR|new|empty-collection|section#prices > div.gr-scroll:nth-of-type(4) > table.ledger.fixed",
+  "route": "/holdings?tab=trade",
+  "pageId": "/holdings?tab=trade",
+  "currency": "INR",
+  "household": "new",
+  "rule": "empty-collection",
+  "severity": "medium",
+  "selector": "section#prices > div.gr-scroll:nth-of-type(4) > table.ledger.fixed",
+  "box": {
+   "x": 44,
+   "y": 1889,
+   "w": 232,
+   "h": 1386
+  },
+  "html": "<table class=\"ledger fixed market funds\"><colgroup><col><col class=\"c-px\"><col class=\"c-day\"></colgroup><thead><tr><th scope=\"col\">Fund</th><th scope=\"col\" class=\"num\">Latest NAV</th><th scope=\"col\" class=\"day\">For the day</th></tr></thead><tbody><tr><th scope=\"row\"><button type=\"button\" class=\"gr-p",
+  "note": "a table with headers and no rows",
+  "crop": "crops/empty-collection/eefb1cf736.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/holdings?tab=research|INR|new|no-next-step|section#watching > div.empty-state.guided:nth-of-type(2)",
+  "route": "/holdings?tab=research",
+  "pageId": "/holdings?tab=research",
+  "currency": "INR",
+  "household": "new",
+  "rule": "no-next-step",
+  "severity": "low",
+  "selector": "section#watching > div.empty-state.guided:nth-of-type(2)",
+  "box": {
+   "x": 52,
+   "y": 1072,
+   "w": 216,
+   "h": 233
+  },
+  "html": "<div class=\"empty-state guided compact\"><span class=\"glyph\" aria-hidden=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-eye\" aria-hidden=\"t",
+  "note": "an empty state with a sentence and no control that fills it",
+  "crop": "crops/no-next-step/9043348142.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/evidence|INR|new|no-next-step|main#content > div.ac > div.empty-state",
+  "route": "/evidence",
+  "pageId": "/evidence",
+  "currency": "INR",
+  "household": "new",
+  "rule": "no-next-step",
+  "severity": "low",
+  "selector": "main#content > div.ac > div.empty-state",
+  "box": {
+   "x": 27,
+   "y": 441,
+   "w": 266,
+   "h": 271
+  },
+  "html": "<div class=\"empty-state\"><span class=\"glyph\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-file-search\" aria-hidden=\"true\"><path d=\"M6 22a2 2 0 ",
+  "note": "an empty state with a sentence and no control that fills it",
+  "crop": "crops/no-next-step/85da6430a7.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/business/services|INR|new|no-next-step|section#shop > div.cm-grid:nth-of-type(2) > div.cm-bought:nth-of-type(3) > div.empty-state.guided",
+  "route": "/business/services",
+  "pageId": "/business/services",
+  "currency": "INR",
+  "household": "new",
+  "rule": "no-next-step",
+  "severity": "low",
+  "selector": "section#shop > div.cm-grid:nth-of-type(2) > div.cm-bought:nth-of-type(3) > div.empty-state.guided",
+  "box": {
+   "x": 52,
+   "y": 1948,
+   "w": 216,
+   "h": 153
+  },
+  "html": "<div class=\"empty-state guided compact across\"><span class=\"glyph\" aria-hidden=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-shopping-bag",
+  "note": "an empty state with a sentence and no control that fills it",
+  "crop": "crops/no-next-step/89d8e51d6d.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/workspace|INR|new|empty-collection|main#content > div.workspace > section.pg-sec:nth-of-type(3) > div.pg-sheet:nth-of-type(2) > table.wk-roles.stack-table",
+  "route": "/workspace",
+  "pageId": "/workspace",
+  "currency": "INR",
+  "household": "new",
+  "rule": "empty-collection",
+  "severity": "medium",
+  "selector": "main#content > div.workspace > section.pg-sec:nth-of-type(3) > div.pg-sheet:nth-of-type(2) > table.wk-roles.stack-table",
+  "box": {
+   "x": 44,
+   "y": 1416,
+   "w": 232,
+   "h": 1033
+  },
+  "html": "<table class=\"wk-roles stack-table\"><thead><tr><th scope=\"col\">Member</th><th scope=\"col\">May do</th><th scope=\"col\" class=\"c\">Signs</th></tr></thead><tbody><tr class=\"\"><th scope=\"row\" data-label=\"Member\">Owner</th><td data-label=\"May do\">Everything, including members and policy</td><td class=\"c\" d",
+  "note": "a table with headers and no rows",
+  "crop": "crops/empty-collection/81d2eca639.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|INR|new|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(2) > td.num.pb-out:nth-of-type(3)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "INR",
+  "household": "new",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(2) > td.num.pb-out:nth-of-type(3)",
+  "box": {
+   "x": 394,
+   "y": 1163,
+   "w": 83,
+   "h": 91
+  },
+  "html": "<td class=\"num pb-out pb-wide\"></td>",
+  "crop": "crops/empty-box/815d9e3463.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|INR|new|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(3) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "INR",
+  "household": "new",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(3) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 476,
+   "y": 1254,
+   "w": 118,
+   "h": 91
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/7e65e847bf.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|INR|new|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(4) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "INR",
+  "household": "new",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(4) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 476,
+   "y": 1345,
+   "w": 118,
+   "h": 90
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/1760d9581e.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/pay|INR|seeded|no-next-step|section#spend-subs > div.pay-subs-in > div.pay-subs-body:nth-of-type(2) > div.empty-state.guided",
+  "route": "/pay",
+  "pageId": "/pay",
+  "currency": "INR",
+  "household": "seeded",
+  "rule": "no-next-step",
+  "severity": "low",
+  "selector": "section#spend-subs > div.pay-subs-in > div.pay-subs-body:nth-of-type(2) > div.empty-state.guided",
+  "box": {
+   "x": 52,
+   "y": 3294,
+   "w": 216,
+   "h": 129
+  },
+  "html": "<div class=\"empty-state guided compact across\"><span class=\"glyph\" aria-hidden=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-repeat\" aria",
+  "note": "an empty state with a sentence and no control that fills it",
+  "crop": "crops/no-next-step/5fb1b78272.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/holdings?tab=trade|INR|seeded|empty-collection|section#prices > div.gr-scroll:nth-of-type(4) > table.ledger.fixed",
+  "route": "/holdings?tab=trade",
+  "pageId": "/holdings?tab=trade",
+  "currency": "INR",
+  "household": "seeded",
+  "rule": "empty-collection",
+  "severity": "medium",
+  "selector": "section#prices > div.gr-scroll:nth-of-type(4) > table.ledger.fixed",
+  "box": {
+   "x": 44,
+   "y": 1961,
+   "w": 232,
+   "h": 1386
+  },
+  "html": "<table class=\"ledger fixed market funds\"><colgroup><col><col class=\"c-px\"><col class=\"c-day\"></colgroup><thead><tr><th scope=\"col\">Fund</th><th scope=\"col\" class=\"num\">Latest NAV</th><th scope=\"col\" class=\"day\">For the day</th></tr></thead><tbody><tr><th scope=\"row\"><button type=\"button\" class=\"gr-p",
+  "note": "a table with headers and no rows",
+  "crop": "crops/empty-collection/ceac8170bb.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/holdings?tab=research|INR|seeded|no-next-step|section#watching > div.empty-state.guided:nth-of-type(2)",
+  "route": "/holdings?tab=research",
+  "pageId": "/holdings?tab=research",
+  "currency": "INR",
+  "household": "seeded",
+  "rule": "no-next-step",
+  "severity": "low",
+  "selector": "section#watching > div.empty-state.guided:nth-of-type(2)",
+  "box": {
+   "x": 52,
+   "y": 1072,
+   "w": 216,
+   "h": 233
+  },
+  "html": "<div class=\"empty-state guided compact\"><span class=\"glyph\" aria-hidden=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-eye\" aria-hidden=\"t",
+  "note": "an empty state with a sentence and no control that fills it",
+  "crop": "crops/no-next-step/fbf7fda261.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/evidence|INR|seeded|no-next-step|main#content > div.ac > div.empty-state",
+  "route": "/evidence",
+  "pageId": "/evidence",
+  "currency": "INR",
+  "household": "seeded",
+  "rule": "no-next-step",
+  "severity": "low",
+  "selector": "main#content > div.ac > div.empty-state",
+  "box": {
+   "x": 27,
+   "y": 441,
+   "w": 266,
+   "h": 271
+  },
+  "html": "<div class=\"empty-state\"><span class=\"glyph\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-file-search\" aria-hidden=\"true\"><path d=\"M6 22a2 2 0 ",
+  "note": "an empty state with a sentence and no control that fills it",
+  "crop": "crops/no-next-step/bd88a1c3c9.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/business/services|INR|seeded|no-next-step|section#shop > div.cm-grid:nth-of-type(2) > div.cm-bought:nth-of-type(3) > div.empty-state.guided",
+  "route": "/business/services",
+  "pageId": "/business/services",
+  "currency": "INR",
+  "household": "seeded",
+  "rule": "no-next-step",
+  "severity": "low",
+  "selector": "section#shop > div.cm-grid:nth-of-type(2) > div.cm-bought:nth-of-type(3) > div.empty-state.guided",
+  "box": {
+   "x": 52,
+   "y": 1948,
+   "w": 216,
+   "h": 153
+  },
+  "html": "<div class=\"empty-state guided compact across\"><span class=\"glyph\" aria-hidden=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-shopping-bag",
+  "note": "an empty state with a sentence and no control that fills it",
+  "crop": "crops/no-next-step/b4283b5312.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/workspace|INR|seeded|empty-collection|main#content > div.workspace > section.pg-sec:nth-of-type(3) > div.pg-sheet:nth-of-type(2) > table.wk-roles.stack-table",
+  "route": "/workspace",
+  "pageId": "/workspace",
+  "currency": "INR",
+  "household": "seeded",
+  "rule": "empty-collection",
+  "severity": "medium",
+  "selector": "main#content > div.workspace > section.pg-sec:nth-of-type(3) > div.pg-sheet:nth-of-type(2) > table.wk-roles.stack-table",
+  "box": {
+   "x": 44,
+   "y": 1439,
+   "w": 232,
+   "h": 1033
+  },
+  "html": "<table class=\"wk-roles stack-table\"><thead><tr><th scope=\"col\">Member</th><th scope=\"col\">May do</th><th scope=\"col\" class=\"c\">Signs</th></tr></thead><tbody><tr class=\"\"><th scope=\"row\" data-label=\"Member\">Owner</th><td data-label=\"May do\">Everything, including members and policy</td><td class=\"c\" d",
+  "note": "a table with headers and no rows",
+  "crop": "crops/empty-collection/d167916040.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|INR|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-day:nth-of-type(1) > tr.pb-line:nth-of-type(2) > td.num.pb-out:nth-of-type(3)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "INR",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-day:nth-of-type(1) > tr.pb-line:nth-of-type(2) > td.num.pb-out:nth-of-type(3)",
+  "box": {
+   "x": 381,
+   "y": 1020,
+   "w": 96,
+   "h": 93
+  },
+  "html": "<td class=\"num pb-out pb-wide\"></td>",
+  "crop": "crops/empty-box/b30489be8d.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|INR|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-day:nth-of-type(1) > tr.pb-line.clickable:nth-of-type(3) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "INR",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-day:nth-of-type(1) > tr.pb-line.clickable:nth-of-type(3) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 476,
+   "y": 1113,
+   "w": 118,
+   "h": 73
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/38ca75f1a2.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|INR|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(2) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "INR",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(2) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 476,
+   "y": 1331,
+   "w": 118,
+   "h": 112
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/1a61ad7875.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|INR|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(3) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "INR",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(3) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 476,
+   "y": 1443,
+   "w": 118,
+   "h": 91
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/d8b9403b23.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|INR|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(4) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "INR",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(4) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 476,
+   "y": 1534,
+   "w": 118,
+   "h": 91
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/bbda7a50af.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|INR|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(5) > td.num.pb-out:nth-of-type(3)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "INR",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(5) > td.num.pb-out:nth-of-type(3)",
+  "box": {
+   "x": 381,
+   "y": 1625,
+   "w": 96,
+   "h": 91
+  },
+  "html": "<td class=\"num pb-out pb-wide\"></td>",
+  "crop": "crops/empty-box/a4fb4a4ea3.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|INR|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(6) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "INR",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(6) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 476,
+   "y": 1716,
+   "w": 118,
+   "h": 91
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/dac8983b42.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|INR|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(7) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "INR",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(7) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 476,
+   "y": 1807,
+   "w": 118,
+   "h": 91
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/c3fcaac57d.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|INR|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(8) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "INR",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(8) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 476,
+   "y": 1898,
+   "w": 118,
+   "h": 91
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/fd529bd78c.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|INR|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(9) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "INR",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(9) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 476,
+   "y": 1989,
+   "w": 118,
+   "h": 90
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/7b4c90dd6a.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/instructions/:id|INR|seeded|empty-box|main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-cal:nth-of-type(1) > div.pr-wk:nth-of-type(2) > div.pr-wk-day.blank:nth-of-type(8)",
+  "route": "/instructions/prg_1m9et4rc38xkwbshjq5",
+  "pageId": "/instructions/:id",
+  "currency": "INR",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-cal:nth-of-type(1) > div.pr-wk:nth-of-type(2) > div.pr-wk-day.blank:nth-of-type(8)",
+  "box": {
+   "x": 69,
+   "y": 919,
+   "w": 90,
+   "h": 60
+  },
+  "html": "<div class=\"pr-wk-day blank\"></div>",
+  "crop": "crops/empty-box/71489b84df.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/instructions/:id|INR|seeded|empty-box|main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-cal:nth-of-type(1) > div.pr-wk:nth-of-type(2) > div.pr-wk-day.blank:nth-of-type(9)",
+  "route": "/instructions/prg_1m9et4rc38xkwbshjq5",
+  "pageId": "/instructions/:id",
+  "currency": "INR",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-cal:nth-of-type(1) > div.pr-wk:nth-of-type(2) > div.pr-wk-day.blank:nth-of-type(9)",
+  "box": {
+   "x": 159,
+   "y": 919,
+   "w": 90,
+   "h": 60
+  },
+  "html": "<div class=\"pr-wk-day blank\"></div>",
+  "crop": "crops/empty-box/835ad17480.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/instructions/:id|INR|seeded|empty-box|main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-cal:nth-of-type(1) > div.pr-wk:nth-of-type(2) > div.pr-wk-day.blank:nth-of-type(10)",
+  "route": "/instructions/prg_1m9et4rc38xkwbshjq5",
+  "pageId": "/instructions/:id",
+  "currency": "INR",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-cal:nth-of-type(1) > div.pr-wk:nth-of-type(2) > div.pr-wk-day.blank:nth-of-type(10)",
+  "box": {
+   "x": 249,
+   "y": 919,
+   "w": 90,
+   "h": 60
+  },
+  "html": "<div class=\"pr-wk-day blank\"></div>",
+  "crop": "crops/empty-box/681fb7492a.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/save/auto/:id|INR|seeded|empty-box|main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-cal:nth-of-type(1) > div.pr-wk:nth-of-type(2) > div.pr-wk-day.blank:nth-of-type(8)",
+  "route": "/save/auto/prg_1m9et4rb3ksvg19sfke",
+  "pageId": "/save/auto/:id",
+  "currency": "INR",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-cal:nth-of-type(1) > div.pr-wk:nth-of-type(2) > div.pr-wk-day.blank:nth-of-type(8)",
+  "box": {
+   "x": 69,
+   "y": 965,
+   "w": 90,
+   "h": 60
+  },
+  "html": "<div class=\"pr-wk-day blank\"></div>",
+  "crop": "crops/empty-box/ef5a965239.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/save/auto/:id|INR|seeded|empty-box|main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-cal:nth-of-type(1) > div.pr-wk:nth-of-type(2) > div.pr-wk-day.blank:nth-of-type(9)",
+  "route": "/save/auto/prg_1m9et4rb3ksvg19sfke",
+  "pageId": "/save/auto/:id",
+  "currency": "INR",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-cal:nth-of-type(1) > div.pr-wk:nth-of-type(2) > div.pr-wk-day.blank:nth-of-type(9)",
+  "box": {
+   "x": 159,
+   "y": 965,
+   "w": 90,
+   "h": 60
+  },
+  "html": "<div class=\"pr-wk-day blank\"></div>",
+  "crop": "crops/empty-box/e9dfa1d67d.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/save/auto/:id|INR|seeded|empty-box|main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-cal:nth-of-type(1) > div.pr-wk:nth-of-type(2) > div.pr-wk-day.blank:nth-of-type(10)",
+  "route": "/save/auto/prg_1m9et4rb3ksvg19sfke",
+  "pageId": "/save/auto/:id",
+  "currency": "INR",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-cal:nth-of-type(1) > div.pr-wk:nth-of-type(2) > div.pr-wk-day.blank:nth-of-type(10)",
+  "box": {
+   "x": 249,
+   "y": 965,
+   "w": 90,
+   "h": 60
+  },
+  "html": "<div class=\"pr-wk-day blank\"></div>",
+  "crop": "crops/empty-box/9459de0f8d.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/holdings/regular/:id|INR|seeded|empty-box|main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-cal:nth-of-type(1) > div.pr-wk:nth-of-type(2) > div.pr-wk-day.blank:nth-of-type(8)",
+  "route": "/holdings/regular/prg_1m9et4rc38xkwbshjq5",
+  "pageId": "/holdings/regular/:id",
+  "currency": "INR",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-cal:nth-of-type(1) > div.pr-wk:nth-of-type(2) > div.pr-wk-day.blank:nth-of-type(8)",
+  "box": {
+   "x": 69,
+   "y": 919,
+   "w": 90,
+   "h": 60
+  },
+  "html": "<div class=\"pr-wk-day blank\"></div>",
+  "crop": "crops/empty-box/67960fcf53.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/holdings/regular/:id|INR|seeded|empty-box|main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-cal:nth-of-type(1) > div.pr-wk:nth-of-type(2) > div.pr-wk-day.blank:nth-of-type(9)",
+  "route": "/holdings/regular/prg_1m9et4rc38xkwbshjq5",
+  "pageId": "/holdings/regular/:id",
+  "currency": "INR",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-cal:nth-of-type(1) > div.pr-wk:nth-of-type(2) > div.pr-wk-day.blank:nth-of-type(9)",
+  "box": {
+   "x": 159,
+   "y": 919,
+   "w": 90,
+   "h": 60
+  },
+  "html": "<div class=\"pr-wk-day blank\"></div>",
+  "crop": "crops/empty-box/5d003fecc6.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/holdings/regular/:id|INR|seeded|empty-box|main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-cal:nth-of-type(1) > div.pr-wk:nth-of-type(2) > div.pr-wk-day.blank:nth-of-type(10)",
+  "route": "/holdings/regular/prg_1m9et4rc38xkwbshjq5",
+  "pageId": "/holdings/regular/:id",
+  "currency": "INR",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-cal:nth-of-type(1) > div.pr-wk:nth-of-type(2) > div.pr-wk-day.blank:nth-of-type(10)",
+  "box": {
+   "x": 249,
+   "y": 919,
+   "w": 90,
+   "h": 60
+  },
+  "html": "<div class=\"pr-wk-day blank\"></div>",
+  "crop": "crops/empty-box/0eb33e14e5.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/pay|HKD|new|no-next-step|section#spend-bills > div.empty-state.guided:nth-of-type(2)",
+  "route": "/pay",
+  "pageId": "/pay",
+  "currency": "HKD",
+  "household": "new",
+  "rule": "no-next-step",
+  "severity": "low",
+  "selector": "section#spend-bills > div.empty-state.guided:nth-of-type(2)",
+  "box": {
+   "x": 52,
+   "y": 2652,
+   "w": 216,
+   "h": 172
+  },
+  "html": "<div class=\"empty-state guided compact across\"><span class=\"glyph\" aria-hidden=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-calendar-clo",
+  "note": "an empty state with a sentence and no control that fills it",
+  "crop": "crops/no-next-step/7abbfd5c5f.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/pay|HKD|new|no-next-step|section#spend-subs > div.pay-subs-in > div.pay-subs-body:nth-of-type(2) > div.empty-state.guided",
+  "route": "/pay",
+  "pageId": "/pay",
+  "currency": "HKD",
+  "household": "new",
+  "rule": "no-next-step",
+  "severity": "low",
+  "selector": "section#spend-subs > div.pay-subs-in > div.pay-subs-body:nth-of-type(2) > div.empty-state.guided",
+  "box": {
+   "x": 52,
+   "y": 2972,
+   "w": 216,
+   "h": 129
+  },
+  "html": "<div class=\"empty-state guided compact across\"><span class=\"glyph\" aria-hidden=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-repeat\" aria",
+  "note": "an empty state with a sentence and no control that fills it",
+  "crop": "crops/no-next-step/516e6a692c.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/pay|HKD|new|no-next-step|main#content > div.pay-page > div.pay-history:nth-of-type(2) > section.panel.pay-paid > div.empty-state.guided:nth-of-type(2)",
+  "route": "/pay",
+  "pageId": "/pay",
+  "currency": "HKD",
+  "household": "new",
+  "rule": "no-next-step",
+  "severity": "low",
+  "selector": "main#content > div.pay-page > div.pay-history:nth-of-type(2) > section.panel.pay-paid > div.empty-state.guided:nth-of-type(2)",
+  "box": {
+   "x": 52,
+   "y": 3318,
+   "w": 216,
+   "h": 192
+  },
+  "html": "<div class=\"empty-state guided compact across\"><span class=\"glyph\" aria-hidden=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-arrow-up-rig",
+  "note": "an empty state with a sentence and no control that fills it",
+  "crop": "crops/no-next-step/8cfb4d4454.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/holdings?tab=research|HKD|new|no-next-step|section#watching > div.empty-state.guided:nth-of-type(2)",
+  "route": "/holdings?tab=research",
+  "pageId": "/holdings?tab=research",
+  "currency": "HKD",
+  "household": "new",
+  "rule": "no-next-step",
+  "severity": "low",
+  "selector": "section#watching > div.empty-state.guided:nth-of-type(2)",
+  "box": {
+   "x": 52,
+   "y": 788,
+   "w": 216,
+   "h": 233
+  },
+  "html": "<div class=\"empty-state guided compact\"><span class=\"glyph\" aria-hidden=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-eye\" aria-hidden=\"t",
+  "note": "an empty state with a sentence and no control that fills it",
+  "crop": "crops/no-next-step/2eb9247b30.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/evidence|HKD|new|no-next-step|main#content > div.ac > div.empty-state",
+  "route": "/evidence",
+  "pageId": "/evidence",
+  "currency": "HKD",
+  "household": "new",
+  "rule": "no-next-step",
+  "severity": "low",
+  "selector": "main#content > div.ac > div.empty-state",
+  "box": {
+   "x": 27,
+   "y": 441,
+   "w": 266,
+   "h": 271
+  },
+  "html": "<div class=\"empty-state\"><span class=\"glyph\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-file-search\" aria-hidden=\"true\"><path d=\"M6 22a2 2 0 ",
+  "note": "an empty state with a sentence and no control that fills it",
+  "crop": "crops/no-next-step/940cbd70dd.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/workspace|HKD|new|empty-collection|main#content > div.workspace > section.pg-sec:nth-of-type(3) > div.pg-sheet:nth-of-type(2) > table.wk-roles.stack-table",
+  "route": "/workspace",
+  "pageId": "/workspace",
+  "currency": "HKD",
+  "household": "new",
+  "rule": "empty-collection",
+  "severity": "medium",
+  "selector": "main#content > div.workspace > section.pg-sec:nth-of-type(3) > div.pg-sheet:nth-of-type(2) > table.wk-roles.stack-table",
+  "box": {
+   "x": 44,
+   "y": 1416,
+   "w": 232,
+   "h": 1033
+  },
+  "html": "<table class=\"wk-roles stack-table\"><thead><tr><th scope=\"col\">Member</th><th scope=\"col\">May do</th><th scope=\"col\" class=\"c\">Signs</th></tr></thead><tbody><tr class=\"\"><th scope=\"row\" data-label=\"Member\">Owner</th><td data-label=\"May do\">Everything, including members and policy</td><td class=\"c\" d",
+  "note": "a table with headers and no rows",
+  "crop": "crops/empty-collection/25f590f11b.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|HKD|new|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(2) > td.num.pb-out:nth-of-type(3)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "HKD",
+  "household": "new",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(2) > td.num.pb-out:nth-of-type(3)",
+  "box": {
+   "x": 353,
+   "y": 1163,
+   "w": 99,
+   "h": 91
+  },
+  "html": "<td class=\"num pb-out pb-wide\"></td>",
+  "crop": "crops/empty-box/5e6bb45158.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|HKD|new|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(3) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "HKD",
+  "household": "new",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(3) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 452,
+   "y": 1254,
+   "w": 131,
+   "h": 91
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/db6fd341f7.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|HKD|new|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(4) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "HKD",
+  "household": "new",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(4) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 452,
+   "y": 1345,
+   "w": 131,
+   "h": 90
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/0543ef4bf6.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/pay|HKD|seeded|no-next-step|section#spend-subs > div.pay-subs-in > div.pay-subs-body:nth-of-type(2) > div.empty-state.guided",
+  "route": "/pay",
+  "pageId": "/pay",
+  "currency": "HKD",
+  "household": "seeded",
+  "rule": "no-next-step",
+  "severity": "low",
+  "selector": "section#spend-subs > div.pay-subs-in > div.pay-subs-body:nth-of-type(2) > div.empty-state.guided",
+  "box": {
+   "x": 52,
+   "y": 3050,
+   "w": 216,
+   "h": 129
+  },
+  "html": "<div class=\"empty-state guided compact across\"><span class=\"glyph\" aria-hidden=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-repeat\" aria",
+  "note": "an empty state with a sentence and no control that fills it",
+  "crop": "crops/no-next-step/28c49ff8fc.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/holdings?tab=research|HKD|seeded|no-next-step|section#watching > div.empty-state.guided:nth-of-type(2)",
+  "route": "/holdings?tab=research",
+  "pageId": "/holdings?tab=research",
+  "currency": "HKD",
+  "household": "seeded",
+  "rule": "no-next-step",
+  "severity": "low",
+  "selector": "section#watching > div.empty-state.guided:nth-of-type(2)",
+  "box": {
+   "x": 52,
+   "y": 788,
+   "w": 216,
+   "h": 233
+  },
+  "html": "<div class=\"empty-state guided compact\"><span class=\"glyph\" aria-hidden=\"true\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-eye\" aria-hidden=\"t",
+  "note": "an empty state with a sentence and no control that fills it",
+  "crop": "crops/no-next-step/6e0525a1d6.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/evidence|HKD|seeded|no-next-step|main#content > div.ac > div.empty-state",
+  "route": "/evidence",
+  "pageId": "/evidence",
+  "currency": "HKD",
+  "household": "seeded",
+  "rule": "no-next-step",
+  "severity": "low",
+  "selector": "main#content > div.ac > div.empty-state",
+  "box": {
+   "x": 27,
+   "y": 441,
+   "w": 266,
+   "h": 271
+  },
+  "html": "<div class=\"empty-state\"><span class=\"glyph\"><svg xmlns=\"http://www.w3.org/2000/svg\" width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" class=\"lucide lucide-file-search\" aria-hidden=\"true\"><path d=\"M6 22a2 2 0 ",
+  "note": "an empty state with a sentence and no control that fills it",
+  "crop": "crops/no-next-step/a928ec3d2e.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/workspace|HKD|seeded|empty-collection|main#content > div.workspace > section.pg-sec:nth-of-type(3) > div.pg-sheet:nth-of-type(2) > table.wk-roles.stack-table",
+  "route": "/workspace",
+  "pageId": "/workspace",
+  "currency": "HKD",
+  "household": "seeded",
+  "rule": "empty-collection",
+  "severity": "medium",
+  "selector": "main#content > div.workspace > section.pg-sec:nth-of-type(3) > div.pg-sheet:nth-of-type(2) > table.wk-roles.stack-table",
+  "box": {
+   "x": 44,
+   "y": 1439,
+   "w": 232,
+   "h": 1033
+  },
+  "html": "<table class=\"wk-roles stack-table\"><thead><tr><th scope=\"col\">Member</th><th scope=\"col\">May do</th><th scope=\"col\" class=\"c\">Signs</th></tr></thead><tbody><tr class=\"\"><th scope=\"row\" data-label=\"Member\">Owner</th><td data-label=\"May do\">Everything, including members and policy</td><td class=\"c\" d",
+  "note": "a table with headers and no rows",
+  "crop": "crops/empty-collection/60903330e5.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 320,
+    "theme": "dark"
+   },
+   {
+    "width": 375,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 320,
+    "theme": "light"
+   },
+   {
+    "width": 375,
+    "theme": "light"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|HKD|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-day:nth-of-type(1) > tr.pb-line:nth-of-type(2) > td.num.pb-out:nth-of-type(3)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "HKD",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-day:nth-of-type(1) > tr.pb-line:nth-of-type(2) > td.num.pb-out:nth-of-type(3)",
+  "box": {
+   "x": 344,
+   "y": 1020,
+   "w": 108,
+   "h": 93
+  },
+  "html": "<td class=\"num pb-out pb-wide\"></td>",
+  "crop": "crops/empty-box/5b17d6c806.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|HKD|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(2) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "HKD",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(2) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 452,
+   "y": 1236,
+   "w": 131,
+   "h": 109
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/d1846a99a9.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|HKD|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(3) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "HKD",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(3) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 452,
+   "y": 1345,
+   "w": 131,
+   "h": 109
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/d84b733d13.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|HKD|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(4) > td.num.pb-out:nth-of-type(3)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "HKD",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(4) > td.num.pb-out:nth-of-type(3)",
+  "box": {
+   "x": 344,
+   "y": 1454,
+   "w": 108,
+   "h": 91
+  },
+  "html": "<td class=\"num pb-out pb-wide\"></td>",
+  "crop": "crops/empty-box/dbfaaac9e9.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|HKD|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(5) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "HKD",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(5) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 452,
+   "y": 1545,
+   "w": 131,
+   "h": 91
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/76bdd0fb00.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|HKD|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(6) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "HKD",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(6) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 452,
+   "y": 1636,
+   "w": 131,
+   "h": 91
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/876e80bcac.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|HKD|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(7) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "HKD",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(7) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 452,
+   "y": 1727,
+   "w": 131,
+   "h": 91
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/f4d405cc3a.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/passbook|HKD|seeded|empty-box|main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(8) > td.num.pb-in:nth-of-type(4)",
+  "route": "/passbook",
+  "pageId": "/passbook",
+  "currency": "HKD",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-ahead:nth-of-type(2) > tr.pb-exp:nth-of-type(8) > td.num.pb-in:nth-of-type(4)",
+  "box": {
+   "x": 452,
+   "y": 1818,
+   "w": 131,
+   "h": 90
+  },
+  "html": "<td class=\"num pb-in pb-wide\"></td>",
+  "crop": "crops/empty-box/8dbafaf94a.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/instructions/:id|HKD|seeded|empty-box|main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-cal:nth-of-type(1) > div.pr-wk:nth-of-type(2) > div.pr-wk-day.blank:nth-of-type(8)",
+  "route": "/instructions/prg_1m9ew3px6wft2y1zhz2",
+  "pageId": "/instructions/:id",
+  "currency": "HKD",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-cal:nth-of-type(1) > div.pr-wk:nth-of-type(2) > div.pr-wk-day.blank:nth-of-type(8)",
+  "box": {
+   "x": 69,
+   "y": 1505,
+   "w": 90,
+   "h": 60
+  },
+  "html": "<div class=\"pr-wk-day blank\"></div>",
+  "crop": "crops/empty-box/9f46cedbb9.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/instructions/:id|HKD|seeded|empty-box|main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-cal:nth-of-type(1) > div.pr-wk:nth-of-type(2) > div.pr-wk-day.blank:nth-of-type(9)",
+  "route": "/instructions/prg_1m9ew3px6wft2y1zhz2",
+  "pageId": "/instructions/:id",
+  "currency": "HKD",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-cal:nth-of-type(1) > div.pr-wk:nth-of-type(2) > div.pr-wk-day.blank:nth-of-type(9)",
+  "box": {
+   "x": 159,
+   "y": 1505,
+   "w": 90,
+   "h": 60
+  },
+  "html": "<div class=\"pr-wk-day blank\"></div>",
+  "crop": "crops/empty-box/848130e2ab.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/instructions/:id|HKD|seeded|empty-box|main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-cal:nth-of-type(1) > div.pr-wk:nth-of-type(2) > div.pr-wk-day.blank:nth-of-type(10)",
+  "route": "/instructions/prg_1m9ew3px6wft2y1zhz2",
+  "pageId": "/instructions/:id",
+  "currency": "HKD",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-cal:nth-of-type(1) > div.pr-wk:nth-of-type(2) > div.pr-wk-day.blank:nth-of-type(10)",
+  "box": {
+   "x": 249,
+   "y": 1505,
+   "w": 90,
+   "h": 60
+  },
+  "html": "<div class=\"pr-wk-day blank\"></div>",
+  "crop": "crops/empty-box/e0b12dc3d2.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/save/auto/:id|HKD|seeded|empty-box|main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-cal:nth-of-type(1) > div.pr-wk:nth-of-type(2) > div.pr-wk-day.blank:nth-of-type(8)",
+  "route": "/save/auto/prg_1m9ew3pyfh6bg7tbrg1",
+  "pageId": "/save/auto/:id",
+  "currency": "HKD",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-cal:nth-of-type(1) > div.pr-wk:nth-of-type(2) > div.pr-wk-day.blank:nth-of-type(8)",
+  "box": {
+   "x": 69,
+   "y": 1770,
+   "w": 90,
+   "h": 60
+  },
+  "html": "<div class=\"pr-wk-day blank\"></div>",
+  "crop": "crops/empty-box/8b442493f6.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/save/auto/:id|HKD|seeded|empty-box|main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-cal:nth-of-type(1) > div.pr-wk:nth-of-type(2) > div.pr-wk-day.blank:nth-of-type(9)",
+  "route": "/save/auto/prg_1m9ew3pyfh6bg7tbrg1",
+  "pageId": "/save/auto/:id",
+  "currency": "HKD",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-cal:nth-of-type(1) > div.pr-wk:nth-of-type(2) > div.pr-wk-day.blank:nth-of-type(9)",
+  "box": {
+   "x": 159,
+   "y": 1770,
+   "w": 90,
+   "h": 60
+  },
+  "html": "<div class=\"pr-wk-day blank\"></div>",
+  "crop": "crops/empty-box/ff42fa1d92.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ },
+ {
+  "key": "/save/auto/:id|HKD|seeded|empty-box|main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-cal:nth-of-type(1) > div.pr-wk:nth-of-type(2) > div.pr-wk-day.blank:nth-of-type(10)",
+  "route": "/save/auto/prg_1m9ew3pyfh6bg7tbrg1",
+  "pageId": "/save/auto/:id",
+  "currency": "HKD",
+  "household": "seeded",
+  "rule": "empty-box",
+  "severity": "high",
+  "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-cal:nth-of-type(1) > div.pr-wk:nth-of-type(2) > div.pr-wk-day.blank:nth-of-type(10)",
+  "box": {
+   "x": 249,
+   "y": 1770,
+   "w": 90,
+   "h": 60
+  },
+  "html": "<div class=\"pr-wk-day blank\"></div>",
+  "crop": "crops/empty-box/9a98a23af2.png",
+  "shot": null,
+  "where": [
+   {
+    "width": 768,
+    "theme": "dark"
+   },
+   {
+    "width": 768,
+    "theme": "light"
+   }
+  ]
+ }
+]

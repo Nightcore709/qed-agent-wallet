@@ -6,10 +6,13 @@ fails if this file and the code differ. Do not edit by hand.
 How to read it (ASVS 5.0 V8.1.1, V8.2.1):
 
 - **Session**: `yes`, the route refuses a request without a live session (401); `no`, it is a sign-in, sign-up, recovery or
-  public read, protected instead by the Origin and `X-QED-Client` checks, rate limits and a uniform answer.
+  public read (marked "none: public": committed files only, no session), protected instead by the Origin and `X-QED-Client` checks, rate limits and a uniform answer.
 - **Least role**: the lowest role in the workspace the session acts in that may call it (owner > admin > approver > operator
   > viewer); `the person` means it is about the signed-in person, whatever workspace they act in. Every object is then
   loaded with the workspace's id in the query: no route takes a user id (object-level access).
+- **Part**: the part of QED the route belongs to (`server/parts-table.ts`, `docs/PARTS.md`). What a household may use is decided by
+  the part, never by the address: the dispatcher refuses a part that is closed to the household's home currency, and a route
+  that belongs to no part at all.
 - **Further checks**: what the handler asks before it acts. "fresh passkey": a passkey confirmation within five minutes;
   "past its cool-off": by a passkey added more than 24 hours ago (RISK-068, Q-062); "protective": switching protection
   off needs an approver and a passkey. Handlers below the route make more (approval signatures over exact terms, policy
@@ -19,311 +22,373 @@ How to read it (ASVS 5.0 V8.1.1, V8.2.1):
   own; `reads`, a GET.
 - Business-workspace roles and what each may do: `server/workspaces.ts`; field-level rules: `SECURITY.md`, "Authorization".
 
-304 routes.
+366 routes.
 
-| Method | Path | Session | Least role | Further checks | Writes |
-|---|---|---|---|---|---|
-| POST | `/api/auth/signup` | no | the person (any workspace) | none | own |
-| POST | `/api/auth/passkey/signup/begin` | no | the person (any workspace) | none | own |
-| POST | `/api/auth/passkey/signup/finish` | no | the person (any workspace) | none | own |
-| POST | `/api/auth/passkey/login/begin` | no | the person (any workspace) | none | own |
-| POST | `/api/auth/passkey/login/finish` | no | the person (any workspace) | none | own |
-| POST | `/api/auth/passkey/stepup/begin` | yes | the person (any workspace) | none | own |
-| POST | `/api/auth/passkey/stepup/finish` | yes | the person (any workspace) | none | own |
-| POST | `/api/auth/recovery/start` | no | the person (any workspace) | uniform answer and time | own |
-| POST | `/api/auth/pause-with-code` | no | the person (any workspace) | uniform answer and time | own |
-| POST | `/api/auth/recovery/passkey/begin` | no | the person (any workspace) | none | own |
-| POST | `/api/auth/recovery/passkey/finish` | no | the person (any workspace) | none | own |
-| POST | `/api/auth/password/forgot` | no | the person (any workspace) | uniform answer and time | own |
-| POST | `/api/auth/password/reset/state` | no | the person (any workspace) | none | one |
-| POST | `/api/auth/password/reset` | no | the person (any workspace) | none | own |
-| POST | `/api/auth/recovery/link` | no | the person (any workspace) | uniform answer and time | own |
-| POST | `/api/auth/recovery/link/state` | no | the person (any workspace) | none | one |
-| POST | `/api/auth/recovery/link/start` | no | the person (any workspace) | none | own |
-| POST | `/api/auth/recovery/link/passkey/begin` | no | the person (any workspace) | none | own |
-| POST | `/api/auth/recovery/link/passkey/finish` | no | the person (any workspace) | none | own |
-| POST | `/api/auth/email/confirm` | no | the person (any workspace) | none | one |
-| POST | `/api/auth/google/begin` | no | the person (any workspace) | none | one |
-| POST | `/api/auth/google/finish` | no | the person (any workspace) | none | own |
-| POST | `/api/security/google/begin` | yes | the person (any workspace) | none | one |
-| POST | `/api/security/google/finish` | yes | the person (any workspace) | none | own |
-| POST | `/api/security/google/:id/remove` | yes | the person (any workspace) | none | one |
-| POST | `/api/security/email/resend` | yes | the person (any workspace) | none | one |
-| GET | `/api/dev/outbox` | no | viewer | none | reads |
-| GET | `/api/security` | yes | the person (any workspace) | none | reads |
-| POST | `/api/security/passkeys/begin` | yes | the person (any workspace) | none | own |
-| POST | `/api/security/passkeys/finish` | yes | the person (any workspace) | none | own |
-| POST | `/api/security/recovery-codes/again` | yes | the person (any workspace) | none | one |
-| POST | `/api/security/passkeys/:id/remove` | yes | the person (any workspace) | none | own |
-| POST | `/api/security/passkeys/:id/suspend` | yes | the person (any workspace) | none | own |
-| POST | `/api/security/passkeys/:id/unsuspend` | yes | the person (any workspace) | none | one |
-| POST | `/api/security/contacts` | yes | the person (any workspace) | none | one |
-| POST | `/api/security/contacts/:id/accept` | yes | the person (any workspace) | none | one |
-| POST | `/api/security/contacts/:id/remove` | yes | the person (any workspace) | none | one |
-| POST | `/api/security/contacts/:id/code` | yes | the person (any workspace) | none | one |
-| POST | `/api/security/changes/:id/cancel` | yes | the person (any workspace) | none | own |
-| POST | `/api/security/recovery-codes` | yes | the person (any workspace) | none | own |
-| POST | `/api/security/recoveries/:id/cancel` | yes | the person (any workspace) | none | one |
-| POST | `/api/security/sessions/end-others` | yes | the person (any workspace) | none | one |
-| POST | `/api/security/sessions/:id/revoke` | yes | the person (any workspace) | none | one |
-| POST | `/api/security/addresses` | yes | the person (any workspace) | none | one |
-| POST | `/api/security/addresses/:id/confirm` | yes | the person (any workspace) | none | one |
-| POST | `/api/security/addresses/:id/remove` | yes | the person (any workspace) | none | one |
-| POST | `/api/security/authority/begin` | yes | the person (any workspace) | none | own |
-| POST | `/api/security/authority/finish` | yes | the person (any workspace) | none | own |
-| POST | `/api/security/authority/:id/cancel` | yes | the person (any workspace) | none | one |
-| POST | `/api/security/authority/:id/grant` | yes | the person (any workspace) | none | one |
-| POST | `/api/security/contacts/:id/cancel-recovery` | yes | the person (any workspace) | none | one |
-| POST | `/api/security/contacts/:id/cancel-loosening` | yes | the person (any workspace) | none | one |
-| POST | `/api/security/contacts/:id/pause` | yes | the person (any workspace) | none | one |
-| POST | `/api/security/password` | yes | the person (any workspace) | none | own |
-| POST | `/api/security/password/remove` | yes | the person (any workspace) | none | one |
-| POST | `/api/auth/login` | no | the person (any workspace) | none | own |
-| POST | `/api/auth/logout` | yes | the person (any workspace) | none | one |
-| POST | `/api/auth/logout-everywhere` | yes | the person (any workspace) | fresh passkey | one |
-| POST | `/api/auth/stepup` | yes | the person (any workspace) | none | own |
-| GET | `/api/session` | no | the person (any workspace) | none | reads |
-| GET | `/api/household/defaults` | yes | viewer | none | reads |
-| POST | `/api/household` | yes | admin | none | one |
-| PATCH | `/api/profile` | yes | admin | fresh passkey; household set up | one |
-| GET | `/api/home` | yes | viewer | household set up | reads |
-| GET | `/api/liquidity` | yes | viewer | household set up | reads |
-| GET | `/api/passbook` | yes | viewer | household set up | reads |
-| GET | `/api/tax` | yes | viewer | none | reads |
-| GET | `/api/data` | yes | the person (any workspace) | none | reads |
-| GET | `/api/data/export` | yes | the person (any workspace) | none | reads |
-| POST | `/api/data/deletion` | yes | the person (any workspace) | fresh passkey | one |
-| GET | `/api/records/purge` | yes | the person (any workspace) | named purge approver | reads |
-| POST | `/api/records/purge` | yes | the person (any workspace) | fresh passkey; named purge approver | one |
-| POST | `/api/data/deletion/cancel` | yes | the person (any workspace) | none | one |
-| GET | `/api/market` | yes | viewer | none | reads |
-| GET | `/api/watchlist` | yes | viewer | household set up | reads |
-| POST | `/api/watchlist` | yes | operator | household set up; rate limit | one |
-| POST | `/api/watchlist/remove` | yes | operator | household set up; rate limit | one |
-| GET | `/api/grow/compare` | yes | viewer | household set up | reads |
-| GET | `/api/market/history` | yes | viewer | none | reads |
-| GET | `/api/engine` | yes | viewer | none | reads |
-| GET | `/api/incidents` | yes | viewer | none | reads |
-| GET | `/api/system` | yes | viewer | none | reads |
-| GET | `/api/needs-you` | yes | viewer | none | reads |
-| POST | `/api/notices/:id/read` | yes | operator | none | one |
-| POST | `/api/notices/:id/dismiss` | yes | operator | who-can-act notice: owner or admin, a passkey | one |
-| GET | `/api/notify` | yes | viewer | none | reads |
-| POST | `/api/notify/prefs` | yes | operator | none | one |
-| POST | `/api/notices/:id/ack` | yes | operator | who-can-act notice: owner or admin, a passkey | one |
-| GET | `/api/ledger` | yes | viewer | none | reads |
-| GET | `/api/accounts` | yes | viewer | none | reads |
-| GET | `/api/receipts` | yes | viewer | none | reads |
-| GET | `/api/receipts/:id` | yes | viewer | none | reads |
-| GET | `/api/since` | yes | viewer | household set up | reads |
-| GET | `/api/activity` | yes | viewer | none | reads |
-| GET | `/api/actions/:id` | yes | viewer | none | reads |
-| GET | `/api/programs` | yes | viewer | none | reads |
-| GET | `/api/programs/:id` | yes | viewer | none | reads |
-| POST | `/api/programs/preview` | yes | operator | household set up | one |
-| POST | `/api/programs` | yes | operator | own proposal, or owner or admin; household set up | one |
-| POST | `/api/programs/:id/draft` | yes | operator | none | one |
-| POST | `/api/programs/:id/approval` | yes | operator | none | one |
-| POST | `/api/programs/:id/activate` | yes | operator | none | one |
-| POST | `/api/programs/:id/pause` | yes | operator | protective: approver and a passkey | one |
-| POST | `/api/programs/:id/resume` | yes | approver | fresh passkey, past its cool-off | one |
-| POST | `/api/programs/:id/revoke` | yes | operator | protective: approver and a passkey | own |
-| POST | `/api/revocations/:id/chain` | yes | operator | none | own |
-| GET | `/api/revocations` | yes | viewer | none | reads |
-| POST | `/api/programs/:id/discard-draft` | yes | operator | none | one |
-| GET | `/api/goals` | yes | viewer | household set up | reads |
-| POST | `/api/goals/:id/release/prepare` | yes | operator | none | one |
-| POST | `/api/goals/:id/release` | yes | operator | none | one |
-| POST | `/api/runs/:id/approval` | yes | operator | protective: approver and a passkey | one |
-| POST | `/api/runs/:id/cancel` | yes | operator | protective: approver and a passkey | one |
-| GET | `/api/workspaces` | yes | the person (any workspace) | none | reads |
-| POST | `/api/workspaces` | yes | the person (any workspace) | fresh passkey | one |
-| POST | `/api/workspaces/:id/switch` | yes | the person (any workspace) | none | one |
-| GET | `/api/workspace` | yes | viewer | none | reads |
-| POST | `/api/workspace/members` | yes | admin | fresh passkey | one |
-| POST | `/api/workspace/members/:id/role` | yes | admin | fresh passkey | one |
-| POST | `/api/workspace/members/:id/remove` | yes | viewer | fresh passkey | one |
-| POST | `/api/workspace/policy` | yes | admin | fresh passkey | one |
-| GET | `/api/desk/netting` | yes | viewer | none | reads |
-| POST | `/api/desk/netting/claims` | yes | operator | none | one |
-| POST | `/api/desk/netting/claims/:id/agree` | yes | operator | none | one |
-| POST | `/api/desk/netting/claims/:id/decline` | yes | operator | none | one |
-| POST | `/api/desk/netting/claims/:id/withdraw` | yes | operator | none | one |
-| POST | `/api/desk/netting/cycles` | yes | operator | none | one |
-| POST | `/api/desk/netting/cycles/:id/agree` | yes | operator | none | one |
-| POST | `/api/desk/netting/cycles/:id/cancel` | yes | operator | none | one |
-| POST | `/api/desk/netting/cycles/:id/pay` | yes | operator | none | one |
-| POST | `/api/desk/netting/cycles/:id/settle` | yes | operator | none | one |
-| GET | `/api/desk/rfq` | yes | viewer | none | reads |
-| POST | `/api/desk/rfq` | yes | operator | household set up | own |
-| GET | `/api/desk/models` | yes | viewer | none | reads |
-| POST | `/api/desk/models` | yes | operator | none | one |
-| POST | `/api/desk/models/:id/offer` | yes | operator | none | one |
-| POST | `/api/desk/offers/:id/accept` | yes | operator | none | one |
-| POST | `/api/desk/offers/:id/decline` | yes | operator | none | one |
-| GET | `/api/desk/report` | yes | viewer | household set up | reads |
-| GET | `/api/desk/reports` | yes | viewer | none | reads |
-| GET | `/api/approvals/open` | yes | viewer | none | reads |
-| GET | `/api/approvals/:id` | yes | viewer | none | reads |
-| POST | `/api/approvals/:id/passkey` | yes | the person (any workspace) | none | own |
-| POST | `/api/approvals/:id/confirm` | yes | the person (any workspace) | none | own |
-| POST | `/api/approvals/:id/cancel` | yes | operator | protective: approver and a passkey | one |
-| POST | `/api/approvals/:id/renew` | yes | operator | none | one |
-| POST | `/api/actions/preview` | yes | operator | household set up | own |
-| POST | `/api/actions` | yes | operator | none | one |
-| POST | `/api/actions/:id/cancel` | yes | operator | none | one |
-| POST | `/api/actions/:id/confirm-repeat` | yes | operator | fresh passkey | own |
-| GET | `/api/actions/:id/dispute-pack` | yes | viewer | none | reads |
-| GET | `/api/actions/:id/dispute-pack/export` | yes | viewer | none | reads |
-| POST | `/api/dispute-pauses/:id/release` | yes | admin | fresh passkey, past its cool-off | one |
-| GET | `/api/institutions` | yes | viewer | none | reads |
-| POST | `/api/institutions/:id/setup` | yes | admin | fresh passkey | one |
-| GET | `/api/subscriptions` | yes | viewer | none | reads |
-| POST | `/api/subscriptions/stop` | yes | operator | none | one |
-| POST | `/api/subscriptions/cancel-myself` | yes | operator | none | one |
-| POST | `/api/actions/:id/dispute` | yes | operator | none | one |
-| GET | `/api/commerce` | yes | viewer | none | reads |
-| POST | `/api/commerce/mandate` | yes | approver | household set up | one |
-| POST | `/api/commerce/mandate/activate` | yes | approver | none | one |
-| POST | `/api/commerce/mandate/revoke` | yes | approver | none | one |
-| POST | `/api/commerce/quotes` | yes | approver | household set up | own |
-| POST | `/api/commerce/purchases` | yes | approver | household set up | own |
-| GET | `/api/commerce/purchases/:id` | yes | viewer | none | reads |
-| GET | `/api/payees` | yes | viewer | none | reads |
-| POST | `/api/payees` | yes | admin | none | one |
-| POST | `/api/payees/check` | yes | admin | none | one |
-| GET | `/api/money` | yes | viewer | household set up | reads |
-| POST | `/api/fx/goals` | yes | operator | household set up | one |
-| POST | `/api/fx/goals/:id/remove` | yes | operator | household set up | one |
-| POST | `/api/fx/quote` | yes | operator | household set up | one |
-| POST | `/api/fx/convert` | yes | operator | household set up | one |
-| GET | `/api/abroad` | yes | viewer | household set up | reads |
-| POST | `/api/abroad/payees` | yes | operator | household set up | one |
-| POST | `/api/abroad/prepare` | yes | operator | household set up | one |
-| POST | `/api/abroad/pay` | yes | operator | household set up | one |
-| GET | `/api/abroad/payments/:id` | yes | viewer | none | reads |
-| GET | `/api/bills` | yes | viewer | none | reads |
-| POST | `/api/bills` | yes | admin | none | one |
-| POST | `/api/bills/:id/cancel` | yes | admin | none | one |
-| POST | `/api/money-in` | yes | operator | household set up | one |
-| POST | `/api/earn/jobs` | yes | operator | household set up | one |
-| POST | `/api/earn/milestones/:id/submit` | yes | operator | none | own |
-| POST | `/api/earn/milestones/:id/client` | yes | operator | none | own |
-| GET | `/api/earn` | yes | viewer | none | reads |
-| POST | `/api/earn/terms/preview` | yes | operator | household set up | one |
-| POST | `/api/earn/jobs/:id/accept` | yes | operator | none | one |
-| POST | `/api/earn/milestones/:id/earner` | yes | operator | none | one |
-| POST | `/api/earn/milestones/:id/evidence` | yes | operator | none | one |
-| POST | `/api/earn/milestones/:id/decide` | yes | operator | none | own |
-| POST | `/api/earn/milestones/:id/settle` | yes | operator | none | one |
-| POST | `/api/earn/milestones/:id/terms/preview` | yes | operator | none | one |
-| POST | `/api/earn/milestones/:id/terms` | yes | operator | none | one |
-| POST | `/api/earn/milestones/:id/terms/accept` | yes | operator | none | one |
-| POST | `/api/stop` | yes | approver | none | one |
-| POST | `/api/stop/clear` | yes | admin | fresh passkey, past its cool-off | one |
-| GET | `/api/stop/preview` | yes | viewer | none | reads |
-| GET | `/api/readiness` | yes | viewer | none | reads |
-| GET | `/api/legal` | yes | viewer | none | reads |
-| GET | `/api/vault/signers` | yes | viewer | none | reads |
-| POST | `/api/vault/signers/add` | yes | admin | fresh passkey, past its cool-off | own |
-| POST | `/api/vault/signers/remove` | yes | admin | fresh passkey, past its cool-off | own |
-| POST | `/api/vault/signers/thresholds` | yes | admin | fresh passkey, past its cool-off | own |
-| POST | `/api/vault/recovery-keys/begin` | yes | admin | fresh passkey, past its cool-off | own |
-| POST | `/api/vault/recovery-keys` | yes | admin | fresh passkey, past its cool-off | own |
-| POST | `/api/vault/recovery/begin` | yes | approver | fresh passkey, past its cool-off | own |
-| POST | `/api/vault/recovery` | yes | approver | fresh passkey, past its cool-off | own |
-| POST | `/api/vault/signers/guardian` | yes | admin | fresh passkey, past its cool-off | own |
-| POST | `/api/vault/signers/time-lock` | yes | admin | fresh passkey, past its cool-off | own |
-| GET | `/api/vault/guardian/requests` | yes | the person (any workspace) | none | reads |
-| POST | `/api/vault/guardian/requests/:id/cosign/begin` | yes | the person (any workspace) | fresh passkey, past its cool-off | own |
-| POST | `/api/vault/guardian/requests/:id/cosign` | yes | the person (any workspace) | fresh passkey, past its cool-off | own |
-| POST | `/api/vault/guardian/requests/:id/decline` | yes | the person (any workspace) | none | own |
-| POST | `/api/vault/guardian/requests/:id/withdraw/begin` | yes | the person (any workspace) | none | own |
-| POST | `/api/vault/recoveries/:id/stop` | yes | approver | fresh passkey | own |
-| POST | `/api/vault/guardian/requests/:id/withdraw` | yes | the person (any workspace) | none | own |
-| GET | `/api/bounties` | yes | viewer | none | reads |
-| POST | `/api/bounties/:id/check` | yes | operator | none | own |
-| POST | `/api/bounties/:id/claims` | yes | operator | none | own |
-| POST | `/api/bounties/claims/:id/reveal` | yes | operator | none | own |
-| POST | `/api/bounties/:id/settle` | yes | operator | none | own |
-| GET | `/api/earn/chain` | yes | viewer | none | reads |
-| POST | `/api/earn/chain/problems/preview` | yes | operator | none | own |
-| POST | `/api/earn/chain/jobs` | yes | operator | none | own |
-| POST | `/api/earn/chain/milestones/:id/quote` | yes | operator | none | own |
-| POST | `/api/earn/chain/milestones/:id/fund` | yes | operator | none | own |
-| POST | `/api/earn/chain/milestones/:id/deliver` | yes | operator | none | own |
-| POST | `/api/earn/chain/milestones/:id/release` | yes | operator | none | own |
-| POST | `/api/earn/chain/milestones/:id/refund` | yes | operator | none | own |
-| POST | `/api/earn/chain/milestones/:id/client` | yes | operator | none | own |
-| GET | `/api/earn/directory` | yes | viewer | none | reads |
-| POST | `/api/earn/directory/listings` | yes | operator | household set up | own |
-| POST | `/api/earn/directory/listings/:id/close` | yes | operator | none | own |
-| POST | `/api/earn/directory/listings/:id/quotes` | yes | operator | none | own |
-| POST | `/api/earn/directory/listings/:id/take` | yes | operator | none | own |
-| POST | `/api/earn/directory/quotes/:id/choose` | yes | operator | none | own |
-| POST | `/api/earn/chain/milestones/:id/accept` | yes | operator | none | own |
-| POST | `/api/earn/chain/milestones/:id/dispute` | yes | operator | none | own |
-| POST | `/api/earn/chain/milestones/:id/evidence` | yes | operator | none | own |
-| POST | `/api/earn/chain/milestones/:id/decide` | yes | operator | none | own |
-| POST | `/api/earn/chain/milestones/:id/give-way` | yes | operator | none | own |
-| POST | `/api/earn/chain/milestones/:id/finish` | yes | operator | none | own |
-| GET | `/api/vault/ownership` | yes | viewer | none | reads |
-| POST | `/api/vault/ownership/transfer` | yes | owner | fresh passkey | own |
-| POST | `/api/vault/ownership/accept` | yes | owner | fresh passkey | own |
-| POST | `/api/vault/claims/release` | yes | owner | fresh passkey | own |
-| POST | `/api/vault/claims/assign` | yes | owner | fresh passkey | own |
-| POST | `/api/vault/claims/promise` | yes | owner | fresh passkey | own |
-| GET | `/api/vault` | yes | viewer | none | reads |
-| GET | `/api/chain-books` | yes | viewer | none | reads |
-| POST | `/api/chain-books/reconcile` | yes | operator | rate limit | own |
-| GET | `/api/chain-books/closing` | yes | viewer | none | reads |
-| POST | `/api/chain-books/closing/prepare` | yes | owner | none | own |
-| POST | `/api/chain-books/closing` | yes | owner | none | own |
-| POST | `/api/vault/setup` | yes | owner | fresh passkey, past its cool-off | own |
-| POST | `/api/vault/currencies/begin` | yes | owner | fresh passkey, past its cool-off | own |
-| GET | `/api/vault/jobs/:id` | yes | viewer | none | reads |
-| GET | `/api/vault/proposals/:id` | yes | viewer | none | reads |
-| GET | `/api/vault/receipts/:id` | yes | viewer | none | reads |
-| GET | `/api/vault/:name` | yes | viewer | none | reads |
-| POST | `/api/vault/proposals` | yes | operator | none | own |
-| POST | `/api/vault/approvals/:id/sign/begin` | yes | operator | none | own |
-| POST | `/api/vault/approvals/:id/sign` | yes | operator | none | own |
-| POST | `/api/vault/proposals/:id/execute` | yes | operator | none | own |
-| POST | `/api/vault/proposals/:id/cancel` | yes | operator | none | own |
-| POST | `/api/vault/scheduled/:id/apply` | yes | operator | none | own |
-| POST | `/api/vault/run/policy-tick` | yes | operator | none | own |
-| POST | `/api/vault/run/policy-run` | yes | operator | none | own |
-| POST | `/api/vault/run/economy` | yes | operator | none | own |
-| POST | `/api/vault/liabilities/:id/settle` | yes | operator | none | own |
-| POST | `/api/vault/language/:fn` | yes | operator | none | own |
-| POST | `/api/ask` | yes | operator | household set up | own |
-| GET | `/api/conversations` | yes | viewer | none | reads |
-| GET | `/api/conversations/:id` | yes | viewer | none | reads |
-| POST | `/api/proposals/drafts` | yes | operator | own proposal, or owner or admin; household set up | one |
-| GET | `/api/adviser/queue` | no | viewer | adviser credential | reads |
-| POST | `/api/adviser/reviews/:id` | no | operator | adviser credential | one |
-| GET | `/api/proposals` | yes | viewer | none | reads |
-| POST | `/api/proposals/:id/open` | yes | operator | household set up | own |
-| POST | `/api/proposals/:id/confirm-payee` | yes | admin | household set up | one |
-| POST | `/api/proposals/suggest` | yes | operator | household set up | one |
-| POST | `/api/proposals/:id/dismiss` | yes | operator | own proposal, or owner or admin | one |
-| GET | `/api/lab` | yes | viewer | household set up | reads |
-| GET | `/api/lab/research` | yes | viewer | none | reads |
-| GET | `/api/lab/certificates` | yes | viewer | household set up | reads |
-| POST | `/api/lab/certificates/check` | yes | viewer | rate limit | one |
-| POST | `/api/lab/hedge` | yes | viewer | household set up | one |
-| POST | `/api/lab/proposals/rebalance` | yes | operator | household set up | one |
-| POST | `/api/ideas/read` | yes | viewer | household set up | one |
-| POST | `/api/ideas` | yes | operator | household set up | own |
-| GET | `/api/ideas` | yes | viewer | household set up | reads |
-| GET | `/api/ideas/:id` | yes | viewer | household set up | reads |
-| POST | `/api/ideas/:id/decide` | yes | operator | household set up | own |
-| GET | `/api/evidence/historical` | yes | viewer | none | reads |
-| GET | `/api/evidence/cases` | yes | viewer | none | reads |
-| GET | `/api/evidence/cases/:id` | yes | viewer | none | reads |
-| GET | `/api/evidence/cases/:id/export` | yes | viewer | none | reads |
-| GET | `/api/judge` | yes | viewer | none | reads |
-| GET | `/api/judge/recorded` | yes | viewer | none | reads |
-| GET | `/api/judge/recorded/:run/cases/:id` | yes | viewer | none | reads |
-| GET | `/api/judge/adversarial` | yes | viewer | none | reads |
-| POST | `/api/wallet-proposals/:id/draft` | yes | operator | household set up | own |
+| Method | Path | Session | Least role | Part | Further checks | Writes |
+|---|---|---|---|---|---|---|
+| POST | `/api/auth/signup` | no | the person (any workspace) | `auth` | none | own |
+| POST | `/api/auth/passkey/signup/begin` | no | the person (any workspace) | `auth` | none | own |
+| POST | `/api/auth/passkey/signup/finish` | no | the person (any workspace) | `auth` | none | own |
+| POST | `/api/auth/example` | no | the person (any workspace) | `auth` | none | own |
+| POST | `/api/auth/example/end` | yes | the person (any workspace) | `auth` | none | one |
+| POST | `/api/auth/passkey/login/begin` | no | the person (any workspace) | `auth` | none | own |
+| POST | `/api/auth/passkey/login/finish` | no | the person (any workspace) | `auth` | none | own |
+| POST | `/api/auth/passkey/stepup/begin` | yes | the person (any workspace) | `auth` | none | own |
+| POST | `/api/auth/passkey/stepup/finish` | yes | the person (any workspace) | `auth` | none | own |
+| POST | `/api/auth/recovery/start` | no | the person (any workspace) | `auth` | uniform answer and time | own |
+| POST | `/api/auth/pause-with-code` | no | the person (any workspace) | `auth` | uniform answer and time | own |
+| POST | `/api/auth/recovery/passkey/begin` | no | the person (any workspace) | `auth` | none | own |
+| POST | `/api/auth/recovery/passkey/finish` | no | the person (any workspace) | `auth` | none | own |
+| POST | `/api/auth/password/forgot` | no | the person (any workspace) | `auth` | uniform answer and time | own |
+| POST | `/api/auth/password/reset/state` | no | the person (any workspace) | `auth` | none | one |
+| POST | `/api/auth/password/reset` | no | the person (any workspace) | `auth` | none | own |
+| POST | `/api/auth/recovery/link` | no | the person (any workspace) | `auth` | uniform answer and time | own |
+| POST | `/api/auth/recovery/link/state` | no | the person (any workspace) | `auth` | none | one |
+| POST | `/api/auth/recovery/link/start` | no | the person (any workspace) | `auth` | none | own |
+| POST | `/api/auth/recovery/link/assist` | no | the person (any workspace) | `auth` | none | one |
+| POST | `/api/auth/recovery/link/passkey/begin` | no | the person (any workspace) | `auth` | none | own |
+| POST | `/api/auth/recovery/link/passkey/finish` | no | the person (any workspace) | `auth` | none | own |
+| POST | `/api/auth/email/confirm` | no | the person (any workspace) | `auth` | none | one |
+| POST | `/api/auth/google/begin` | no | the person (any workspace) | `auth` | none | one |
+| POST | `/api/auth/google/finish` | no | the person (any workspace) | `auth` | none | own |
+| POST | `/api/security/google/begin` | yes | the person (any workspace) | `security` | none | one |
+| POST | `/api/security/google/finish` | yes | the person (any workspace) | `security` | none | own |
+| POST | `/api/security/google/:id/remove` | yes | the person (any workspace) | `security` | none | one |
+| POST | `/api/security/email/resend` | yes | the person (any workspace) | `security` | none | one |
+| GET | `/api/dev/outbox` | no | viewer | `dev` | none | reads |
+| GET | `/api/security` | yes | the person (any workspace) | `security` | none | reads |
+| POST | `/api/security/passkeys/begin` | yes | the person (any workspace) | `security` | none | own |
+| POST | `/api/security/passkeys/finish` | yes | the person (any workspace) | `security` | none | own |
+| POST | `/api/security/recovery-codes/again` | yes | the person (any workspace) | `security` | none | one |
+| GET | `/api/security/recovery-prompt` | yes | the person (any workspace) | `security` | none | reads |
+| POST | `/api/security/recovery-prompt` | yes | the person (any workspace) | `security` | none | one |
+| GET | `/api/security/passkeys/:id/resting` | yes | the person (any workspace) | `security` | none | reads |
+| POST | `/api/security/passkeys/:id/remove` | yes | the person (any workspace) | `security` | none | own |
+| POST | `/api/security/passkeys/:id/suspend` | yes | the person (any workspace) | `security` | none | own |
+| POST | `/api/security/passkeys/:id/unsuspend` | yes | the person (any workspace) | `security` | none | one |
+| POST | `/api/security/contacts` | yes | the person (any workspace) | `security` | none | one |
+| POST | `/api/security/contacts/:id/accept` | yes | the person (any workspace) | `security` | none | one |
+| POST | `/api/security/contacts/:id/remove` | yes | the person (any workspace) | `security` | none | one |
+| POST | `/api/security/contacts/:id/code` | yes | the person (any workspace) | `security` | none | one |
+| POST | `/api/security/changes/:id/cancel` | yes | the person (any workspace) | `security` | none | own |
+| POST | `/api/security/recovery-codes` | yes | the person (any workspace) | `security` | none | own |
+| POST | `/api/security/recoveries/:id/cancel` | yes | the person (any workspace) | `security` | none | one |
+| POST | `/api/security/sessions/end-others` | yes | the person (any workspace) | `security` | none | one |
+| POST | `/api/security/sessions/:id/revoke` | yes | the person (any workspace) | `security` | none | one |
+| POST | `/api/security/addresses` | yes | the person (any workspace) | `security` | none | one |
+| POST | `/api/security/addresses/:id/confirm` | yes | the person (any workspace) | `security` | none | one |
+| POST | `/api/security/addresses/:id/remove` | yes | the person (any workspace) | `security` | none | one |
+| POST | `/api/security/authority/begin` | yes | the person (any workspace) | `security` | none | own |
+| POST | `/api/security/authority/finish` | yes | the person (any workspace) | `security` | none | own |
+| POST | `/api/security/authority/:id/cancel` | yes | the person (any workspace) | `security` | none | one |
+| POST | `/api/security/authority/:id/grant` | yes | the person (any workspace) | `security` | none | one |
+| POST | `/api/security/contacts/:id/cancel-recovery` | yes | the person (any workspace) | `security` | none | one |
+| POST | `/api/security/contacts/:id/cancel-loosening` | yes | the person (any workspace) | `security` | none | one |
+| POST | `/api/security/contacts/:id/pause` | yes | the person (any workspace) | `security` | none | one |
+| POST | `/api/security/password` | yes | the person (any workspace) | `security` | none | own |
+| POST | `/api/security/password/remove` | yes | the person (any workspace) | `security` | none | one |
+| POST | `/api/auth/login` | no | the person (any workspace) | `auth` | none | own |
+| POST | `/api/auth/logout` | yes | the person (any workspace) | `auth` | none | one |
+| POST | `/api/auth/logout-everywhere` | yes | the person (any workspace) | `auth` | fresh passkey | one |
+| POST | `/api/auth/stepup` | yes | the person (any workspace) | `auth` | none | own |
+| GET | `/api/session` | no | the person (any workspace) | `session` | none | reads |
+| GET | `/api/household/defaults` | yes | viewer | `household` | none | reads |
+| POST | `/api/household` | yes | admin | `household` | none | one |
+| PATCH | `/api/profile` | yes | admin | `profile` | fresh passkey; household set up | one |
+| GET | `/api/home` | yes | viewer | `home` | household set up | reads |
+| GET | `/api/spending` | yes | viewer | `spending` | household set up | reads |
+| GET | `/api/spending/forecast` | yes | viewer | `spending` | household set up | reads |
+| POST | `/api/spending/example-history/remove` | yes | operator | `spending` | household set up | one |
+| GET | `/api/liquidity` | yes | viewer | `liquidity` | household set up | reads |
+| GET | `/api/passbook` | yes | viewer | `passbook` | household set up | reads |
+| GET | `/api/tax` | yes | viewer | `tax` | none | reads |
+| GET | `/api/data` | yes | the person (any workspace) | `data` | none | reads |
+| GET | `/api/data/export` | yes | the person (any workspace) | `data` | none | reads |
+| POST | `/api/data/deletion` | yes | the person (any workspace) | `data` | fresh passkey | one |
+| GET | `/api/records/purge` | yes | the person (any workspace) | `records` | named purge approver | reads |
+| POST | `/api/records/purge` | yes | the person (any workspace) | `records` | fresh passkey; named purge approver | one |
+| POST | `/api/data/deletion/cancel` | yes | the person (any workspace) | `data` | none | one |
+| GET | `/api/market` | yes | viewer | `market` | none | reads |
+| GET | `/api/watchlist` | yes | viewer | `watchlist` | household set up | reads |
+| POST | `/api/watchlist` | yes | operator | `watchlist` | household set up; rate limit | one |
+| POST | `/api/watchlist/remove` | yes | operator | `watchlist` | household set up; rate limit | one |
+| GET | `/api/grow/compare` | yes | viewer | `grow` | household set up | reads |
+| GET | `/api/capacity` | yes | viewer | `capacity` | household set up | reads |
+| GET | `/api/grow/returns` | yes | viewer | `grow` | household set up | reads |
+| GET | `/api/grow/us-returns` | yes | viewer | `grow` | household set up | reads |
+| GET | `/api/market/history` | yes | viewer | `market` | none | reads |
+| GET | `/api/engine` | yes | viewer | `engine` | none | reads |
+| GET | `/api/incidents` | yes | viewer | `incidents` | none | reads |
+| GET | `/api/system` | yes | viewer | `system` | none | reads |
+| GET | `/api/needs-you` | yes | viewer | `needs-you` | none | reads |
+| POST | `/api/notices/:id/read` | yes | operator | `notices` | none | one |
+| POST | `/api/notices/:id/dismiss` | yes | operator | `notices` | who-can-act notice: owner or admin, a passkey | one |
+| GET | `/api/notify` | yes | viewer | `notify` | none | reads |
+| POST | `/api/notify/prefs` | yes | operator | `notify` | none | one |
+| POST | `/api/notices/:id/ack` | yes | operator | `notices` | who-can-act notice: owner or admin, a passkey | one |
+| GET | `/api/ledger` | yes | viewer | `ledger` | none | reads |
+| GET | `/api/accounts` | yes | viewer | `accounts` | none | reads |
+| GET | `/api/receipts` | yes | viewer | `receipts` | none | reads |
+| GET | `/api/receipts/:id` | yes | viewer | `receipts` | none | reads |
+| GET | `/api/since` | yes | viewer | `since` | household set up | reads |
+| GET | `/api/activity` | yes | viewer | `activity` | none | reads |
+| GET | `/api/actions/:id` | yes | viewer | `actions` | none | reads |
+| GET | `/api/programs` | yes | viewer | `programs` | none | reads |
+| GET | `/api/programs/:id` | yes | viewer | `programs` | none | reads |
+| POST | `/api/programs/preview` | yes | operator | `programs` | household set up | one |
+| POST | `/api/programs` | yes | operator | `programs` | own proposal, or owner or admin; household set up | one |
+| POST | `/api/programs/:id/draft` | yes | operator | `programs` | none | one |
+| POST | `/api/programs/:id/approval` | yes | operator | `programs` | none | one |
+| POST | `/api/programs/:id/activate` | yes | operator | `programs` | none | one |
+| POST | `/api/programs/:id/pause` | yes | operator | `programs` | protective: approver and a passkey | one |
+| POST | `/api/programs/:id/resume` | yes | approver | `programs` | fresh passkey, past its cool-off | one |
+| POST | `/api/programs/:id/revoke` | yes | operator | `programs` | protective: approver and a passkey | own |
+| POST | `/api/revocations/:id/chain` | yes | operator | `revocations.change` | none | own |
+| GET | `/api/revocations` | yes | viewer | `revocations.read` | none | reads |
+| POST | `/api/programs/:id/discard-draft` | yes | operator | `programs` | none | one |
+| GET | `/api/goals` | yes | viewer | `goals` | household set up | reads |
+| POST | `/api/goals/:id/release/prepare` | yes | operator | `goals` | none | one |
+| POST | `/api/goals/:id/release` | yes | operator | `goals` | none | one |
+| POST | `/api/runs/:id/approval` | yes | operator | `runs` | protective: approver and a passkey | one |
+| POST | `/api/runs/:id/cancel` | yes | operator | `runs` | protective: approver and a passkey | one |
+| GET | `/api/workspaces` | yes | the person (any workspace) | `workspaces` | none | reads |
+| POST | `/api/workspaces` | yes | the person (any workspace) | `workspaces` | fresh passkey | one |
+| POST | `/api/workspaces/:id/switch` | yes | the person (any workspace) | `workspaces` | none | one |
+| GET | `/api/workspace` | yes | viewer | `workspace` | none | reads |
+| POST | `/api/workspace/members` | yes | admin | `workspace` | fresh passkey | one |
+| POST | `/api/workspace/members/:id/role` | yes | admin | `workspace` | fresh passkey | one |
+| POST | `/api/workspace/members/:id/remove` | yes | viewer | `workspace` | fresh passkey | one |
+| POST | `/api/workspace/policy` | yes | admin | `workspace` | fresh passkey | one |
+| GET | `/api/desk/netting` | yes | viewer | `desk` | none | reads |
+| POST | `/api/desk/netting/claims` | yes | operator | `desk` | none | one |
+| POST | `/api/desk/netting/claims/:id/agree` | yes | operator | `desk` | none | one |
+| POST | `/api/desk/netting/claims/:id/decline` | yes | operator | `desk` | none | one |
+| POST | `/api/desk/netting/claims/:id/withdraw` | yes | operator | `desk` | none | one |
+| POST | `/api/desk/netting/cycles` | yes | operator | `desk` | none | one |
+| POST | `/api/desk/netting/cycles/:id/agree` | yes | operator | `desk` | none | one |
+| POST | `/api/desk/netting/cycles/:id/cancel` | yes | operator | `desk` | none | one |
+| POST | `/api/desk/netting/cycles/:id/pay` | yes | operator | `desk` | none | one |
+| POST | `/api/desk/netting/cycles/:id/settle` | yes | operator | `desk` | none | one |
+| GET | `/api/desk/rfq` | yes | viewer | `desk` | none | reads |
+| POST | `/api/desk/rfq` | yes | operator | `desk` | household set up | own |
+| GET | `/api/desk/models` | yes | viewer | `desk` | none | reads |
+| POST | `/api/desk/models` | yes | operator | `desk` | none | one |
+| POST | `/api/desk/models/:id/offer` | yes | operator | `desk` | none | one |
+| POST | `/api/desk/offers/:id/accept` | yes | operator | `desk` | none | one |
+| POST | `/api/desk/offers/:id/decline` | yes | operator | `desk` | none | one |
+| GET | `/api/desk/report` | yes | viewer | `desk` | household set up | reads |
+| GET | `/api/desk/reports` | yes | viewer | `desk` | none | reads |
+| GET | `/api/approvals/open` | yes | viewer | `approvals` | none | reads |
+| GET | `/api/approvals/:id` | yes | viewer | `approvals` | none | reads |
+| POST | `/api/approvals/:id/passkey` | yes | the person (any workspace) | `approvals` | none | own |
+| POST | `/api/approvals/:id/confirm` | yes | the person (any workspace) | `approvals` | none | own |
+| POST | `/api/approvals/:id/example` | yes | operator | `approvals` | none | one |
+| POST | `/api/approvals/:id/cancel` | yes | operator | `approvals` | protective: approver and a passkey | one |
+| POST | `/api/approvals/:id/renew` | yes | operator | `approvals` | none | one |
+| POST | `/api/actions/preview` | yes | operator | `actions` | household set up | own |
+| POST | `/api/actions` | yes | operator | `actions` | none | one |
+| POST | `/api/actions/:id/cancel` | yes | operator | `actions` | none | one |
+| POST | `/api/actions/:id/confirm-repeat` | yes | operator | `actions` | fresh passkey | own |
+| GET | `/api/actions/:id/dispute-pack` | yes | viewer | `actions` | none | reads |
+| GET | `/api/actions/:id/dispute-pack/export` | yes | viewer | `actions` | none | reads |
+| POST | `/api/dispute-pauses/:id/release` | yes | admin | `dispute-pauses` | fresh passkey, past its cool-off | one |
+| GET | `/api/institutions` | yes | viewer | `institutions` | none | reads |
+| POST | `/api/institutions/:id/setup` | yes | admin | `institutions` | fresh passkey | one |
+| GET | `/api/subscriptions` | yes | viewer | `subscriptions` | none | reads |
+| POST | `/api/subscriptions/stop` | yes | operator | `subscriptions` | none | one |
+| POST | `/api/subscriptions/cancel-myself` | yes | operator | `subscriptions` | none | one |
+| POST | `/api/actions/:id/dispute` | yes | operator | `actions` | none | one |
+| GET | `/api/commerce` | yes | viewer | `commerce` | none | reads |
+| POST | `/api/commerce/mandate` | yes | approver | `commerce` | household set up | one |
+| POST | `/api/commerce/mandate/activate` | yes | approver | `commerce` | none | one |
+| POST | `/api/commerce/mandate/revoke` | yes | approver | `commerce` | none | one |
+| POST | `/api/commerce/quotes` | yes | approver | `commerce` | household set up | own |
+| POST | `/api/commerce/purchases` | yes | approver | `commerce` | household set up | own |
+| GET | `/api/commerce/purchases/:id` | yes | viewer | `commerce` | none | reads |
+| GET | `/api/payees` | yes | viewer | `payees` | none | reads |
+| POST | `/api/payees` | yes | admin | `payees` | none | one |
+| POST | `/api/payees/check` | yes | admin | `payees` | none | one |
+| GET | `/api/money` | yes | viewer | `money.read` | household set up | reads |
+| POST | `/api/fx/goals` | yes | operator | `fx.goals` | household set up | one |
+| POST | `/api/fx/goals/:id/remove` | yes | operator | `fx.goals` | household set up | one |
+| GET | `/api/cnhk` | yes | viewer | `cnhk` | household set up | reads |
+| POST | `/api/cnhk/sheet` | yes | operator | `cnhk` | household set up | one |
+| POST | `/api/cnhk/order` | yes | operator | `cnhk` | household set up | own |
+| POST | `/api/cnhk/orders/:id/cancel` | yes | operator | `cnhk` | household set up | one |
+| POST | `/api/fx/quote` | yes | operator | `fx.exchange` | household set up | one |
+| POST | `/api/fx/convert` | yes | operator | `fx.exchange` | household set up | one |
+| GET | `/api/fx/exchange` | yes | viewer | `fx.exchange` | household set up | reads |
+| GET | `/api/abroad` | yes | viewer | `abroad.records` | household set up | reads |
+| POST | `/api/abroad/payees` | yes | operator | `abroad.payees` | household set up | one |
+| POST | `/api/abroad/prepare` | yes | operator | `abroad.pay` | household set up | one |
+| POST | `/api/abroad/pay` | yes | operator | `abroad.pay` | household set up | one |
+| GET | `/api/abroad/payments/:id` | yes | viewer | `abroad.records` | none | reads |
+| GET | `/api/cards` | yes | viewer | `cards` | none | reads |
+| GET | `/api/bills` | yes | viewer | `bills` | none | reads |
+| POST | `/api/bills` | yes | admin | `bills` | none | one |
+| POST | `/api/bills/:id/cancel` | yes | admin | `bills` | none | one |
+| POST | `/api/money-in` | yes | operator | `money-in` | household set up | one |
+| POST | `/api/earn/jobs` | yes | operator | `earn.change` | household set up | one |
+| POST | `/api/earn/milestones/:id/submit` | yes | operator | `earn.change` | none | own |
+| POST | `/api/earn/milestones/:id/client` | yes | operator | `earn.change` | none | own |
+| GET | `/api/earn` | yes | viewer | `earn.read` | none | reads |
+| POST | `/api/earn/terms/preview` | yes | operator | `earn.change` | household set up | one |
+| POST | `/api/earn/jobs/:id/accept` | yes | operator | `earn.change` | none | one |
+| POST | `/api/earn/milestones/:id/earner` | yes | operator | `earn.change` | none | one |
+| POST | `/api/earn/milestones/:id/evidence` | yes | operator | `earn.change` | none | one |
+| POST | `/api/earn/milestones/:id/decide` | yes | operator | `earn.change` | none | own |
+| POST | `/api/earn/milestones/:id/settle` | yes | operator | `earn.change` | none | one |
+| POST | `/api/earn/milestones/:id/terms/preview` | yes | operator | `earn.change` | none | one |
+| POST | `/api/earn/milestones/:id/terms` | yes | operator | `earn.change` | none | one |
+| POST | `/api/earn/milestones/:id/terms/accept` | yes | operator | `earn.change` | none | one |
+| POST | `/api/stop` | yes | approver | `stop` | none | one |
+| POST | `/api/stop/clear` | yes | admin | `stop` | fresh passkey, past its cool-off | one |
+| GET | `/api/stop/preview` | yes | viewer | `stop` | none | reads |
+| POST | `/api/stop/not-me` | yes | approver | `stop` | none | one |
+| GET | `/api/security/devices` | yes | the person (any workspace) | `security` | none | reads |
+| GET | `/api/data/consents` | yes | the person (any workspace) | `data` | none | reads |
+| POST | `/api/data/consents` | yes | the person (any workspace) | `data` | none | one |
+| GET | `/api/ops/me` | yes | the person (any workspace) | `ops` | operator console: an enrolled, identity-checked operator with a console role, in a passkey session (server/ops/access.ts) | reads |
+| GET | `/api/ops/operators` | yes | the person (any workspace) | `ops` | operator console: an enrolled, identity-checked operator with a console role, in a passkey session (server/ops/access.ts) | reads |
+| GET | `/api/ops/proposals` | yes | the person (any workspace) | `ops` | operator console: an enrolled, identity-checked operator with a console role, in a passkey session (server/ops/access.ts) | reads |
+| GET | `/api/ops/proposals/:id` | yes | the person (any workspace) | `ops` | operator console: an enrolled, identity-checked operator with a console role, in a passkey session (server/ops/access.ts) | reads |
+| POST | `/api/ops/proposals/begin` | yes | the person (any workspace) | `ops` | operator console: an enrolled, identity-checked operator with a console role, in a passkey session (server/ops/access.ts) | own |
+| POST | `/api/ops/proposals` | yes | the person (any workspace) | `ops` | operator console: an enrolled, identity-checked operator with a console role, in a passkey session (server/ops/access.ts) | own |
+| POST | `/api/ops/proposals/:id/approve/begin` | yes | the person (any workspace) | `ops` | operator console: an enrolled, identity-checked operator with a console role, in a passkey session (server/ops/access.ts) | own |
+| POST | `/api/ops/proposals/:id/approve` | yes | the person (any workspace) | `ops` | operator console: an enrolled, identity-checked operator with a console role, in a passkey session (server/ops/access.ts) | own |
+| POST | `/api/ops/proposals/:id/withdraw` | yes | the person (any workspace) | `ops` | operator console: an enrolled, identity-checked operator with a console role, in a passkey session (server/ops/access.ts) | one |
+| GET | `/api/ops/outbox` | yes | the person (any workspace) | `ops` | operator console: an enrolled, identity-checked operator with a console role, in a passkey session (server/ops/access.ts) | reads |
+| GET | `/api/ops/readiness` | yes | the person (any workspace) | `ops` | operator console: an enrolled, identity-checked operator with a console role, in a passkey session (server/ops/access.ts) | reads |
+| POST | `/api/ops/outbox/:id/propose/begin` | yes | the person (any workspace) | `ops` | operator console: an enrolled, identity-checked operator with a console role, in a passkey session (server/ops/access.ts) | own |
+| POST | `/api/ops/outbox/:id/propose` | yes | the person (any workspace) | `ops` | operator console: an enrolled, identity-checked operator with a console role, in a passkey session (server/ops/access.ts) | own |
+| POST | `/api/ops/resolutions/:id/approve/begin` | yes | the person (any workspace) | `ops` | operator console: an enrolled, identity-checked operator with a console role, in a passkey session (server/ops/access.ts) | own |
+| POST | `/api/ops/resolutions/:id/approve` | yes | the person (any workspace) | `ops` | operator console: an enrolled, identity-checked operator with a console role, in a passkey session (server/ops/access.ts) | own |
+| GET | `/api/ops/audit` | yes | the person (any workspace) | `ops` | operator console: an enrolled, identity-checked operator with a console role, in a passkey session (server/ops/access.ts) | reads |
+| POST | `/api/ops/households/lookup` | yes | the person (any workspace) | `ops` | operator console: an enrolled, identity-checked operator with a console role, in a passkey session (server/ops/access.ts) | one |
+| POST | `/api/ops/households/:id/pause` | yes | the person (any workspace) | `ops` | operator console: an enrolled, identity-checked operator with a console role, in a passkey session (server/ops/access.ts) | one |
+| GET | `/api/ops/claims` | yes | the person (any workspace) | `ops` | operator console: an enrolled, identity-checked operator with a console role, in a passkey session (server/ops/access.ts) | reads |
+| POST | `/api/ops/claims/:id/view` | yes | the person (any workspace) | `ops` | operator console: an enrolled, identity-checked operator with a console role, in a passkey session (server/ops/access.ts) | own |
+| POST | `/api/ops/claims/:id/steps` | yes | the person (any workspace) | `ops` | operator console: an enrolled, identity-checked operator with a console role, in a passkey session (server/ops/access.ts) | one |
+| GET | `/api/ops/recovery` | yes | the person (any workspace) | `ops` | operator console: an enrolled, identity-checked operator with a console role, in a passkey session (server/ops/access.ts) | reads |
+| GET | `/api/readiness` | yes | viewer | `readiness` | none | reads |
+| GET | `/api/legal` | yes | viewer | `legal` | none | reads |
+| GET | `/api/metrics` | no | viewer | `metrics` | none | reads |
+| GET | `/api/vault/signers` | yes | viewer | `vault.read` | none | reads |
+| POST | `/api/vault/signers/add` | yes | admin | `vault.change` | fresh passkey, past its cool-off | own |
+| POST | `/api/vault/signers/remove` | yes | admin | `vault.change` | fresh passkey, past its cool-off | own |
+| POST | `/api/vault/signers/thresholds` | yes | admin | `vault.change` | fresh passkey, past its cool-off | own |
+| POST | `/api/vault/recovery-keys/begin` | yes | admin | `vault.change` | fresh passkey, past its cool-off | own |
+| POST | `/api/vault/recovery-keys` | yes | admin | `vault.change` | fresh passkey, past its cool-off | own |
+| POST | `/api/vault/recovery/begin` | yes | approver | `vault.change` | fresh passkey, past its cool-off | own |
+| POST | `/api/vault/recovery` | yes | approver | `vault.change` | fresh passkey, past its cool-off | own |
+| POST | `/api/vault/signers/guardian` | yes | admin | `vault.change` | fresh passkey, past its cool-off | own |
+| POST | `/api/vault/signers/time-lock` | yes | admin | `vault.change` | fresh passkey, past its cool-off | own |
+| GET | `/api/vault/guardian/requests` | yes | the person (any workspace) | `vault.guardian-answers` | none | reads |
+| POST | `/api/vault/guardian/requests/:id/cosign/begin` | yes | the person (any workspace) | `vault.guardian-answers` | fresh passkey, past its cool-off | own |
+| POST | `/api/vault/guardian/requests/:id/cosign` | yes | the person (any workspace) | `vault.guardian-answers` | fresh passkey, past its cool-off | own |
+| POST | `/api/vault/guardian/requests/:id/decline` | yes | the person (any workspace) | `vault.guardian-answers` | none | own |
+| POST | `/api/vault/guardian/requests/:id/withdraw/begin` | yes | the person (any workspace) | `vault.guardian-answers` | none | own |
+| POST | `/api/vault/recoveries/:id/stop` | yes | approver | `vault.change` | fresh passkey | own |
+| POST | `/api/vault/guardian/requests/:id/withdraw` | yes | the person (any workspace) | `vault.guardian-answers` | none | own |
+| GET | `/api/bounties` | yes | viewer | `bounties` | none | reads |
+| POST | `/api/bounties/:id/check` | yes | operator | `bounties` | none | own |
+| POST | `/api/bounties/:id/claims` | yes | operator | `bounties` | none | own |
+| POST | `/api/bounties/claims/:id/reveal` | yes | operator | `bounties` | none | own |
+| POST | `/api/bounties/:id/settle` | yes | operator | `bounties` | none | own |
+| GET | `/api/clearing` | yes | viewer | `clearing` | none | reads |
+| GET | `/api/clearing/offer` | yes | viewer | `clearing` | none | reads |
+| POST | `/api/clearing/claims` | yes | owner | `clearing` | none | own |
+| POST | `/api/clearing/claims/:hash/accept` | yes | owner | `clearing` | none | own |
+| POST | `/api/clearing/obligations/:id/pay` | yes | owner | `clearing` | none | own |
+| POST | `/api/clearing/net` | yes | owner | `clearing` | none | own |
+| POST | `/api/clearing/leave` | yes | owner | `clearing` | fresh passkey, past its cool-off | own |
+| GET | `/api/earn/chain` | yes | viewer | `earn.read` | none | reads |
+| POST | `/api/earn/chain/problems/preview` | yes | operator | `earn.change` | none | own |
+| POST | `/api/earn/chain/jobs` | yes | operator | `earn.change` | none | own |
+| POST | `/api/earn/chain/milestones/:id/quote` | yes | operator | `earn.change` | none | own |
+| POST | `/api/earn/chain/milestones/:id/fund` | yes | operator | `earn.change` | none | own |
+| POST | `/api/earn/chain/milestones/:id/deliver` | yes | operator | `earn.change` | none | own |
+| POST | `/api/earn/chain/milestones/:id/release` | yes | operator | `earn.change` | none | own |
+| POST | `/api/earn/chain/milestones/:id/refund` | yes | operator | `earn.change` | none | own |
+| POST | `/api/earn/chain/milestones/:id/client` | yes | operator | `earn.change` | none | own |
+| GET | `/api/earn/directory` | yes | viewer | `earn.read` | none | reads |
+| POST | `/api/earn/directory/listings` | yes | operator | `earn.change` | household set up | own |
+| POST | `/api/earn/directory/listings/:id/close` | yes | operator | `earn.change` | none | own |
+| POST | `/api/earn/directory/listings/:id/quotes` | yes | operator | `earn.change` | none | own |
+| POST | `/api/earn/directory/listings/:id/take` | yes | operator | `earn.change` | none | own |
+| POST | `/api/earn/directory/quotes/:id/choose` | yes | operator | `earn.change` | none | own |
+| POST | `/api/earn/chain/milestones/:id/accept` | yes | operator | `earn.change` | none | own |
+| POST | `/api/earn/chain/milestones/:id/dispute` | yes | operator | `earn.change` | none | own |
+| POST | `/api/earn/chain/milestones/:id/evidence` | yes | operator | `earn.change` | none | own |
+| POST | `/api/earn/chain/milestones/:id/decide` | yes | operator | `earn.change` | none | own |
+| POST | `/api/earn/chain/milestones/:id/give-way` | yes | operator | `earn.change` | none | own |
+| POST | `/api/earn/chain/milestones/:id/finish` | yes | operator | `earn.change` | none | own |
+| GET | `/api/vault/ownership` | yes | viewer | `vault.read` | none | reads |
+| POST | `/api/vault/ownership/transfer` | yes | owner | `vault.change` | fresh passkey | own |
+| POST | `/api/vault/ownership/accept` | yes | owner | `vault.change` | fresh passkey | own |
+| POST | `/api/vault/claims/release` | yes | owner | `vault.change` | fresh passkey | own |
+| POST | `/api/vault/claims/assign` | yes | owner | `vault.change` | fresh passkey | own |
+| POST | `/api/vault/claims/promise` | yes | owner | `vault.change` | fresh passkey | own |
+| GET | `/api/vault` | yes | viewer | `vault.read` | none | reads |
+| GET | `/api/chain-books` | yes | viewer | `chain-books` | none | reads |
+| GET | `/api/operators` | yes | viewer | `operators` | none | reads |
+| POST | `/api/operators/enrol` | yes | operator | `operators` | fresh passkey | one |
+| POST | `/api/operators/permits/:id/sign/begin` | yes | operator | `operators.permits` | fresh passkey | own |
+| POST | `/api/operators/permits/:id/sign` | yes | operator | `operators.permits` | none | own |
+| POST | `/api/chain-books/reconcile` | yes | operator | `chain-books` | rate limit | own |
+| GET | `/api/chain-books/closing` | yes | viewer | `chain-books` | none | reads |
+| POST | `/api/chain-books/closing/prepare` | yes | owner | `chain-books` | none | own |
+| POST | `/api/chain-books/closing` | yes | owner | `chain-books` | none | own |
+| POST | `/api/vault/setup` | yes | owner | `vault.change` | fresh passkey, past its cool-off | own |
+| POST | `/api/vault/currencies/begin` | yes | owner | `vault.change` | fresh passkey, past its cool-off | own |
+| GET | `/api/vault/jobs/:id` | yes | viewer | `vault.read` | none | reads |
+| GET | `/api/vault/proposals/:id` | yes | viewer | `vault.read` | none | reads |
+| GET | `/api/vault/receipts/:id` | yes | viewer | `vault.read` | none | reads |
+| GET | `/api/vault/:name` | yes | viewer | `vault.read` | none | reads |
+| POST | `/api/vault/proposals` | yes | operator | `vault.change` | none | own |
+| POST | `/api/vault/approvals/:id/sign/begin` | yes | operator | `vault.change` | none | own |
+| POST | `/api/vault/approvals/:id/sign` | yes | operator | `vault.change` | none | own |
+| POST | `/api/vault/proposals/:id/execute` | yes | operator | `vault.change` | none | own |
+| POST | `/api/vault/proposals/:id/cancel` | yes | operator | `vault.change` | none | own |
+| POST | `/api/vault/scheduled/:id/apply` | yes | operator | `vault.change` | none | own |
+| POST | `/api/vault/run/policy-tick` | yes | operator | `vault.change` | none | own |
+| POST | `/api/vault/run/policy-run` | yes | operator | `vault.change` | none | own |
+| POST | `/api/vault/run/economy` | yes | operator | `vault.change` | none | own |
+| POST | `/api/vault/liabilities/:id/settle` | yes | operator | `vault.change` | none | own |
+| POST | `/api/vault/language/:fn` | yes | operator | `vault.change` | none | own |
+| POST | `/api/ask/draft` | yes | operator | `ask` | household set up | own |
+| POST | `/api/ask` | yes | operator | `ask` | household set up | own |
+| GET | `/api/conversations` | yes | viewer | `conversations` | none | reads |
+| GET | `/api/conversations/:id` | yes | viewer | `conversations` | none | reads |
+| POST | `/api/proposals/drafts` | yes | operator | `proposals` | own proposal, or owner or admin; household set up | one |
+| GET | `/api/adviser/queue` | no | viewer | `adviser` | adviser credential | reads |
+| POST | `/api/adviser/reviews/:id` | no | operator | `adviser` | adviser credential | one |
+| GET | `/api/proposals` | yes | viewer | `proposals` | none | reads |
+| POST | `/api/proposals/:id/open` | yes | operator | `proposals` | household set up | own |
+| POST | `/api/proposals/:id/confirm-payee` | yes | admin | `proposals` | household set up | one |
+| POST | `/api/proposals/suggest` | yes | operator | `proposals` | household set up | one |
+| POST | `/api/proposals/:id/dismiss` | yes | operator | `proposals` | own proposal, or owner or admin | one |
+| GET | `/api/lab` | yes | viewer | `lab` | household set up | reads |
+| GET | `/api/lab/stress` | yes | viewer | `lab` | household set up | reads |
+| GET | `/api/lab/research` | yes | viewer | `lab` | none | reads |
+| GET | `/api/lab/certificates` | yes | viewer | `lab` | household set up | reads |
+| POST | `/api/lab/certificates/check` | yes | viewer | `lab` | rate limit | one |
+| POST | `/api/lab/hedge` | yes | viewer | `lab` | household set up | one |
+| POST | `/api/lab/proposals/rebalance` | yes | operator | `lab` | household set up | one |
+| POST | `/api/ideas/read` | yes | viewer | `ideas` | household set up | one |
+| POST | `/api/ideas` | yes | operator | `ideas` | household set up | own |
+| GET | `/api/ideas` | yes | viewer | `ideas` | household set up | reads |
+| GET | `/api/ideas/:id` | yes | viewer | `ideas` | household set up | reads |
+| POST | `/api/ideas/:id/decide` | yes | operator | `ideas` | household set up | own |
+| GET | `/api/evidence/historical` | yes | viewer | `evidence` | none | reads |
+| GET | `/api/evidence/cases` | yes | viewer | `evidence` | none | reads |
+| GET | `/api/evidence/cases/:id` | yes | viewer | `evidence` | none | reads |
+| GET | `/api/evidence/cases/:id/export` | yes | viewer | `evidence` | none | reads |
+| GET | `/api/judge` | yes | viewer | `judge` | none | reads |
+| GET | `/api/judge/demo` | no | none: public | `judge` | public: committed files only, no session, rate limited per address | reads |
+| GET | `/api/judge/demo/cases/:id` | no | none: public | `judge` | public: committed files only, no session, rate limited per address | reads |
+| GET | `/api/judge/recorded` | no | none: public | `judge` | public: committed files only, no session, rate limited per address | reads |
+| GET | `/api/judge/recorded/:run/cases/:id` | no | none: public | `judge` | public: committed files only, no session, rate limited per address | reads |
+| GET | `/api/judge/adversarial` | no | none: public | `judge` | public: committed files only, no session, rate limited per address | reads |
+| GET | `/api/judge/october` | no | none: public | `judge` | public: committed files only, no session, rate limited per address | reads |
+| POST | `/api/wallet-proposals/:id/draft` | yes | operator | `wallet-proposals.change` | household set up | own |

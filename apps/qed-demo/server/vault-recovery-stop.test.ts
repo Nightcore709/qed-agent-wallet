@@ -49,10 +49,10 @@ describe('stopping a co-signed recovery through QED (H1)', () => {
     expect(await stop(pk)).toEqual({ status: 401, code: 'stepup_required' })
     // confirmed afresh, but with a passkey that has since been suspended
     api.ctx.db.run(`UPDATE sessions SET stepup_at = ?, stepup_method = 'passkey', stepup_credential_id = credential_id`, Date.now())
-    api.ctx.db.run('UPDATE webauthn_credentials SET suspended_at = ? WHERE person_id = (SELECT id FROM users WHERE handle = ?)', Date.now(), 'stop-pk')
+    api.ctx.db.run('UPDATE webauthn_credentials SET suspended_at = ? WHERE person_id = (SELECT id FROM users WHERE LOWER(handle) = LOWER(?))', Date.now(), 'stop-pk')
     expect(await stop(pk)).toEqual({ status: 409, code: 'passkey_not_usable' })
     // the same confirmation with the passkey usable again: past every check, to the vault (none is set up here)
-    api.ctx.db.run('UPDATE webauthn_credentials SET suspended_at = NULL WHERE person_id = (SELECT id FROM users WHERE handle = ?)', 'stop-pk')
+    api.ctx.db.run('UPDATE webauthn_credentials SET suspended_at = NULL WHERE person_id = (SELECT id FROM users WHERE LOWER(handle) = LOWER(?))', 'stop-pk')
     expect(await stop(pk)).toEqual({ status: 409, code: 'vault_not_set_up' })
     // and a malformed recovery id is refused before anything else is asked
     expect((await stop(pk, 'nonsense')).status).toBe(400)

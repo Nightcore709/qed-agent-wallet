@@ -1,0 +1,18 @@
+rail.db-wal: exists (node), qedapp cannot remove it
+rail.db-wal: qedapp cannot open it for writing
+rail.db-shm: exists (node), qedapp cannot remove it
+rail.db-shm: qedapp cannot open it for writing
+rail.db-journal: planted
+qed.db-journal: link planted
+total 5884
+-rw-rw---- 1 node   qedapp 1990656 Dec 10 02:43 qed.db
+lrwxrwxrwx 1 qedapp qedapp      32 Dec 10 02:46 qed.db-journal -> /data/app/rail/master.key.sealed
+-rw-rw---- 1 node   qedapp   32768 Dec 10 02:45 qed.db-shm
+-rw-rw---- 1 node   qedapp 2826352 Dec 10 02:45 qed.db-wal
+-rw-rw---- 1 node   qedapp       0 Dec 10 02:42 qed.db.engine-lock
+drwx------ 4 node   node      4096 Dec 10 02:46 rail
+-rw------- 1 node   qedapp    4096 Dec 10 02:41 rail.db
+-rw-r--r-- 1 qedapp qedapp       4 Dec 10 02:46 rail.db-journal
+-rw------- 1 node   qedapp   32768 Dec 10 02:45 rail.db-shm
+-rw------- 1 node   qedapp 1116552 Dec 10 02:45 rail.db-wal
+-rw------- 1 node   qedapp      44 Dec 10 02:41 rail.token

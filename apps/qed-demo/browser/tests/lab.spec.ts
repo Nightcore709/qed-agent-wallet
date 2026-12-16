@@ -9,8 +9,10 @@
  */
 import { mkdirSync } from 'node:fs'
 import { expect, type Page, test } from '../support/test.ts'
+import { usualHow } from '../support/compose.ts'
 import { addAuthenticator } from '../support/passkey.ts'
 import { extraPort, startExtraStack } from '../support/stack.ts'
+import { fillHousehold } from '../support/household.ts' // R17 G-SETUP: every set-up field, typed
 
 const PORT = Number(process.env.QED_LAB_PORT ?? extraPort(26))
 let s: Awaited<ReturnType<typeof startExtraStack>>
@@ -19,9 +21,10 @@ test.afterAll(async () => { await s?.stop() })
 
 async function buy(page: Page, userId: string, instrumentId: string, rupees: string): Promise<void> {
   const before = s.query<{ n: number }>(`SELECT COUNT(*) n FROM actions WHERE user_id = ? AND kind = 'order' AND state = 'done'`, userId)[0]!.n
-  await page.goto(`${s.base}/holdings`)
+  await page.goto(`${s.base}/holdings?tab=trade`)
   await page.getByLabel('What', { exact: true }).selectOption(instrumentId)
   await page.getByLabel('With how much').fill(rupees)
+  await usualHow(page)
   await page.getByRole('button', { name: 'See what this would do' }).click()
   await page.getByRole('dialog', { name: 'Approve this order' }).getByRole('button', { name: 'Approve and send with your passkey' }).click()
   await expect.poll(() => s.query<{ n: number }>(`SELECT COUNT(*) n FROM actions WHERE user_id = ? AND kind = 'order' AND state = 'done'`, userId)[0]!.n, { timeout: 30_000 }).toBe(before + 1)
@@ -40,7 +43,7 @@ test('the lab: the mix and its tax, what can be promised, a dollar hedge, and a 
   await page.getByLabel('Name to sign with').fill('Lab Owner')
   await page.getByRole('button', { name: 'Create account with a passkey' }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
-  await page.getByRole('button', { name: 'Open the household' }).click()
+  await fillHousehold(page); await page.getByRole('button', { name: 'Open the household' }).click()
   await expect(page.getByRole('button', { name: 'Open the household' })).toHaveCount(0)
   const [u] = s.query<{ id: string }>('SELECT id FROM users WHERE handle = ?', handle)
   await expect.poll(() => s.query<{ n: number }>(`SELECT COUNT(*) n FROM quotes WHERE instrument_id IN ('coindcx:BTCINR', 'coindcx:ETHINR')`)[0]!.n, { timeout: 20_000 }).toBeGreaterThan(1)
@@ -50,22 +53,67 @@ test('the lab: the mix and its tax, what can be promised, a dollar hedge, and a 
   await buy(page, u!.id, 'coindcx:ETHINR', '4000')
 
   // Grow links to the lab; the lab opens on the owner's own books
-  await page.goto(`${s.base}/holdings`)
+  await page.goto(`${s.base}/holdings?tab=research`)
   await page.getByRole('link', { name: 'Portfolio lab' }).click()
   await page.waitForURL(/\/holdings\/lab$/)
   await expect(page.getByRole('heading', { level: 1, name: /Portfolio lab/ })).toBeVisible()
-  await expect(page.getByText(/Not investment advice\. QED is not a registered investment adviser or portfolio manager/)).toBeVisible()
-  await expect(page.getByText(/every price here is synthetic \(presentation mode\)/)).toBeVisible()
+  // R15: the first screen says the three plain facts: past results after costs, no forecasts, not an order or advice. R16 moved
+  // "in this presentation every price is generated" to the comparison's own label (read below); the adviser disclaimer is read
+  // at the end of the journey
+  const first = page.getByRole('list', { name: 'Read this first' })
+  await expect(first.getByText(/^Past results\./)).toBeVisible()
+  await expect(first.getByText(/QED does not forecast returns, because no forecast we tested was reliably better than the past average/)).toBeVisible()
+  await expect(first.getByText(/^Not an order, not advice\./)).toBeVisible()
+  { const b = (await first.boundingBox())!; expect(b.y + b.height, 'the three facts are on the first screen').toBeLessThanOrEqual(page.viewportSize()!.height) }
 
   // the mix: two thirds and one third against equal shares, out of the 5-point band; selling Ether is taxed as modelled
   const mix = page.getByRole('region', { name: 'Your mix' })
   await expect(mix.getByText(/^\d+\.\d points out of balance$/)).toBeVisible({ timeout: 20_000 })
   await expect(mix.getByText('Bitcoin in rupees', { exact: true })).toBeVisible()
   await expect(mix.getByText('Ether in rupees', { exact: true })).toBeVisible()
+  // R16: what rebalancing would do is one press away, drawn when opened
+  await mix.locator('details > summary', { hasText: 'What rebalancing would do, and the evidence' }).click()
   const sell = mix.getByRole('row', { name: /^Sell Ether in rupees/ })
   await expect(sell).toBeVisible()
   await expect(sell.getByText(/virtual digital asset: short-term (gain|loss).*modelled rate, losses not set off/)).toBeVisible()
   await expect(mix.getByText(/would also be deducted at source on the digital-asset sale \(1%/)).toBeVisible()
+
+  // the simulation on recorded (synthetic) prices and the recorded study are two views, labelled apart and never merged (R15).
+  // R16: one panel, "Strategies, compared", whose "Which record" picks the view; a card for each strategy
+  const compare = page.getByRole('region', { name: 'Strategies, compared' })
+  const views = compare.getByRole('group', { name: 'Which record' })
+  await expect(views.getByRole('button', { name: 'Your funds' })).toHaveAttribute('aria-pressed', 'true')
+  const sim = compare.locator('.lb-view').filter({ has: page.getByRole('list', { name: 'Each strategy' }) })
+  // in this presentation every price is generated, and the comparison says so on its label
+  await expect(sim.locator('.lb-meta .lb-chip.simulation')).toHaveText('Generated prices')
+  const card = sim.locator('li.lb-card')
+  await expect(card).toHaveCount(6)
+  // each strategy's technical name heads its card, and its plain sentence is beside it
+  const named = (name: string) => card.filter({ has: page.getByRole('heading', { name, exact: true }) })
+  await expect(named('Equal weight (1/N)').locator('.lb-card-p')).toHaveText(/^The same amount in each fund\./)
+  for (const name of ['Risk parity (equal risk contribution)', 'Minimum variance (long only)', 'Inverse volatility', 'Market index, held (Nifty 50 index fund)']) {
+    await expect(named(name)).toHaveCount(1)
+    await expect(named(name).locator('.lb-card-p')).not.toHaveText('')
+  }
+  await sim.locator('details > summary', { hasText: '5 strategies left out, and why' }).click()
+  await expect(sim.getByText(/Left out: in the 54-year study it did detectably worse than equal weight/).first()).toBeVisible()
+  await views.getByRole('button', { name: '54-year US study' }).click()
+  await expect(views.getByRole('button', { name: '54-year US study' })).toHaveAttribute('aria-pressed', 'true')
+  await expect(sim).toHaveCount(0)
+  const study = page.getByRole('region', { name: /The 54-year study/ })
+  await expect(study.getByText('Research, recorded')).toBeVisible()
+  await expect(study.getByText(/agrees with the study's own table/)).toBeVisible()
+  await expect(study.getByRole('region', { name: 'The study\'s strategies against equal shares' }).getByRole('rowheader')).toHaveCount(17)
+  await expect(study.getByText('Known fault in this run: see below.')).toBeVisible()
+  await views.getByRole('button', { name: 'Your funds' }).click()
+  await expect(sim).toHaveCount(1)
+
+  // the method, once, on a page of its own (R16: with what QED can promise, a payment due in dollars and the terms); Back
+  // returns to the lab
+  await page.getByRole('link', { name: 'How this lab works' }).click()
+  await expect(page.getByRole('heading', { level: 1, name: /How the Portfolio lab works/ })).toBeVisible()
+  await expect(page.getByText('experiments/r11-portfolio/results/core_w120/net.csv')).toBeVisible()
+  await expect(page.getByRole('heading', { level: 2, name: 'Why there is no forecast' })).toBeVisible()
 
   // promises: refused without the owner's declaration; with it, the bank's promise covers what is due, Grow is refused
   const certs = page.getByRole('region', { name: 'What QED can promise about your money' })
@@ -89,17 +137,6 @@ test('the lab: the mix and its tax, what can be promised, a dollar hedge, and a 
   // the request's block scrolls, so it is a named region a keyboard can reach (axe scrollable-region-focusable)
   await expect(bank.getByRole('region', { name: 'The request, as sent to the checker' })).toHaveAttribute('tabindex', '0')
 
-  // the simulation on recorded (synthetic) NAVs and the recorded study are labelled apart
-  const sim = page.getByRole('region', { name: 'Strategies on the prices this app recorded' })
-  await expect(sim.getByText('Simulation, recomputed now')).toBeVisible()
-  await expect(sim.getByText(/synthetic prices: it shows the method works, and says nothing about markets/)).toBeVisible()
-  for (const name of ['Equal weight (1/N)', 'Risk parity (equal risk contribution)', 'Minimum variance (long only)']) await expect(sim.getByRole('rowheader', { name: new RegExp(`^${name.replace(/[()/]/g, '\\$&')}`) })).toBeVisible()
-  const study = page.getByRole('region', { name: /The 54-year study/ })
-  await expect(study.getByText('Research, recorded')).toBeVisible()
-  await expect(study.getByText(/agrees with the study's own table/)).toBeVisible()
-  await study.getByText(/Where every research figure comes from/).click()
-  await expect(study.getByText('experiments/r11-portfolio/results/core_w120/net.csv')).toBeVisible()
-
   // a dollar liability: the bill hedge would hold by construction once its bills are bought (R13: not before), as an
   // illustration of what this app cannot buy
   const hedge = page.getByRole('region', { name: 'A payment due in dollars' })
@@ -112,6 +149,8 @@ test('the lab: the mix and its tax, what can be promised, a dollar hedge, and a 
   await expect(bill.getByText(/Would hold by construction once bought at or below the limit price, if the assumptions below hold; until then nothing is protected/)).toBeVisible()
   await expect(bill.getByRole('region', { name: 'What it assumes' }).getByText(/purchase fills at or below the limit price before the first deadline; until then nothing is protected/)).toBeVisible()
   await expect(hedge.getByText(/This app cannot buy Treasury bills or hold dollars at a custodian/)).toBeVisible()
+  await page.goBack()
+  await expect(page.getByRole('heading', { level: 1, name: /Portfolio lab/ })).toBeVisible()
 
   // photographs of the populated lab, both themes, computer and phone (outside the repository)
   const SHOTS = process.env.QED_LAB_SHOTS ?? test.info().outputPath('lab-shots')
@@ -128,7 +167,7 @@ test('the lab: the mix and its tax, what can be promised, a dollar hedge, and a 
   // the proposal: a draft instruction, and no order of its own
   const orders = s.query<{ n: number }>('SELECT COUNT(*) n FROM actions WHERE user_id = ?', u!.id)[0]!.n
   await mix.getByRole('button', { name: 'Propose this mix as an instruction' }).click()
-  await page.waitForURL(/\/instructions\/prg_[A-Za-z0-9_]+$/, { timeout: 30_000 })
+  await page.waitForURL(/\/(?:instructions|holdings\/regular|save\/auto|pay\/repeat)\/prg_[A-Za-z0-9_]+$/, { timeout: 30_000 })
   const programId = page.url().split('/').pop()!
   expect(s.query<{ origin: string; kind: string; state: string }>(`SELECT origin, kind, state FROM proposals WHERE user_id = ?`, u!.id)).toEqual([{ origin: 'rules', kind: 'rebalance', state: 'drafted' }])
   expect(s.query<{ state: string; kind: string }>('SELECT state, kind FROM programs WHERE id = ?', programId)).toEqual([{ state: 'draft', kind: 'rebalance' }])
@@ -151,4 +190,8 @@ test('the lab: the mix and its tax, what can be promised, a dollar hedge, and a 
   await expect(mix.getByRole('button', { name: 'Propose this mix as an instruction' })).toBeDisabled({ timeout: 20_000 })
   await expect(mix.getByText(/You already have an instruction keeping a mix in balance/)).toBeVisible()
   expect(errors).toEqual([])
+  // the first screen's disclaimer as R15 wrote it: QED is neither a registered investment adviser nor a portfolio manager. R16
+  // (3107a4fc) cut "or portfolio manager", a narrower claim: reported as a product fault (src/screens/Lab.tsx:92), read last
+  // so that the rest of the journey is checked
+  await expect(page.getByRole('list', { name: 'Read this first' }).getByText(/QED is not a registered investment adviser or portfolio manager/)).toBeVisible()
 })

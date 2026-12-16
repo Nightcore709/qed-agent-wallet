@@ -20,18 +20,21 @@ function series(k: Kit, id: string, from: string, to: string, start: number, dri
     if (!weekday(d)) continue
     v *= 1 + drift + wobble * Math.sin(i * 1.7 + start)
     i++
-    k.db.run('INSERT OR REPLACE INTO daily_values (instrument_id, value_date, value, recv_ts, source) VALUES (?, ?, ?, ?, ?)', id, d, v.toFixed(4), k.clock.now(), 'test')
+    k.db.run('INSERT INTO daily_values (instrument_id, value_date, value, recv_ts, source) VALUES (?, ?, ?, ?, ?) ON CONFLICT (instrument_id, value_date) DO UPDATE SET value = excluded.value, recv_ts = excluded.recv_ts, source = excluded.source', id, d, v.toFixed(4), k.clock.now(), 'test')
   }
 }
 async function buy(k: Kit, ref: string, id: string, rupees: number, date: string): Promise<void> {
   k.clock.set(istInstant(date, '10:30'))
   const nav = k.db.get<{ value: string }>('SELECT value FROM daily_values WHERE instrument_id = ? AND value_date <= ? ORDER BY value_date DESC LIMIT 1', id, date)!.value
   k.nav(id, date, nav)
-  createAction(k.ctx, { userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-mf', economicId: ref, params: { instrumentId: id, side: 'buy', type: 'nav', amount: String(rupees * 100), purpose: 'manual' }, approvalId: k.approveOwner(`action:${ref}`) })
+  k.ownerAction({ userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-mf', economicId: ref, params: { instrumentId: id, side: 'buy', type: 'nav', amount: String(rupees * 100), purpose: 'manual' } })
   await settle(k, 8, 1000)
 }
 async function world(): Promise<Kit> {
-  const k = makeKit({ start: istInstant('2026-06-01', '10:30') })
+  // R17 (the floor lane, P2 and P8): no instalment figures. The clock jumps from June to November without the paper bank's daily step, so
+  // each month's instalments would count as fallen due and not taken (as what must stay in the bank always counted them), and the second
+  // floor check counts those due later as well: the second and third purchases would be refused. These tests are about the benchmark.
+  const k = makeKit({ start: istInstant('2026-06-01', '10:30'), profile: { personalLoanEmi: 0, homeLoanEmi: 0 } })
   series(k, FUND, '2026-04-01', '2026-11-17', 150, 0.0008, 0.006)
   series(k, LIQ, '2026-04-01', '2026-11-17', 7000, 0.00018, 0.00002)
   series(k, GOLD, '2026-04-01', '2026-11-17', 90, 0.0004, 0.004)

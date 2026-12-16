@@ -16,6 +16,7 @@ import { type EvidenceCase, verifyCase } from './evidence-verify.ts'
 import { IDS, judgeRecords } from './judge-fixture.ts'
 import { adversarialEvaluation, adversarialRerun, buildJudgeIndex, proposerNow, recordedCase, recordedRuns } from './judge.ts'
 import { authenticatorFor, signUp, stepUp } from '../scripts/lib/passkey-client.ts'
+import { exampleSetup } from './household.ts' // R17 G-SETUP: set-up takes every field
 
 type J = Record<string, any>
 const EVIDENCE = join(import.meta.dirname, '..', 'evidence')
@@ -75,7 +76,7 @@ describe('the journey, linked record to record', () => {
     expect(fresh).toMatchObject({ mandate: null, policy: null, journey: null, branches: { changed: [], injected: null, revocation: null, repeated: null, restored: null } })
     expect(fresh.wallet.state).toBe('ready')
     const noVault = buildJudgeIndex({ ...judgeRecords({ stage: 'fresh' }), vault: null }, base)
-    expect(noVault.wallet).toMatchObject({ state: 'none', reason: 'This household has no on-chain wallet yet.' })
+    expect(noVault.wallet).toMatchObject({ state: 'none', reason: 'This household has no blockchain wallet yet.' })
     const down = buildJudgeIndex({ ...judgeRecords({ stage: 'fresh' }), vault: { unreachable: 'The on-chain vault service is not running.', overview: {}, jobs: [], decisions: [], ticks: [], verify: null } }, base)
     expect(down.wallet).toMatchObject({ state: 'unreachable', reason: 'The on-chain vault service is not running.' })
     const r = judgeRecords({ stage: 'fresh' })
@@ -163,7 +164,7 @@ describe('the walk-through\'s routes', () => {
   it('a household reads its own walk-through and no other\'s; a viewer who did not ask reads no question; signed out reads nothing', async () => {
     const a = client(), b = client(), ka = authenticatorFor(PORT), kb = authenticatorFor(PORT)
     await signUp(a.ok, ka, 'judge-a', 'Owner A')
-    await a.ok('POST', '/api/household', {})
+    await a.ok('POST', '/api/household', exampleSetup())
     const asked = await a.ok('POST', '/api/ask', { question: JUDGE_QUESTIONS.objective })
     const mine = await a.ok('GET', '/api/judge')
     expect(mine).toMatchObject({ format: 'qed-judge-walkthrough/1', proposerNow: { label: 'scripted-test-double', isModel: false }, wallet: { state: 'none' } })
@@ -178,14 +179,15 @@ describe('the walk-through\'s routes', () => {
     expect(theirs.journey).toBeNull()
     expect(JSON.stringify(theirs)).not.toContain(String(asked.callId))
     expect((await client().call('GET', '/api/judge')).status).toBe(401)
-    expect((await client().call('GET', '/api/judge/recorded')).status).toBe(401)
+    // R15: the recorded runs are committed files, public by design (server/judge-public.test.ts holds the public routes); the household's own walk-through is not
+    expect((await client().call('GET', '/api/judge/recorded')).status).toBe(200)
 
     // a shared workspace where B is a viewer: B sees A's journey there, but not A's question or the model's words
     await stepUp(a.ok, ka)
     const ws = await a.ok('POST', '/api/workspaces', { name: 'Shared books' })
     await stepUp(a.ok, ka)
     await a.ok('POST', '/api/workspace/members', { handle: 'judge-b', role: 'viewer' })
-    await a.ok('POST', '/api/household', {})
+    await a.ok('POST', '/api/household', exampleSetup())
     await a.ok('POST', '/api/ask', { question: JUDGE_QUESTIONS.objective })
     await b.ok('POST', `/api/workspaces/${String(ws.id)}/switch`)
     const shared = await b.ok('GET', '/api/judge')

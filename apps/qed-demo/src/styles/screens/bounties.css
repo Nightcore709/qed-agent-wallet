@@ -22,6 +22,8 @@
 /* the claim form on the left, this computer's board on the right */
 .bt-work { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: var(--s5); align-items: start; }
 @media (max-width: 1099px) { .bt-work { grid-template-columns: minmax(0, 1fr); } }
+/* R17 (L2): where the two stand side by side, the board beside the longer claim form stays in view (kit.tsx useStickySide) */
+@media (min-width: 1100px) { .bt-work > .sticky-side { position: sticky; top: var(--side-top); } }
 
 .bt-fold > summary { display: list-item; min-height: 44px; padding: 12px 0; font-size: var(--t-small); font-weight: 600; line-height: 20px; color: var(--ink-2); }
 .bt-fold > summary:hover, .bt-fold[open] > summary { color: var(--ink); }
@@ -148,3 +150,12 @@
   .bt-claim { padding: var(--s4); }
   .bt-step { padding: var(--s2); }
 }
+
+/* R15 (UX-B): the radio of each choice is a 24 px target (WCAG 2.5.8); axe measured the browser's 18 px */
+.bt-pick label input, .bt-payto label input { flex: none; width: 24px; height: 24px; margin: 0; accent-color: var(--brand); }
+
+/* R15 (UX-B): the list of tries was a grid with one `auto` column, which WebKit sizes to its longest unbreakable string (a
+   hash, an argument list): 102 px past the edge at 390 and 172 at 320, where Chrome and Firefox fit. The column may shrink and
+   long strings wrap. */
+.bt-tries { grid-template-columns: minmax(0, 1fr); }
+.bt-tries li, .bt-tries li > * { min-width: 0; overflow-wrap: anywhere; }

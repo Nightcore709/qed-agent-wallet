@@ -9,6 +9,7 @@ import { type Browser, expect, type Page } from '@playwright/test'
 import { ChainSocket } from '../../chain/rail/chain-socket.ts'
 import { addAuthenticator } from './passkey.ts'
 import { query as mainQuery, RAIL_PORT, readState } from './stack.ts'
+import { fillHousehold } from './household.ts' // R17 G-SETUP: every set-up field, typed
 
 type Query = <T = Record<string, unknown>>(sql: string, ...params: (string | number)[]) => T[]
 const unique = (p: string) => `${p}${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`
@@ -29,7 +30,7 @@ export async function newOwner(page: Page, base = ''): Promise<string> {
   await expect(page.getByRole('list', { name: 'Recovery codes' }).locator('li')).toHaveCount(10)
   signupCodes.set(handle, await page.getByRole('list', { name: 'Recovery codes' }).locator('li').allInnerTexts())
   await page.getByRole('button', { name: 'Continue' }).click()
-  await page.getByRole('button', { name: 'Open the household' }).click()
+  await fillHousehold(page); await page.getByRole('button', { name: 'Open the household' }).click()
   await expect(page.getByRole('button', { name: 'Open the household' })).toHaveCount(0)
   return handle
 }

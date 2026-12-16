@@ -1,0 +1,29 @@
+{
+ "run": "stage3-edges",
+ "captures": 1362,
+ "screenshots": 0,
+ "findings": 63,
+ "byRule": {
+  "no-next-step": 18,
+  "empty-collection": 6,
+  "empty-box": 39
+ },
+ "byCurrency": {
+  "INR": 36,
+  "HKD": 27
+ },
+ "byRoute": {
+  "/pay": 8,
+  "/holdings?tab=trade": 2,
+  "/holdings?tab=research": 4,
+  "/evidence": 4,
+  "/business/services": 2,
+  "/workspace": 4,
+  "/passbook": 24,
+  "/instructions/:id": 6,
+  "/save/auto/:id": 6,
+  "/holdings/regular/:id": 3
+ },
+ "consolePages": 48,
+ "overflowCaptures": 0
+}

@@ -14,7 +14,9 @@ import { DEFAULT_OPENING, openHousehold } from './household.ts'
 import { openKeyring } from './key-config.ts'
 import { testKeys } from './key-fixture.ts'
 import { seedRegistry } from './registry.ts'
-import { toSchemaV8, V9_TABLES, V10_COLUMNS, V10_TABLES } from './schema-fixture.ts'
+import { toSchemaV8, V9_TABLES, V10_COLUMNS, V10_TABLES, V11_TABLES } from './schema-fixture.ts'
+import { sqliteOnly } from './pg-sql.fixtures.ts'
+const only = sqliteOnly('it migrates a v8 SQLite store file; openDb\'s migration steps run on a SQLite file only')
 
 const folders: string[] = []
 const tempFolder = (prefix: string): string => { const d = mkdtempSync(join(tmpdir(), prefix)); folders.push(d); return d }
@@ -25,7 +27,7 @@ beforeAll(() => { process.env.QED_KEY_DIR = keys.dir })
 afterAll(() => { if (keyDirBefore === undefined) delete process.env.QED_KEY_DIR; else process.env.QED_KEY_DIR = keyDirBefore })
 
 const THEN = Date.parse('2026-11-01T05:00:00Z')
-const tablesOf = (d: DatabaseSync): string[] => (d.prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name`).all() as { name: string }[]).map((t) => t.name)
+const tablesOf = (d: DatabaseSync): string[] => (d.prepare(`SELECT name FROM sqlite_master WHERE type = 'table' AND LOWER(name) NOT LIKE LOWER('sqlite_%') ORDER BY name`).all() as { name: string }[]).map((t) => t.name)
 /** Every row of every table the v8 file had, except the version marker: what must not change meaning. */
 function everything(path: string): Record<string, unknown[]> {
   const d = new DatabaseSync(path, { readOnly: true })
@@ -33,7 +35,7 @@ function everything(path: string): Record<string, unknown[]> {
     const out: Record<string, unknown[]> = {}
     // the build migrates on past v9 (v10, R14 account access): what it adds, columns and tables, is not what v9 must leave alone
     for (const t of tablesOf(d)) {
-      if (V9_TABLES.includes(t) || V10_TABLES.includes(t) || t === 'meta') continue
+      if (V9_TABLES.includes(t) || V10_TABLES.includes(t) || V11_TABLES.includes(t) || t === 'meta') continue
       const cols = (d.prepare(`PRAGMA table_info(${t})`).all() as { name: string }[]).map((c) => c.name).filter((c) => !V10_COLUMNS.some(([vt, vc]) => vt === t && vc === c))
       out[t] = d.prepare(`SELECT ${cols.join(', ')} FROM ${t} ORDER BY rowid`).all()
     }
@@ -57,7 +59,7 @@ function v8Database(): string {
   return path
 }
 
-describe('schema v9 part (d): the watchlist table on a v8 database', () => {
+describe.skipIf(only.skip)('schema v9 part (d): the watchlist table on a v8 database' + only.note, () => {
   it('this build is at or past v9, and a v8 file lacks the table', () => {
     expect(Number(SCHEMA_VERSION)).toBeGreaterThanOrEqual(9)
     const path = v8Database()

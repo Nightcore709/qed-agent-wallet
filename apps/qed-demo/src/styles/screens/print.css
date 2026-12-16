@@ -1,0 +1,16 @@
+/* R17 round J, J-FEAT: a statement or a receipt on paper, or kept as a PDF (src/ui/print.tsx). On screen the print note is
+ * not drawn. On paper a page that carries it keeps the document and leaves out what is for the screen only: shell.css already
+ * leaves out the top bar, the dock and the buttons; here the section tabs, the way back, the example's banner (the note says
+ * the kind of money instead) and the shell's time-zone line under the page (.zone-line). A page's own line of India's rules
+ * (.india-rules without .zone-line, as on the tax statement: "This is not a statement for tax anywhere else") is part of the
+ * document and is printed (R17 J-FIX-A). The statement's own parts are in screens/save.css. The day theme is set while
+ * printing (print.tsx), so the tokens give dark ink on white. */
+.print-note { display: none; }
+/* R17 J-FIX-D: while the page prints (print.tsx marks the root), nothing transitions or animates: under reduced motion every
+ * change is a .01 ms transition (base.css), and the browser draws the paper at once after beforeprint, before another frame,
+ * so the night theme's light ink was drawn on paper. Set with the day theme, the mark means the day theme's colours at once. */
+:root[data-printing], [data-printing] *, [data-printing] *::before, [data-printing] *::after { transition: none !important; animation: none !important; }
+@media print {
+  .print-note { display: block; margin: 0 0 var(--s3); font-size: var(--t-small); font-weight: 600; color: var(--ink-2); }
+  :root:has(.print-note) .secnav, :root:has(.print-note) .crumb, :root:has(.print-note) .zone-line, :root:has(.print-note) [data-example="banner"] { display: none !important; }
+}

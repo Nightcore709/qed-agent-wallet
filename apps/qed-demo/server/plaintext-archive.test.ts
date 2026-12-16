@@ -20,6 +20,8 @@ import { testKeys } from './key-fixture.ts'
 import { KeyError } from './keys.ts'
 import { ArchiveError, archivePlaintext, extractEntry, reencryptArchive, removeOriginals, scanPlaintext, verifyArchive } from './plaintext-archive.ts'
 import { BackupError } from './sealed.ts'
+import { sqliteOnly } from './pg-sql.fixtures.ts'
+const only = sqliteOnly('it archives the SQLite store\'s files on disk')
 
 const made: string[] = []
 afterAll(() => { for (const d of made) rmSync(d, { recursive: true, force: true }) })
@@ -66,7 +68,7 @@ function world() {
 type World = ReturnType<typeof world>
 const archive = (w: World, inputs: string[]) => archivePlaintext({ inputs, outDir: w.out, keyring: w.ring, live: [w.live] })
 
-describe('scanning for plaintext copies', () => {
+describe.skipIf(only.skip)('scanning for plaintext copies' + only.note, () => {
   it('finds the plaintext database copies beside the live database, names the live and open ones as such, and reads no rows', () => {
     const w = world()
     const open = new DatabaseSync(w.live)
@@ -83,7 +85,7 @@ describe('scanning for plaintext copies', () => {
   })
 })
 
-describe('archiving plaintext copies', () => {
+describe.skipIf(only.skip)('archiving plaintext copies' + only.note, () => {
   it('seals each original under the backup key into a private archive, checks it byte for byte, and leaves every original as it was', () => {
     const w = world()
     const before = Object.fromEntries([w.preV5, w.reset, ...filesUnder(w.scratchDir)].map((f) => [f, { sha: sha256(f), mtime: statSync(f).mtimeMs, mode: mode(f) }]))
@@ -184,7 +186,7 @@ describe('archiving plaintext copies', () => {
   })
 })
 
-describe('databases with a -wal or -shm beside them', () => {
+describe.skipIf(only.skip)('databases with a -wal or -shm beside them' + only.note, () => {
   it('are refused unless named as closed; then archived with their journal files byte for byte; removal re-checks that nothing else looks open', () => {
     const w = world()
     const stale = join(w.scratchDir, 'probe', 'live-probe.db')
@@ -208,7 +210,7 @@ describe('databases with a -wal or -shm beside them', () => {
   })
 })
 
-describe('removing the originals', () => {
+describe.skipIf(only.skip)('removing the originals' + only.note, () => {
   it('needs the archive\'s id typed back; refuses if any original differs from the archive; then removes exactly the originals and records it', () => {
     const w = world()
     const a = archive(w, [w.preV5, w.reset, w.scratchDir])
@@ -234,7 +236,7 @@ describe('removing the originals', () => {
   })
 })
 
-describe('rotation of the backup key', () => {
+describe.skipIf(only.skip)('rotation of the backup key' + only.note, () => {
   it('an archive is re-encrypted under the new version stream to stream; after the old version is revoked only the new one opens', () => {
     const w = world()
     const a = archive(w, [w.preV5, w.scratchDir])
@@ -249,7 +251,7 @@ describe('rotation of the backup key', () => {
   })
 })
 
-describe('the command line', () => {
+describe.skipIf(only.skip)('the command line' + only.note, () => {
   it('scan, archive (the recorded copies by default), verify and remove, printing no key and no stored value', () => {
     const w = world()
     const env = { PATH: process.env.PATH ?? '', HOME: w.root, QED_DB: w.live, ...w.keys.env, QED_BACKUP_DIR: join(w.root, 'backups') }
@@ -283,7 +285,7 @@ describe('the command line', () => {
   }, 60_000)
 })
 
-describe('the archive record is authenticated (review suspicion: archive.json was not)', () => {
+describe.skipIf(only.skip)('the archive record is authenticated (review suspicion: archive.json was not)' + only.note, () => {
   it('an edited record (a root added, a database named closed, an entry\'s path changed) fails verify, and nothing is removed', () => {
     const edits: [string, (m: Record<string, unknown> & { entries: { path: string }[]; roots: unknown[]; assumedClosed: string[] }, w: World) => void][] = [
       ['roots', (m, w) => { m.roots.push({ path: w.root, kind: 'folder' }) }],

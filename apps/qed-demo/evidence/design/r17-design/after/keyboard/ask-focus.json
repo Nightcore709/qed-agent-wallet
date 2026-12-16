@@ -1,0 +1,50 @@
+{
+ "account": "returning",
+ "route": "/vault",
+ "width": 1440,
+ "steps": [
+  "tab:3",
+  "shot:evidence/design/r17-design/after/keyboard/ask-focus-1440-light.png"
+ ],
+ "failed": false,
+ "notes": [
+  "picture evidence/design/r17-design/after/keyboard/ask-focus-1440-light.png"
+ ],
+ "stopsWithoutARing": 1,
+ "stopsOutsideTheWindow": 0,
+ "stops": [
+  {
+   "n": 1,
+   "key": "Tab",
+   "tag": "a",
+   "role": "",
+   "name": "Skip to the page",
+   "inWindow": true,
+   "ring": true,
+   "inDialog": false,
+   "size": "140x47"
+  },
+  {
+   "n": 2,
+   "key": "Tab",
+   "tag": "a",
+   "role": "",
+   "name": "QED",
+   "inWindow": true,
+   "ring": true,
+   "inDialog": false,
+   "size": "82x36"
+  },
+  {
+   "n": 3,
+   "key": "Tab",
+   "tag": "input[text]",
+   "role": "",
+   "name": "Ask QED = ",
+   "inWindow": true,
+   "ring": false,
+   "inDialog": false,
+   "size": "367x34"
+  }
+ ]
+}

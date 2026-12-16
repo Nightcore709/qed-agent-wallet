@@ -1,0 +1,2084 @@
+{
+ "what": "The protective table, version 1 (ADR-5 decision 9, A5), worked out with exact fractions outside the application.",
+ "script": "apps/qed-demo/server/protective-table.r17-exchange.py",
+ "date": "2026-12-10",
+ "set": {
+  "name": "the recorded set of 18 Nov 2026 (server/fx-rates.ts)",
+  "fbilRupeesPerUnit": {
+   "USD": "93.3558",
+   "GBP": "123.1363",
+   "EUR": "102.4994",
+   "JPY": "0.586"
+  },
+  "usdPerBhd": "2.659",
+  "perUsd": {
+   "AED": "3.6725",
+   "SGD": "1.30",
+   "CNY": "6.65",
+   "CNH": "6.66",
+   "HKD": "7.8455"
+  },
+  "synthetic": [
+   "AED",
+   "SGD",
+   "CNY",
+   "CNH"
+  ],
+  "hkdBand": {
+   "limit": "7.75",
+   "minimum": "7.85"
+  },
+  "aedPeg": {
+   "limit": "3.672",
+   "minimum": "3.673"
+  },
+  "exponent": {
+   "INR": 2,
+   "USD": 2,
+   "EUR": 2,
+   "GBP": 2,
+   "AED": 2,
+   "SGD": 2,
+   "JPY": 0,
+   "BHD": 3,
+   "CNY": 2,
+   "CNH": 2,
+   "HKD": 2
+  }
+ },
+ "chain": {
+  "tokenDecimals": {
+   "INR": 2,
+   "USD": 6,
+   "EUR": 6,
+   "GBP": 2,
+   "AED": 2,
+   "SGD": 2,
+   "JPY": 0,
+   "BHD": 3,
+   "CNY": 2,
+   "CNH": 2,
+   "HKD": 2
+  },
+  "genesisPerUsd": {
+   "INR": "84",
+   "USD": "1",
+   "EUR": "0.92",
+   "GBP": "0.79",
+   "AED": "3.67",
+   "SGD": "1.30",
+   "JPY": "150",
+   "BHD": "0.376",
+   "CNY": "7.10",
+   "CNH": "7.10",
+   "HKD": "7.80"
+  }
+ },
+ "rows": [
+  {
+   "id": "new-passkey-limit",
+   "side": "limit",
+   "inrPaise": "1000000",
+   "where": "server/passkeys.ts NEW_PASSKEY_LIMIT_PAISE",
+   "figures": {
+    "INR": {
+     "figure": "1000000",
+     "exact": "1000000",
+     "step": "100000",
+     "valuePaise": "1000000",
+     "percentOfRupee": "100.00",
+     "today": {
+      "figure": "1000000",
+      "how": "the rupee figure"
+     }
+    },
+    "USD": {
+     "figure": "10000",
+     "exact": "5000000000/466779",
+     "step": "1000",
+     "valuePaise": "933558",
+     "percentOfRupee": "93.36",
+     "today": {
+      "figure": "10000",
+      "how": "fromRupeeFigure down, at the recorded mid"
+     }
+    },
+    "EUR": {
+     "figure": "9700",
+     "exact": "5000000000/512497",
+     "step": "100",
+     "valuePaise": "49712209/50",
+     "percentOfRupee": "99.42",
+     "today": {
+      "figure": "9700",
+      "how": "fromRupeeFigure down, at the recorded mid"
+     }
+    },
+    "GBP": {
+     "figure": "8100",
+     "exact": "10000000000/1231363",
+     "step": "100",
+     "valuePaise": "99740403/100",
+     "percentOfRupee": "99.74",
+     "today": {
+      "figure": "8100",
+      "how": "fromRupeeFigure down, at the recorded mid"
+     }
+    },
+    "AED": {
+     "figure": "35000",
+     "exact": "5508750000/155593",
+     "step": "1000",
+     "valuePaise": "1306981200/1469",
+     "percentOfRupee": "88.97",
+     "today": {
+      "figure": "39000",
+      "how": "fromRupeeFigure down, at the recorded mid"
+     },
+     "atThePeg": {
+      "limit": "35000",
+      "minimum": "35000"
+     }
+    },
+    "SGD": {
+     "figure": "12000",
+     "exact": "1950000000/155593",
+     "step": "1000",
+     "valuePaise": "11202696/13",
+     "percentOfRupee": "86.17",
+     "today": {
+      "figure": "13000",
+      "how": "fromRupeeFigure down, at the recorded mid"
+     }
+    },
+    "JPY": {
+     "figure": "17000",
+     "exact": "5000000/293",
+     "step": "1000",
+     "valuePaise": "996200",
+     "percentOfRupee": "99.62",
+     "today": {
+      "figure": "17000",
+      "how": "fromRupeeFigure down, at the recorded mid"
+     }
+    },
+    "BHD": {
+     "figure": "40000",
+     "exact": "50000000000000/1241165361",
+     "step": "1000",
+     "valuePaise": "1241165361/1250",
+     "percentOfRupee": "99.29",
+     "today": {
+      "figure": "40000",
+      "how": "fromRupeeFigure down, at the recorded mid"
+     }
+    },
+    "CNY": {
+     "figure": "64000",
+     "exact": "9975000000/155593",
+     "step": "1000",
+     "valuePaise": "119495424/133",
+     "percentOfRupee": "89.85",
+     "today": {
+      "figure": "71000",
+      "how": "fromRupeeFigure down, at the recorded mid"
+     }
+    },
+    "CNH": {
+     "figure": "64000",
+     "exact": "9990000000/155593",
+     "step": "1000",
+     "valuePaise": "99579520/111",
+     "percentOfRupee": "89.71",
+     "today": {
+      "figure": "71000",
+      "how": "fromRupeeFigure down, at the recorded mid"
+     }
+    },
+    "HKD": {
+     "figure": "83000",
+     "exact": "38750000000/466779",
+     "step": "1000",
+     "valuePaise": "15497062800/15691",
+     "percentOfRupee": "98.76",
+     "today": {
+      "figure": "84000",
+      "how": "fromRupeeFigure down, at the recorded mid"
+     }
+    }
+   }
+  },
+  {
+   "id": "step-up",
+   "side": "limit",
+   "inrPaise": "1000000",
+   "where": "server/owner.ts STEP_UP_PAISE",
+   "figures": {
+    "INR": {
+     "figure": "1000000",
+     "exact": "1000000",
+     "step": "100000",
+     "valuePaise": "1000000",
+     "percentOfRupee": "100.00",
+     "today": {
+      "figure": "1000000",
+      "how": "the rupee figure"
+     }
+    },
+    "USD": {
+     "figure": "10000",
+     "exact": "5000000000/466779",
+     "step": "1000",
+     "valuePaise": "933558",
+     "percentOfRupee": "93.36",
+     "today": {
+      "figure": "10000",
+      "how": "fromRupeeFigure down, at the recorded mid"
+     }
+    },
+    "EUR": {
+     "figure": "9700",
+     "exact": "5000000000/512497",
+     "step": "100",
+     "valuePaise": "49712209/50",
+     "percentOfRupee": "99.42",
+     "today": {
+      "figure": "9700",
+      "how": "fromRupeeFigure down, at the recorded mid"
+     }
+    },
+    "GBP": {
+     "figure": "8100",
+     "exact": "10000000000/1231363",
+     "step": "100",
+     "valuePaise": "99740403/100",
+     "percentOfRupee": "99.74",
+     "today": {
+      "figure": "8100",
+      "how": "fromRupeeFigure down, at the recorded mid"
+     }
+    },
+    "AED": {
+     "figure": "35000",
+     "exact": "5508750000/155593",
+     "step": "1000",
+     "valuePaise": "1306981200/1469",
+     "percentOfRupee": "88.97",
+     "today": {
+      "figure": "39000",
+      "how": "fromRupeeFigure down, at the recorded mid"
+     },
+     "atThePeg": {
+      "limit": "35000",
+      "minimum": "35000"
+     }
+    },
+    "SGD": {
+     "figure": "12000",
+     "exact": "1950000000/155593",
+     "step": "1000",
+     "valuePaise": "11202696/13",
+     "percentOfRupee": "86.17",
+     "today": {
+      "figure": "13000",
+      "how": "fromRupeeFigure down, at the recorded mid"
+     }
+    },
+    "JPY": {
+     "figure": "17000",
+     "exact": "5000000/293",
+     "step": "1000",
+     "valuePaise": "996200",
+     "percentOfRupee": "99.62",
+     "today": {
+      "figure": "17000",
+      "how": "fromRupeeFigure down, at the recorded mid"
+     }
+    },
+    "BHD": {
+     "figure": "40000",
+     "exact": "50000000000000/1241165361",
+     "step": "1000",
+     "valuePaise": "1241165361/1250",
+     "percentOfRupee": "99.29",
+     "today": {
+      "figure": "40000",
+      "how": "fromRupeeFigure down, at the recorded mid"
+     }
+    },
+    "CNY": {
+     "figure": "64000",
+     "exact": "9975000000/155593",
+     "step": "1000",
+     "valuePaise": "119495424/133",
+     "percentOfRupee": "89.85",
+     "today": {
+      "figure": "71000",
+      "how": "fromRupeeFigure down, at the recorded mid"
+     }
+    },
+    "CNH": {
+     "figure": "64000",
+     "exact": "9990000000/155593",
+     "step": "1000",
+     "valuePaise": "99579520/111",
+     "percentOfRupee": "89.71",
+     "today": {
+      "figure": "71000",
+      "how": "fromRupeeFigure down, at the recorded mid"
+     }
+    },
+    "HKD": {
+     "figure": "83000",
+     "exact": "38750000000/466779",
+     "step": "1000",
+     "valuePaise": "15497062800/15691",
+     "percentOfRupee": "98.76",
+     "today": {
+      "figure": "84000",
+      "how": "fromRupeeFigure down, at the recorded mid"
+     }
+    }
+   }
+  },
+  {
+   "id": "password-free-day",
+   "side": "limit",
+   "inrPaise": "1000000",
+   "where": "server/approvals.ts PASSWORD_FREE_PAISE_PER_DAY",
+   "figures": {
+    "INR": {
+     "figure": "1000000",
+     "exact": "1000000",
+     "step": "100000",
+     "valuePaise": "1000000",
+     "percentOfRupee": "100.00",
+     "today": {
+      "figure": "1000000",
+      "how": "the rupee figure"
+     }
+    },
+    "USD": {
+     "figure": "10000",
+     "exact": "5000000000/466779",
+     "step": "1000",
+     "valuePaise": "933558",
+     "percentOfRupee": "93.36",
+     "today": {
+      "figure": "10000",
+      "how": "fromRupeeFigure down, at the recorded mid"
+     }
+    },
+    "EUR": {
+     "figure": "9700",
+     "exact": "5000000000/512497",
+     "step": "100",
+     "valuePaise": "49712209/50",
+     "percentOfRupee": "99.42",
+     "today": {
+      "figure": "9700",
+      "how": "fromRupeeFigure down, at the recorded mid"
+     }
+    },
+    "GBP": {
+     "figure": "8100",
+     "exact": "10000000000/1231363",
+     "step": "100",
+     "valuePaise": "99740403/100",
+     "percentOfRupee": "99.74",
+     "today": {
+      "figure": "8100",
+      "how": "fromRupeeFigure down, at the recorded mid"
+     }
+    },
+    "AED": {
+     "figure": "35000",
+     "exact": "5508750000/155593",
+     "step": "1000",
+     "valuePaise": "1306981200/1469",
+     "percentOfRupee": "88.97",
+     "today": {
+      "figure": "39000",
+      "how": "fromRupeeFigure down, at the recorded mid"
+     },
+     "atThePeg": {
+      "limit": "35000",
+      "minimum": "35000"
+     }
+    },
+    "SGD": {
+     "figure": "12000",
+     "exact": "1950000000/155593",
+     "step": "1000",
+     "valuePaise": "11202696/13",
+     "percentOfRupee": "86.17",
+     "today": {
+      "figure": "13000",
+      "how": "fromRupeeFigure down, at the recorded mid"
+     }
+    },
+    "JPY": {
+     "figure": "17000",
+     "exact": "5000000/293",
+     "step": "1000",
+     "valuePaise": "996200",
+     "percentOfRupee": "99.62",
+     "today": {
+      "figure": "17000",
+      "how": "fromRupeeFigure down, at the recorded mid"
+     }
+    },
+    "BHD": {
+     "figure": "40000",
+     "exact": "50000000000000/1241165361",
+     "step": "1000",
+     "valuePaise": "1241165361/1250",
+     "percentOfRupee": "99.29",
+     "today": {
+      "figure": "40000",
+      "how": "fromRupeeFigure down, at the recorded mid"
+     }
+    },
+    "CNY": {
+     "figure": "64000",
+     "exact": "9975000000/155593",
+     "step": "1000",
+     "valuePaise": "119495424/133",
+     "percentOfRupee": "89.85",
+     "today": {
+      "figure": "71000",
+      "how": "fromRupeeFigure down, at the recorded mid"
+     }
+    },
+    "CNH": {
+     "figure": "64000",
+     "exact": "9990000000/155593",
+     "step": "1000",
+     "valuePaise": "99579520/111",
+     "percentOfRupee": "89.71",
+     "today": {
+      "figure": "71000",
+      "how": "fromRupeeFigure down, at the recorded mid"
+     }
+    },
+    "HKD": {
+     "figure": "83000",
+     "exact": "38750000000/466779",
+     "step": "1000",
+     "valuePaise": "15497062800/15691",
+     "percentOfRupee": "98.76",
+     "today": {
+      "figure": "84000",
+      "how": "fromRupeeFigure down, at the recorded mid"
+     }
+    }
+   }
+  },
+  {
+   "id": "new-payee-hold-above",
+   "side": "limit",
+   "inrPaise": "1000000",
+   "where": "server/new-payee.ts DEFAULT_HOLD_ABOVE",
+   "figures": {
+    "INR": {
+     "figure": "1000000",
+     "exact": "1000000",
+     "step": "100000",
+     "valuePaise": "1000000",
+     "percentOfRupee": "100.00",
+     "today": {
+      "figure": "1000000",
+      "how": "the rupee figure"
+     }
+    },
+    "USD": {
+     "figure": "10000",
+     "exact": "5000000000/466779",
+     "step": "1000",
+     "valuePaise": "933558",
+     "percentOfRupee": "93.36",
+     "today": {
+      "figure": "10000",
+      "how": "fromRupeeFigure down, at the recorded mid"
+     }
+    },
+    "EUR": {
+     "figure": "9700",
+     "exact": "5000000000/512497",
+     "step": "100",
+     "valuePaise": "49712209/50",
+     "percentOfRupee": "99.42",
+     "today": {
+      "figure": "9700",
+      "how": "fromRupeeFigure down, at the recorded mid"
+     }
+    },
+    "GBP": {
+     "figure": "8100",
+     "exact": "10000000000/1231363",
+     "step": "100",
+     "valuePaise": "99740403/100",
+     "percentOfRupee": "99.74",
+     "today": {
+      "figure": "8100",
+      "how": "fromRupeeFigure down, at the recorded mid"
+     }
+    },
+    "AED": {
+     "figure": "35000",
+     "exact": "5508750000/155593",
+     "step": "1000",
+     "valuePaise": "1306981200/1469",
+     "percentOfRupee": "88.97",
+     "today": {
+      "figure": "39000",
+      "how": "fromRupeeFigure down, at the recorded mid"
+     },
+     "atThePeg": {
+      "limit": "35000",
+      "minimum": "35000"
+     }
+    },
+    "SGD": {
+     "figure": "12000",
+     "exact": "1950000000/155593",
+     "step": "1000",
+     "valuePaise": "11202696/13",
+     "percentOfRupee": "86.17",
+     "today": {
+      "figure": "13000",
+      "how": "fromRupeeFigure down, at the recorded mid"
+     }
+    },
+    "JPY": {
+     "figure": "17000",
+     "exact": "5000000/293",
+     "step": "1000",
+     "valuePaise": "996200",
+     "percentOfRupee": "99.62",
+     "today": {
+      "figure": "17000",
+      "how": "fromRupeeFigure down, at the recorded mid"
+     }
+    },
+    "BHD": {
+     "figure": "40000",
+     "exact": "50000000000000/1241165361",
+     "step": "1000",
+     "valuePaise": "1241165361/1250",
+     "percentOfRupee": "99.29",
+     "today": {
+      "figure": "40000",
+      "how": "fromRupeeFigure down, at the recorded mid"
+     }
+    },
+    "CNY": {
+     "figure": "64000",
+     "exact": "9975000000/155593",
+     "step": "1000",
+     "valuePaise": "119495424/133",
+     "percentOfRupee": "89.85",
+     "today": {
+      "figure": "71000",
+      "how": "fromRupeeFigure down, at the recorded mid"
+     }
+    },
+    "CNH": {
+     "figure": "64000",
+     "exact": "9990000000/155593",
+     "step": "1000",
+     "valuePaise": "99579520/111",
+     "percentOfRupee": "89.71",
+     "today": {
+      "figure": "71000",
+      "how": "fromRupeeFigure down, at the recorded mid"
+     }
+    },
+    "HKD": {
+     "figure": "83000",
+     "exact": "38750000000/466779",
+     "step": "1000",
+     "valuePaise": "15497062800/15691",
+     "percentOfRupee": "98.76",
+     "today": {
+      "figure": "84000",
+      "how": "fromRupeeFigure down, at the recorded mid"
+     }
+    }
+   }
+  },
+  {
+   "id": "chain-daily-cap",
+   "side": "limit",
+   "inrPaise": "1000000",
+   "where": "chain/rail/config.ts workspaceDailyCapINR (default)",
+   "figures": {
+    "INR": {
+     "figure": "1000000",
+     "exact": "1000000",
+     "step": "100000",
+     "valuePaise": "1000000",
+     "percentOfRupee": "100.00",
+     "today": {
+      "figure": "1000000",
+      "how": "the rupee figure"
+     },
+     "token": {
+      "rowRaw": "1000000",
+      "genesisRaw": "1000000",
+      "carried": "1000000"
+     }
+    },
+    "USD": {
+     "figure": "10000",
+     "exact": "5000000000/466779",
+     "step": "1000",
+     "valuePaise": "933558",
+     "percentOfRupee": "93.36",
+     "today": {
+      "figure": "119047619",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "100000000",
+      "genesisRaw": "119047619",
+      "carried": "100000000"
+     }
+    },
+    "EUR": {
+     "figure": "9700",
+     "exact": "5000000000/512497",
+     "step": "100",
+     "valuePaise": "49712209/50",
+     "percentOfRupee": "99.42",
+     "today": {
+      "figure": "109523809",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "97000000",
+      "genesisRaw": "109523809",
+      "carried": "97000000"
+     }
+    },
+    "GBP": {
+     "figure": "8100",
+     "exact": "10000000000/1231363",
+     "step": "100",
+     "valuePaise": "99740403/100",
+     "percentOfRupee": "99.74",
+     "today": {
+      "figure": "9404",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "8100",
+      "genesisRaw": "9404",
+      "carried": "8100"
+     }
+    },
+    "AED": {
+     "figure": "35000",
+     "exact": "5508750000/155593",
+     "step": "1000",
+     "valuePaise": "1306981200/1469",
+     "percentOfRupee": "88.97",
+     "today": {
+      "figure": "43690",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "atThePeg": {
+      "limit": "35000",
+      "minimum": "35000"
+     },
+     "token": {
+      "rowRaw": "35000",
+      "genesisRaw": "43690",
+      "carried": "35000"
+     }
+    },
+    "SGD": {
+     "figure": "12000",
+     "exact": "1950000000/155593",
+     "step": "1000",
+     "valuePaise": "11202696/13",
+     "percentOfRupee": "86.17",
+     "today": {
+      "figure": "15476",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "12000",
+      "genesisRaw": "15476",
+      "carried": "12000"
+     }
+    },
+    "JPY": {
+     "figure": "17000",
+     "exact": "5000000/293",
+     "step": "1000",
+     "valuePaise": "996200",
+     "percentOfRupee": "99.62",
+     "today": {
+      "figure": "17857",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "17000",
+      "genesisRaw": "17857",
+      "carried": "17000"
+     }
+    },
+    "BHD": {
+     "figure": "40000",
+     "exact": "50000000000000/1241165361",
+     "step": "1000",
+     "valuePaise": "1241165361/1250",
+     "percentOfRupee": "99.29",
+     "today": {
+      "figure": "44761",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "40000",
+      "genesisRaw": "44761",
+      "carried": "40000"
+     }
+    },
+    "CNY": {
+     "figure": "64000",
+     "exact": "9975000000/155593",
+     "step": "1000",
+     "valuePaise": "119495424/133",
+     "percentOfRupee": "89.85",
+     "today": {
+      "figure": "84523",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "64000",
+      "genesisRaw": "84523",
+      "carried": "64000"
+     }
+    },
+    "CNH": {
+     "figure": "64000",
+     "exact": "9990000000/155593",
+     "step": "1000",
+     "valuePaise": "99579520/111",
+     "percentOfRupee": "89.71",
+     "today": {
+      "figure": "84523",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "64000",
+      "genesisRaw": "84523",
+      "carried": "64000"
+     }
+    },
+    "HKD": {
+     "figure": "83000",
+     "exact": "38750000000/466779",
+     "step": "1000",
+     "valuePaise": "15497062800/15691",
+     "percentOfRupee": "98.76",
+     "today": {
+      "figure": "92857",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "83000",
+      "genesisRaw": "92857",
+      "carried": "83000"
+     }
+    }
+   }
+  },
+  {
+   "id": "chain-earned-per-window",
+   "side": "limit",
+   "inrPaise": "100000",
+   "where": "chain/rail/config.ts authorityEarnedCap.perWindow (default)",
+   "figures": {
+    "INR": {
+     "figure": "100000",
+     "exact": "100000",
+     "step": "10000",
+     "valuePaise": "100000",
+     "percentOfRupee": "100.00",
+     "today": {
+      "figure": "100000",
+      "how": "the rupee figure"
+     },
+     "token": {
+      "rowRaw": "100000",
+      "genesisRaw": "100000",
+      "carried": "100000"
+     }
+    },
+    "USD": {
+     "figure": "1000",
+     "exact": "500000000/466779",
+     "step": "100",
+     "valuePaise": "466779/5",
+     "percentOfRupee": "93.36",
+     "today": {
+      "figure": "11904761",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "10000000",
+      "genesisRaw": "11904761",
+      "carried": "10000000"
+     }
+    },
+    "EUR": {
+     "figure": "970",
+     "exact": "500000000/512497",
+     "step": "10",
+     "valuePaise": "49712209/500",
+     "percentOfRupee": "99.42",
+     "today": {
+      "figure": "10952380",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "9700000",
+      "genesisRaw": "10952380",
+      "carried": "9700000"
+     }
+    },
+    "GBP": {
+     "figure": "810",
+     "exact": "1000000000/1231363",
+     "step": "10",
+     "valuePaise": "99740403/1000",
+     "percentOfRupee": "99.74",
+     "today": {
+      "figure": "940",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "810",
+      "genesisRaw": "940",
+      "carried": "810"
+     }
+    },
+    "AED": {
+     "figure": "3500",
+     "exact": "550875000/155593",
+     "step": "100",
+     "valuePaise": "130698120/1469",
+     "percentOfRupee": "88.97",
+     "today": {
+      "figure": "4369",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "atThePeg": {
+      "limit": "3500",
+      "minimum": "3500"
+     },
+     "token": {
+      "rowRaw": "3500",
+      "genesisRaw": "4369",
+      "carried": "3500"
+     }
+    },
+    "SGD": {
+     "figure": "1200",
+     "exact": "195000000/155593",
+     "step": "100",
+     "valuePaise": "5601348/65",
+     "percentOfRupee": "86.17",
+     "today": {
+      "figure": "1547",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "1200",
+      "genesisRaw": "1547",
+      "carried": "1200"
+     }
+    },
+    "JPY": {
+     "figure": "1700",
+     "exact": "500000/293",
+     "step": "100",
+     "valuePaise": "99620",
+     "percentOfRupee": "99.62",
+     "today": {
+      "figure": "1785",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "1700",
+      "genesisRaw": "1785",
+      "carried": "1700"
+     }
+    },
+    "BHD": {
+     "figure": "4000",
+     "exact": "5000000000000/1241165361",
+     "step": "100",
+     "valuePaise": "1241165361/12500",
+     "percentOfRupee": "99.29",
+     "today": {
+      "figure": "4476",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "4000",
+      "genesisRaw": "4476",
+      "carried": "4000"
+     }
+    },
+    "CNY": {
+     "figure": "6400",
+     "exact": "997500000/155593",
+     "step": "100",
+     "valuePaise": "59747712/665",
+     "percentOfRupee": "89.85",
+     "today": {
+      "figure": "8452",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "6400",
+      "genesisRaw": "8452",
+      "carried": "6400"
+     }
+    },
+    "CNH": {
+     "figure": "6400",
+     "exact": "999000000/155593",
+     "step": "100",
+     "valuePaise": "9957952/111",
+     "percentOfRupee": "89.71",
+     "today": {
+      "figure": "8452",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "6400",
+      "genesisRaw": "8452",
+      "carried": "6400"
+     }
+    },
+    "HKD": {
+     "figure": "8300",
+     "exact": "3875000000/466779",
+     "step": "100",
+     "valuePaise": "1549706280/15691",
+     "percentOfRupee": "98.76",
+     "today": {
+      "figure": "9285",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "8300",
+      "genesisRaw": "9285",
+      "carried": "8300"
+     }
+    }
+   }
+  },
+  {
+   "id": "chain-earned-per-payer",
+   "side": "limit",
+   "inrPaise": "25000",
+   "where": "chain/rail/config.ts authorityEarnedCap.perPayer (default)",
+   "figures": {
+    "INR": {
+     "figure": "25000",
+     "exact": "25000",
+     "step": "1000",
+     "valuePaise": "25000",
+     "percentOfRupee": "100.00",
+     "today": {
+      "figure": "25000",
+      "how": "the rupee figure"
+     },
+     "token": {
+      "rowRaw": "25000",
+      "genesisRaw": "25000",
+      "carried": "25000"
+     }
+    },
+    "USD": {
+     "figure": "260",
+     "exact": "125000000/466779",
+     "step": "10",
+     "valuePaise": "6068127/250",
+     "percentOfRupee": "97.09",
+     "today": {
+      "figure": "2976190",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "2600000",
+      "genesisRaw": "2976190",
+      "carried": "2600000"
+     }
+    },
+    "EUR": {
+     "figure": "240",
+     "exact": "125000000/512497",
+     "step": "10",
+     "valuePaise": "3074982/125",
+     "percentOfRupee": "98.40",
+     "today": {
+      "figure": "2738095",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "2400000",
+      "genesisRaw": "2738095",
+      "carried": "2400000"
+     }
+    },
+    "GBP": {
+     "figure": "200",
+     "exact": "250000000/1231363",
+     "step": "10",
+     "valuePaise": "1231363/50",
+     "percentOfRupee": "98.51",
+     "today": {
+      "figure": "235",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "200",
+      "genesisRaw": "235",
+      "carried": "200"
+     }
+    },
+    "AED": {
+     "figure": "880",
+     "exact": "137718750/155593",
+     "step": "10",
+     "valuePaise": "164306208/7345",
+     "percentOfRupee": "89.48",
+     "today": {
+      "figure": "1092",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "atThePeg": {
+      "limit": "880",
+      "minimum": "880"
+     },
+     "token": {
+      "rowRaw": "880",
+      "genesisRaw": "1092",
+      "carried": "880"
+     }
+    },
+    "SGD": {
+     "figure": "310",
+     "exact": "48750000/155593",
+     "step": "10",
+     "valuePaise": "14470149/650",
+     "percentOfRupee": "89.05",
+     "today": {
+      "figure": "386",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "310",
+      "genesisRaw": "386",
+      "carried": "310"
+     }
+    },
+    "JPY": {
+     "figure": "420",
+     "exact": "125000/293",
+     "step": "10",
+     "valuePaise": "24612",
+     "percentOfRupee": "98.45",
+     "today": {
+      "figure": "446",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "420",
+      "genesisRaw": "446",
+      "carried": "420"
+     }
+    },
+    "BHD": {
+     "figure": "1000",
+     "exact": "1250000000000/1241165361",
+     "step": "100",
+     "valuePaise": "1241165361/50000",
+     "percentOfRupee": "99.29",
+     "today": {
+      "figure": "1119",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "1000",
+      "genesisRaw": "1119",
+      "carried": "1000"
+     }
+    },
+    "CNY": {
+     "figure": "1600",
+     "exact": "249375000/155593",
+     "step": "100",
+     "valuePaise": "14936928/665",
+     "percentOfRupee": "89.85",
+     "today": {
+      "figure": "2113",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "1600",
+      "genesisRaw": "2113",
+      "carried": "1600"
+     }
+    },
+    "CNH": {
+     "figure": "1600",
+     "exact": "249750000/155593",
+     "step": "100",
+     "valuePaise": "2489488/111",
+     "percentOfRupee": "89.71",
+     "today": {
+      "figure": "2113",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "1600",
+      "genesisRaw": "2113",
+      "carried": "1600"
+     }
+    },
+    "HKD": {
+     "figure": "2000",
+     "exact": "968750000/466779",
+     "step": "100",
+     "valuePaise": "373423200/15691",
+     "percentOfRupee": "95.19",
+     "today": {
+      "figure": "2321",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "2000",
+      "genesisRaw": "2321",
+      "carried": "2000"
+     }
+    }
+   }
+  },
+  {
+   "id": "chain-authority-base",
+   "side": "limit",
+   "inrPaise": "1000",
+   "where": "chain/rail/host.ts the authority budget's base",
+   "figures": {
+    "INR": {
+     "figure": "1000",
+     "exact": "1000",
+     "step": "100",
+     "valuePaise": "1000",
+     "percentOfRupee": "100.00",
+     "today": {
+      "figure": "1000",
+      "how": "the rupee figure"
+     },
+     "token": {
+      "rowRaw": "1000",
+      "genesisRaw": "1000",
+      "carried": "1000"
+     }
+    },
+    "USD": {
+     "figure": "10",
+     "exact": "5000000/466779",
+     "step": "1",
+     "valuePaise": "466779/500",
+     "percentOfRupee": "93.36",
+     "today": {
+      "figure": "119047",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "100000",
+      "genesisRaw": "119047",
+      "carried": "100000"
+     }
+    },
+    "EUR": {
+     "figure": "9",
+     "exact": "5000000/512497",
+     "step": "1",
+     "valuePaise": "4612473/5000",
+     "percentOfRupee": "92.25",
+     "today": {
+      "figure": "109523",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "90000",
+      "genesisRaw": "109523",
+      "carried": "90000"
+     }
+    },
+    "GBP": {
+     "figure": "8",
+     "exact": "10000000/1231363",
+     "step": "1",
+     "valuePaise": "1231363/1250",
+     "percentOfRupee": "98.51",
+     "today": {
+      "figure": "9",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "8",
+      "genesisRaw": "9",
+      "carried": "8"
+     }
+    },
+    "AED": {
+     "figure": "35",
+     "exact": "5508750/155593",
+     "step": "1",
+     "valuePaise": "6534906/7345",
+     "percentOfRupee": "88.97",
+     "today": {
+      "figure": "43",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "atThePeg": {
+      "limit": "35",
+      "minimum": "35"
+     },
+     "token": {
+      "rowRaw": "35",
+      "genesisRaw": "43",
+      "carried": "35"
+     }
+    },
+    "SGD": {
+     "figure": "12",
+     "exact": "1950000/155593",
+     "step": "1",
+     "valuePaise": "1400337/1625",
+     "percentOfRupee": "86.17",
+     "today": {
+      "figure": "15",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "12",
+      "genesisRaw": "15",
+      "carried": "12"
+     }
+    },
+    "JPY": {
+     "figure": "17",
+     "exact": "5000/293",
+     "step": "1",
+     "valuePaise": "4981/5",
+     "percentOfRupee": "99.62",
+     "today": {
+      "figure": "17",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "17",
+      "genesisRaw": "17",
+      "carried": "17"
+     }
+    },
+    "BHD": {
+     "figure": "40",
+     "exact": "50000000000/1241165361",
+     "step": "1",
+     "valuePaise": "1241165361/1250000",
+     "percentOfRupee": "99.29",
+     "today": {
+      "figure": "44",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "40",
+      "genesisRaw": "44",
+      "carried": "40"
+     }
+    },
+    "CNY": {
+     "figure": "64",
+     "exact": "9975000/155593",
+     "step": "1",
+     "valuePaise": "14936928/16625",
+     "percentOfRupee": "89.85",
+     "today": {
+      "figure": "84",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "64",
+      "genesisRaw": "84",
+      "carried": "64"
+     }
+    },
+    "CNH": {
+     "figure": "64",
+     "exact": "9990000/155593",
+     "step": "1",
+     "valuePaise": "2489488/2775",
+     "percentOfRupee": "89.71",
+     "today": {
+      "figure": "84",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "64",
+      "genesisRaw": "84",
+      "carried": "64"
+     }
+    },
+    "HKD": {
+     "figure": "83",
+     "exact": "38750000/466779",
+     "step": "1",
+     "valuePaise": "77485314/78455",
+     "percentOfRupee": "98.76",
+     "today": {
+      "figure": "92",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "83",
+      "genesisRaw": "92",
+      "carried": "83"
+     }
+    }
+   }
+  },
+  {
+   "id": "chain-tranche-max",
+   "side": "limit",
+   "inrPaise": "200000",
+   "where": "chain/rail/policy.ts trancheBounds max",
+   "figures": {
+    "INR": {
+     "figure": "200000",
+     "exact": "200000",
+     "step": "10000",
+     "valuePaise": "200000",
+     "percentOfRupee": "100.00",
+     "today": {
+      "figure": "200000",
+      "how": "the rupee figure"
+     },
+     "token": {
+      "rowRaw": "200000",
+      "genesisRaw": "200000",
+      "carried": "200000"
+     }
+    },
+    "USD": {
+     "figure": "2100",
+     "exact": "1000000000/466779",
+     "step": "100",
+     "valuePaise": "9802359/50",
+     "percentOfRupee": "98.02",
+     "today": {
+      "figure": "23809523",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "21000000",
+      "genesisRaw": "23809523",
+      "carried": "21000000"
+     }
+    },
+    "EUR": {
+     "figure": "1900",
+     "exact": "1000000000/512497",
+     "step": "100",
+     "valuePaise": "9737443/50",
+     "percentOfRupee": "97.37",
+     "today": {
+      "figure": "21904761",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "19000000",
+      "genesisRaw": "21904761",
+      "carried": "19000000"
+     }
+    },
+    "GBP": {
+     "figure": "1600",
+     "exact": "2000000000/1231363",
+     "step": "100",
+     "valuePaise": "4925452/25",
+     "percentOfRupee": "98.51",
+     "today": {
+      "figure": "1880",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "1600",
+      "genesisRaw": "1880",
+      "carried": "1600"
+     }
+    },
+    "AED": {
+     "figure": "7000",
+     "exact": "1101750000/155593",
+     "step": "100",
+     "valuePaise": "261396240/1469",
+     "percentOfRupee": "88.97",
+     "today": {
+      "figure": "8738",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "atThePeg": {
+      "limit": "7000",
+      "minimum": "7000"
+     },
+     "token": {
+      "rowRaw": "7000",
+      "genesisRaw": "8738",
+      "carried": "7000"
+     }
+    },
+    "SGD": {
+     "figure": "2500",
+     "exact": "390000000/155593",
+     "step": "100",
+     "valuePaise": "2333895/13",
+     "percentOfRupee": "89.77",
+     "today": {
+      "figure": "3095",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "2500",
+      "genesisRaw": "3095",
+      "carried": "2500"
+     }
+    },
+    "JPY": {
+     "figure": "3400",
+     "exact": "1000000/293",
+     "step": "100",
+     "valuePaise": "199240",
+     "percentOfRupee": "99.62",
+     "today": {
+      "figure": "3571",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "3400",
+      "genesisRaw": "3571",
+      "carried": "3400"
+     }
+    },
+    "BHD": {
+     "figure": "8000",
+     "exact": "10000000000000/1241165361",
+     "step": "100",
+     "valuePaise": "1241165361/6250",
+     "percentOfRupee": "99.29",
+     "today": {
+      "figure": "8952",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "8000",
+      "genesisRaw": "8952",
+      "carried": "8000"
+     }
+    },
+    "CNY": {
+     "figure": "12000",
+     "exact": "1995000000/155593",
+     "step": "1000",
+     "valuePaise": "22405392/133",
+     "percentOfRupee": "84.23",
+     "today": {
+      "figure": "16904",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "12000",
+      "genesisRaw": "16904",
+      "carried": "12000"
+     }
+    },
+    "CNH": {
+     "figure": "12000",
+     "exact": "1998000000/155593",
+     "step": "1000",
+     "valuePaise": "6223720/37",
+     "percentOfRupee": "84.10",
+     "today": {
+      "figure": "16904",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "12000",
+      "genesisRaw": "16904",
+      "carried": "12000"
+     }
+    },
+    "HKD": {
+     "figure": "16000",
+     "exact": "7750000000/466779",
+     "step": "1000",
+     "valuePaise": "2987385600/15691",
+     "percentOfRupee": "95.19",
+     "today": {
+      "figure": "18571",
+      "how": "carried at the genesis ratios, rounded down, in the token's base units"
+     },
+     "token": {
+      "rowRaw": "16000",
+      "genesisRaw": "18571",
+      "carried": "16000"
+     }
+    }
+   }
+  },
+  {
+   "id": "least-goal",
+   "side": "minimum",
+   "inrPaise": "10000",
+   "where": "server/goals.ts the least goal",
+   "figures": {
+    "INR": {
+     "figure": "10000",
+     "exact": "10000",
+     "step": "1000",
+     "valuePaise": "10000",
+     "percentOfRupee": "100.00",
+     "today": {
+      "figure": "10000",
+      "how": "the rupee figure"
+     }
+    },
+    "USD": {
+     "figure": "110",
+     "exact": "50000000/466779",
+     "step": "10",
+     "valuePaise": "5134569/500",
+     "percentOfRupee": "102.69",
+     "today": {
+      "figure": "110",
+      "how": "fromRupeeFigure up, at the recorded mid"
+     }
+    },
+    "EUR": {
+     "figure": "98",
+     "exact": "50000000/512497",
+     "step": "1",
+     "valuePaise": "25112353/2500",
+     "percentOfRupee": "100.45",
+     "today": {
+      "figure": "98",
+      "how": "fromRupeeFigure up, at the recorded mid"
+     }
+    },
+    "GBP": {
+     "figure": "82",
+     "exact": "100000000/1231363",
+     "step": "1",
+     "valuePaise": "50485883/5000",
+     "percentOfRupee": "100.97",
+     "today": {
+      "figure": "82",
+      "how": "fromRupeeFigure up, at the recorded mid"
+     }
+    },
+    "AED": {
+     "figure": "440",
+     "exact": "1836250000/4201011",
+     "step": "10",
+     "valuePaise": "82153104/7345",
+     "percentOfRupee": "111.85",
+     "today": {
+      "figure": "400",
+      "how": "fromRupeeFigure up, at the recorded mid"
+     },
+     "atThePeg": {
+      "limit": "440",
+      "minimum": "440"
+     }
+    },
+    "SGD": {
+     "figure": "160",
+     "exact": "650000000/4201011",
+     "step": "10",
+     "valuePaise": "3734232/325",
+     "percentOfRupee": "114.90",
+     "today": {
+      "figure": "140",
+      "how": "fromRupeeFigure up, at the recorded mid"
+     }
+    },
+    "JPY": {
+     "figure": "180",
+     "exact": "50000/293",
+     "step": "10",
+     "valuePaise": "10548",
+     "percentOfRupee": "105.48",
+     "today": {
+      "figure": "180",
+      "how": "fromRupeeFigure up, at the recorded mid"
+     }
+    },
+    "BHD": {
+     "figure": "410",
+     "exact": "500000000000/1241165361",
+     "step": "10",
+     "valuePaise": "50887779801/5000000",
+     "percentOfRupee": "101.78",
+     "today": {
+      "figure": "410",
+      "how": "fromRupeeFigure up, at the recorded mid"
+     }
+    },
+    "CNY": {
+     "figure": "800",
+     "exact": "3325000000/4201011",
+     "step": "10",
+     "valuePaise": "7468464/665",
+     "percentOfRupee": "112.31",
+     "today": {
+      "figure": "720",
+      "how": "fromRupeeFigure up, at the recorded mid"
+     }
+    },
+    "CNH": {
+     "figure": "800",
+     "exact": "370000000/466779",
+     "step": "10",
+     "valuePaise": "1244744/111",
+     "percentOfRupee": "112.14",
+     "today": {
+      "figure": "720",
+      "how": "fromRupeeFigure up, at the recorded mid"
+     }
+    },
+    "HKD": {
+     "figure": "850",
+     "exact": "392500000/466779",
+     "step": "10",
+     "valuePaise": "9335580/923",
+     "percentOfRupee": "101.14",
+     "today": {
+      "figure": "850",
+      "how": "fromRupeeFigure up, at the recorded mid"
+     }
+    }
+   }
+  },
+  {
+   "id": "least-bills-cap",
+   "side": "minimum",
+   "inrPaise": "100",
+   "where": "server/programs.ts the least cap for one bill",
+   "figures": {
+    "INR": {
+     "figure": "100",
+     "exact": "100",
+     "step": "10",
+     "valuePaise": "100",
+     "percentOfRupee": "100.00",
+     "today": {
+      "figure": "100",
+      "how": "the rupee figure"
+     }
+    },
+    "USD": {
+     "figure": "2",
+     "exact": "500000/466779",
+     "step": "1",
+     "valuePaise": "466779/2500",
+     "percentOfRupee": "186.71",
+     "today": {
+      "figure": "2",
+      "how": "fromRupeeFigure up, at the recorded mid"
+     }
+    },
+    "EUR": {
+     "figure": "1",
+     "exact": "500000/512497",
+     "step": "1",
+     "valuePaise": "512497/5000",
+     "percentOfRupee": "102.50",
+     "today": {
+      "figure": "1",
+      "how": "fromRupeeFigure up, at the recorded mid"
+     }
+    },
+    "GBP": {
+     "figure": "1",
+     "exact": "1000000/1231363",
+     "step": "1",
+     "valuePaise": "1231363/10000",
+     "percentOfRupee": "123.14",
+     "today": {
+      "figure": "1",
+      "how": "fromRupeeFigure up, at the recorded mid"
+     }
+    },
+    "AED": {
+     "figure": "5",
+     "exact": "18362500/4201011",
+     "step": "1",
+     "valuePaise": "933558/7345",
+     "percentOfRupee": "127.10",
+     "today": {
+      "figure": "4",
+      "how": "fromRupeeFigure up, at the recorded mid"
+     },
+     "atThePeg": {
+      "limit": "5",
+      "minimum": "5"
+     }
+    },
+    "SGD": {
+     "figure": "2",
+     "exact": "6500000/4201011",
+     "step": "1",
+     "valuePaise": "466779/3250",
+     "percentOfRupee": "143.62",
+     "today": {
+      "figure": "2",
+      "how": "fromRupeeFigure up, at the recorded mid"
+     }
+    },
+    "JPY": {
+     "figure": "2",
+     "exact": "500/293",
+     "step": "1",
+     "valuePaise": "586/5",
+     "percentOfRupee": "117.20",
+     "today": {
+      "figure": "2",
+      "how": "fromRupeeFigure up, at the recorded mid"
+     }
+    },
+    "BHD": {
+     "figure": "5",
+     "exact": "5000000000/1241165361",
+     "step": "1",
+     "valuePaise": "1241165361/10000000",
+     "percentOfRupee": "124.12",
+     "today": {
+      "figure": "5",
+      "how": "fromRupeeFigure up, at the recorded mid"
+     }
+    },
+    "CNY": {
+     "figure": "8",
+     "exact": "33250000/4201011",
+     "step": "1",
+     "valuePaise": "1867116/16625",
+     "percentOfRupee": "112.31",
+     "today": {
+      "figure": "8",
+      "how": "fromRupeeFigure up, at the recorded mid"
+     }
+    },
+    "CNH": {
+     "figure": "8",
+     "exact": "3700000/466779",
+     "step": "1",
+     "valuePaise": "311186/2775",
+     "percentOfRupee": "112.14",
+     "today": {
+      "figure": "8",
+      "how": "fromRupeeFigure up, at the recorded mid"
+     }
+    },
+    "HKD": {
+     "figure": "9",
+     "exact": "3925000/466779",
+     "step": "1",
+     "valuePaise": "8402022/78455",
+     "percentOfRupee": "107.09",
+     "today": {
+      "figure": "9",
+      "how": "fromRupeeFigure up, at the recorded mid"
+     }
+    }
+   }
+  },
+  {
+   "id": "default-floor",
+   "side": "minimum",
+   "inrPaise": "50000000",
+   "where": "server/household.ts DEFAULT_PROFILE.line",
+   "figures": {
+    "INR": {
+     "figure": "50000000",
+     "exact": "50000000",
+     "step": "1000000",
+     "valuePaise": "50000000",
+     "percentOfRupee": "100.00",
+     "today": {
+      "figure": "50000000",
+      "how": "the rupee figure"
+     }
+    },
+    "USD": {
+     "figure": "540000",
+     "exact": "250000000000/466779",
+     "step": "10000",
+     "valuePaise": "50412132",
+     "percentOfRupee": "100.82",
+     "today": {
+      "figure": "540000",
+      "how": "fromRupeeFigure nearest, at the recorded mid"
+     }
+    },
+    "EUR": {
+     "figure": "490000",
+     "exact": "250000000000/512497",
+     "step": "10000",
+     "valuePaise": "50224706",
+     "percentOfRupee": "100.45",
+     "today": {
+      "figure": "490000",
+      "how": "fromRupeeFigure nearest, at the recorded mid"
+     }
+    },
+    "GBP": {
+     "figure": "410000",
+     "exact": "500000000000/1231363",
+     "step": "10000",
+     "valuePaise": "50485883",
+     "percentOfRupee": "100.97",
+     "today": {
+      "figure": "410000",
+      "how": "fromRupeeFigure nearest, at the recorded mid"
+     }
+    },
+    "AED": {
+     "figure": "2200000",
+     "exact": "9181250000000/4201011",
+     "step": "100000",
+     "valuePaise": "82153104000/1469",
+     "percentOfRupee": "111.85",
+     "today": {
+      "figure": "2000000",
+      "how": "fromRupeeFigure nearest, at the recorded mid"
+     },
+     "atThePeg": {
+      "limit": "2200000",
+      "minimum": "2200000"
+     }
+    },
+    "SGD": {
+     "figure": "780000",
+     "exact": "3250000000000/4201011",
+     "step": "10000",
+     "valuePaise": "56013480",
+     "percentOfRupee": "112.03",
+     "today": {
+      "figure": "700000",
+      "how": "fromRupeeFigure nearest, at the recorded mid"
+     }
+    },
+    "JPY": {
+     "figure": "860000",
+     "exact": "250000000/293",
+     "step": "10000",
+     "valuePaise": "50396000",
+     "percentOfRupee": "100.79",
+     "today": {
+      "figure": "850000",
+      "how": "fromRupeeFigure nearest, at the recorded mid"
+     }
+    },
+    "BHD": {
+     "figure": "2100000",
+     "exact": "2500000000000000/1241165361",
+     "step": "100000",
+     "valuePaise": "26064472581/500",
+     "percentOfRupee": "104.26",
+     "today": {
+      "figure": "2000000",
+      "how": "fromRupeeFigure nearest, at the recorded mid"
+     }
+    },
+    "CNY": {
+     "figure": "4000000",
+     "exact": "16625000000000/4201011",
+     "step": "100000",
+     "valuePaise": "7468464000/133",
+     "percentOfRupee": "112.31",
+     "today": {
+      "figure": "3600000",
+      "how": "fromRupeeFigure nearest, at the recorded mid"
+     }
+    },
+    "CNH": {
+     "figure": "4000000",
+     "exact": "1850000000000/466779",
+     "step": "100000",
+     "valuePaise": "6223720000/111",
+     "percentOfRupee": "112.14",
+     "today": {
+      "figure": "3600000",
+      "how": "fromRupeeFigure nearest, at the recorded mid"
+     }
+    },
+    "HKD": {
+     "figure": "4300000",
+     "exact": "1962500000000/466779",
+     "step": "100000",
+     "valuePaise": "802859880000/15691",
+     "percentOfRupee": "102.33",
+     "today": {
+      "figure": "4200000",
+      "how": "fromRupeeFigure nearest, at the recorded mid"
+     }
+    }
+   }
+  },
+  {
+   "id": "desk-fee",
+   "side": "fee",
+   "inrPaise": "5000",
+   "where": "server/fx.ts DESK.feeMinor",
+   "figures": {
+    "INR": {
+     "figure": "5000",
+     "exact": "5000",
+     "step": "100",
+     "valuePaise": "5000",
+     "percentOfRupee": "100.00",
+     "today": {
+      "figure": "5000",
+      "how": "the rupee figure"
+     }
+    },
+    "USD": {
+     "figure": "54",
+     "exact": "25000000/466779",
+     "step": "1",
+     "valuePaise": "12603033/2500",
+     "percentOfRupee": "100.82",
+     "today": {
+      "figure": null,
+      "how": "charged in rupees only: the desk changes rupees and one other currency"
+     }
+    },
+    "EUR": {
+     "figure": "49",
+     "exact": "25000000/512497",
+     "step": "1",
+     "valuePaise": "25112353/5000",
+     "percentOfRupee": "100.45",
+     "today": {
+      "figure": null,
+      "how": "charged in rupees only: the desk changes rupees and one other currency"
+     }
+    },
+    "GBP": {
+     "figure": "41",
+     "exact": "50000000/1231363",
+     "step": "1",
+     "valuePaise": "50485883/10000",
+     "percentOfRupee": "100.97",
+     "today": {
+      "figure": null,
+      "how": "charged in rupees only: the desk changes rupees and one other currency"
+     }
+    },
+    "AED": {
+     "figure": "197",
+     "exact": "91812500/466779",
+     "step": "1",
+     "valuePaise": "183910926/36725",
+     "percentOfRupee": "100.16",
+     "today": {
+      "figure": null,
+      "how": "charged in rupees only: the desk changes rupees and one other currency"
+     },
+     "atThePeg": {
+      "limit": "197",
+      "minimum": "197"
+     }
+    },
+    "SGD": {
+     "figure": "70",
+     "exact": "32500000/466779",
+     "step": "1",
+     "valuePaise": "3267453/650",
+     "percentOfRupee": "100.54",
+     "today": {
+      "figure": null,
+      "how": "charged in rupees only: the desk changes rupees and one other currency"
+     }
+    },
+    "JPY": {
+     "figure": "86",
+     "exact": "25000/293",
+     "step": "1",
+     "valuePaise": "25198/5",
+     "percentOfRupee": "100.79",
+     "today": {
+      "figure": null,
+      "how": "charged in rupees only: the desk changes rupees and one other currency"
+     }
+    },
+    "BHD": {
+     "figure": "202",
+     "exact": "250000000000/1241165361",
+     "step": "1",
+     "valuePaise": "125357701461/25000000",
+     "percentOfRupee": "100.29",
+     "today": {
+      "figure": null,
+      "how": "charged in rupees only: the desk changes rupees and one other currency"
+     }
+    },
+    "CNY": {
+     "figure": "357",
+     "exact": "166250000/466779",
+     "step": "1",
+     "valuePaise": "23805729/4750",
+     "percentOfRupee": "100.23",
+     "today": {
+      "figure": null,
+      "how": "charged in rupees only: the desk changes rupees and one other currency"
+     }
+    },
+    "CNH": {
+     "figure": "357",
+     "exact": "55500000/155593",
+     "step": "1",
+     "valuePaise": "18515567/3700",
+     "percentOfRupee": "100.08",
+     "today": {
+      "figure": null,
+      "how": "charged in rupees only: the desk changes rupees and one other currency"
+     }
+    },
+    "HKD": {
+     "figure": "421",
+     "exact": "196250000/466779",
+     "step": "1",
+     "valuePaise": "393027918/78455",
+     "percentOfRupee": "100.19",
+     "today": {
+      "figure": null,
+      "how": "charged in rupees only: the desk changes rupees and one other currency"
+     }
+    }
+   }
+  }
+ ],
+ "scriptSha256": "c99e2725c44db7a27c0dbd0c14f0372de5885e9186b988c085369ad920f545e4"
+}

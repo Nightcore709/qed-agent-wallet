@@ -7,14 +7,14 @@
  *     they are read, a change asks for the acceptance again, and the job opens only with both sides' acceptance (on paper
  *     the household plays the client too). The stored terms are the ones shown. A job whose terms split the money when
  *     the review runs out (a review of eight seconds, allowed on an isolated test stack only, said so) has its work
- *     submitted; the row and "Who acts next" say who acts, until when, and the split in exact paise; the engine applies
+ *     submitted; the row says who acts, until when, and the split in exact paise; the engine applies
  *     it by itself, with one ledger entry naming the terms and a receipt.
  *  2. The client asks for the money back; the earner disputes it, having read who decides (a simulated mediator played
  *     by the household, with its powers and limits, never a real arbitrator), the deadlines and what the terms do if
  *     nobody acts; the client answers; the household, as the mediator, splits it in exact paise. Home's "Needs you" names
  *     the refund's deadline and default and links to the milestone. By keyboard; axe; 320, 375 and 390 px.
  *  3. Work from before terms were recorded (written straight into the database, in the shape the review database has):
- *     "No agreed deadline: nothing happens on its own until both sides agree terms", on the row and in "Who acts next".
+ *     "No agreed deadline: nothing happens on its own until both sides agree terms", on the row.
  *     The earner proposes complete terms, read in full; nothing changes until the paper client accepts them by their
  *     fingerprint; its review then starts from the agreement, and no money moved.
  *  4. A review the terms leave locked: nothing happens on its own; the earner offers a settlement and the paper client
@@ -24,8 +24,10 @@ import { DatabaseSync } from 'node:sqlite'
 import { AxeBuilder } from '@axe-core/playwright'
 import { expect, type Page, test } from '../support/test.ts'
 import { addAuthenticator } from '../support/passkey.ts'
+import { useSuggestionsIn } from '../support/compose.ts'
 import { query, readState } from '../support/stack.ts'
 import { newOwner } from '../support/vault.ts'
+import { openFolds } from '../support/folds.ts'
 
 test.use({ actionTimeout: 30_000 })
 
@@ -92,8 +94,8 @@ test('a job opens only on complete terms read and accepted by both sides; a revi
   const userId = userOf(await newOwner(page))
 
   await page.goto('/earn')
-  const paper = page.getByRole('region', { name: 'Work held in escrow on paper' })
-  await paper.getByRole('button', { name: 'Open a job' }).click()
+  const paper = page.getByRole('region', { name: 'Practice jobs' })
+  await page.getByRole('button', { name: 'Start a job' }).click()
   const form = paper.getByRole('form', { name: 'Open a job on paper' })
   const asEarner = form.getByLabel('As the earner, I accept these terms.')
   const asClient = form.getByLabel('As the paper client, which on paper I play too, I accept these terms.')
@@ -107,11 +109,15 @@ test('a job opens only on complete terms read and accepted by both sides; a revi
   await form.getByLabel('Deliver the work by (optional)').fill(due)
   // each period a choice within its bounds, the usual one marked, why it is usual and its source one press away
   const review = form.getByRole('group', { name: 'The client\'s review of submitted work' })
+  // the terms start empty; QED's usual figure stands beside each field, and the person presses "Use it" (R17 H-FIX)
+  await expect(review.getByLabel('How long')).toHaveValue('')
+  await expect(review.getByTestId('suggest').first()).toContainText('QED suggests 7 days.')
+  await useSuggestionsIn(form)
   await expect(review.getByLabel('How long').locator('option:checked')).toHaveText('7 days, the usual')
   await review.getByLabel('How long').selectOption('3')
   await review.getByText('Why 7 days and “it is released to you” are the usual choice').click()
-  // the source as server/escrow.ts states it since the primary-source pass (4ac8e0a): marked NOT VERIFIED, what was read and why not more
-  await expect(review.getByText(/^Source: NOT VERIFIED\. Excerpts of Upwork's and Fiverr's help pages as a search returned them on 24 Nov 2026; both providers' own pages refused automated reading \(HTTP 403\), so neither was read in full\./)).toBeVisible()
+  // the source as server/escrow.ts states it (R17 H-WORDS3): the two help pages, as excerpts a search returned, and that QED's periods are its own
+  await expect(review.getByText(/^Source: Upwork's and Fiverr's help pages, as excerpts a search returned on 24 Nov 2026: Upwork, .*QED's periods are its own policy choices, not law and not either provider's rule\.$/)).toBeVisible()
   const decision = form.getByRole('group', { name: 'The mediator\'s deadline, counted from the dispute' })
   await decision.getByText(/^Why 5 days and/).click()
   await expect(decision.getByText(/Half each is not a judgement of who is right and is not fair by itself/)).toBeVisible()
@@ -174,7 +180,7 @@ test('a job opens only on complete terms read and accepted by both sides; a revi
   }
 
   // the review ends: the engine applies the terms, without anyone pressing anything
-  await expect(row.getByText('Split', { exact: true })).toBeVisible({ timeout: 60_000 })
+  await expect(async () => { await openFolds(page); await expect(row.getByText('Split', { exact: true })).toBeVisible({ timeout: 2_000 }) }).toPass({ timeout: 60_000 }) // finished work is folded: open it first (R15)
   await expect(row.locator('.er-ms-next')).toHaveText(/^Split on \d+ \w+, by the accepted terms, when the client's review ran out: ₹1,800\.01 paid into your bank account, ₹2,700\.00 back to the client\.$/)
   expect(query('SELECT state, due_at FROM earn_milestones WHERE id = ?', m!)).toEqual([{ state: 'split', due_at: null }])
   const posted = ledger(userId, m!)
@@ -186,8 +192,13 @@ test('a job opens only on complete terms read and accepted by both sides; a revi
   expect(JSON.parse(rcpt[0]!.body_json)).toMatchObject({ outcome: 'split', amount: '450001', toEarner: '180001', toClient: '270000', decidedBy: 'rule', terms: { fingerprint: hash, version: 2 } })
   expect(stepsOf(m!)).toEqual(['client:opened', 'earner:submitted', 'rule:timed-out'])
 
-  // money in says how it came, and the receipt says why
-  await expect(page.getByRole('region', { name: 'Money in' }).getByText('Your part of a split the job\'s terms set at the end of the client\'s review, with no answer', { exact: false })).toBeVisible()
+  // money in says how it came, and the receipt says why. R16: money in is Earn's "Money in" tab (only the chosen tab's
+  // panel is drawn), so the work is opened again, with its folds, to follow the milestone's receipt
+  const earnTab = (name: string) => page.getByRole('tablist', { name: 'Earn' }).getByRole('tab', { name, exact: true }).click()
+  await earnTab('Money in')
+  await expect(page.getByRole('region', { name: 'Money in', exact: true }).getByText('Your part of a split the job\'s terms set at the end of the client\'s review, with no answer', { exact: false })).toBeVisible()
+  await earnTab('Your jobs')
+  await expect(async () => { await openFolds(page); await expect(row.getByRole('link', { name: 'See the receipt' })).toBeVisible({ timeout: 2_000 }) }).toPass({ timeout: 30_000 })
   await row.getByRole('link', { name: 'See the receipt' }).click()
   await expect(page.getByRole('article', { name: /^Receipt number/ }).getByText(/The client's review ended on .* with no answer, so, as the accepted terms say, ₹1,800\.01 to you and ₹2,700 back to the client\./)).toBeVisible()
   expect(errors).toEqual([])
@@ -214,6 +225,10 @@ test('the earner disputes the client taking the money back: decider, powers, dea
   await page.goto('/')
   const need = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'The client asked for the money for Product descriptions back' }) })
   await expect(need).toContainText('₹12,000.01 goes back to the client unless you dispute it.')
+  // R16: a card shows the first sentence of its explanation; the rest, what happens without an answer, is one press
+  // away in place (src/screens/Home.tsx OneLine), and the button says whether it is open
+  await need.getByRole('button', { name: 'Show all of it' }).click()
+  await expect(need.getByRole('button', { name: 'Show less' })).toHaveAttribute('aria-expanded', 'true')
   await expect(need).toContainText('If you do nothing by then, it goes back to the client.')
   await need.getByRole('link', { name: 'Open the milestone' }).click()
   await expect(page).toHaveURL(new RegExp(`/earn#ms-${m}$`))
@@ -257,12 +272,7 @@ test('the earner disputes the client taking the money back: decider, powers, dea
   await expect(box.getByText(`With no decision by ${deadline(d!.decide_by)}, it is split, 50% to you: ₹6,000.01 to you and ₹6,000.00 to the client.`, { exact: true })).toBeVisible()
   await expect(box.getByText(`From each side until ${deadline(d!.evidence_due_at)}, up to five statements each. Both sides have been heard.`, { exact: true })).toBeVisible()
   expect(await nextLines(page, m!)).toEqual([['Next', 'You, as the simulated mediator: decide the dispute'], ['When', expect.stringMatching(/^By /)], ['If not', 'It is split then: ₹6,000.01 to you, ₹6,000.00 to the client']])
-  const step = page.getByRole('region', { name: 'Who acts next' }).getByRole('listitem').filter({ hasText: 'Product descriptions' })
-  await expect(step).toContainText('You, as the mediator')
-  await expect(step).toContainText('Decide the dispute')
-  await expect(step).toContainText('If not, it is split then: ₹6,000.01 to you, ₹6,000.00 to the client')
   await accessible(page, '.paper-work')
-  await accessible(page, '.er-next')
   await noOverflow(page, 'an open dispute')
 
   // the household, as the simulated mediator, splits it: the client's part is the rest, to the paisa
@@ -274,7 +284,7 @@ test('the earner disputes the client taking the money back: decider, powers, dea
   await expect(split.getByText('To the client: ₹3,000.01')).toBeVisible()
   await split.getByRole('button', { name: 'Decide the split' }).click()
   await expect(split).toBeHidden()
-  await expect(row.getByText('Split', { exact: true })).toBeVisible()
+  await expect(async () => { await openFolds(page); await expect(row.getByText('Split', { exact: true })).toBeVisible({ timeout: 2_000 }) }).toPass({ timeout: 60_000 }) // finished work is folded: open it first (R15)
   await expect(row.locator('.er-ms-next')).toHaveText(/^Split on \d+ \w+, by the simulated mediator's decision: ₹9,000\.00 paid into your bank account, ₹3,000\.01 back to the client\.$/)
   await expect(box.getByText(/by the simulated mediator, played by you: ₹9,000\.00 to the earner, ₹3,000\.01 to the client\./)).toBeVisible()
 
@@ -312,8 +322,6 @@ test('work from before terms: no agreed deadline and nothing on its own; one sid
   await expect(legacy.getByText('No agreed deadline: nothing happens on its own until both sides agree terms.', { exact: true })).toBeVisible()
   await expect(page.getByRole('article', { name: 'Quarterly accounts' }).getByText('Opened before QED recorded terms: no deadlines and no defaults, until both sides agree terms for a milestone.')).toBeVisible()
   expect(await nextLines(page, mil)).toEqual([['Next', 'Both sides, each played by you: agree terms for it'], ['When', 'No agreed deadline'], ['If not', 'Nothing happens on its own until both sides agree terms']])
-  const step = page.getByRole('region', { name: 'Who acts next' }).getByRole('listitem').filter({ hasText: 'Books closed for the quarter' })
-  for (const said of ['Both sides: you play each', 'Agree terms for it', 'No agreed deadline', 'No agreed terms', 'If not, nothing happens on its own until both sides agree terms']) await expect(step).toContainText(said)
   await accessible(page, '.paper-work')
   await noOverflow(page, 'work from before terms')
 
@@ -321,6 +329,7 @@ test('work from before terms: no agreed deadline and nothing on its own; one sid
   await legacy.getByRole('button', { name: 'Propose terms, as the earner' }).click()
   const propose = page.getByRole('dialog', { name: 'Propose terms for Books closed for the quarter' })
   await expect(propose.getByLabel('Deliver the work by (optional)')).toHaveCount(0)
+  await useSuggestionsIn(propose)
   const review = propose.getByRole('group', { name: 'The client\'s review of submitted work' })
   await review.getByLabel('How long').selectOption('2')
   await review.getByLabel('If the client neither accepts nor disputes by then').selectOption('locked')
@@ -377,9 +386,6 @@ test('a review the terms leave locked: nothing happens on its own; the earner of
   // the review runs out and the terms keep it locked: both sides' move, and nothing on its own
   await expect.poll(() => nextLines(page, m!), { timeout: 60_000 }).toEqual([['Next', 'Both sides, each played by you: agree how to settle it'], ['When', 'No deadline left: the terms keep it locked'], ['If not', 'Nothing happens on its own: it stays locked in escrow']])
   await expect.poll(() => stepsOf(m!), { timeout: 30_000 }).toEqual(['client:opened', 'earner:submitted', 'rule:locked'])
-  const step = page.getByRole('region', { name: 'Who acts next' }).getByRole('listitem').filter({ hasText: 'Twelve product shots' })
-  await expect(step).toContainText('Locked in escrow')
-  await expect(step).toContainText('No deadline left: the terms keep it locked')
   expect(ledger(userId, m!)).toEqual([])
 
   // the earner offers a split; nothing moves until the client offers the same
@@ -402,7 +408,7 @@ test('a review the terms leave locked: nothing happens on its own; the earner of
   await expect(answer.getByText(/^You offered ₹4,500\.00 to the earner, ₹4,500\.01 to the client, .*\. Offering the same settles it now\.$/)).toBeVisible()
   await answer.getByRole('button', { name: 'Offer the same: settle it' }).click()
   await expect(answer).toBeHidden()
-  await expect(row.getByText('Split', { exact: true })).toBeVisible()
+  await expect(async () => { await openFolds(page); await expect(row.getByText('Split', { exact: true })).toBeVisible({ timeout: 2_000 }) }).toPass({ timeout: 60_000 }) // finished work is folded: open it first (R15)
   await expect(row.locator('.er-ms-next')).toHaveText(/^Split on \d+ \w+, by agreement between the two sides: ₹4,500\.00 paid into your bank account, ₹4,500\.01 back to the client\.$/)
   expect(ledger(userId, m!).map((e) => e.amount_text)).toEqual(['450000'])
   const [r] = query<{ body_json: string }>(`SELECT body_json FROM receipts WHERE user_id = ? AND kind = 'earning' AND subject = ?`, userId, m!)

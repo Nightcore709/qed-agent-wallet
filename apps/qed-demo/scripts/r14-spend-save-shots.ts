@@ -17,7 +17,9 @@ const app = join(import.meta.dirname, '..')
 const fx = JSON.parse(readFileSync(process.env.QED_FIXTURE_FILE ?? join(app, 'data', 'r14-spend-save-fixture.json'), 'utf8')) as { base: string; households: Record<string, { cookie: string }> }
 const label = process.argv[2] ?? 'shots'
 const only = process.argv.slice(3)
-const base = process.env.QED_UI ?? fx.base
+import { fixtureBase } from './lib/target.ts'
+// D-268: never the review build, whatever QED_UI or the fixture file says
+const base = fixtureBase(process.env.QED_UI ?? fx.base)
 const widths = (process.env.QED_WIDTHS ?? '1440,1280,1024,768,390').split(',')
 const themes = (process.env.QED_THEMES ?? 'dark').split(',') as ('light' | 'dark')[]
 const out = join(app, 'evidence', 'design', 'r14-spend-save', label)
@@ -46,7 +48,7 @@ const overflow = (page: Page): Promise<string[]> => page.evaluate(() => {
 
 const screens: [string, string, ((page: Page) => Promise<void>)?][] = [
   ['spend', '/pay'],
-  ['spend-chain', '/pay', async (page) => { await page.getByRole('button', { name: /On-chain wallet/ }).click(); await settled(page) }],
+  ['spend-chain', '/pay', async (page) => { await page.getByRole('button', { name: /Blockchain wallet/ }).click(); await settled(page) }],
   ['save', '/save'],
 ]
 
@@ -112,6 +114,7 @@ if (process.env.QED_STATES === '1' && fx.households['inr-data']) {
       await page.getByRole('button', { name: 'Add a payee', exact: true }).click()
       await page.getByLabel('Name', { exact: true }).fill('Ravi Kumaar')
       await page.getByLabel('Payment address').fill('ravi.kumar@upi')
+      await page.locator('form.pay-add-form').getByLabel('Kind', { exact: true }).selectOption('family') // R17 G-FORMS2: the kind is chosen, as a person does
       await page.getByRole('button', { name: 'Add this payee' }).click()
       await page.getByText('I checked this address with the payee myself').waitFor({ timeout: 8000 })
       await part('.pay-add', 'spend-add-payee-name-check')

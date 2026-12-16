@@ -1,0 +1,5 @@
+Starting filesystem walk for root: /
+Scanned <worktree>/apps/qed-demo/chain/vendor/package-lock.json file and found 129 packages
+Scanned <worktree>/apps/qed-demo/chain/zk-optional/package-lock.json file and found 83 packages
+End status: 0 dirs visited, 2 inodes visited, 2 Extract calls, 11.557125ms elapsed, 11.557ms wall time
+Loaded npm local db from <cache>/osv-scalibr/npm/all.zip

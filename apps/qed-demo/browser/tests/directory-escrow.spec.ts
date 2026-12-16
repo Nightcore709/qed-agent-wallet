@@ -41,11 +41,22 @@ test('discovery to escrow: a request published in the directory, quotes compared
   const [provider] = query<{ handle: string; display_name: string }>('SELECT handle, display_name FROM users WHERE id = ?', P.personId)
   const TITLE = 'Lowest-risk sleeve, two funds'
 
+  // R16: Earn is four tabs (Your jobs, Find work, Your listings, Money in), and only the chosen tab's panel is drawn. The
+  // directory is two of them: "Find work" lists other households' listings and the labelled examples; "Your listings"
+  // holds a household's own listings with the quotes on them. Each page opens on "Your jobs", where the work paid through
+  // the escrow is.
+  const tab = (page: Page, name: string) => page.getByRole('tablist', { name: 'Earn' }).getByRole('tab', { name, exact: true }).click()
+
   // 1 · the client publishes a request: the work, its budget and its delivery time
   await C.page.goto('/earn')
-  const cdir = C.page.getByRole('region', { name: 'Find work, or someone to do it' })
-  await expect(cdir.getByText('Some of this is simulated', { exact: true })).toBeVisible({ timeout: 30_000 })
-  await cdir.getByRole('button', { name: 'Publish an offer or a request' }).click()
+  await tab(C.page, 'Find work')
+  const cfind = C.page.getByRole('region', { name: 'Find work', exact: true })
+  const examples = cfind.getByRole('heading', { name: /^Examples/ })
+  await expect(examples).toBeVisible({ timeout: 30_000 })
+  await expect(examples).toContainText('Demo listings: they cannot be booked.')
+  await tab(C.page, 'Your listings')
+  const cdir = C.page.getByRole('region', { name: 'Your listings', exact: true })
+  await cdir.getByRole('button', { name: 'Post a listing' }).click()
   const form = cdir.getByRole('form', { name: 'Publish in the directory' })
   await form.getByLabel('The work, in a few words').fill(TITLE)
   await form.getByLabel('Asset 1').fill('Gilt fund')
@@ -59,13 +70,14 @@ test('discovery to escrow: a request published in the directory, quotes compared
   const mine = cdir.getByRole('article', { name: TITLE })
   await expect(mine.getByText('Your request: Open')).toBeVisible({ timeout: 20_000 })
   // the two simulated quotes: labelled, and never offered as a choice
-  await expect(mine.getByText('Simulated', { exact: true })).toHaveCount(2)
+  await expect(mine.getByText('Demo', { exact: true })).toHaveCount(2)
   await expect(mine.getByText('Cannot be chosen', { exact: true })).toHaveCount(2)
   await expect(mine.getByRole('button', { name: /^Choose / })).toHaveCount(0)
 
   // 2 · the provider finds it in the directory, by the client's handle, and quotes; it signs nothing and nothing moves
   await P.page.goto('/earn')
-  const pdir = P.page.getByRole('region', { name: 'Find work, or someone to do it' })
+  await tab(P.page, 'Find work')
+  const pdir = P.page.getByRole('region', { name: 'Find work', exact: true })
   const listing = pdir.getByRole('article', { name: TITLE })
   await expect(listing.getByText(`@${client!.handle}`, { exact: false })).toBeVisible({ timeout: 30_000 })
   await expect(listing.getByText(client!.display_name, { exact: false })).toHaveCount(0) // the handle only (RISK-071)
@@ -84,6 +96,7 @@ test('discovery to escrow: a request published in the directory, quotes compared
 
   // 3 · the client compares the quotes and chooses the provider's
   await C.page.reload()
+  await tab(C.page, 'Your listings')
   const quotes = mine.getByRole('list', { name: `Quotes on ${TITLE}` })
   await expect(quotes.getByRole('listitem')).toHaveCount(3, { timeout: 30_000 })
   await expect(quotes.getByText(`₹275.50, within 12 hours, from @${provider!.handle}`, { exact: false })).toBeVisible()
@@ -97,7 +110,7 @@ test('discovery to escrow: a request published in the directory, quotes compared
 
   // 4 · the job is on the provider's side: its passkey signs the offer; nothing moves
   await P.page.reload()
-  const pwork = P.page.getByRole('region', { name: 'Work paid through escrow on the chain' })
+  const pwork = P.page.getByRole('region', { name: 'Jobs with another QED user' })
   const pjob = pwork.getByRole('article', { name: TITLE })
   await expect(pjob.getByText('Not offered yet', { exact: true })).toBeVisible({ timeout: 30_000 })
   await pjob.getByRole('button', { name: `Offer it to @${client!.handle}` }).click()
@@ -106,13 +119,15 @@ test('discovery to escrow: a request published in the directory, quotes compared
 
   // 5 · the client funds it from its own wallet: the escrow on the chain holds the chosen price
   await C.page.reload()
-  const cjob = C.page.getByRole('region', { name: 'Work paid through escrow on the chain' }).getByRole('article', { name: TITLE })
+  const cjob = C.page.getByRole('region', { name: 'Jobs with another QED user' }).getByRole('article', { name: TITLE })
   await cjob.getByRole('button', { name: 'Fund it from your wallet' }).click()
   await approveHere(C.page, /withdraw.*approve.*ProofEscrow\.open/)
   await expect(cjob.getByText('In escrow', { exact: true })).toBeVisible({ timeout: 60_000 })
   const jobs = (await railGet(`/workspaces/${C.railId}/escrow/jobs`)).jobs as { status: string; price: string; roles: string[] }[]
   expect(jobs.map((j) => [j.status, j.price, j.roles])).toEqual([['open', '27550', ['client']]])
   await shot(C.page, 'directory-funded')
+  await tab(C.page, 'Your listings')
+  await expect(mine.getByText('Your request: Closed')).toBeVisible({ timeout: 20_000 })
   await accessible(C.page, 'section.er-dir')
   expect(errors).toEqual([])
 })

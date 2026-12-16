@@ -26,6 +26,8 @@ import { balance, verifyLedger } from './ledger.ts'
 import { activateProgram, requestProgramApproval, saveDraft } from './programs.ts'
 import { sha256hex } from './receipts.ts'
 import { T0 } from './testkit.ts'
+import { approveWithPasskey } from './test-passkey.ts'
+import { ON_PG_ENGINE } from './pg-sql.fixtures.ts'
 
 const FIXTURE = join(import.meta.dirname, 'engine-fixture.ts')
 const dirs: string[] = [], children: ChildProcess[] = [], engines: Engine[] = []
@@ -43,7 +45,7 @@ function scratchDb(): string {
   return join(d, 'qed.db')
 }
 function engineOn(db: string, opts: { clock?: FakeClock; onFenced?: (why: string) => void } = {}): Engine {
-  const e = new Engine({ dbPath: db }, { live: false, ...opts })
+  const e = new Engine({ dbPath: db, moneyMode: 'paper' }, { live: false, ...opts })
   engines.push(e)
   return e
 }
@@ -65,6 +67,10 @@ function fixture(db: string, mode: 'hold' | 'pay-unanswered'): Promise<{ proc: C
 const kill9 = (p: ChildProcess) => new Promise<void>((r) => { if (p.exitCode !== null || p.signalCode !== null) return r(); p.once('exit', () => r()); p.kill('SIGKILL') })
 /** What the heartbeat row says, read on a connection of its own. */
 function heartbeat(db: string): { pid: number; instance: string | undefined } {
+  if (ON_PG_ENGINE) {   // on PostgreSQL the store path's database, through the port (R17 PG5)
+    const p = openDb(db)
+    try { const r = p.get<{ pid: number; detail_json: string }>(`SELECT pid, detail_json FROM heartbeats WHERE service = 'engine'`)!; return { pid: r.pid, instance: (JSON.parse(r.detail_json) as { instance?: string }).instance } } finally { p.close() }
+  }
   const d = new DatabaseSync(db)
   try {
     d.exec('PRAGMA busy_timeout = 5000')
@@ -138,24 +144,27 @@ describe('one engine per database', () => {
     e.ctx.market.update({ instrumentId: 'amfi:120716', type: 'nav', price: '178.8713', sourceTs: T0 - 86_400_000, precision: 'day', recvTs: T0, provider: 'test' })
     const d = saveDraft(e.ctx, userId, { kind: 'invest', params: { instrumentId: 'amfi:120716', amount: 100_000, schedule: { type: 'every', minutes: 10 } }, authority: { expiresAt: T0 + 30 * 86_400_000 } })
     const req = requestProgramApproval(e.ctx, userId, d.programId, ['schedule-over-limit'])
-    confirmApproval(e.db, userId, req.approvalId, { method: 'password', docHash: sha256hex(req.draft.document) }, clock.now())
+    approveWithPasskey(e.db, userId, req.approvalId, clock.now())
     activateProgram(e.ctx, userId, d.programId, req.approvalId)
     e.start()
     await sleep(250) // the start's own first pass has finished (passes take milliseconds without live data)
     const runsBefore = n(e, 'SELECT COUNT(*) n FROM runs')
 
     // Another engine writes the heartbeat row, as one on a second host sharing the volume over a network would.
-    const other = new DatabaseSync(db)
-    other.exec('PRAGMA busy_timeout = 5000')
-    other.prepare(`UPDATE heartbeats SET pid = ?, detail_json = json_set(detail_json, '$.instance', 'another-host') WHERE service = 'engine'`).run(424_242)
-    other.close()
+    if (ON_PG_ENGINE) { const p = openDb(db); try { p.run(`UPDATE heartbeats SET pid = ?, detail_json = json_set(detail_json, '$.instance', 'another-host') WHERE service = 'engine'`, 424_242) } finally { p.close() } }   // the store path's database on PostgreSQL (R17 PG5)
+    else {
+      const other = new DatabaseSync(db)
+      other.exec('PRAGMA busy_timeout = 5000')
+      other.prepare(`UPDATE heartbeats SET pid = ?, detail_json = json_set(detail_json, '$.instance', 'another-host') WHERE service = 'engine'`).run(424_242)
+      other.close()
+    }
 
     clock.advance(11 * 60_000) // the next occurrence is now due
     await e.tick()
     for (let i = 0; i < 40 && fenced.length === 0; i++) await sleep(50) // or the engine's own next pass, within a second
     expect(fenced).toHaveLength(1)
     expect(n(e, 'SELECT COUNT(*) n FROM runs')).toBe(runsBefore) // nothing claimed by the engine that is no longer the one
-    expect(n(e, `SELECT COUNT(*) n FROM events WHERE type = 'engine' AND payload_json LIKE '%"fenced"%'`)).toBe(1)
+    expect(n(e, `SELECT COUNT(*) n FROM events WHERE type = 'engine' AND LOWER(payload_json) LIKE LOWER('%"fenced"%')`)).toBe(1)
     await e.tick()
     clock.advance(5_000)
     await e.tick()

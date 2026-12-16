@@ -21,7 +21,7 @@ interface Part { tone: string; bg: number; next: number | null }
 interface Bar { where: string; parts: Part[]; reach: number | null }
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true })
-const ctx = await browser.newContext({ viewport: { width: Number(w), height: 900 }, colorScheme: scheme === 'light' ? 'light' : 'dark', deviceScaleFactor: 2, reducedMotion: 'reduce' })
+const ctx = await browser.newContext({ viewport: { width: Number(w), height: 900 }, colorScheme: scheme === 'light' ? 'light' : 'dark', deviceScaleFactor: 2, reducedMotion: 'reduce', bypassCSP: true })
 await ctx.addCookies([{ name: fx.cookie.slice(0, eq), value: fx.cookie.slice(eq + 1), domain: new URL(base).hostname, path: '/', httpOnly: true, sameSite: 'Lax' }])
 if (cssFile) {
   const css = readFileSync(cssFile, 'utf8')

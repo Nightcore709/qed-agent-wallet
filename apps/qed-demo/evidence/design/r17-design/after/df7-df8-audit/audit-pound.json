@@ -1,0 +1,707 @@
+{
+ "account": "pound",
+ "home": "GBP",
+ "at": "2026-12-10T02:43:26.357Z",
+ "pages": [
+  {
+   "route": "/",
+   "at": "/",
+   "rupee": [],
+   "india": 1,
+   "links": [
+    "/",
+    "/notifications",
+    "/pay",
+    "/save/auto/new",
+    "/accounts",
+    "/activity",
+    "/security",
+    "/pay/repeat/new",
+    "/protect",
+    "/save",
+    "/holdings",
+    "/earn",
+    "/ask",
+    "/more"
+   ]
+  },
+  {
+   "route": "/accounts",
+   "at": "/accounts",
+   "rupee": [],
+   "india": 1,
+   "links": [
+    "/",
+    "/notifications",
+    "/passbook",
+    "/activity",
+    "/safeguards#floor",
+    "/pay",
+    "/save",
+    "/holdings",
+    "/earn",
+    "/protect",
+    "/ask",
+    "/more"
+   ]
+  },
+  {
+   "route": "/pay",
+   "at": "/pay",
+   "rupee": [],
+   "india": 1,
+   "links": [
+    "/",
+    "/notifications",
+    "/pay/repeat/new",
+    "/activity",
+    "/pay",
+    "/save",
+    "/holdings",
+    "/earn",
+    "/protect",
+    "/ask",
+    "/more"
+   ]
+  },
+  {
+   "route": "/pay/repeat/new",
+   "at": "/pay/repeat/new?kind=bills",
+   "rupee": [],
+   "india": 1,
+   "links": [
+    "/",
+    "/notifications",
+    "/pay",
+    "/save",
+    "/holdings",
+    "/earn",
+    "/protect",
+    "/ask",
+    "/activity",
+    "/more"
+   ]
+  },
+  {
+   "route": "/save",
+   "at": "/save",
+   "rupee": [],
+   "india": 1,
+   "links": [
+    "/",
+    "/notifications",
+    "/save/auto/new?kind=goal",
+    "/save/auto/new",
+    "/#hz-h",
+    "/protect",
+    "/accounts",
+    "/save/auto/prg_1m9ex97a4sptx9yj9yz",
+    "/pay",
+    "/save",
+    "/holdings",
+    "/earn",
+    "/ask",
+    "/activity",
+    "/more"
+   ]
+  },
+  {
+   "route": "/save/auto/new",
+   "at": "/save/auto/new",
+   "rupee": [
+    {
+     "where": "main.main > div.pr.pr-cw > p.pr-cw-quiet.pr-cw-kinds-closed",
+     "text": "Other kinds of instruction (invest regularly, park idle cash, withdraw regularly, pay down debt (no-regret check), sell if the price falls, hold the floor, keep a mix in balance, split income when it arrives) work in rup"
+    }
+   ],
+   "india": 1,
+   "links": [
+    "/",
+    "/notifications",
+    "/save",
+    "/save/auto/new?kind=goal",
+    "/ask",
+    "/pay",
+    "/holdings",
+    "/earn",
+    "/protect",
+    "/activity",
+    "/more"
+   ]
+  },
+  {
+   "route": "/holdings",
+   "at": "/holdings",
+   "rupee": [
+    {
+     "where": "div.gr-page > header.page-head.gr-head > p.small.muted",
+     "text": "Indian funds, shares, digital assets, testing an idea, investing regularly and the lab work in rupees only; your home currency is Pound sterling (GBP)."
+    }
+   ],
+   "india": 1,
+   "links": [
+    "/",
+    "/notifications",
+    "/holdings",
+    "/holdings?tab=research",
+    "/holdings?market=china-hk",
+    "/safeguards#floor",
+    "/accounts",
+    "/pay",
+    "/save",
+    "/earn",
+    "/protect",
+    "/ask",
+    "/activity",
+    "/more"
+   ]
+  },
+  {
+   "route": "/holdings?tab=trade",
+   "at": "/holdings?tab=trade",
+   "rupee": [
+    {
+     "where": "div.gr-page > header.page-head.gr-head > p.small.muted",
+     "text": "Indian funds, shares, digital assets, testing an idea, investing regularly and the lab work in rupees only; your home currency is Pound sterling (GBP)."
+    },
+    {
+     "where": "div.gr-page > section.panel.gr-closed-trade > p",
+     "text": "Buying and selling funds, shares and coins here works in rupees, and your home currency is Pound sterling (GBP). Nothing is bought for you in another currency, and nothing is converted behind your back."
+    }
+   ],
+   "india": 1,
+   "links": [
+    "/",
+    "/notifications",
+    "/holdings",
+    "/holdings?tab=research",
+    "/pay",
+    "/save",
+    "/earn",
+    "/protect",
+    "/ask",
+    "/activity",
+    "/more"
+   ]
+  },
+  {
+   "route": "/holdings?tab=automate",
+   "at": "/holdings?tab=automate",
+   "rupee": [
+    {
+     "where": "div.gr-page > header.page-head.gr-head > p.small.muted",
+     "text": "Indian funds, shares, digital assets, testing an idea, investing regularly and the lab work in rupees only; your home currency is Pound sterling (GBP)."
+    },
+    {
+     "where": "div.gr-page > section.gr-auto-head > p.small.muted",
+     "text": "Works in rupees only; your home currency is Pound sterling (GBP)."
+    }
+   ],
+   "india": 1,
+   "links": [
+    "/",
+    "/notifications",
+    "/holdings",
+    "/holdings?tab=research",
+    "/pay",
+    "/save",
+    "/earn",
+    "/protect",
+    "/ask",
+    "/activity",
+    "/more"
+   ]
+  },
+  {
+   "route": "/holdings?tab=research",
+   "at": "/holdings?tab=research",
+   "rupee": [],
+   "india": 0,
+   "links": []
+  },
+  {
+   "route": "/holdings?market=china-hk",
+   "at": "/holdings?market=china-hk",
+   "rupee": [],
+   "india": 1,
+   "links": [
+    "/",
+    "/notifications",
+    "/holdings",
+    "/pay",
+    "/save",
+    "/earn",
+    "/protect",
+    "/ask",
+    "/activity",
+    "/more"
+   ]
+  },
+  {
+   "route": "/earn",
+   "at": "/earn",
+   "rupee": [
+    {
+     "where": "section.er-glance > button.tile.er-glance-t > span.s",
+     "text": "Escrow works in test rupees only, so it is not offered for your currency. Opens Your jobs"
+    },
+    {
+     "where": "div.earn > section.er-esc > p.er-esc-line",
+     "text": "Escrow The client's money is locked before you start, and paid when the work is accepted. Escrow is in test rupees, never converted into GBP."
+    },
+    {
+     "where": "section.er-esc > details.er-esc-more.small > p",
+     "text": "Nothing here is real money. Freelance work and its escrow use test rupees, on paper and on the test chain, whatever your home currency is: they are never converted into GBP. A job with another QED user is paid in test to"
+    },
+    {
+     "where": "div.er-panel > section.er-freelance > div.note.wait",
+     "text": "Not offered for your home currencyFreelance work through escrow works in rupees only, and your home currency is Pound sterling (GBP), so it is not offered."
+    }
+   ],
+   "india": 1,
+   "links": [
+    "/",
+    "/notifications",
+    "/pay",
+    "/save",
+    "/holdings",
+    "/earn",
+    "/protect",
+    "/ask",
+    "/activity",
+    "/more"
+   ]
+  },
+  {
+   "route": "/protect",
+   "at": "/protect",
+   "rupee": [
+    {
+     "where": "details.how.pr-rules-how > div.how-b > p.pr-empty",
+     "text": "The blockchain wallet works in rupees only, and your home currency is Pound sterling (GBP), so it is not offered."
+    }
+   ],
+   "india": 1,
+   "links": [
+    "/",
+    "/notifications",
+    "/protect",
+    "/instructions",
+    "/security",
+    "/your-data",
+    "/safeguards",
+    "/security#sessions",
+    "/security#passkeys",
+    "/security#history",
+    "/pay",
+    "/save",
+    "/holdings",
+    "/earn",
+    "/ask",
+    "/activity",
+    "/more"
+   ]
+  },
+  {
+   "route": "/instructions",
+   "at": "/instructions",
+   "rupee": [
+    {
+     "where": "main.main > div.pr.pr-il > p.muted.small",
+     "text": "Other kinds of instruction (invest regularly, park idle cash, withdraw regularly, pay down debt (no-regret check), sell if the price falls, hold the floor, keep a mix in balance, split income when it arrives) work in rup"
+    }
+   ],
+   "india": 1,
+   "links": [
+    "/",
+    "/notifications",
+    "/protect",
+    "/instructions",
+    "/security",
+    "/your-data",
+    "/safeguards",
+    "/instructions/new",
+    "/save/auto/prg_1m9ex97a4sptx9yj9yz",
+    "/pay",
+    "/save",
+    "/holdings",
+    "/earn",
+    "/ask",
+    "/activity",
+    "/more"
+   ]
+  },
+  {
+   "route": "/instructions/new",
+   "at": "/instructions/new",
+   "rupee": [
+    {
+     "where": "main.main > div.pr.pr-cw > p.pr-cw-quiet.pr-cw-kinds-closed",
+     "text": "Other kinds of instruction (invest regularly, park idle cash, withdraw regularly, pay down debt (no-regret check), sell if the price falls, hold the floor, keep a mix in balance, split income when it arrives) work in rup"
+    }
+   ],
+   "india": 1,
+   "links": [
+    "/",
+    "/notifications",
+    "/protect",
+    "/instructions",
+    "/security",
+    "/your-data",
+    "/safeguards",
+    "/pay/repeat/new?kind=bills",
+    "/save/auto/new?kind=goal",
+    "/ask",
+    "/pay",
+    "/save",
+    "/holdings",
+    "/earn",
+    "/activity",
+    "/more"
+   ]
+  },
+  {
+   "route": "/security",
+   "at": "/security",
+   "rupee": [],
+   "india": 1,
+   "links": [
+    "/",
+    "/notifications",
+    "/protect",
+    "/instructions",
+    "/security",
+    "/your-data",
+    "/safeguards",
+    "/dev/outbox",
+    "/workspace",
+    "/pay",
+    "/save",
+    "/holdings",
+    "/earn",
+    "/ask",
+    "/activity",
+    "/more"
+   ]
+  },
+  {
+   "route": "/your-data",
+   "at": "/your-data",
+   "rupee": [],
+   "india": 1,
+   "links": [
+    "/",
+    "/notifications",
+    "/protect",
+    "/instructions",
+    "/security",
+    "/your-data",
+    "/safeguards",
+    "/security#sessions",
+    "/pay",
+    "/save",
+    "/holdings",
+    "/earn",
+    "/ask",
+    "/activity",
+    "/more"
+   ]
+  },
+  {
+   "route": "/safeguards",
+   "at": "/safeguards",
+   "rupee": [
+    {
+     "where": "tbody > tr > td",
+     "text": "Paper broker: 0.03% of the trade, at most ₹20 an order0.03%"
+    },
+    {
+     "where": "tbody > tr > td",
+     "text": "Exchange charges on each side of a trade: NSE ₹307 per crore (0.00307%: ₹306.99 transaction charge and ₹0.01 contribution to its Investor Protection Fund Trust) and the SEBI turnover fee ₹10 per crore (0.0001%)"
+    },
+    {
+     "where": "tbody > tr > td.wide-only.small",
+     "text": "NSE circular NSE/FA/73061 of 27 Feb 2026, table: cash market, revised outflow, total ₹307 each side per crore of traded value, with effect from 1 Mar 2026 (it was ₹297 plus ₹10 before: QED's earlier 0.00297% left out the"
+    },
+    {
+     "where": "tbody > tr > td",
+     "text": "Depository charge on each sale: ₹15.34 (₹13 and 18% GST) per security per day"
+    },
+    {
+     "where": "tbody > tr > td.wide-only.small",
+     "text": "Search excerpt of coindcx.com/vip (the page refused automated reading); entry tier for 30-day volume below ₹2 lakh. Entitlement study rule VDA-04 (another site, in a new tab)"
+    },
+    {
+     "where": "tbody > tr > td.wide-only.small",
+     "text": "SEBI FAQ on the Indian Stamp Act amendments, question 21 (issue of mutual fund units: \"If the units are issued for Rs.1 crore then Rs.500 would be the stamp duty\") and question 33 (issue of a security other than a debent"
+    },
+    {
+     "where": "tbody > tr > td",
+     "text": "Recurring debits in India: notice at least 24 hours before each debit; no extra authentication up to ₹15,000 (₹1,00,000 for insurance, mutual funds and card bills)"
+    },
+    {
+     "where": "tbody > tr > td",
+     "text": "Government securities desk (paper): 9:00 am to 5:00 pm India time, Monday to Friday; lots of ₹10,000 face value; settlement T+1; no brokerage, the cost is the gap between buy and sell prices"
+    },
+    {
+     "where": "tbody > tr > td.wide-only.small",
+     "text": "RBI Retail Direct FAQs (page dated 12 Nov 2021, read 24 Nov 2026): minimum ₹10,000 face value for treasury bills, dated securities and State Development Loans; securities credited on the settlement date, \"typically one w"
+    },
+    {
+     "where": "tbody > tr > td",
+     "text": "Tax deducted at source on the sale of virtual digital assets: 1% of the sale amount, even on a losing trade. The paper venue deducts on every sale; the Act's small-payment thresholds (₹10,000 a year, ₹50,000 for a specif"
+    }
+   ],
+   "india": 1,
+   "links": [
+    "/",
+    "/notifications",
+    "/protect",
+    "/instructions",
+    "/security",
+    "/your-data",
+    "/safeguards",
+    "/pay",
+    "/save",
+    "/holdings",
+    "/earn",
+    "/ask",
+    "/activity",
+    "/more"
+   ]
+  },
+  {
+   "route": "/notifications",
+   "at": "/notifications",
+   "rupee": [],
+   "india": 1,
+   "links": [
+    "/",
+    "/notifications",
+    "/protect",
+    "/instructions",
+    "/security",
+    "/your-data",
+    "/safeguards",
+    "/pay",
+    "/save",
+    "/holdings",
+    "/earn",
+    "/ask",
+    "/activity",
+    "/more"
+   ]
+  },
+  {
+   "route": "/activity",
+   "at": "/activity",
+   "rupee": [],
+   "india": 1,
+   "links": [
+    "/",
+    "/notifications",
+    "/activity",
+    "/passbook",
+    "/tax",
+    "/evidence",
+    "/your-data#take-data",
+    "/pay",
+    "/instructions/new",
+    "/save",
+    "/holdings",
+    "/earn",
+    "/protect",
+    "/ask",
+    "/more"
+   ]
+  },
+  {
+   "route": "/passbook",
+   "at": "/passbook",
+   "rupee": [],
+   "india": 1,
+   "links": [
+    "/",
+    "/notifications",
+    "/activity",
+    "/passbook",
+    "/tax",
+    "/evidence",
+    "/pay",
+    "/save",
+    "/holdings",
+    "/earn",
+    "/protect",
+    "/ask",
+    "/more"
+   ]
+  },
+  {
+   "route": "/tax",
+   "at": "/tax",
+   "rupee": [],
+   "india": 1,
+   "links": [
+    "/",
+    "/notifications",
+    "/activity",
+    "/passbook",
+    "/tax",
+    "/evidence",
+    "/pay",
+    "/save",
+    "/holdings",
+    "/earn",
+    "/protect",
+    "/ask",
+    "/more"
+   ]
+  },
+  {
+   "route": "/evidence",
+   "at": "/evidence",
+   "rupee": [],
+   "india": 1,
+   "links": [
+    "/",
+    "/notifications",
+    "/activity",
+    "/passbook",
+    "/tax",
+    "/evidence",
+    "/judge",
+    "/pay",
+    "/save",
+    "/holdings",
+    "/earn",
+    "/protect",
+    "/ask",
+    "/more"
+   ]
+  },
+  {
+   "route": "/more",
+   "at": "/more",
+   "rupee": [],
+   "india": 1,
+   "links": [
+    "/",
+    "/notifications",
+    "/save",
+    "/holdings",
+    "/earn",
+    "/protect",
+    "/accounts",
+    "/security",
+    "/pay",
+    "/ask",
+    "/activity",
+    "/more"
+   ]
+  },
+  {
+   "route": "/business",
+   "at": "/business",
+   "rupee": [],
+   "india": 1,
+   "links": [
+    "/",
+    "/notifications",
+    "/business",
+    "/workspace",
+    "/pay",
+    "/save",
+    "/holdings",
+    "/earn",
+    "/protect",
+    "/ask",
+    "/activity",
+    "/more"
+   ]
+  },
+  {
+   "route": "/workspace",
+   "at": "/workspace",
+   "rupee": [],
+   "india": 1,
+   "links": [
+    "/",
+    "/notifications",
+    "/business",
+    "/workspace",
+    "/pay",
+    "/save",
+    "/holdings",
+    "/earn",
+    "/protect",
+    "/ask",
+    "/activity",
+    "/more"
+   ]
+  },
+  {
+   "route": "/vault",
+   "at": "/vault",
+   "rupee": [
+    {
+     "where": "section.gr-page > div.note.wait > p",
+     "text": "The blockchain wallet works in rupees only, and your home currency is Pound sterling (GBP), so it is not offered."
+    }
+   ],
+   "india": 1,
+   "links": [
+    "/",
+    "/notifications",
+    "/protect",
+    "/instructions",
+    "/security",
+    "/your-data",
+    "/safeguards",
+    "/pay",
+    "/save",
+    "/holdings",
+    "/earn",
+    "/ask",
+    "/activity",
+    "/more"
+   ]
+  },
+  {
+   "route": "/settle",
+   "at": "/settle",
+   "rupee": [
+    {
+     "where": "section.gr-page > div.note.wait > p",
+     "text": "Settling up through the blockchain wallet works in rupees only, and your home currency is Pound sterling (GBP), so it is not offered."
+    }
+   ],
+   "india": 1,
+   "links": [
+    "/",
+    "/notifications",
+    "/business",
+    "/workspace",
+    "/pay",
+    "/save",
+    "/holdings",
+    "/earn",
+    "/protect",
+    "/ask",
+    "/activity",
+    "/more"
+   ]
+  }
+ ],
+ "closedLinks": [
+  {
+   "link": "/earn",
+   "from": "/",
+   "says": "Not offered for your home currencyFreelance work through escrow works in rupees only, and your home currency is Pound sterling (GBP), so it is not offered."
+  },
+  {
+   "link": "/holdings?market=china-hk",
+   "from": "/holdings",
+   "says": "This market settles in CNH, and your home currency is GBP. QED never converts one foreign currency into another, so it is closed to you rather than converted behind your back."
+  }
+ ]
+}

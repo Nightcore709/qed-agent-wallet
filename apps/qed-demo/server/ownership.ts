@@ -20,6 +20,7 @@
  */
 import { bad, type Db, refused } from './core.ts'
 import { type Asker, at, must, mustVault, proposeOnRail, type RailCfg, vaultOf } from './rail.ts'
+import { NOT_HOUSE } from './owners.ts'
 
 type Json = Record<string, unknown>
 const clean = (v: unknown, max: number): string => (typeof v === 'string' ? v.replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max) : '')
@@ -28,7 +29,7 @@ const ID = /^\d{1,9}$/
 
 /** The QED household a rail workspace belongs to. */
 function householdOfRail(db: Db, railId: string): { id: string; name: string; handle: string } | null {
-  for (const row of db.all<{ key: string; value: string }>(`SELECT key, value FROM meta WHERE key LIKE 'vault.workspace:%'`)) {
+  for (const row of db.all<{ key: string; value: string }>(`SELECT key, value FROM meta WHERE LOWER(key) LIKE LOWER('vault.workspace:%')`)) {
     let rec: { railId?: string } | null = null
     try { rec = JSON.parse(row.value) } catch { continue }
     if (rec?.railId !== railId) continue
@@ -38,14 +39,14 @@ function householdOfRail(db: Db, railId: string): { id: string; name: string; ha
   }
   return null
 }
-/** Another household with an on-chain wallet, by its handle; the same answer for "no such handle" and "no wallet". */
+/** Another household with a blockchain wallet, by its handle; the same answer for "no such handle" and "no wallet". */
 async function householdByHandle(cfg: RailCfg, db: Db, who: Asker, raw: unknown): Promise<{ id: string; handle: string; ownerAccount: string; vault: string }> {
   const handle = clean(raw, 40).toLowerCase().replace(/^@/, '')
   if (!/^[a-z0-9_.-]{2,40}$/.test(handle)) throw bad('Name the other household by its QED handle.', { handle: 'Type the household\'s handle, for example @meera.' })
-  const u = db.get<{ id: string; handle: string }>(`SELECT id, handle FROM users WHERE handle = ?`, handle)
+  const u = db.get<{ id: string; handle: string }>(`SELECT id, handle FROM users WHERE LOWER(handle) = LOWER(?) AND ${NOT_HOUSE}`, handle)
   if (u?.id === who.workspaceId) throw refused('same_household', 'That is this household. Name another one.')
   const v = u ? vaultOf(db, u.id) : null
-  if (!u || !v) throw refused('household_unavailable', 'No QED household with an on-chain wallet answers to that handle. Check it with them.')
+  if (!u || !v) throw refused('household_unavailable', 'No QED household with a blockchain wallet answers to that handle. Check it with them.')
   const w = await must(cfg, 'GET', at(v, ''))
   if (typeof w.ownerAccount !== 'string' || !ADDR.test(w.ownerAccount)) throw refused('household_unavailable', 'That household\'s wallet is not ready yet.')
   return { id: u.id, handle: u.handle, ownerAccount: w.ownerAccount, vault: String((w.contracts as Json | undefined)?.vault ?? '') }
@@ -114,7 +115,7 @@ export async function proposeAssign(cfg: RailCfg, db: Db, who: Asker, raw: unkno
 export async function proposePromise(cfg: RailCfg, db: Db, who: Asker, raw: unknown, now: number): Promise<Json> {
   const b = (raw ?? {}) as Json
   if (Object.keys(b).some((k) => !['handle', 'amount', 'dueInDays'].includes(k))) throw bad('Setting money aside takes { handle, amount, dueInDays }.')
-  if (typeof b.amount !== 'string' || !/^\d{1,9}(\.\d{1,2})?$/.test(b.amount) || Number(b.amount) <= 0) throw bad('Say how much, in rupees.', { amount: 'An amount above ₹0, at most two decimals.' })
+  if (typeof b.amount !== 'string' || !/^\d{1,9}(\.\d{1,2})?$/.test(b.amount) || Number(b.amount) <= 0) throw bad('Say how much.', { amount: 'An amount above 0, at most two decimals.' })
   if (!Number.isInteger(b.dueInDays) || (b.dueInDays as number) < 1 || (b.dueInDays as number) > 365) throw bad('Say when it falls due.', { dueInDays: 'A whole number of days from 1 to 365.' })
   const to = await householdByHandle(cfg, db, who, b.handle)
   return proposeOnRail(cfg, db, who, 'ring-fence', { creditor: to.ownerAccount, amount: b.amount, dueInDays: b.dueInDays }, now, { promise: { to: `@${to.handle}` } })

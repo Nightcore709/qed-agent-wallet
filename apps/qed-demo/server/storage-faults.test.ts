@@ -14,7 +14,7 @@ import { join } from 'node:path'
 import { confirmApproval } from './approvals.ts'
 import { FakeClock, loadConfig } from './core.ts'
 import { Engine } from './engine.ts'
-import { DEFAULT_OPENING, openHousehold } from './household.ts'
+import { DEFAULT_OPENING, openHousehold, exampleSetup } from './household.ts'
 import { heldCount, incidentsView, probeStorage, storageErrorKind } from './incidents.ts'
 import { verifyLedger } from './ledger.ts'
 import { activateProgram, requestProgramApproval, saveDraft } from './programs.ts'
@@ -22,6 +22,9 @@ import { sha256hex, verifyChain } from './receipts.ts'
 import { T0 } from './testkit.ts'
 import { startApi } from './api.ts'
 import type { Db } from './core.ts'
+import { approveWithPasskey } from './test-passkey.ts'
+import { sqliteOnly } from './pg-sql.fixtures.ts'
+const only = sqliteOnly('it fills SQLite\'s pages (max_page_count) to make a full disk')
 
 /** Leaves the database no room: its size is capped where it is, and its free pages are used up. */
 function fillDisk(db: Db): void {
@@ -34,7 +37,7 @@ function fillDisk(db: Db): void {
     }
   }
 }
-const space = (db: Db): void => { db.exec('PRAGMA max_page_count = 1000000'); db.run(`DELETE FROM meta WHERE key LIKE 'filler%'`) }
+const space = (db: Db): void => { db.exec('PRAGMA max_page_count = 1000000'); db.run(`DELETE FROM meta WHERE LOWER(key) LIKE LOWER('filler%')`) }
 /** One whole pass: waits for the pass the engine started on its own first (a pass never overlaps with itself). */
 const tick = async (e: Engine): Promise<void> => { while ((e as unknown as { busy: boolean }).busy) await new Promise((r) => setTimeout(r, 5)); await e.tick(); while ((e as unknown as { busy: boolean }).busy) await new Promise((r) => setTimeout(r, 5)) }
 const dump = (db: Db): unknown => ({
@@ -43,10 +46,10 @@ const dump = (db: Db): unknown => ({
 })
 
 describe('the engine on a full disk', () => {
-  it('stops acting, leaves the books whole, says so with the missed runs, and resumes by itself when space returns', async () => {
+  describe.skipIf(only.skip)('SQLite file' + only.note, () => { it('stops acting, leaves the books whole, says so with the missed runs, and resumes by itself when space returns', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'qed-full-'))
     const clock = new FakeClock(T0)
-    const engine = new Engine({ dbPath: join(dir, 'qed.db') }, { clock, live: false })
+    const engine = new Engine({ dbPath: join(dir, 'qed.db'), moneyMode: 'paper' }, { clock, live: false })
     try {
       engine.start()
       const db = engine.db, userId = 'usr_full'
@@ -55,7 +58,7 @@ describe('the engine on a full disk', () => {
       engine.ctx.market.update({ instrumentId: 'amfi:120716', type: 'nav', price: '178.8713', sourceTs: T0 - 86_400_000, precision: 'day', recvTs: T0, provider: 'test' })
       const d = saveDraft(engine.ctx, userId, { kind: 'invest', params: { instrumentId: 'amfi:120716', amount: 100_000, schedule: { type: 'every', minutes: 10 } }, authority: { expiresAt: T0 + 30 * 86_400_000 } })
       const req = requestProgramApproval(engine.ctx, userId, d.programId, ['schedule-over-limit'])
-      confirmApproval(db, userId, req.approvalId, { method: 'password', docHash: sha256hex(req.draft.document) }, clock.now())
+      approveWithPasskey(db, userId, req.approvalId, clock.now())
       activateProgram(engine.ctx, userId, d.programId, req.approvalId)
       await tick(engine)
       expect(incidentsView(db).open).toEqual([])
@@ -95,7 +98,7 @@ describe('the engine on a full disk', () => {
       expect(done.affected.missedRuns).toBeGreaterThanOrEqual(1)
       expect(done.events.map((e) => e.event)).toEqual(['opened', 'resolved'])
       expect(heldCount(db)).toBe(0)
-      const gap = db.get<{ missed_runs: number; note: string }>(`SELECT missed_runs, note FROM downtime WHERE note LIKE '%could not write%'`)!
+      const gap = db.get<{ missed_runs: number; note: string }>(`SELECT missed_runs, note FROM downtime WHERE LOWER(note) LIKE LOWER('%could not write%')`)!
       expect(gap.note).toMatch(/could not write to its database/)
       expect(db.get<{ title: string }>(`SELECT title FROM notices WHERE kind = 'engine-was-down' AND resolved_at IS NULL`)!.title).toMatch(/QED was not running/)
       // and it goes on: a later pass writes its heartbeat
@@ -104,11 +107,11 @@ describe('the engine on a full disk', () => {
       expect(db.get<{ beat_at: number }>(`SELECT beat_at FROM heartbeats WHERE service = 'engine'`)!.beat_at).toBeGreaterThan(beat)
       expect(verifyLedger(db, userId)).toEqual([])
     } finally { engine.stop(); rmSync(dir, { recursive: true, force: true }) }
-  })
+  }) })
 
   it('an I/O error on write (a failure that is not "full") is handled the same way', async () => {
     const clock = new FakeClock(T0)
-    const engine = new Engine({ dbPath: ':memory:' }, { clock, live: false })
+    const engine = new Engine({ dbPath: ':memory:', moneyMode: 'paper' }, { clock, live: false })
     try {
       engine.start()
       const real = engine.db.run.bind(engine.db)
@@ -144,11 +147,11 @@ describe('the API on a full disk', () => {
     return { status: res.status, json }
   }
 
-  it('refuses what it cannot save with 507 and a plain message, changes nothing, shows the fault, recovers once there is room', async () => {
+  describe.skipIf(only.skip)('SQLite file' + only.note, () => { it('refuses what it cannot save with 507 and a plain message, changes nothing, shows the fault, recovers once there is room', async () => {
     expect((await call('POST', '/api/auth/signup', { handle: 'fulldisk', password: 'a long enough pass phrase', displayName: 'Full Disk' })).status).toBe(200)
-    expect((await call('POST', '/api/household', {})).status).toBe(200)
+    expect((await call('POST', '/api/household', exampleSetup())).status).toBe(200)
     const db = api.ctx.db
-    const userId = db.get<{ id: string }>(`SELECT id FROM users WHERE handle = 'fulldisk'`)!.id
+    const userId = db.get<{ id: string }>(`SELECT id FROM users WHERE LOWER(handle) = LOWER('fulldisk')`)!.id
     fillDisk(db)
 
     // Small writes still fit in pages that have room, so sign-ups (a user, a session, recovery codes) go on until one needs a new page
@@ -158,7 +161,7 @@ describe('the API on a full disk', () => {
     expect([r.status, r.json.error?.code]).toEqual([507, 'storage_full'])
     expect(r.json.error.message).toMatch(/disk it keeps its records on is full/)
     expect(r.json.error.message).toMatch(/Nothing was changed/)
-    expect(db.get('SELECT 1 FROM users WHERE handle = ?', refused), 'no half-made account').toBeUndefined()
+    expect(db.get('SELECT 1 FROM users WHERE LOWER(handle) = LOWER(?)', refused), 'no half-made account').toBeUndefined()
     expect(verifyLedger(db, userId)).toEqual([])
 
     // reads still work, and say so
@@ -177,7 +180,7 @@ describe('the API on a full disk', () => {
     expect(done.resolution).toMatch(/write succeeded again/)
     expect(done.resolvedAt).toBeGreaterThanOrEqual(done.openedAt)
     expect((await call('POST', '/api/auth/signup', { handle: 'afterspace', password: 'a long enough pass phrase', displayName: 'No Space' })).status).toBe(200)
-  }, 30_000)
+  }, 30_000) })
 
   it('seeded failure: false when QED_SEED_FAIL=1', () => { expect(process.env.QED_SEED_FAIL === '1').toBe(false) })
 })

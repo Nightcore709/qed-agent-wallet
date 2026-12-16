@@ -1,5 +1,5 @@
 /**
- * Receiving on the on-chain wallet (R12 task comparison, T10-b): the Treasury page gives the address of the owner's own
+ * Receiving on the blockchain wallet (R12 task comparison, T10-b): the Treasury page gives the address of the owner's own
  * account on this chain with the chain written before it (eip155:<chain id>:<address>), copies it whole, and checks an
  * address someone gives you against it; the same address on another chain is not it.
  */

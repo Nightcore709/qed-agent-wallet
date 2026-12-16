@@ -12,9 +12,11 @@ import { type Db, emit, j, newId, parse } from './core.ts'
 import { disagreementText, lastChainComparison } from './chain-books.ts'
 import { notice, paymentLines, resolveNotices } from './execute.ts'
 import { balance, post, releaseHold, verifyLedger } from './ledger.ts'
+import { paperBankLeg } from './movements.ts'
 import { issueReceipt, verifyChain } from './receipts.ts'
 import type { Ctx, PaymentParams } from './types.ts'
 import { venueHolding } from './venues.ts'
+import { homeMinor } from '../shared/home-money.ts'
 
 export interface ReconResult { ok: boolean; checked: string[]; breaks: string[]; repaired: string[]; inFlight: string[] }
 
@@ -44,7 +46,7 @@ export function reconcileUser(ctx: Ctx, userId: string): ReconResult {
   // 3. Holdings: the ledger and each venue must agree once nothing is waiting to be booked.
   checked.push('Holdings in the ledger equal holdings at each venue')
   if (unbooked.length === 0) {
-    const insts = db.all<{ instrument_id: string }>(`SELECT DISTINCT instrument_id FROM pv_fills WHERE user_id = ? UNION SELECT DISTINCT substr(code, 5) FROM accounts WHERE user_id = ? AND code LIKE 'pos:%'`, userId, userId)
+    const insts = db.all<{ instrument_id: string }>(`SELECT DISTINCT instrument_id FROM pv_fills WHERE user_id = ? UNION SELECT DISTINCT substr(code, 5) FROM accounts WHERE user_id = ? AND LOWER(code) LIKE LOWER('pos:%')`, userId, userId)
     for (const i of insts) {
       const led = balance(db, userId, `pos:${i.instrument_id}`), ven = venueHolding(db, userId, i.instrument_id)
       if (led !== ven) breaks.push(`${i.instrument_id}: the ledger holds ${led} atoms, the venue holds ${ven}.`)
@@ -75,9 +77,10 @@ export function reconcileUser(ctx: Ctx, userId: string): ReconResult {
       const prm = parse<PaymentParams>(act.params_json, {} as PaymentParams)
       db.tx(() => {
         const lines = paymentLines(prm).map((l) => (l.account === 'clear:pay' ? { account: 'bank', amount: -l.amount } : { account: l.account, amount: -l.amount }))
-        post(db, { userId, ts: now, effectiveTs: p.updated_at, kind: 'payment-reversed', ref: `pay:${p.client_ref}:reversal`, memo: `Payment to ${prm.payeeName} was reversed by the rail; money returned`, meta: { actionId: act.id, reason: p.reason, recoveredBy: 'reconciliation', paper: true }, lines })
+        post(db, { userId, ts: now, effectiveTs: p.updated_at, kind: 'payment-reversed', ref: `pay:${p.client_ref}:reversal`, memo: `Payment to ${prm.payeeName} was reversed by the rail; money returned`, meta: { actionId: act.id, reason: p.reason, recoveredBy: 'reconciliation', paper: true }, lines,
+          movement: { compensate: { of: ['action', p.client_ref], ofEntry: `pay:${p.client_ref}:out`, type: 'payment-reversed', source: 'engine:recon', key: p.client_ref, counterparty: 'paper-rail', rail: 'paper-rail', legs: { bank: 'paper-bank', ...paperBankLeg(paymentLines(prm)[0]!.account) } } } })
         if (prm.billId) db.run(`UPDATE bills SET state = 'due', action_id = NULL WHERE id = ? AND user_id = ?`, prm.billId, userId)
-        db.run('UPDATE actions SET result_json = json_set(result_json, \'$.railState\', \'reversed\', \'$.reversedAt\', ?), updated_at = ? WHERE id = ?', p.updated_at, now, act.id)
+        db.run(`UPDATE actions SET result_json = json_set(result_json, '$.railState', 'reversed', '$.reversedAt', ${Math.trunc(Number(p.updated_at))}), updated_at = ? WHERE id = ?`, now, act.id)
         issueReceipt(db, userId, 'reversal', act.id, { what: `Payment to ${prm.payeeName} reversed`, outcome: 'reversed', reason: p.reason, economicId: p.client_ref, amount: prm.amount, foundBy: 'reconciliation', railUpdatedAt: p.updated_at }, now)
         notice(db, userId, { level: 'action', kind: 'payment-reversed', title: `Your payment to ${prm.payeeName} came back`, body: `${p.reason ?? 'The rail reversed it.'} The money is back in your bank account${prm.billId ? ' and the bill is due again' : ''}.`, subject: act.id, dedupe: `reversal:${act.id}` }, now)
       })
@@ -86,19 +89,19 @@ export function reconcileUser(ctx: Ctx, userId: string): ReconResult {
   }
   checked.push('Money shown as "in progress" equals what is actually in flight')
   const clrPay = balance(db, userId, 'clear:pay')
-  if (clrPay !== pendingOnRail) breaks.push(`Payments in progress show ${clrPay} paise in the ledger; the rail has ${pendingOnRail} paise in flight.`)
+  if (clrPay !== pendingOnRail) breaks.push(`Payments in progress show ${clrPay} ${homeMinor()} in the ledger; the rail has ${pendingOnRail} ${homeMinor()} in flight.`)
   // open: with the registrar, or with the fund house waiting for the NAV ('funded', since v8)
   const mfOpen = fromAmountText(db.get<{ s: string }>(`SELECT amount_sum(amount) s FROM pv_orders WHERE user_id = ? AND venue = 'paper-mf' AND side = 'buy' AND state IN ('accepted', 'funded')`, userId)?.s, 'the open fund purchases')
   const mfBookedLag = fromAmountText(db.get<{ s: string }>(
     `SELECT amount_sum(o.amount) s FROM pv_orders o WHERE o.user_id = ? AND o.venue = 'paper-mf' AND o.side = 'buy' AND o.state IN ('filled', 'rejected')
      AND EXISTS (SELECT 1 FROM actions a WHERE a.user_id = o.user_id AND a.economic_id = o.client_ref AND a.state IN ('working', 'submitting'))`, userId)?.s, 'the fund purchases still being booked')
   const clrMf = balance(db, userId, 'clear:mf')
-  if (clrMf !== mfOpen + mfBookedLag) breaks.push(`Fund purchases awaiting units show ${clrMf} paise in the ledger; the registrar has ${mfOpen + mfBookedLag} paise of open orders.`)
+  if (clrMf !== mfOpen + mfBookedLag) breaks.push(`Fund purchases awaiting units show ${clrMf} ${homeMinor()} in the ledger; the registrar has ${mfOpen + mfBookedLag} ${homeMinor()} of open orders.`)
 
   // 5. Reservations must belong to something still in flight, or to a payment on hold, whose money stays set aside until
   // its wait ends or it is cancelled (new-payee.ts; execute.ts hold).
   checked.push('Every reservation belongs to an order still in flight or a payment on hold')
-  const holds = db.all<{ ref: string }>(`SELECT ref FROM holds WHERE user_id = ? AND released_at IS NULL AND ref LIKE 'act:%'`, userId)
+  const holds = db.all<{ ref: string }>(`SELECT ref FROM holds WHERE user_id = ? AND released_at IS NULL AND LOWER(ref) LIKE LOWER('act:%')`, userId)
   for (const h of holds) {
     const st = db.get<{ state: string }>('SELECT state FROM actions WHERE id = ?', h.ref.slice(4))?.state
     if (st === 'working' || st === 'submitting' || st === 'held') continue
@@ -114,14 +117,14 @@ export function reconcileUser(ctx: Ctx, userId: string): ReconResult {
   const chain = verifyChain(db, userId)
   if (!chain.ok) breaks.push(`The receipt chain is broken at receipt ${chain.brokenAt}.`)
 
-  // 7. The on-chain wallet's books against the wallet service's balances, as last compared (server/chain-books.ts, which
+  // 7. The blockchain wallet's books against the wallet service's balances, as last compared (server/chain-books.ts, which
   // compares on this same schedule and raises its own notice). A disagreement is a break here too; unknown is not.
   const onChain = lastChainComparison(db, userId)
   let chainBreak: string | null = null
   if (onChain) {
-    checked.push(`The test tokens in the books equal the on-chain wallet's balances (compared ${new Date(onChain.at).toISOString()})`)
+    checked.push(`The test tokens in the books equal the blockchain wallet's balances (compared ${new Date(onChain.at).toISOString()})`)
     if (onChain.state === 'disagrees') breaks.push(chainBreak = disagreementText(onChain))
-    else if (onChain.state === 'unknown') inFlight.push(`The on-chain wallet was not compared: ${onChain.why ?? 'the wallet service did not answer'}`)
+    else if (onChain.state === 'unknown') inFlight.push(`The blockchain wallet was not compared: ${onChain.why ?? 'the wallet service did not answer'}`)
   }
 
   const ok = breaks.length === 0

@@ -18,6 +18,7 @@
 import { expect, type Page, test } from '../support/test.ts'
 import { addAuthenticator } from '../support/passkey.ts'
 import { extraPort, startExtraStack } from '../support/stack.ts'
+import { fillHousehold } from '../support/household.ts' // R17 G-SETUP: every set-up field, typed
 
 const PORT = Number(process.env.QED_R14_LAYOUT_PORT ?? extraPort(86))
 // one stack for the file, so one worker runs all of it: under fullyParallel two workers would each start a stack on this port
@@ -63,10 +64,16 @@ test('L4, L2: a US dollar household reads its own sign in every amount field, an
   const handle = `l4${Date.now().toString(36)}`
   await signUp(page, handle)
 
-  // ---- set-up: the rupee by default, then each currency the set-up offers; every field follows at once
+  // ---- set-up: R17 G-SETUP: nothing is chosen and every field starts empty; then each currency the set-up offers, with the example's
+  // figures put in on request ("Use the example figures"); every field follows at once
+  await expect(page.getByLabel('Home currency')).toHaveValue('')
+  for (const f of await amountFields(page)) expect(f.value, `"${f.label}" starts empty`).toBe('')
   const SIGNS: [string, string][] = [['INR', '₹'], ['EUR', '€'], ['GBP', '£'], ['AED', 'AED'], ['SGD', 'SGD'], ['USD', 'USD']]
   for (const [code, sign] of SIGNS) {
-    if (code !== 'INR') { await page.getByLabel('Home currency').selectOption(code); await expect(page.locator('.setup-basis')).toContainText(/converted at [\d.]+ rupees to one /) }
+    await page.getByLabel('Home currency').selectOption(code)
+    if (code !== 'INR') await expect(page.locator('.setup-basis')).toContainText(/converted at [\d.]+ rupees to one /)
+    await page.getByRole('button', { name: 'Use the example figures' }).click()
+    await expect(page.getByLabel('In your bank account')).not.toHaveValue('') // drawn before the fields are read
     await expect(page.locator('.money').first()).toHaveAttribute('data-sign', sign)
     const fields = await amountFields(page)
     expect(fields.length, `${code}: ten amount fields at set-up`).toBe(10)
@@ -99,16 +106,17 @@ test('L4, L2: a US dollar household reads its own sign in every amount field, an
   await page.getByLabel('In your bank account').fill('12,345.67')
   await page.getByLabel('In a fixed deposit').focus()
   await expect(page.getByLabel('In your bank account')).toHaveValue('12,345.67')
-  await page.getByRole('button', { name: 'Open the household' }).click()
+  await fillHousehold(page); await page.getByRole('button', { name: 'Open the household' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Here is your money')
   const [me] = s.query<{ id: string; profile_json: string }>('SELECT id, profile_json FROM users WHERE handle = ?', handle)
   expect((JSON.parse(me!.profile_json) as { homeCurrency: string }).homeCurrency).toBe('USD')
   expect(s.query<{ t: string }>(`SELECT b.amount_text t FROM balances b JOIN accounts a ON a.id = b.account_id WHERE a.user_id = ? AND a.code = 'bank'`, me!.id)).toEqual([{ t: '1234567' }])
 
   // ---- every screen with an amount field: the dollar's sign in each, the digits clear of it, and no rupee sign in the
-  // text or in what the stylesheet writes
+  // text or in what the stylesheet writes. (R15 final moved the household's figures, four amount fields, to My accounts:
+  // with /accounts in the list the screens hold nine amount fields; without it, five.)
   let read = 0
-  for (const path of ['/', '/save', '/pay', '/safeguards', '/instructions/new?kind=goal', '/instructions/new?kind=bills', '/workspace']) {
+  for (const path of ['/', '/save', '/pay', '/safeguards', '/instructions/new?kind=goal', '/instructions/new?kind=bills', '/workspace', '/accounts']) {
     await page.goto(`${s.base}${path}`)
     await expect(page.locator('main').first()).toBeVisible()
     await page.waitForLoadState('networkidle')
@@ -127,8 +135,13 @@ test('L4, L2: a US dollar household reads its own sign in every amount field, an
   await page.goto(`${s.base}/holdings`)
   await expect(page.locator('main').first()).toBeVisible()
   await page.waitForLoadState('networkidle')
+  // R15: the floor card is headed "Room above your floor" (or "Below your floor") with the room as its first figure, and its sum lists the worst case and the floor
+  const card = page.locator('section[aria-labelledby="floor-h"]')
+  await expect(card.getByRole('heading', { name: /Room above your floor|Below your floor/ })).toBeVisible()
+  await expect(card.locator('.gr-lead'), 'Grow: the room above the floor').toContainText('USD')
+  await expect(card.locator('.gr-lead'), 'Grow: the room above the floor').not.toContainText('₹')
   for (const name of ['Your worst case', 'Your floor']) {
-    const dd = page.locator('dt', { hasText: name }).first().locator('xpath=following-sibling::dd[1]')
+    const dd = card.locator('dt', { hasText: name }).first().locator('xpath=following-sibling::dd[1]')
     await expect(dd, `Grow: ${name}`).toContainText('USD')
     await expect(dd, `Grow: ${name}`).not.toContainText('₹')
   }
@@ -144,7 +157,7 @@ test('L1, L5: nothing sits under the bars at five widths, and the balance chart\
   const errors: string[] = []
   page.on('pageerror', (e) => errors.push(String(e)))
   await signUp(page, `l1${Date.now().toString(36)}`)
-  await page.getByRole('button', { name: 'Open the household' }).click()
+  await fillHousehold(page); await page.getByRole('button', { name: 'Open the household' }).click()
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Here is your money')
 
   const bars = () => page.evaluate(() => {
@@ -193,15 +206,50 @@ test('L1, L5: nothing sits under the bars at five widths, and the balance chart\
     await expect.poll(async () => { const b = await bars(); return b.main.bottom <= b.dock.top }, { message: `${at}: the page ends above the bottom navigation` }).toBe(true)
   }
 
-  // ---- an address's #anchor lands just under the top bar: clear of it, and not a second bar's height below it
+  // ---- an address's #anchor lands just under the top bar: clear of it, and not a second bar's height below it. R16 draws a
+  // page's parts once its data is read, and the app lands on a #part (src/lib/core.ts focusArrival). First the app's own link
+  // to one: Save's "How low could my balance go?", to Home's #hz-h, a heading (it landed under the bar until R17: WCAG 2.4.11)
   await page.setViewportSize({ width: 1440, height: 900 })
-  await page.goto(`${s.base}/save#goals`)
+  await page.goto(`${s.base}/save`)
+  await page.getByRole('link', { name: 'How low could my balance go?' }).click()
+  await expect(page).toHaveURL(/\/#hz-h$/)
+  await expect(page.locator('#hz-h')).toBeVisible()
+  // how far the anchor's top is under the bar's foot, read until the landing has settled
+  const below = (id: string): Promise<number> => page.evaluate((i) => { const el = document.getElementById(i), bar = document.querySelector('.topbar'); return el && bar ? el.getBoundingClientRect().top - bar.getBoundingClientRect().bottom : NaN }, id)
+  const offset = (): Promise<number> => below('hz-h')
+  await expect.poll(offset, { message: 'the anchor lands clear of the top bar' }).toBeGreaterThanOrEqual(0)
+  expect(await offset(), 'the anchor lands just under the top bar, not a second bar\'s height below it').toBeLessThanOrEqual(40)
+  await expect.poll(() => page.evaluate(() => document.activeElement?.id), { message: 'focus is on the part the link names' }).toBe('hz-h')
+  // R17: an address with a #part opened by hand (typed, a bookmark, a link opened in a new tab) lands as the app's own link
+  // does, read until settled: just under the top bar, or as near it as the page goes, with focus on the part. Until R17 only
+  // Save landed one by itself (#goal…); Home's heading, opened fresh, was not landed at all.
+  const lands = (id: string) => (): Promise<string> => page.evaluate((i) => {
+    const el = document.getElementById(i), bar = document.querySelector('.topbar')
+    if (!el || !bar) return 'not drawn yet'
+    const o = el.getBoundingClientRect().top - bar.getBoundingClientRect().bottom
+    const end = scrollY >= document.documentElement.scrollHeight - innerHeight - 1
+    const there = o >= 0 && (o <= 40 || (end && el.getBoundingClientRect().top < innerHeight - 40))
+    return there && document.activeElement === el ? 'landed' : `${Math.round(o)} px under the bar's foot, ${end ? 'at' : 'before'} the page's end, focus on ${document.activeElement?.id || document.activeElement?.tagName}`
+  }, id)
+  await page.goto(`${s.base}/save`) // another page, so the next address is a new page load
   await expect(page.locator('#goals')).toBeVisible()
-  await expect.poll(async () => page.evaluate(() => { const t = document.getElementById('goals')!.getBoundingClientRect().top, bar = document.querySelector('.topbar')!.getBoundingClientRect().bottom; return t - bar }), { message: 'the anchor lands just under the top bar' }).toBeLessThanOrEqual(40)
-  expect(await page.evaluate(() => document.getElementById('goals')!.getBoundingClientRect().top - document.querySelector('.topbar')!.getBoundingClientRect().bottom)).toBeGreaterThanOrEqual(0)
+  await page.goto(`${s.base}/#hz-h`)
+  await expect.poll(lands('hz-h'), { message: 'Home\'s #hz-h opened by hand lands on the heading', timeout: 15_000 }).toBe('landed')
+  expect(await offset(), 'mid-page, it lands just under the top bar').toBeLessThanOrEqual(40)
+  // Goals is Save's last part: at 900 px the page ends before it can reach the bar (S2 read its 270 px there as no landing)
+  await page.goto(`${s.base}/save#goals`)
+  await expect.poll(lands('goals'), { message: '/save#goals opened by hand lands on Goals', timeout: 15_000 }).toBe('landed')
+  // and a #part typed into the address of a page already drawn (a fragment navigation, no new page)
+  await page.goto(`${s.base}/`)
+  await expect(page.locator('#hz-h')).toBeVisible()
+  await page.evaluate(() => window.scrollTo(0, 0))
+  await page.goto(`${s.base}/#hz-h`)
+  await expect.poll(lands('hz-h'), { message: '#hz-h typed into a drawn page lands on the heading', timeout: 15_000 }).toBe('landed')
+  expect(await offset(), 'mid-page, it lands just under the top bar').toBeLessThanOrEqual(40)
 
-  // ---- L5: Home's balance chart, and Save's
-  for (const [path, plotSel, chartSel] of [['/', '.hz-plot', '.horizon'], ['/save', '.sc-plot', '.sc']] as const) {
+  // ---- L5: the balance chart (R16 draws it on Home, "Your bank balance, at worst", src/ui/horizon.tsx; Save, which drew it
+  // in R15 final, links to it with "How low could my balance go?")
+  for (const [path, plotSel, chartSel] of [['/', '.hz-plot', '.horizon']] as const) {
     await page.goto(`${s.base}${path}`)
     const plot = page.locator(plotSel)
     await plot.scrollIntoViewIfNeeded()

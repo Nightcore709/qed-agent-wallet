@@ -1,0 +1,105 @@
+{
+ "at": "2026-11-28T14:21:23.352Z",
+ "schema": "11",
+ "users": [],
+ "actions": [],
+ "receipts": 0,
+ "credentials": 0,
+ "quotesByProvider": {
+  "amfi": 9,
+  "binance": 9,
+  "coinbase": 3,
+  "coindcx": 9,
+  "frankfurter": 2,
+  "nyfed": 2,
+  "synthetic-markets": 41
+ },
+ "dailyBySource": {
+  "amfi-navall": 2,
+  "frankfurter": 560,
+  "mfapi-history": 30919,
+  "nyfed": 60,
+  "synthetic-markets": 3293
+ },
+ "providerStatus": [
+  {
+   "provider": "amfi",
+   "state": "live",
+   "messages": 2,
+   "last_ok": 1795875629165,
+   "last_error_at": null
+  },
+  {
+   "provider": "binance",
+   "state": "live",
+   "messages": 7338,
+   "last_ok": 1795875679907,
+   "last_error_at": null
+  },
+  {
+   "provider": "coinbase",
+   "state": "live",
+   "messages": 349,
+   "last_ok": 1795875679909,
+   "last_error_at": null
+  },
+  {
+   "provider": "coindcx",
+   "state": "live",
+   "messages": 72,
+   "last_ok": 1795875677675,
+   "last_error_at": null
+  },
+  {
+   "provider": "frankfurter",
+   "state": "live",
+   "messages": 560,
+   "last_ok": 1795875623836,
+   "last_error_at": null
+  },
+  {
+   "provider": "nyfed",
+   "state": "live",
+   "messages": 60,
+   "last_ok": 1795875626007,
+   "last_error_at": null
+  },
+  {
+   "provider": "synthetic-markets",
+   "state": "live",
+   "messages": 21,
+   "last_ok": 1795875683029,
+   "last_error_at": null
+  }
+ ],
+ "holdings": [],
+ "standIns": {},
+ "chainBooks": [],
+ "boundary": {
+  "public": false,
+  "denied": [],
+  "stored": {
+   "total": 0,
+   "rows": []
+  },
+  "heldDenied": {
+   "households": 0,
+   "instruments": []
+  }
+ },
+ "migrationCopies": [],
+ "backups": [],
+ "secrets": {
+  "master.key": {
+   "plaintext": false,
+   "sealed": false
+  },
+  "cosigner.key": {
+   "plaintext": false,
+   "sealed": false
+  }
+ },
+ "wallet": {},
+ "walletError": "ENOENT: no such file or directory, open '/data/app/rail.token'",
+ "chainError": "ENOENT: no such file or directory, open '/data/app/rail/anvil.endpoint.json'"
+}

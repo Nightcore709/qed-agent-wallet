@@ -1,0 +1,38 @@
+[
+ {
+  "account": "returning",
+  "route": "/pay/repeat/new",
+  "failed": [],
+  "consoleErrors": []
+ },
+ {
+  "account": "returning",
+  "route": "/pay/repeat/new?kind=bills",
+  "failed": [],
+  "consoleErrors": []
+ },
+ {
+  "account": "returning",
+  "route": "/save/auto/new",
+  "failed": [],
+  "consoleErrors": []
+ },
+ {
+  "account": "returning",
+  "route": "/save/auto/new?kind=goal",
+  "failed": [],
+  "consoleErrors": []
+ },
+ {
+  "account": "returning",
+  "route": "/holdings/regular/new",
+  "failed": [],
+  "consoleErrors": []
+ },
+ {
+  "account": "returning",
+  "route": "/instructions/new?kind=exit",
+  "failed": [],
+  "consoleErrors": []
+ }
+]

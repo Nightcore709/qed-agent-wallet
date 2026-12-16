@@ -9,6 +9,7 @@ import { type Browser, expect, type Page, test } from '../support/test.ts'
 import { addAuthenticator } from '../support/passkey.ts'
 import { query } from '../support/stack.ts'
 import { newOwner, railGet, shot, vaultRecord } from '../support/vault.ts'
+import { fillHousehold } from '../support/household.ts' // R17 G-SETUP: every set-up field, typed
 
 async function member(browser: Browser): Promise<{ page: Page; handle: string }> {
   const page = await (await browser.newContext()).newPage()
@@ -44,7 +45,7 @@ test("a shared vault needs two different members' passkeys: the owner's alone se
   await a.page.goto('/workspace')
   await a.page.getByLabel('Business name').fill(business)
   await a.page.getByRole('button', { name: 'Create' }).click()
-  await a.page.getByRole('button', { name: 'Open the household' }).click()
+  await fillHousehold(a.page); await a.page.getByRole('button', { name: 'Open the household' }).click()
   await a.page.goto('/workspace')
   await a.page.getByLabel('Their handle').fill(b.handle)
   await a.page.getByLabel('Role').selectOption('approver')

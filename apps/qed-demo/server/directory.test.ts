@@ -38,7 +38,7 @@ type V = ReturnType<typeof directoryView> & { listings: { id: string; simulated:
 const view = (db: Db, who: Asker) => directoryView(db, who.workspaceId) as V
 
 describe('the work directory', () => {
-  it('publishing: offers and requests of proof-checkable work, from a household with an on-chain wallet; checked before anything is stored', async () => {
+  it('publishing: offers and requests of proof-checkable work, from a household with a blockchain wallet; checked before anything is stored', async () => {
     const db = openDb(':memory:')
     const ravi = await person(db, 'ravi'), kiran = await person(db, 'kiran', false)
     expect(() => publishListing(db, ravi.workspaceId, { ...REQUEST, kind: 'barter' }, T0)).toThrow(expect.objectContaining({ fields: expect.objectContaining({ kind: expect.any(String) }) }))

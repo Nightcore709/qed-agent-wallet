@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { startApi } from './api.ts'
 import { loadConfig } from './core.ts'
 import { approve, authenticatorFor, signIn } from '../scripts/lib/passkey-client.ts'
+import { exampleSetup } from './household.ts' // R17 G-SETUP: set-up takes every field
 
 type J = Record<string, any>
 const PORT = 20000 + Math.floor(Math.random() * 20000)
@@ -37,7 +38,7 @@ describe('money in other currencies, over HTTP', () => {
     const b = await first.ok('POST', '/api/security/passkeys/begin')
     await first.ok('POST', '/api/security/passkeys/finish', { challengeId: b.challengeId, response: key.create(b.options) })
     const pk = client(); await signIn(pk.ok, key)
-    await pk.ok('POST', '/api/household', { profile })
+    await pk.ok('POST', '/api/household', exampleSetup(profile.homeCurrency ?? 'INR', { profile }))
     return { key, pk }
   }
 

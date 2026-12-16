@@ -14,7 +14,7 @@
  * The logic is server/evidence-verify.ts; this file only reads arguments and prints.
  */
 import { readFileSync } from 'node:fs'
-import { type EvidenceCase, verifyCase, verifyOnChain } from '../server/evidence-verify.ts'
+import { chainWords, type EvidenceCase, verifyCase, verifyOnChain } from '../server/evidence-verify.ts'
 
 const args = process.argv.slice(2)
 const opt = (name: string): string | undefined => { const i = args.indexOf(name); return i >= 0 ? args[i + 1] : undefined }
@@ -35,6 +35,7 @@ if (args.includes('--json')) {
   console.log(`root ${String(c.hashes?.root)}`)
   for (const x of offline.checks) console.log(`  ${x.ok ? 'ok  ' : 'FAIL'}  ${x.check}${x.ok ? '' : `: ${x.detail}`}`)
   if (chain) for (const x of chain.checks) console.log(`  ${x.ok ? 'ok  ' : 'FAIL'}  on chain: ${x.check}: ${x.detail}`)
+  if (chain) console.log(`  against the chain: ${chain.chain?.verdict === 'partly' ? 'PARTLY COMPARED' : chain.chain?.verdict === 'approvers-unchecked' ? 'EVENTS AGREE; WHO APPROVED NOT CHECKED' : chain.chain?.verdict === 'verified' ? 'VERIFIED' : chain.chain?.verdict === 'none' ? 'no chain record to check' : 'NOT VERIFIED'}: ${chainWords(chain)}`)
   console.log(ok ? `VERIFIED: ${offline.checks.length} offline check${offline.checks.length === 1 ? '' : 's'}${chain ? `, ${chain.checks.length} against ${rpc}` : ''}` : `NOT VERIFIED: ${[...offline.failures, ...(chain?.failures ?? [])].length} failure(s)`)
 }
 process.exit(ok ? 0 : 1)

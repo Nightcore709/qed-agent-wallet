@@ -13,6 +13,7 @@ import { runTick, schedulerTick, triggerTick } from './runner.ts'
 import { type Kit, makeKit, T0 } from './testkit.ts'
 import type { Authority } from './types.ts'
 import { overview, worstCase } from './valuation.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 const DAY = 86_400_000
 /*
@@ -42,7 +43,7 @@ function start(k: Kit, kind: string, params: unknown, authority: Partial<Authori
   // instruction asks each time unless the owner chooses otherwise, so the fixture chooses, as the owner would.
   const d = saveDraft(k.ctx, k.userId, { kind, params, authority: { expiresAt: k.clock.now() + 30 * DAY, runMode: 'auto', ...authority } })
   const req = requestProgramApproval(k.ctx, k.userId, d.programId, ['schedule-over-limit'])
-  confirmApproval(k.db, k.userId, req.approvalId, { method: 'password', docHash: sha256hex(req.draft.document) }, k.clock.now())
+  approveWithPasskey(k.db, k.userId, req.approvalId, k.clock.now())
   activateProgram(k.ctx, k.userId, d.programId, req.approvalId)
   return d.programId
 }
@@ -295,7 +296,7 @@ describe('the rule: an instruction may not create a shortfall, nor deepen one', 
     const early = staysLiquid(k.db, k.userId, T0, 1_100_000, { paysBillId: b })
     expect(early.ok).toBe(false)
     expect(early.firstWorse).toEqual({ date: '2026-12-05', shortBefore: 0, shortAfter: 600_000 })
-    expect(early.detail).toMatch(/That would leave ₹6,000 too little for what is due by 5 Dec 2026\.$/)
+    expect(early.detail).toMatch(/It would first be short on 5 Dec 2026, by ₹6,000\.$/)
     // On its own day the bill is owed either way, and paying it makes no day worse. (The instalments of the 5th were
     // not taken in this test, so they are owed on the 6th as well.)
     expect(staysLiquid(k.db, k.userId, istInstant('2026-12-06', '11:00'), 1_100_000, { paysBillId: b }).ok).toBe(true)
@@ -348,14 +349,14 @@ describe('the rule: an instruction may not create a shortfall, nor deepen one', 
     expect(big.document).toMatch(/Bank reserve: /)
     // Approved with the password, having been shown the warning, it goes through, and the record says on what terms.
     expect(() => confirmApproval(k.db, k.userId, big.approvalId, { method: 'session', docHash: big.docHash }, k.clock.now())).toThrow(/Enter your password/)
-    confirmApproval(k.db, k.userId, big.approvalId, { method: 'password', docHash: big.docHash }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, big.approvalId, k.clock.now())
     const a = submitApprovedAction(k.ctx, k.userId, big.approvalId)
     await stepAllActions(k.ctx)
     expect(getAction(k.db, a.id)!.state).not.toBe('blocked')
     const c = getAction(k.db, a.id)!.policy.checks!.find((x) => x.name === 'stays-liquid')!
     expect(c.ok).toBe(true)
     // The hardest day is 6 January; the first day that could not be met is the 5th, when the instalments fall.
-    expect(c.detail).toMatch(/must stay for what is due by 6 Jan 2027, .*That would leave ₹6,741\.93 too little for what is due by 5 Jan 2027\. Allowed: you were shown this and approved it yourself\./)
+    expect(c.detail).toMatch(/must stay for what is due by 6 Jan 2027, .*so what is left is ₹[\d,]+(\.\d\d)? too little\. It would first be short on 5 Jan 2027, by ₹6,741\.93\. Allowed: you were shown this and approved it yourself\./)
   })
 
   it('an approval given while the money was free does not cover taking what must stay: prepared twice, the second is refused when it is sent', async () => {
@@ -370,7 +371,7 @@ describe('the rule: an instruction may not create a shortfall, nor deepen one', 
     // neither warns about what must stay: each carries only the first-payment caution (new-payee.ts)
     const first = 'You have not paid this payee before. Check the address with them yourself before you send.'
     expect([one.warnings, two.warnings]).toEqual([[first], [first]])
-    for (const pv of [one, two]) confirmApproval(k.db, k.userId, pv.approvalId, { method: 'password', docHash: pv.docHash }, k.clock.now())
+    for (const pv of [one, two]) approveWithPasskey(k.db, k.userId, pv.approvalId, k.clock.now())
     const a1 = submitApprovedAction(k.ctx, k.userId, one.approvalId), a2 = submitApprovedAction(k.ctx, k.userId, two.approvalId)
     await stepAllActions(k.ctx)
     expect(getAction(k.db, a1.id)!.state).not.toBe('blocked')

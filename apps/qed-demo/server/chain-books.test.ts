@@ -1,5 +1,5 @@
 /**
- * The on-chain wallet in the household's books (R13; RISK-084 and F-068; server/chain-books.ts), against a stand-in of the
+ * The blockchain wallet in the household's books (R13; RISK-084 and F-068; server/chain-books.ts), against a stand-in of the
  * wallet service's HTTP contract (server/rail-fake.ts, FakeChain). chain/test/movements.test.ts reads the same movements
  * from a real chain. What is checked here:
  *   - every final movement is booked once, balanced, with the block's time as its effective time and the posting as its
@@ -29,6 +29,10 @@ import { assetInstrumentId, seedRegistry } from './registry.ts'
 import { toSchemaV7 } from './schema-fixture.ts'
 import { makeKit, T0, type Kit } from './testkit.ts'
 import { testKeys } from './key-fixture.ts'
+import { approveWithPasskey } from './test-passkey.ts'
+import { sqliteOnly } from './pg-sql.fixtures.ts'
+import { UNIQUE_VIOLATION } from './pg-sql.fixtures.ts'
+const only = sqliteOnly('it migrates a v7 SQLite store file; openDb\'s migration steps run on a SQLite file only')
 
 const fake = new FakeRail()
 const CFG = { dbPath: '/nowhere/qed.db' }
@@ -119,7 +123,7 @@ describe('booking the wallet\'s movements', () => {
     // two at once: one of them books, the other finds the household busy or nothing left to book
     const [a, b] = await Promise.all([syncChainBooks(CFG, db1, 'usr_i', T0 + 1000), syncChainBooks(CFG, db2, 'usr_i', T0 + 1000)])
     expect(a.posted + b.posted).toBe(6)
-    const count = (db: Db) => db.get<{ n: number }>(`SELECT COUNT(*) n FROM entries WHERE user_id = 'usr_i' AND kind LIKE 'chain-%'`)!.n
+    const count = (db: Db) => db.get<{ n: number }>(`SELECT COUNT(*) n FROM entries WHERE user_id = 'usr_i' AND LOWER(kind) LIKE LOWER('chain-%')`)!.n
     expect(count(db1)).toBe(6)
     // again, on each connection, and after a restart
     expect((await syncChainBooks(CFG, db1, 'usr_i', T0 + 2000)).posted).toBe(0)
@@ -134,7 +138,7 @@ describe('booking the wallet\'s movements', () => {
       expect(db3.get<{ n: number }>(`SELECT COUNT(*) n FROM chain_movements WHERE user_id = 'usr_i' AND reversed_at IS NULL`)!.n).toBe(6)
       // and the database refuses a second live booking of one log even if a writer skipped the checks
       const one = db3.get<{ tx_hash: string; log_index: number }>(`SELECT tx_hash, log_index FROM chain_movements WHERE user_id = 'usr_i' LIMIT 1`)!
-      expect(() => db3.run(`INSERT INTO chain_movements (user_id, network, tx_hash, log_index, block_number, block_hash, block_ts, kind, asset_id, amount_text, entry_id, posted_at, source) VALUES ('usr_i', 'eip155:31337', ?, ?, 99, '0xother', 0, 'chain-payment', 'x', '1', 'ent_x', 0, 'sync')`, one.tx_hash, one.log_index)).toThrow(/UNIQUE/)
+      expect(() => db3.run(`INSERT INTO chain_movements (user_id, network, tx_hash, log_index, block_number, block_hash, block_ts, kind, asset_id, amount_text, entry_id, posted_at, source) VALUES ('usr_i', 'eip155:31337', ?, ?, 99, '0xother', 0, 'chain-payment', 'x', '1', 'ent_x', 0, 'sync')`, one.tx_hash, one.log_index)).toThrow(UNIQUE_VIOLATION)
       expect(verifyLedger(db3, 'usr_i')).toEqual([])
     } finally { db3.close() }
   })
@@ -217,10 +221,10 @@ describe('what each movement is booked as', () => {
     history(c)
     c.mine(1)
     await sync(k)
-    const assets = k.db.all<{ id: string; kind: string; name: string; scale: number }>(`SELECT id, kind, name, scale FROM assets WHERE id LIKE 'eip155:%' ORDER BY scale`)
+    const assets = k.db.all<{ id: string; kind: string; name: string; scale: number }>(`SELECT id, kind, name, scale FROM assets WHERE LOWER(id) LIKE LOWER('eip155:%') ORDER BY scale`)
     expect(assets.map((a) => [a.id, a.kind, a.scale])).toEqual([[assetOf(c, 'tINR'), 'test_token', 2]])
     expect(assets[0]!.name).toMatch(/tINR.*test.*no value/i)
-    const accounts = k.db.all<{ code: string; asset_id: string; instrument_id: string; name: string }>(`SELECT code, asset_id, instrument_id, name FROM accounts WHERE user_id = ? AND code LIKE 'chain:%'`, k.userId)
+    const accounts = k.db.all<{ code: string; asset_id: string; instrument_id: string; name: string }>(`SELECT code, asset_id, instrument_id, name FROM accounts WHERE user_id = ? AND LOWER(code) LIKE LOWER('chain:%')`, k.userId)
     expect(accounts.length).toBeGreaterThan(0)
     for (const a of accounts) {
       expect(a.asset_id).not.toBe('INR')
@@ -305,7 +309,7 @@ describe('reconciling the books with the wallet service\'s balances', () => {
     const row = k.db.get<{ state: string; figures_json: string; block_number: number; ts: number }>(`SELECT state, figures_json, block_number, ts FROM chain_recon WHERE user_id = ? ORDER BY ts DESC LIMIT 1`, k.userId)!
     expect(row).toMatchObject({ state: 'disagrees', block_number: c.head.number, ts: k.clock.now() })
     expect(JSON.parse(row.figures_json)).toEqual(cmp.assets)
-    expect(k.db.get(`SELECT kind, level, title FROM notices WHERE user_id = ? AND kind = 'chain-books-disagree' AND resolved_at IS NULL`, k.userId)).toMatchObject({ level: 'action', title: 'Your books and your on-chain wallet disagree' })
+    expect(k.db.get(`SELECT kind, level, title FROM notices WHERE user_id = ? AND kind = 'chain-books-disagree' AND resolved_at IS NULL`, k.userId)).toMatchObject({ level: 'action', title: 'Your books and your blockchain wallet disagree' })
     // never corrected: no entry was posted and no balance moved
     expect({ entries: chainEntries(k.db, k.userId).length, held: held(k.db, k.userId, c, 'tINR') }).toEqual(before)
     // the error state cannot be edited away
@@ -314,7 +318,7 @@ describe('reconciling the books with the wallet service\'s balances', () => {
     // the scheduled reconciliation records it as a break, under its own words, without a second notice for it
     const rec = reconcileUser(k.ctx, k.userId)
     expect(rec.ok).toBe(false)
-    expect(rec.breaks.some((b) => /books and your on-chain wallet disagree/.test(b) && /5\.00/.test(b))).toBe(true)
+    expect(rec.breaks.some((b) => /books and your blockchain wallet disagree/.test(b) && /5\.00/.test(b))).toBe(true)
     expect(k.db.get(`SELECT 1 x FROM notices WHERE user_id = ? AND kind = 'recon-break' AND resolved_at IS NULL`, k.userId)).toBeUndefined()
 
     // the chain agrees again: a new row, the old one kept, the notice resolved
@@ -337,7 +341,7 @@ describe('reconciling the books with the wallet service\'s balances', () => {
     expect(cmp.why).toMatch(/did not answer/)
     expect(chainEntries(k.db, k.userId)).toEqual([])
     expect(k.db.get(`SELECT 1 x FROM notices WHERE user_id = ? AND kind = 'chain-books-disagree'`, k.userId)).toBeUndefined()
-    expect(reconcileUser(k.ctx, k.userId).breaks.filter((b) => /on-chain wallet/.test(b))).toEqual([])
+    expect(reconcileUser(k.ctx, k.userId).breaks.filter((b) => /blockchain wallet/.test(b))).toEqual([])
   })
 
   it('a wallet service on a different chain (its data folder replaced): nothing is booked or reversed, and the books and the chain are said to disagree', async () => {
@@ -395,7 +399,7 @@ describe('closing the books of a replaced chain (R13): on the owner\'s passkey a
     confirmApproval(k.db, k.userId, ap.approvalId, { method: 'password', docHash: ap.docHash }, k.clock.now())
     await expect(closeReplacedChain(CFG, k.db, k.userId, k.userId, ap.approvalId, k.clock.now())).rejects.toMatchObject({ code: 'passkey_required' })
     const ap2 = await prepareClosing(CFG, k.db, k.userId, k.clock.now())
-    confirmApproval(k.db, k.userId, ap2.approvalId, { method: 'passkey', docHash: ap2.docHash }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, ap2.approvalId, k.clock.now())
     // the service moved to yet another chain after the approval: what was approved is not what closing would do
     c.genesisId = 'genesis-replaced-again'
     await expect(closeReplacedChain(CFG, k.db, k.userId, k.userId, ap2.approvalId, k.clock.now())).rejects.toMatchObject({ code: 'preview_changed' })
@@ -452,7 +456,7 @@ describe('the books\' own view of the wallet', () => {
 })
 
 describe('the backfill of a household with history', () => {
-  it('the v7 to v8 step marks a household that has a vault; the next sync books its whole history once, entered late, and records that it did', async () => {
+  describe.skipIf(only.skip)('SQLite file' + only.note, () => { it('the v7 to v8 step marks a household that has a vault; the next sync books its whole history once, entered late, and records that it did', async () => {
     const path = join(folder('qed-chainbooks-backfill-'), 'qed.db')
     let db = openDb(path)
     seedRegistry(db)
@@ -488,9 +492,9 @@ describe('the backfill of a household with history', () => {
     db = openDb(path) // a restart: nothing again
     try {
       expect((await syncChainBooks(CFG, db, 'usr_h', T0 + 8 * 86_400_000)).posted).toBe(0)
-      expect(db.get<{ n: number }>(`SELECT COUNT(*) n FROM entries WHERE user_id = 'usr_h' AND kind LIKE 'chain-%'`)!.n).toBe(9)
+      expect(db.get<{ n: number }>(`SELECT COUNT(*) n FROM entries WHERE user_id = 'usr_h' AND LOWER(kind) LIKE LOWER('chain-%')`)!.n).toBe(9)
     } finally { db.close() }
-  })
+  }) })
 
   it('the schedule syncs and compares every household with a vault, on the reconciliation\'s cadence, and one without a vault is left alone', async () => {
     const k = makeKit()

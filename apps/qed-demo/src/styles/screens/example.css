@@ -1,0 +1,14 @@
+/* R17 H-DEMO: the one-tap example household (src/ui/example.tsx): the way in on the sign-in and judges' pages, and the note on
+ * every page of an example. Tokens and the existing button and banner only. */
+.try-example { display: grid; gap: var(--s2); justify-items: start; margin-top: var(--s4); max-width: 36rem; }
+.try-example.is-compact { margin-top: 0; margin-left: auto; } /* on the judges' page: with the sign-in link, at the end of the header */
+.try-example .btn { gap: var(--s2); }
+.try-example .btn svg { width: 18px; height: 18px; flex: none; }
+.example-note { flex-direction: column; gap: var(--s1); border-radius: var(--r-md); padding: var(--s3) var(--s5); }
+.example-note p { margin: 0; }
+.example-note-acts { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s1) var(--s5); }
+/* R17 I-UX: the banner's buttons are 44 px targets (DESIGN.md, Fitts's law); the equal negative margin keeps the banner as tall as it was */
+.example-note-acts .linkish { display: inline-flex; align-items: center; min-height: 44px; padding-block: 0; margin-block: -12px; }
+/* R17 J-NAV: the way back to the judge's tour is a link among the banner's buttons, drawn as they are (a banner's links are otherwise ink, bold) */
+.example-note-acts a.linkish { color: var(--brand); font-weight: 560; }
+@media (max-width: 520px) { .example-note { padding: var(--s3); } .try-example .btn { width: 100%; justify-content: center; } }

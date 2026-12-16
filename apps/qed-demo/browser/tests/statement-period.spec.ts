@@ -5,15 +5,16 @@
  * lines add up from the start to the end; the next period starts where last month ended; dates the wrong way round are
  * refused in words. Activity: a search with a misspelt name finds the payee and says which spelling it read; filters by
  * amount and by direction narrow the rows, the number found is announced, and when nothing is found the filters in force
- * are named, each removable; the day book file says which days and which rows it holds.
+ * are named, each removable; the ledger file says which days and which rows it holds.
  */
 import { readFileSync } from 'node:fs'
 import { expect, type Page, test } from '../support/test.ts'
 import { addAuthenticator } from '../support/passkey.ts'
-import { force, query } from '../support/stack.ts'
+import { BASE, force, query } from '../support/stack.ts'
 import { fromAmountText } from '../../shared/amount-text.ts'
 import { fmtDec } from '../../shared/fixed.ts'
 import { dayStartIst, istDate, nextDay, periodOf } from '../../shared/period.ts'
+import { fillHousehold } from '../support/household.ts' // R17 G-SETUP: every set-up field, typed
 
 const unique = (p: string) => `${p}${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`
 /** A CSV line split into its cells (quoted cells may hold commas and doubled quotes). */
@@ -36,7 +37,7 @@ async function newOwner(page: Page, beforeOpening?: (userId: string) => void): P
   await expect(page.getByRole('button', { name: 'Open the household' })).toBeVisible()
   const [person] = query<{ id: string }>('SELECT id FROM users WHERE handle = ?', handle)
   beforeOpening?.(person!.id)
-  await page.getByRole('button', { name: 'Open the household' }).click()
+  await fillHousehold(page); await page.getByRole('button', { name: 'Open the household' }).click()
   await expect(page.getByRole('button', { name: 'Open the household' })).toHaveCount(0)
   return person!.id
 }
@@ -64,8 +65,28 @@ function writeHistory(userId: string, lines: { ts: number; memo: string; paise: 
   for (const [code] of accounts) { const v = sums.get(code) ?? 0n; force('INSERT INTO balances (account_id, amount, amount_text) VALUES (?, ?, ?)', id(code), Number(v), v.toString()) }
 }
 
+/**
+ * R17 (O-26, server/cutover.ts): the register starts at a recorded cut-over. On a store with no books its first register
+ * write records the empty mark; a register write in a store that holds books from before the register, with no mark, is
+ * refused until `main.ts migrate` records it. The history above is forced and never registered, so written on a fresh stack
+ * before any register write (this spec run first, or alone) it is such books: opening the household is refused, and so is
+ * every later register write on the stack. So, first, the mark is made as the product makes it on a fresh store: by
+ * another household's opening.
+ */
+async function registerStarted(page: Page): Promise<void> {
+  const marked = () => query('SELECT 1 FROM register_cutover WHERE id = 1').length === 1
+  if (marked()) return
+  const ctx = await page.context().browser()!.newContext({ baseURL: BASE })
+  const other = await ctx.newPage()
+  await addAuthenticator(other)
+  await newOwner(other)
+  await ctx.close()
+  expect(marked()).toBe(true)
+}
+
 async function statementJourney(page: Page, width: number): Promise<void> {
   test.setTimeout(150_000)
+  await registerStarted(page)
   await addAuthenticator(page)
   const now = Date.now(), last = periodOf('last-month', now), before = periodOf('last-month', dayStartIst(last.first) - 1)
   // the month before last ends on a salary; last month starts with one at exactly midnight, then two payments out
@@ -157,6 +178,7 @@ async function pay(page: Page, name: string, address: string, amount: string, un
   if (await open.isVisible()) await open.click()
   await field.fill(name)
   await page.getByLabel('Payment address').fill(address)
+  await page.locator('form.pay-add-form').getByLabel('Kind', { exact: true }).selectOption('other') // R17 G-FORMS2: a payee's kind is the person's to choose
   await page.getByRole('button', { name: 'Add this payee', exact: true }).click()
   if (unknownToBank) {
     // the first press asks; the payee is added only once the owner says the address was checked with the payee
@@ -181,33 +203,43 @@ async function activityJourney(page: Page, width: number): Promise<void> {
   await pay(page, 'City Power', 'citypower@okbank', '1200', true)
   await expect.poll(settled, { timeout: 30_000 }).toBe(2)
 
-  // R14: Activity opens on its folders; the list is a press away (or the address's view=list)
+  // R15: Activity opens on its ledger; the folders are a press away (or the address's view=folders), and the ledger a press back
   await page.goto('/activity')
+  await page.getByRole('button', { name: 'Records', exact: true }).click()
   await expect(page.getByRole('region', { name: 'Your records, filed' }).or(page.getByRole('heading', { name: 'Your records, filed' })).first()).toBeVisible()
-  await page.getByRole('button', { name: 'Day book', exact: true }).click()
-  const status = page.getByRole('search', { name: 'Find in the day book' }).getByRole('status')
+  await page.getByRole('button', { name: 'Ledger', exact: true }).click()
+  const status = page.getByRole('search', { name: 'Find in the ledger' }).getByRole('status')
   await expect(status).toHaveText('2 entries')
+  // R16: the ledger is a list of entries, each one button that opens its detail in place (src/screens/Activity.tsx Entry);
+  // an entry is found by its title
+  const entry = (what: RegExp) => page.locator('li.ac-entry').filter({ has: page.locator('.ac-e-title').filter({ hasText: what }) })
   // a misspelt name finds the payee, and the page says which spelling it read
   await page.getByLabel('Search', { exact: true }).fill('Meera Nari')
   await expect(status).toHaveText('Showing 1 of 2 entries. Close spellings included: “nari” read as “nair”.')
-  await expect(page.getByRole('link', { name: /^Paid Meera Nair/ })).toBeVisible()
-  await expect(page.getByRole('link', { name: /^Paid City Power/ })).toHaveCount(0)
+  await expect(entry(/^Paid Meera Nair/)).toBeVisible()
+  await expect(entry(/^Paid City Power/)).toHaveCount(0)
   await page.getByRole('button', { name: 'Clear the search' }).click()
   await expect(status).toHaveText('2 entries')
 
-  // the filters fold under one button, on every width; the amount and the dates under "More filters"
+  // the filters fold under one button, on every width. R17: on a phone the button opens a sheet (a modal dialog) with every
+  // filter, the amount and the dates included, that is closed to use the page; on a computer it opens a panel under the bar,
+  // the amount and the dates under "More filters" (src/screens/Activity.tsx)
+  const narrow = width < 760
+  const sheet = page.getByRole('dialog').filter({ has: page.getByRole('heading', { name: 'Filters', exact: true }) })
+  const openSheet = async (): Promise<void> => { if (narrow) { await page.getByRole('button', { name: /^Filters/ }).click(); await expect(sheet).toBeVisible() } }
+  const closeSheet = async (): Promise<void> => { if (narrow) { await sheet.getByRole('button', { name: /^Show \d+ entr(y|ies)$/ }).click(); await expect(sheet).toBeHidden() } }
   await page.getByRole('button', { name: /^Filters/ }).click()
-  const filters = page.getByRole('group', { name: 'Filter the day book' })
+  const filters = page.getByRole('group', { name: 'Filter the ledger' })
   await filters.getByLabel('Direction').selectOption({ label: 'Money out' })
   await expect(status).toHaveText('Showing 2 of 2 entries.')
-  // the amount and the dates are a group of their own beside the filters, folded with them on a phone
-  await page.getByRole('button', { name: 'More filters' }).click()
+  // the amount and the dates are a group of their own beside the filters, in the sheet with them on a phone
+  if (!narrow) await page.getByRole('button', { name: 'More filters' }).click()
   const ranges = page.getByRole('group', { name: 'Narrow by amount and dates' })
   const amount = ranges.getByRole('group', { name: 'Amount, in rupees' })
   await amount.getByLabel('At least').fill('1,000')
   await expect(status).toHaveText('Showing 1 of 2 entries.')
-  await expect(page.getByRole('link', { name: /^Paid City Power/ })).toBeVisible()
-  await expect(page.getByRole('link', { name: /^Paid Meera Nair/ })).toHaveCount(0)
+  await expect(entry(/^Paid City Power/)).toBeVisible()
+  await expect(entry(/^Paid Meera Nair/)).toHaveCount(0)
   // a wrong amount says why and is not applied
   await amount.getByLabel('At most').fill('500')
   await expect(amount.getByText('The most, ₹500, is less than the least, ₹1,000.')).toBeVisible()
@@ -217,19 +249,24 @@ async function activityJourney(page: Page, width: number): Promise<void> {
   await expect(page.locator('[data-arrive]')).toHaveCount(0)
   await page.screenshot({ path: test.info().outputPath(`activity-filtered-${width}.png`), fullPage: false })
 
-  // the day book file for the rows found: named by its day, its period and the filters first
-  const [download] = await Promise.all([page.waitForEvent('download'), page.getByRole('button', { name: 'Download the rows found (CSV)' }).click()])
+  // the ledger file for the rows found: named by its day, its period and the filters first
+  // R15: the downloads of Activity sit in one Export menu
+  await closeSheet()
+  await page.getByRole('button', { name: 'Export', exact: true }).click()
+  const [download] = await Promise.all([page.waitForEvent('download', { timeout: 30_000 }), page.getByRole('button', { name: 'Download the rows found (CSV)' }).click()])
   const today = istDate(Date.now())
   expect(download.suggestedFilename()).toBe(`qed-day-book-${today}-selection.csv`)
   const rows = readFileSync((await download.path())!, 'utf8').trimEnd().split('\r\n').map(cells)
-  expect(rows[0]).toEqual(['Day book', `${longDate(today)} to now (India Standard Time)`])
+  expect(rows[0]).toEqual(['Ledger', `${longDate(today)} to now (India Standard Time)`])
   expect(rows[1]).toEqual(['Rows', 'Direction: Money out; Amount: at least ₹1,000'])
   expect([rows[2]![0], rows[3]![0], rows[4], rows[5]![0]]).toEqual(['Read at', 'Order', [], 'Asked for, due or raised (IST)'])
   expect(rows.slice(6).map((r) => [r[3], r[6]])).toEqual([['Paid City Power', '1200.00']])
 
   // money in: nothing found; the filters in force are named, each removable, and removing one brings the row back
+  await openSheet()
   await filters.getByLabel('Direction').selectOption({ label: 'Money in' })
   await expect(status).toHaveText('Showing 0 of 2 entries.')
+  await closeSheet()
   const none = page.locator('.ac-none')
   await expect(none.getByText('Nothing in the period shown matches all of these:')).toBeVisible()
   await expect(none.getByRole('listitem')).toHaveText(['Direction: Money inRemove', 'Amount: at least ₹1,000Remove'])
@@ -237,8 +274,10 @@ async function activityJourney(page: Page, width: number): Promise<void> {
   await expect(status).toHaveText('Showing 1 of 2 entries.')
   await expect(page.getByLabel('Search', { exact: true })).toBeFocused()
 
-  // a date range: today keeps the row; the first day after the last is refused in words and not applied
-  const dates = ranges.getByRole('group', { name: 'Dates, India time' })
+  // a date range: today keeps the row; the first day after the last is refused in words and not applied. R17: the dates
+  // are in the household's zone, named by its short name
+  await openSheet()
+  const dates = ranges.getByRole('group', { name: 'Dates (IST)', exact: true })
   await dates.getByLabel('From').fill(today)
   await dates.getByLabel('To').fill(today)
   await expect(status).toHaveText('Showing 1 of 2 entries.')
@@ -246,6 +285,7 @@ async function activityJourney(page: Page, width: number): Promise<void> {
   await expect(dates.getByText(/^The last day, .* is before the first day, .*\.$/)).toBeVisible()
   await expect(status).toHaveText('Showing 1 of 2 entries.')
   // clearing everything from the button beside the count
+  await closeSheet()
   await page.getByRole('button', { name: 'Show everything' }).click()
   await expect(status).toHaveText('2 entries')
 }

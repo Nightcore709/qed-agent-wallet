@@ -1,7 +1,7 @@
 /**
  * Savings automation, a payment by hand and a wallet operation, together, under the aggregate limit and the reserve
  * (R7-047; audit SV4). One household with a wallet signs a goal that runs by itself, pays a payee from its bank, and pays
- * from its on-chain wallet; then the clock moves to the goal's first contribution day and the instruction runs on its own.
+ * from its blockchain wallet; then the clock moves to the goal's first contribution day and the instruction runs on its own.
  * Read against the server: the wallet payment moved no rupee figure (the reserve, what is free, the bank); the table of
  * "the most your instructions could take" on Safeguards is the server's envelope; the contribution that ran is within
  * the monthly limit that was signed; and the household is not short afterwards. The property test of the same name
@@ -12,9 +12,10 @@ import { mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, type Page, test } from '../support/test.ts'
+import { useQedSuggestions } from '../support/compose.ts'
 import { extraPort, startExtraStack } from '../support/stack.ts'
 import { addPayeeOnSpend } from '../support/payee.ts'
-import { household } from '../support/vault.ts'
+import { approve, household } from '../support/vault.ts'
 
 const PORT = Number(process.env.QED_TOGETHER_PORT ?? extraPort(76))
 const dir = mkdtempSync(join(tmpdir(), 'qed-together-clock-'))
@@ -48,10 +49,11 @@ test('a goal that runs by itself, a payment from the bank and a payment from the
   await page.getByLabel('How much').fill('50000')
   await page.getByLabel('By', { exact: true }).fill(by)
   await page.getByRole('radio', { name: /^On its own/ }).check()
+  await useQedSuggestions(page) // R17 G-FORMS: the day to set money aside is QED's suggestion, used as a person would
   await page.getByRole('button', { name: 'Review and sign' }).click()
   const sheet = page.getByRole('dialog', { name: 'Sign this instruction' })
   await sheet.getByRole('button', { name: 'Sign and put in force with your passkey' }).click()
-  await page.waitForURL(/\/instructions\/prg_/)
+  await page.waitForURL(/\/(?:instructions|holdings\/regular|save\/auto|pay\/repeat)\/prg_/)
   const [prog] = s.query<{ id: string; next_due_at: number; authority_json: string }>(`SELECT p.id, p.next_due_at, v.authority_json FROM programs p JOIN program_versions v ON v.program_id = p.id AND v.version = p.live_version WHERE p.user_id = ?`, me)
   const signed = JSON.parse(prog!.authority_json) as { runMode: string; maxPerMonth: number; maxPerRun: number }
   expect(signed.runMode).toBe('auto')
@@ -72,28 +74,30 @@ test('a goal that runs by itself, a payment from the bank and a payment from the
     await expect(d.getByRole('heading', { name: 'What your passkey signs' })).toBeVisible()
     await d.getByRole('button', { name: 'Approve and send to the vault with your passkey' }).click()
   }
-  await page.goto(`${s.base}/protect`)
-  await page.getByRole('button', { name: 'Write a mandate' }).click()
-  const mandate = page.getByRole('form', { name: 'A new mandate for your on-chain wallet' })
+  // R16: the mandate has one home, the wallet's own page (/vault/mandate, src/screens/Vault.tsx MandatePage); signed there,
+  // its job is followed on its own page until it is completed
+  await page.goto(`${s.base}/vault/mandate`)
+  const mandate = page.getByRole('region', { name: 'Sign a mandate' })
   await mandate.getByLabel('Most in one payment, in test rupees').fill('2500')
-  await mandate.getByRole('button', { name: 'Review and sign' }).click()
-  await signInSheet()
-  await expect(page.getByText('Signed: the new mandate is in force on the chain.')).toBeVisible({ timeout: 60_000 })
+  await mandate.getByRole('button', { name: 'See the exact mandate' }).click()
+  await approve(page, /The mandate above/)
   const before = await figures(page)
   await page.goto(`${s.base}/pay`)
-  await page.getByRole('group', { name: 'Pay from' }).getByRole('button', { name: 'On-chain wallet' }).click()
-  const pay = page.getByRole('form', { name: 'Pay from your on-chain wallet' })
+  await page.getByRole('group', { name: 'Pay from' }).getByRole('button', { name: 'Blockchain wallet' }).click()
+  const pay = page.getByRole('form', { name: 'Pay from your blockchain wallet' })
   await expect(pay.getByText(/Most that can be paid now/)).toBeVisible({ timeout: 20_000 })
   await pay.getByLabel('How much, in test rupees').fill('3')
   await pay.getByRole('button', { name: 'Review and sign' }).click()
   await signInSheet()
-  await expect(pay.getByText('Paid ₹3.00 in test rupees to CloudCo from your on-chain wallet.')).toBeVisible({ timeout: 60_000 })
+  await expect(pay.getByText('Paid ₹3.00 in test rupees to CloudCo from your blockchain wallet.')).toBeVisible({ timeout: 60_000 })
   // the wallet payment moved no rupee figure: the reserve, what is free, the bank, the net position
   const afterWallet = await figures(page)
   expect(afterWallet).toEqual(before)
 
   // ---- the aggregate: Safeguards' table of the most the instructions could take is the server's envelope
   await page.goto(`${s.base}/safeguards`)
+  // R16: Safeguards folds its parts (src/ui/enforced.tsx Fold, drawn once opened); the table is under "What each rule could take"
+  await page.locator('details > summary', { hasText: 'What each rule could take' }).click()
   const env = (await api<Liq>(page, '/api/liquidity')).envelope
   const row = page.locator('table.env-table tbody tr').filter({ has: page.getByRole('link', { name: /Holiday in March/ }) }).first()
   await expect(row).toBeVisible({ timeout: 20_000 })

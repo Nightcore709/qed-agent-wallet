@@ -12,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { startApi } from './api.ts'
 import { loadConfig } from './core.ts'
 import { authenticatorFor, signUp } from '../scripts/lib/passkey-client.ts'
+import { exampleSetup } from './household.ts' // R17 G-SETUP: set-up takes every field
 
 type J = Record<string, any>
 // a port of its own for each run: other worktrees run the same files at the same time
@@ -44,8 +45,8 @@ describe('the paper escrow over HTTP', () => {
     const job = { title: 'Quarterly accounts', client: 'Lakeview Studio', reviewDays: 3, onTimeout: { decision: { kind: 'locked' } }, milestones: [{ title: 'Books closed', amount: 1_800_001 }, { title: 'Filing prepared', amount: 1_200_000 }] }
     // no household yet: nothing could be paid into it, so no job is opened
     expect((await a.call('POST', '/api/earn/terms/preview', job)).json.error?.code).toBe('not_set_up')
-    await a.ok('POST', '/api/household', {})
-    await b.ok('POST', '/api/household', {})
+    await a.ok('POST', '/api/household', exampleSetup())
+    await b.ok('POST', '/api/household', exampleSetup())
     // periods in seconds belong to test stacks; this API is not one
     expect((await a.call('POST', '/api/earn/terms/preview', { ...job, testSeconds: { review: 8 } })).json.error?.fields?.testSeconds).toMatch(/test stack/)
     const p = await a.ok('POST', '/api/earn/terms/preview', job)
@@ -81,7 +82,7 @@ describe('the paper escrow over HTTP', () => {
     expect(milestone(v, filing!)).toMatchObject({ state: 'split', paid: 600_000, back: 600_000, dispute: { decidedBy: 'agreement' } })
 
     // work from before terms were recorded: no deadline, nothing on its own, until both sides agree terms
-    const ws = api.ctx.db.get<{ id: string }>('SELECT id FROM users WHERE handle = ?', handleA)!.id
+    const ws = api.ctx.db.get<{ id: string }>('SELECT id FROM users WHERE LOWER(handle) = LOWER(?)', handleA)!.id
     api.ctx.db.run(`INSERT INTO earn_jobs (id, user_id, title, client, state, created_at, meta_json) VALUES ('job_old', ?, 'Quarterly accounts for Lakeview Studio', 'Lakeview Studio', 'open', 1, '{"paperClient":true}')`, ws)
     api.ctx.db.run(`INSERT INTO earn_milestones (id, job_id, user_id, title, amount, state, evidence_hash, updated_at) VALUES ('mil_old', 'job_old', ?, 'Books closed for the quarter', 1800000, 'submitted', 'aa', 1)`, ws)
     v = await a.ok('GET', '/api/earn')

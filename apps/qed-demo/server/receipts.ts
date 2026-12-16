@@ -7,6 +7,7 @@
 import { createHash } from 'node:crypto'
 import { type Db, emit, j, newId, parse } from './core.ts'
 import { canonical } from '../shared/sha256.ts'
+import { executionWords, storeMode } from './mode.ts'
 
 export const sha256hex = (s: string): string => createHash('sha256').update(s, 'utf8').digest('hex')
 export const genesis = (userId: string): string => sha256hex(`qed-receipts-v1:${userId}`)
@@ -20,7 +21,7 @@ export function issueReceipt(db: Db, userId: string, kind: string, subject: stri
     const seq = (last?.seq ?? 0) + 1
     const prev = last?.hash ?? genesis(userId)
     const id = newId('rcp', now)
-    const full = { ...body, receipt: { id, seq, kind, subject, issuedAt: now, execution: 'paper: no real money moved' } }
+    const full = { ...body, receipt: { id, seq, kind, subject, issuedAt: now, execution: executionWords(storeMode(db)), moneyMode: storeMode(db) } }
     const hash = receiptHash(prev, full)
     db.run('INSERT INTO receipts (id, user_id, seq, ts, kind, subject, body_json, prev_hash, hash) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', id, userId, seq, now, kind, subject, j(full), prev, hash)
     emit(db, now, userId, 'receipt', { id, seq, kind, subject })

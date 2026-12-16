@@ -6,9 +6,11 @@
  * sides agree terms later. It imports nothing from the Earn screen, which imports it.
  */
 import { useEffect, useId, useState } from 'react'
-import { api, fmt } from '../lib/core.ts'
+import { api, fmt, getDisplayZone } from '../lib/core.ts'
+import { DEFAULT_ZONE } from '../../shared/zone.ts'
 import { nearDay } from '../lib/words.ts'
 import { Field } from './kit.tsx'
+import { Suggest } from './form-check.tsx'
 
 export type OutcomeKind = 'release' | 'refund' | 'split' | 'locked' | 'raiser'
 export interface Outcome { kind: OutcomeKind; earnerPct?: number }
@@ -99,18 +101,42 @@ export function TermsList({ terms, hash, now, roleNames, accepts }: { terms: Ter
   )
 }
 
-/** The choices a job makes: each period, what happens when it runs out, a delivery date, and in a business who plays each part. */
-export interface Choice { days: Record<Period, number>; onTimeout: Record<Period, Outcome>; deliverBy: string; roles: { earner: string; client: string; mediator: string } }
-export const defaultChoice = (policy: Policy): Choice => ({
-  days: { review: policy.review.days.default, answer: policy.answer.days.default, evidence: policy.evidence.days.default, decision: policy.decision.days.default },
-  onTimeout: { review: { ...policy.review.onTimeout }, answer: { ...policy.answer.onTimeout }, evidence: { ...policy.evidence.onTimeout }, decision: { ...policy.decision.onTimeout } },
+/**
+ * The choices a job makes: each period, what happens when it runs out, a delivery date, and in a business who plays each part.
+ * R17 H-FIX (G-FORMS2 item 4): a period, an outcome and a split's share start empty, and the person makes each choice; QED's
+ * usual figure stands beside its field with "Use it" (`Suggest`), never filled in.
+ */
+export interface Choice { days: Record<Period, number | null>; onTimeout: Record<Period, Outcome | null>; deliverBy: string; roles: { earner: string; client: string; mediator: string } }
+export const defaultChoice = (_policy?: Policy): Choice => ({
+  days: { review: null, answer: null, evidence: null, decision: null },
+  onTimeout: { review: null, answer: null, evidence: null, decision: null },
   deliverBy: '', roles: { earner: '', client: '', mediator: '' },
 })
-/** The request fields a choice makes (server/escrow.ts buildTerms). */
+/** What of the choices is still unmade, by the server's own field names, each with the plain reason shown beside its field. */
+export function choiceMissing(c: Choice): Record<string, string> {
+  const m: Record<string, string> = {}
+  for (const k of PERIODS) {
+    if (c.days[k] === null) m[`${k}Days`] = 'Choose how long.'
+    const o = c.onTimeout[k]
+    if (o === null) m[`${k}OnTimeout`] = 'Choose what happens then.'
+    else if (o.kind === 'split' && o.earnerPct === undefined) m[`${k}EarnerPct`] = 'Enter your share, 1 to 99.'
+  }
+  return m
+}
+/** The sentence by the button for choices not yet made. */
+export const choiceMissingSentence = (m: Record<string, string>, lead = true): string => {
+  const days = PERIODS.filter((k) => `${k}Days` in m).length, outs = PERIODS.filter((k) => `${k}OnTimeout` in m).length, shares = PERIODS.filter((k) => `${k}EarnerPct` in m).length
+  const parts = [days ? (days === 1 ? 'one review period' : `${days} review periods`) : '', outs ? (outs === 1 ? 'one outcome' : `${outs} outcomes`) : '', shares ? (shares === 1 ? 'one share' : `${shares} shares`) : ''].filter(Boolean)
+  return parts.length ? `${lead ? 'Nothing was sent. ' : ''}Choose ${parts.length === 1 ? parts[0] : `${parts.slice(0, -1).join(', ')} and ${parts.at(-1)}`} in the terms: each is marked above.` : ''
+}
+/** The request fields a choice makes (server/escrow.ts buildTerms); a choice not made is left out, and the server refuses it. */
 export const choiceFields = (c: Choice, business: boolean, delivery = true): Record<string, unknown> => ({
-  reviewDays: c.days.review, answerDays: c.days.answer, evidenceDays: c.days.evidence, decisionDays: c.days.decision, onTimeout: c.onTimeout,
+  ...(c.days.review !== null ? { reviewDays: c.days.review } : {}), ...(c.days.answer !== null ? { answerDays: c.days.answer } : {}),
+  ...(c.days.evidence !== null ? { evidenceDays: c.days.evidence } : {}), ...(c.days.decision !== null ? { decisionDays: c.days.decision } : {}),
+  onTimeout: Object.fromEntries(PERIODS.filter((k) => c.onTimeout[k] !== null).map((k) => [k, c.onTimeout[k]])),
   ...(delivery && c.deliverBy ? { deliverBy: c.deliverBy } : {}), ...(business ? { roles: c.roles } : {}),
 })
+// paper escrow's days are India's: the server reads a delivery date as the end of that day in India (server/escrow.ts)
 const istDay = (ms: number): string => new Date(ms + 19_800_000).toISOString().slice(0, 10)
 
 /** The parts of a paper job, as a form names them. */
@@ -125,7 +151,7 @@ export function TermsChooser({ policy, value, onChange, errors, delivery = true,
   return (
     <div className="er-choose">
       {delivery ? (
-        <Field label="Deliver the work by (optional)" hint="Without work by the end of that day, the client may ask for the money back. Before it, only you can give it back." error={errors.deliverBy}>
+        <Field label="Deliver the work by (optional)" hint={`Without work by the end of that day${getDisplayZone() === DEFAULT_ZONE ? '' : ' in India (India time: paper escrow keeps India\'s days)'}, the client may ask for the money back. Before it, only you can give it back.`} error={errors.deliverBy}>
           {(p) => <input {...p} className="input" type="date" min={istDay(Date.now())} value={value.deliverBy} onChange={(e) => set({ deliverBy: e.target.value })} />}
         </Field>
       ) : null}
@@ -136,18 +162,29 @@ export function TermsChooser({ policy, value, onChange, errors, delivery = true,
             <legend className="legend">{spec.label}</legend>
             <div className="er-pol-row">
               <Field label="How long" error={errors[`${k}Days`]}>
-                {(p) => <select {...p} className="input" value={value.days[k]} onChange={(e) => set({ days: { ...value.days, [k]: Number(e.target.value) } })}>
-                  {Array.from({ length: spec.days.max - spec.days.min + 1 }, (_, i) => spec.days.min + i).map((d) => <option key={d} value={d}>{d} day{d === 1 ? '' : 's'}{d === spec.days.default ? ', the usual' : ''}</option>)}
-                </select>}
+                {(p) => <>
+                  <select {...p} className="input" value={value.days[k] ?? ''} onChange={(e) => set({ days: { ...value.days, [k]: e.target.value === '' ? null : Number(e.target.value) } })}>
+                    <option value="">Choose how long</option>
+                    {Array.from({ length: spec.days.max - spec.days.min + 1 }, (_, i) => spec.days.min + i).map((d) => <option key={d} value={d}>{d} day{d === 1 ? '' : 's'}{d === spec.days.default ? ', the usual' : ''}</option>)}
+                  </select>
+                  {value.days[k] !== spec.days.default ? <Suggest what={`QED's usual time for ${spec.label.toLowerCase()}`} onUse={() => set({ days: { ...value.days, [k]: spec.days.default } })}>QED suggests {spec.days.default} day{spec.days.default === 1 ? '' : 's'}.</Suggest> : null}
+                </>}
               </Field>
-              <Field label={ASKS[k]} error={errors[`${k}OnTimeout`]}>
-                {(p) => <select {...p} className="input" value={o.kind} onChange={(e) => { const kind = e.target.value as OutcomeKind; set({ onTimeout: { ...value.onTimeout, [k]: kind === 'split' ? { kind, earnerPct: o.earnerPct ?? 50 } : { kind } } }) }}>
-                  {spec.outcomes.map((x) => <option key={x} value={x}>{OPTION[x]}{x === spec.onTimeout.kind ? ', the usual' : ''}</option>)}
-                </select>}
+              <Field label={ASKS[k]} error={o?.kind === 'split' ? undefined : errors[`${k}OnTimeout`]}>
+                {(p) => <>
+                  <select {...p} className="input" value={o?.kind ?? ''} onChange={(e) => { const kind = e.target.value as OutcomeKind | ''; set({ onTimeout: { ...value.onTimeout, [k]: kind === '' ? null : { kind } } }) }}>
+                    <option value="">Choose what happens</option>
+                    {spec.outcomes.map((x) => <option key={x} value={x}>{OPTION[x]}{x === spec.onTimeout.kind ? ', the usual' : ''}</option>)}
+                  </select>
+                  {o?.kind !== spec.onTimeout.kind ? <Suggest what={`QED's usual outcome for ${spec.label.toLowerCase()}`} onUse={() => set({ onTimeout: { ...value.onTimeout, [k]: { ...spec.onTimeout } } })}>QED suggests “{OPTION[spec.onTimeout.kind].toLowerCase()}”.</Suggest> : null}
+                </>}
               </Field>
-              {o.kind === 'split' ? (
-                <Field label="Your share, per cent" hint="1 to 99. The client's part is rounded down to the paisa.">
-                  {(p) => <input {...p} className="input" type="number" inputMode="numeric" min={1} max={99} value={o.earnerPct ?? 50} onChange={(e) => set({ onTimeout: { ...value.onTimeout, [k]: { kind: 'split', earnerPct: Math.round(Number(e.target.value)) } } })} />}
+              {o?.kind === 'split' ? (
+                <Field label="Your share, per cent" hint="1 to 99. The client's part is rounded down to the paisa." error={errors[`${k}EarnerPct`] ?? errors[`${k}OnTimeout`]}>
+                  {(p) => <>
+                    <input {...p} className="input" type="number" inputMode="numeric" min={1} max={99} value={o.earnerPct ?? ''} onChange={(e) => set({ onTimeout: { ...value.onTimeout, [k]: e.target.value === '' ? { kind: 'split' } : { kind: 'split', earnerPct: Math.round(Number(e.target.value)) } } })} />
+                    {o.earnerPct !== 50 ? <Suggest what="QED's even split" onUse={() => set({ onTimeout: { ...value.onTimeout, [k]: { kind: 'split', earnerPct: 50 } } })}>QED suggests 50, an even split.</Suggest> : null}
+                  </>}
                 </Field>
               ) : null}
             </div>

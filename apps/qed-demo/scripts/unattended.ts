@@ -1,7 +1,9 @@
 /**
  * Watch the engine work while no interface is open, and write down what was observed.
  *
- *   node scripts/unattended.ts <minutes> [output.json]
+ *   node scripts/unattended.ts <minutes> [output.json] --web-port <port> [--review-build]
+ *
+ * D-268: the interface's port is NAMED (no default), unknown arguments are refused, and the review build's ports (5174 to 5176) are taken only with --review-build.
  *
  * Every few seconds it records two things that say whether an interface is open: whether anything is listening on
  * the interface's port, and how many live interface connections the API reports. It also reads the database for
@@ -11,11 +13,13 @@
 import { writeFileSync } from 'node:fs'
 import { connect } from 'node:net'
 import { loadConfig, openDb, parse } from '../server/core.ts'
+import { namedStack, parseArgs, refuse } from './lib/target.ts'
 
+let parsedArgs: ReturnType<typeof parseArgs>, webPort = 0
+try { parsedArgs = parseArgs(process.argv.slice(2), { value: ['web-port'], positional: true }); if (parsedArgs.rest.length > 2) throw new Error('Too many arguments. Nothing was done.'); webPort = Number(new URL(namedStack(parsedArgs.flags['web-port'], '--web-port', parsedArgs.bare.has('review-build'))).port) } catch (e) { refuse(e) }
 const cfg = loadConfig()
-const webPort = Number(process.env.QED_WEB_PORT ?? 5174)
-const minutes = Number(process.argv[2] ?? 10)
-const out = process.argv[3] ?? 'unattended.json'
+const minutes = Number(parsedArgs.rest[0] ?? 10)
+const out = parsedArgs.rest[1] ?? 'unattended.json'
 const db = openDb(cfg.dbPath)
 const ist = (ms: number | null | undefined): string | null => (ms == null ? null : new Date(ms + 19_800_000).toISOString().replace('T', ' ').replace('Z', ' IST'))
 const portOpen = (port: number): Promise<boolean> => new Promise((resolve) => { const s = connect({ host: '127.0.0.1', port }); const done = (v: boolean) => { s.destroy(); resolve(v) }; s.setTimeout(800, () => done(false)); s.once('connect', () => done(true)); s.once('error', () => done(false)) })

@@ -1,0 +1,302 @@
+{
+ "/": {
+  "words": 498,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/accounts": {
+  "words": 246,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/pay": {
+  "words": 412,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/pay/repeat/new": {
+  "words": 220,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)",
+  "panel": {
+   "selector": ".pr-cw",
+   "words": 220
+  }
+ },
+ "/save": {
+  "words": 435,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/save/auto/new?kind=sweep": {
+  "words": 569,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)",
+  "panel": {
+   "selector": ".pr-cw",
+   "words": 569
+  }
+ },
+ "/holdings?tab=portfolio": {
+  "words": 423,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/holdings?tab=trade": {
+  "words": 868,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/holdings?tab=research": {
+  "words": 288,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/holdings?tab=automate": {
+  "words": 105,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/holdings/regular/new": {
+  "words": 604,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)",
+  "panel": {
+   "selector": ".pr-cw",
+   "words": 604
+  }
+ },
+ "/holdings/lab": {
+  "words": 573,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/holdings/lab/stress": {
+  "words": 188,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/holdings/idea": {
+  "words": 52,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/earn": {
+  "words": 379,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/earn::tab:Find work": {
+  "words": 298,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/earn::tab:Your listings": {
+  "words": 155,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/earn::tab:Money in": {
+  "words": 180,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/earn/bounties": {
+  "words": 1156,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/protect": {
+  "words": 218,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/instructions": {
+  "words": 387,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/instructions/new": {
+  "words": 336,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)",
+  "panel": {
+   "selector": ".pr-cw",
+   "words": 329
+  }
+ },
+ "/safeguards": {
+  "words": 133,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/security": {
+  "words": 461,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/your-data": {
+  "words": 368,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/vault": {
+  "words": 392,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/notifications": {
+  "words": 316,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/activity": {
+  "words": 80,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/passbook": {
+  "words": 416,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/tax": {
+  "words": 1090,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/evidence": {
+  "words": 66,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/judge": {
+  "words": 3956,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/ask": {
+  "words": 265,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/business": {
+  "words": 108,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/business/services": {
+  "words": 238,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/workspace": {
+  "words": 234,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/workspace/desk": {
+  "words": 827,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/settle": {
+  "words": 60,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/more": {
+  "words": 81,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/about": {
+  "words": 70,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/readiness": {
+  "words": 2038,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/holdings": {
+  "words": 423,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/save/auto/new": {
+  "words": 134,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)",
+  "panel": {
+   "selector": ".pr-cw",
+   "words": 134
+  }
+ },
+ "/save/auto/new?kind=goal": {
+  "words": 390,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)",
+  "panel": {
+   "selector": ".pr-cw",
+   "words": 390
+  }
+ },
+ "/holdings/regular/new?kind=swp": {
+  "words": 796,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)",
+  "panel": {
+   "selector": ".pr-cw",
+   "words": 796
+  }
+ },
+ "/holdings/regular/new?kind=rebalance": {
+  "words": 607,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)",
+  "panel": {
+   "selector": ".pr-cw",
+   "words": 607
+  }
+ },
+ "/instructions/new?kind=exit": {
+  "words": 538,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)",
+  "panel": {
+   "selector": ".pr-cw",
+   "words": 531
+  }
+ },
+ "/instructions/new?kind=split": {
+  "words": 466,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)",
+  "panel": {
+   "selector": ".pr-cw",
+   "words": 459
+  }
+ },
+ "/pay/repeat/new?kind=bills": {
+  "words": 241,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)",
+  "panel": {
+   "selector": ".pr-cw",
+   "words": 241
+  }
+ },
+ "/save/auto/new?kind=paydown": {
+  "words": 576,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)",
+  "panel": {
+   "selector": ".pr-cw",
+   "words": 576
+  }
+ },
+ "/holdings/regular/new?kind=invest": {
+  "words": 625,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)",
+  "panel": {
+   "selector": ".pr-cw",
+   "words": 625
+  }
+ },
+ "/instructions/new?kind=floor": {
+  "words": 590,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)",
+  "panel": {
+   "selector": ".pr-cw",
+   "words": 583
+  }
+ },
+ "/vault/records": {
+  "words": 392,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/instructions/:id": {
+  "words": 1010,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/record/:id": {
+  "words": 128,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/pay/repeat/:id": {
+  "words": 718,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/save/auto/:id/amend": {
+  "words": 735,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)",
+  "panel": {
+   "selector": ".pr-cw",
+   "words": 735
+  }
+ },
+ "/save/auto/:id": {
+  "words": 1113,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/holdings/regular/:id": {
+  "words": 1010,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ },
+ "/receipts/:id": {
+  "words": 373,
+  "method": "main.innerText.trim().split(/\\s+/).length (as scripts/uiux-shots.ts)"
+ }
+}

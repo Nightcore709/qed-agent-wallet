@@ -14,6 +14,8 @@ import { openDb, SCHEMA_VERSION } from './core.ts'
 import { openKeyring } from './key-config.ts'
 import { testKeys } from './key-fixture.ts'
 import { toSchemaV6 } from './schema-fixture.ts'
+import { sqliteOnly } from './pg-sql.fixtures.ts'
+const only = sqliteOnly('it migrates an older SQLite store file to schema v7; openDb\'s migration steps run on a SQLite file only')
 
 const folders: string[] = []
 const tempFolder = (prefix: string): string => { const d = mkdtempSync(join(tmpdir(), prefix)); folders.push(d); return d }
@@ -38,7 +40,7 @@ function v6Database(): string {
   return path
 }
 
-describe('schema v7: approval authority, addresses, one-time tokens, outbound messages', () => {
+describe.skipIf(only.skip)('schema v7: approval authority, addresses, one-time tokens, outbound messages' + only.note, () => {
   it('a v6 database migrates after its copy is sealed: every existing passkey keeps full authority, a recovery keeps its method', () => {
     // v7 is this file's step; the build migrates on past it (v8: a fund purchase's money received, the paper escrow, payee name checks), so the version it ends at is SCHEMA_VERSION.
     expect(Number(SCHEMA_VERSION)).toBeGreaterThanOrEqual(7)

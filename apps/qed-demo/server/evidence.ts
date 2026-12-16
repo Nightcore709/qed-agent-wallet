@@ -21,16 +21,23 @@
  */
 import { readFileSync } from 'node:fs'
 import { fromAmountText } from '../shared/amount-text.ts'
-import { inrExact } from '../shared/money.ts'
+import { homeMoneyExact, minorPerUnit } from '../shared/home-money.ts'
+import { inrExact } from '../shared/money.ts' // only the paid-in leg of an order, stated as asset 'INR' (orders of rupee-quoted instruments are closed to other currencies)
+import { withHome } from './home-currency.ts'
 import { type Config, type Db, j, notFound, parse } from './core.ts'
 import { CASE_FORMAT, SECTION_TITLES, approvalChallengeHex, sealCase, sha256hex, type AuthorityInstrument, type BalanceEntry, type ChainEntry, type CheckEntry, type DecisionEntry, type EvidenceCase, type LedgerEntryView, type MovedEntry, type SignatureEntry, type StepEntry, type TxEntry, type UnsealedCase } from './evidence-verify.ts'
 import { verifyLedger } from './ledger.ts'
 import { decide } from './policy.ts'
 import { preparedIn } from './prepared.ts'
+import { readDocument } from './document-versions.ts'
 import { genesis, verifyChain } from './receipts.ts'
+import { authorityOrNull, readAuthority, tryReadAuthority } from './document-versions.ts' // R17 EXCHANGE (review M2): the one door for an authority
 import { readiness } from './readiness.ts'
 import { type Asker, railItem, railOverview, railRead, type RailCfg, vaultOf } from './rail.ts'
 import type { RelyingParty } from './passkeys.ts'
+// R17 G-DEPLOY: a signature made with a passkey from before the public origin moved names the relying-party id it was made for
+import { expectedRelyingParty } from './approval-proof.ts'
+import { signedForRpId } from './origin-switch.ts'
 import { actionFromRow, type Ctx } from './types.ts'
 import { canAdminister, type Role } from './workspaces.ts'
 
@@ -78,15 +85,18 @@ function readsAsk(o: AssembleOptions, call: Row): boolean {
   const asker = o.db.get<{ person_id: string }>('SELECT person_id FROM conversations WHERE id = ? AND user_id = ?', String(call.conversation_id ?? ''), o.workspaceId)?.person_id
   return asker === o.reader.personId
 }
+/** The owner's own words: the conversation turn keeps them as typed, on this machine; the model call's record keeps what was SENT (payment data replaced, R17 RISK), which is the fallback. */
+const ownerWords = (o: AssembleOptions, call: Row): unknown => o.db.get<{ question: string }>('SELECT question FROM conversation_turns WHERE ai_call_id = ? ORDER BY ts LIMIT 1', String(call.id ?? ''))?.question ?? call.question
 const objectiveOf = (o: AssembleOptions, call: Row): Json => readsAsk(o, call)
-  ? { text: call.question, source: 'the owner\'s question to Ask, as typed', at: iso(call.ts) }
+  ? { text: ownerWords(o, call), source: 'the owner\'s question to Ask, as typed', at: iso(call.ts) }
   : { text: 'A question asked by another member of this workspace.', questionSha256: sha256hex(String(call.question ?? '')), source: WITHHELD, at: iso(call.ts) }
 
 // ------------------------------------------------------------------------------------------------ small helpers
 
 const iso = (ms: unknown): string | null => (typeof ms === 'number' && Number.isFinite(ms) ? new Date(ms).toISOString() : null)
 const fingerprint = (s: string): string => `sha256:${sha256hex(s).slice(0, 16)}`
-const rupees = (paise: unknown): string => inrExact(Number(paise ?? 0))
+/** A figure in the household's home currency (R17 DF-3): assembleCase runs in the workspace's context; a rupee household reads as before. */
+const money = (minor: unknown): string => homeMoneyExact(Number(minor ?? 0))
 const units = (raw: unknown, decimals: number, symbol: string): string => {
   const n = BigInt(String(raw ?? '0')), neg = n < 0n, a = neg ? -n : n, d = 10n ** BigInt(decimals)
   const frac = decimals ? `.${String(a % d).padStart(decimals, '0')}`.replace(/0+$/, '').replace(/\.$/, '') : ''
@@ -134,7 +144,7 @@ function signaturesOf(db: Db, approvalId: string, docHash: string, rpId: string)
     }
     const key = db.get<{ x: string; y: string }>('SELECT x, y FROM webauthn_credentials WHERE id = ?', r.credential_id)
     if (!key || typeof ev.clientDataJSON !== 'string') continue
-    out.push({ type: 'webauthn-es256', credential: fingerprint(r.credential_id), publicKey: { x: hexOf(key.x), y: hexOf(key.y) }, challenge: hexOf(approvalChallengeHex(approvalId, docHash)), challengeIs: 'approval challenge: SHA-256("qed/approval/v1\\n" + approval id + "\\n" + document hash)', authenticatorData: String(ev.authenticatorData), clientDataJSON: Buffer.from(ev.clientDataJSON, 'base64url').toString('utf8'), signature: String(ev.signature), rpId })
+    out.push({ type: 'webauthn-es256', credential: fingerprint(r.credential_id), publicKey: { x: hexOf(key.x), y: hexOf(key.y) }, challenge: hexOf(approvalChallengeHex(approvalId, docHash)), challengeIs: 'approval challenge: SHA-256("qed/approval/v1\\n" + approval id + "\\n" + document hash)', authenticatorData: String(ev.authenticatorData), clientDataJSON: Buffer.from(ev.clientDataJSON, 'base64url').toString('utf8'), signature: String(ev.signature), rpId: signedForRpId(String(ev.authenticatorData), [rpId, ...(expectedRelyingParty(db).previous ?? [])]) ?? rpId })
   }
   return out
 }
@@ -227,7 +237,8 @@ export async function assembleCase(o: AssembleOptions, caseId: string): Promise<
   const m = ID.exec(caseId)
   if (!m) throw notFound('That case')
   const [, kind, id] = m as unknown as [string, 'run' | 'ask' | 'vault', string]
-  const c = kind === 'run' ? runCase(o, id) : kind === 'ask' ? await askCase(o, id) : await vaultCase(o, id)
+  // in the workspace's own home currency, so that every figure of the case is written in it
+  const c = await withHome(o.db, o.workspaceId, async () => (kind === 'run' ? runCase(o, id) : kind === 'ask' ? await askCase(o, id) : await vaultCase(o, id)))
   return sealCase(c)
 }
 
@@ -282,7 +293,7 @@ function runCase(o: AssembleOptions, runId: string): UnsealedCase {
   if (!run) throw notFound('That case')
   const prog = db.get<Row>('SELECT * FROM programs WHERE id = ? AND user_id = ?', String(run.program_id), ws)!
   const ver = db.get<Row>('SELECT * FROM program_versions WHERE program_id = ? AND version = ?', String(prog.id), Number(run.version))!
-  const authority = parse<Json>(ver.authority_json, {}), params = parse<Json>(ver.params_json, {}), doc = parse<Json>(ver.document, {})
+  const authority = (authorityOrNull(ver.authority_json) ?? {}) as unknown as Json, params = parse<Json>(ver.params_json, {}), doc = readDocument<Json>('instruction', ver.document).doc // R17 DOCV: a case is not assembled from a document this build cannot read
   const approval = approvalView(db, ws, ver.approval_id as string | null)
   const rpId = o.rpId ?? 'localhost'
   const proposalId = String(prog.origin).startsWith('proposal:') ? String(prog.origin).slice(9) : null
@@ -291,7 +302,7 @@ function runCase(o: AssembleOptions, runId: string): UnsealedCase {
   const actions = db.all<Row>('SELECT * FROM actions WHERE run_id = ? AND user_id = ? ORDER BY created_at', runId, ws).map(actionFromRow)
   const receipts = actions.map((a) => a.receipt_id).filter((x): x is string => !!x)
   const bodies = new Map(receipts.map((id) => [id, parse<Json>(db.get<{ body_json: string }>('SELECT body_json FROM receipts WHERE id = ? AND user_id = ?', id, ws)?.body_json, {})]))
-  const runApprovals = db.all<{ id: string; document: string }>(`SELECT id, document FROM approvals WHERE user_id = ? AND subject = ? AND confirmed_at IS NOT NULL`, ws, `run:${runId}`)
+  const runApprovals = db.all<{ id: string; purpose: string; document: string }>(`SELECT id, purpose, document FROM approvals WHERE user_id = ? AND subject = ? AND confirmed_at IS NOT NULL`, ws, `run:${runId}`)
   const outcome = runOutcome(String(run.state))
   const att = approval ? attestation(db, String(approval.id)) : null
   const who = modelLabel(call ? String(call.provider) : null, call ? String(call.model) : null)
@@ -306,16 +317,43 @@ function runCase(o: AssembleOptions, runId: string): UnsealedCase {
   const failing = checks.filter((x) => !x.pass)
 
   // 5: what moved, by the ledger's own entries
+  // The asset a position is booked in (a fund's units are MF:<code>, not "units"), read from the fill's own lines.
+  const ledgerAsset = (l: { entries: { seq: number; lines: { account: string; asset: string }[] }[] }, seqs: number[], account: string): string | undefined => l.entries.filter((e) => seqs.includes(e.seq)).flatMap((e) => e.lines).find((x) => x.account === account)?.asset
   const seqs = [...bodies.values()].flatMap((b) => arr<number>(b.ledgerEntries))
   const ledger = ledgerOf(db, ws, seqs)
+  // An action whose receipt carries no costs (a payment; an order of the example household's past, booked as the engine books one
+  // but without the engine's read-back of its costs): what left the bank is its own entries' bank lines and an order's units its
+  // position's lines, so its case says what moved instead of "Nothing moved." beside balances that changed (R17 round K)
+  const ledgerMoved = (a: { kind: string; params: unknown }, b: Json | undefined): MovedEntry[] => {
+    if ((a.kind !== 'payment' && a.kind !== 'order') || !b) return []
+    const mine = arr<number>((b as { ledgerEntries?: unknown }).ledgerEntries)
+    const lines = ledger.entries.filter((e) => mine.includes(e.seq)).flatMap((e) => e.lines.map((l) => ({ seq: e.seq, account: l.account, asset: l.asset, amount: BigInt(l.amount) })))
+    const out = lines.filter((l) => l.account === 'bank')
+    const total = -out.reduce((s, l) => s + l.amount, 0n)
+    if (total <= 0n || new Set(out.map((l) => l.asset)).size !== 1) return []
+    const asset = out[0]!.asset, decimals = db.get<{ scale: number }>('SELECT scale FROM assets WHERE id = ?', asset)?.scale ?? 2
+    const inst = (b as { instrument?: { id?: string; name?: string; unit?: string; scale?: number } }).instrument
+    const payee = (a.params as { payeeName?: unknown }).payeeName
+    const what = a.kind === 'order' ? `paid for ${String(inst?.name ?? 'the order')}` : typeof payee === 'string' && payee ? `paid to ${payee}` : 'paid from the bank'
+    const paid: MovedEntry = { what, asset, decimals, amount: String(total), from: 'bank', text: `${homeMoneyExact(total)} ${what}`, evidence: { entries: [...new Set(out.map((l) => l.seq))] } }
+    if (a.kind !== 'order' || !inst?.id) return [paid]
+    const pos = `pos:${inst.id}`, got = lines.filter((l) => l.account === pos)
+    const qty = got.reduce((s, l) => s + l.amount, 0n)
+    if (qty <= 0n || new Set(got.map((l) => l.asset)).size !== 1) return [paid]
+    return [paid, { what: `delivered ${String(inst.unit ?? '')}`, asset: got[0]!.asset, decimals: Number(inst.scale ?? 0), amount: String(qty), to: pos, text: units(qty.toString(), Number(inst.scale ?? 0), String(inst.unit ?? '')), evidence: { entries: [...new Set(got.map((l) => l.seq))] } }]
+  }
   const moved: MovedEntry[] = actions.flatMap((a) => {
-    const b = bodies.get(a.receipt_id ?? '') as { costs?: { filledAmount?: string; fee?: string; tax?: string; deliveredQty?: string }; instrument?: { id: string; name?: string; unit: string; scale: number } } | undefined
-    if (!b?.costs) return []
+    const b = bodies.get(a.receipt_id ?? '') as { costs?: { filledAmount?: string; fee?: string; tax?: string; deliveredQty?: string; cashAccount?: string }; instrument?: { id: string; name?: string; unit: string; scale: number } } | undefined
+    if (!b?.costs) return ledgerMoved(a, b)
     const fills = ledger.entries.filter((e) => arr<number>((b as { ledgerEntries?: unknown }).ledgerEntries).includes(e.seq) && e.ref.startsWith('fill:')).map((e) => e.seq)
-    const paid = BigInt(b.costs.filledAmount ?? '0') + BigInt(b.costs.fee ?? '0')
+    // A fund order is paid in from the bank at once (its own entry, ref mf:...:pay) and its units are allotted later at the NAV (the fill's entry): the
+    // bank's leg is the pay-in, and what left it includes the stamp duty, which the allotment books as its own expense.
+    const mine = arr<number>((b as { ledgerEntries?: unknown }).ledgerEntries)
+    const payIns = b.costs.cashAccount === 'clear:mf' ? ledger.entries.filter((e) => mine.includes(e.seq) && e.ref.startsWith('mf:') && e.ref.endsWith(':pay')).map((e) => e.seq) : []
+    const paid = BigInt(b.costs.filledAmount ?? '0') + BigInt(b.costs.fee ?? '0') + (payIns.length ? BigInt(b.costs.tax ?? '0') : 0n)
     return [
-      { what: `paid for ${String(b.instrument?.name ?? b.instrument?.id ?? 'the order')}, fee included`, asset: 'INR', decimals: 2, amount: String(paid), from: 'bank', text: rupees(paid), ...(fills.length ? { evidence: { entries: fills } } : {}) },
-      { what: `delivered ${String(b.instrument?.unit ?? '')}`, asset: String(b.instrument?.unit ?? ''), decimals: Number(b.instrument?.scale ?? 0), amount: String(b.costs.deliveredQty ?? '0'), to: `pos:${String(b.instrument?.id ?? '')}`, text: units(b.costs.deliveredQty ?? '0', Number(b.instrument?.scale ?? 0), String(b.instrument?.unit ?? '')), ...(fills.length ? { evidence: { entries: fills } } : {}) },
+      { what: `paid for ${String(b.instrument?.name ?? b.instrument?.id ?? 'the order')}, ${payIns.length ? 'fee and duty' : 'fee'} included`, asset: 'INR', decimals: 2, amount: String(paid), from: 'bank', text: inrExact(paid), ...(payIns.length ? { evidence: { entries: payIns } } : fills.length ? { evidence: { entries: fills } } : {}) },
+      { what: `delivered ${String(b.instrument?.unit ?? '')}`, asset: ledgerAsset(ledger, fills, `pos:${String(b.instrument?.id ?? '')}`) ?? String(b.instrument?.unit ?? ''), decimals: Number(b.instrument?.scale ?? 0), amount: String(b.costs.deliveredQty ?? '0'), to: `pos:${String(b.instrument?.id ?? '')}`, text: units(b.costs.deliveredQty ?? '0', Number(b.instrument?.scale ?? 0), String(b.instrument?.unit ?? '')), ...(fills.length ? { evidence: { entries: fills } } : {}) },
     ]
   })
   const firstCosts = (bodies.get(receipts[0] ?? '') as { costs?: Json } | undefined)?.costs ?? null
@@ -325,9 +363,9 @@ function runCase(o: AssembleOptions, runId: string): UnsealedCase {
   const instrument: AuthorityInstrument & Json = {
     kind: 'standing-instruction', id: `${String(prog.id)}@v${String(ver.version)}`, title: prog.title, signedAt: iso(ver.approved_at), venue: actions[0]?.venue ?? null, state: prog.state,
     limits: [
-      { name: 'maxPerRun', value: authority.maxPerRun, text: `${rupees(authority.maxPerRun)} a run` },
-      { name: 'maxPerDay', value: authority.maxPerDay ?? null, text: authority.maxPerDay === null ? 'no separate daily limit' : `${rupees(authority.maxPerDay)} a day` },
-      { name: 'maxPerMonth', value: authority.maxPerMonth, text: `${rupees(authority.maxPerMonth)} a month` },
+      { name: 'maxPerRun', value: authority.maxPerRun, text: `${money(authority.maxPerRun)} a run` },
+      { name: 'maxPerDay', value: authority.maxPerDay ?? null, text: authority.maxPerDay === null ? 'no separate daily limit' : `${money(authority.maxPerDay)} a day` },
+      { name: 'maxPerMonth', value: authority.maxPerMonth, text: `${money(authority.maxPerMonth)} a month` },
       { name: 'maxRuns', value: authority.maxRuns ?? null, text: authority.maxRuns === null ? 'no limit on the number of runs' : `${String(authority.maxRuns)} runs in all` },
       { name: 'maxSlippageBps', value: authority.maxSlippageBps, text: `at most ${Number(authority.maxSlippageBps) / 100}% from the best quote` },
       { name: 'runMode', value: authority.runMode, text: authority.runMode === 'auto' ? 'runs on its own, without asking' : authority.runMode === 'approve' ? 'asks before every run' : 'tells the owner first and runs unless they object' },
@@ -367,7 +405,7 @@ function runCase(o: AssembleOptions, runId: string): UnsealedCase {
       freshOwnerSignature: actions.some((a) => !!a.approval_id) || runApprovals.length > 0,
       ranUnder: [{ kind: 'standing-instruction', id: instrument.id, signedAt: instrument.signedAt, approvalId: approval?.id ?? null, runMode: authority.runMode }],
       requestedBy: { who: 'the engine\'s scheduler', evidence: `run ${String(run.id)} claimed for occurrence ${String(run.occurrence)} at ${String(iso(run.created_at))}, due ${String(iso(run.due_at))}; started ${String(iso(run.started_at))}`, at: iso(run.created_at) },
-      signaturesUsed: [{ approvalId: approval?.id ?? null, when: approval?.confirmedAt ?? null, what: 'the instruction\'s exact document, once, before any run' }, ...runApprovals.map((a) => ({ approvalId: a.id, when: approvalView(db, ws, a.id)?.confirmedAt ?? null, what: 'this run', ...(preparedIn(a.document).length ? { prepared: preparedIn(a.document) } : {}) }))],
+      signaturesUsed: [{ approvalId: approval?.id ?? null, when: approval?.confirmedAt ?? null, what: 'the instruction\'s exact document, once, before any run' }, ...runApprovals.map((a) => ({ approvalId: a.id, when: approvalView(db, ws, a.id)?.confirmedAt ?? null, what: 'this run', ...(preparedIn(a).length ? { prepared: preparedIn(a) } : {}) }))],
       statement: authority.runMode === 'auto' ? 'The engine ran this under the instruction the owner signed earlier. No one signed anything for this run.' : authority.runMode === 'approve' ? 'This instruction asks before every run: the run needed its own approval.' : 'This instruction tells the owner first and runs unless they object in time.',
       neededASignature: authority.runMode === 'approve' ? ['each run'] : ['the instruction itself, and any change to it', 'raising a limit or extending its end'],
     }),
@@ -376,7 +414,7 @@ function runCase(o: AssembleOptions, runId: string): UnsealedCase {
       moved, balances: ledger.balances, entries: ledger.entries, costs: firstCosts,
       receipts: receipts.map((id) => ({ id, hash: db.get<{ hash: string; seq: number }>('SELECT hash FROM receipts WHERE id = ?', id)?.hash ?? null, seq: db.get<{ seq: number }>('SELECT seq FROM receipts WHERE id = ?', id)?.seq ?? null })),
       consequence: actions.map((a) => `${a.state === 'done' ? 'Done' : a.state === 'blocked' ? 'Refused before anything was sent' : a.state}: ${a.error ?? (bodies.get(a.receipt_id ?? '') as { what?: string } | undefined)?.what ?? ''}`).join(' '),
-      units: 'Amounts are integers in the asset\'s smallest unit (paise for INR). Ledger balances are the sum of postings, debit positive.',
+      units: 'Amounts are integers in the asset\'s smallest unit (paise for INR). Ledger balances are the sum of postings, debit positive.', // rupee-ok: a note on units for every currency
     }),
     6: titled(6, {
       revision: revision(), venue: { kind: 'paper', names: [...new Set(actions.map((a) => a.venue))], note: 'A paper venue run by this installation, with its own books: no order reached an exchange.' },
@@ -427,9 +465,14 @@ function paperProbes(o: AssembleOptions, a: ReturnType<typeof actionFromRow>, au
   }
   const p = a.params as unknown as Json
   ask('The same action, now?', {}, p)
-  if (typeof p.amount === 'string' && typeof authority.maxPerRun === 'number') ask(`The same action for ₹1 more than the signed limit of ${rupees(authority.maxPerRun)} a run?`, { amount: String(authority.maxPerRun + 100) }, { ...p, amount: String(authority.maxPerRun + 100) })
+  if (typeof p.amount === 'string' && typeof authority.maxPerRun === 'number') ask(`The same action for ${homeMoneyExact(minorPerUnit())} more than the signed limit of ${money(authority.maxPerRun)} a run?`, { amount: String(oneUnitOver(authority.maxPerRun)) }, { ...p, amount: String(oneUnitOver(authority.maxPerRun)) })
   return out
 }
+/**
+ * One whole unit of the household's currency over a signed limit: the size of the probe above, which its question names. R17: it
+ * was a hundred smallest units whatever the currency (a hundred yen, a tenth of a dinar) while the question said "one more".
+ */
+export const oneUnitOver = (limit: number): number => limit + minorPerUnit()
 
 // ---- ask.<id>: one model call
 
@@ -519,7 +562,7 @@ const STANDING_KINDS = new Set(['policy-tick', 'policy-run'])
  */
 export function modelLink(db: Db, ws: string, vaultProposalIds: (string | null | undefined)[]): { proposal: Row; call: Row | undefined; draft: Json } | null {
   for (const id of vaultProposalIds.filter((x): x is string => !!x && /^[A-Za-z0-9-]{8,80}$/.test(x))) {
-    for (const p of db.all<Row>(`SELECT * FROM proposals WHERE user_id = ? AND kind LIKE 'wallet-%' AND analysis_json LIKE ?`, ws, `%${id}%`)) {
+    for (const p of db.all<Row>(`SELECT * FROM proposals WHERE user_id = ? AND LOWER(kind) LIKE LOWER('wallet-%') AND LOWER(analysis_json) LIKE LOWER(?)`, ws, `%${id}%`)) {
       const d = arr(obj(parse<Json>(p.analysis_json, {}).wallet).drafts).find((x) => x.vaultProposalId === id && x.ok === true)
       if (d) return { proposal: p, call: p.ai_call_id ? db.get<Row>('SELECT * FROM ai_calls WHERE id = ? AND user_id = ?', String(p.ai_call_id), ws) : undefined, draft: d }
     }
@@ -653,7 +696,10 @@ async function vaultCase(o: AssembleOptions, jobId: string): Promise<UnsealedCas
     const r = obj(await V.item('receipts', h).catch(() => ({})))
     const stored = obj(r.stored)
     const ephemeral = !!r.network && r.network !== health.network
-    transactions.push({ hash: h, chain: ephemeral ? 'ephemeral' : 'vault', status: String(stored.status ?? ''), block: String(stored.block ?? ''), gasUsed: String(stored.gasUsed ?? ''), from: (stored.from as string) ?? null, to: (stored.to as string) ?? null, events: arr<{ name: string; address?: string; args?: Json }>(stored.events), network: r.network ?? null, ...(stored.error ? { error: stored.error } : {}), chainWhenAssembled: r.chain ?? null } as TxEntry)
+    // D-245: a receipt whose every stored event names its contract recorded QED's own contracts' events too
+    const evs = arr<{ name: string; address?: string; args?: Json; contract?: string }>(stored.events)
+    const recorded = evs.length > 0 && evs.every((x) => typeof x.contract === 'string') ? 'release-and-qed' as const : 'release' as const
+    transactions.push({ hash: h, chain: ephemeral ? 'ephemeral' : 'vault', status: String(stored.status ?? ''), block: String(stored.block ?? ''), gasUsed: String(stored.gasUsed ?? ''), from: (stored.from as string) ?? null, to: (stored.to as string) ?? null, events: evs, eventsRecorded: recorded, network: r.network ?? null, ...(stored.error ? { error: stored.error } : {}), chainWhenAssembled: r.chain ?? null } as TxEntry)
   }
   const ev = obj(result.evidence)
   const moved: MovedEntry[] = [], balances: BalanceEntry[] = []
@@ -695,9 +741,9 @@ async function vaultCase(o: AssembleOptions, jobId: string): Promise<UnsealedCas
   // 4: what asked for this job
   // the engine's own record of asking for this job: this workspace's event (since R13), or in an older line for every
   // workspace only the part that names this job, never the other workspaces' (R13 review, lead L-08)
-  const engineEvent = db.all<{ ts: number; payload_json: string }>(`SELECT ts, payload_json FROM events WHERE (user_id = ? OR user_id IS NULL) AND type = 'vault' AND payload_json LIKE ? ORDER BY id LIMIT 1`, ws, `%${jobId}%`)
+  const engineEvent = db.all<{ ts: number; payload_json: string }>(`SELECT ts, payload_json FROM events WHERE (user_id = ? OR user_id IS NULL) AND type = 'vault' AND LOWER(payload_json) LIKE LOWER(?) ORDER BY id LIMIT 1`, ws, `%${jobId}%`)
     .map((e) => ({ ts: e.ts, payload_json: j({ what: String(parse<Json>(e.payload_json, {}).what ?? '').split('; ').find((x) => x.includes(jobId)) ?? '' }) }))[0]
-  const asked = db.get<{ ts: number; action: string }>(`SELECT ts, action FROM audit WHERE user_id = ? AND subject = ? AND action LIKE 'vault.%' ORDER BY id LIMIT 1`, ws, jobId)
+  const asked = db.get<{ ts: number; action: string }>(`SELECT ts, action FROM audit WHERE user_id = ? AND subject = ? AND LOWER(action) LIKE LOWER('vault.%') ORDER BY id LIMIT 1`, ws, jobId)
   const requestedBy = job.proposalId
     ? { who: 'the owner, with a fresh passkey signature over these exact terms', evidence: `proposal ${String(job.proposalId)}; approval ${String(walletApprovalFor(db, ws, String(job.proposalId)) ?? 'unrecorded')}`, at: job.createdAt }
     : engineEvent ? { who: asked ? 'the engine\'s scheduler, and also the owner\'s session' : 'the engine\'s scheduler, by itself', evidence: `the engine's record of ${iso(engineEvent.ts)}: "${String(parse<Json>(engineEvent.payload_json, {}).what ?? '').slice(0, 200)}"; ${asked ? `and audit ${asked.action} at ${iso(asked.ts)}` : 'the audit log has no interface request (vault.policy-tick, vault.policy-run) that names this job'}`, at: iso(engineEvent.ts) }
@@ -790,7 +836,7 @@ async function vaultCase(o: AssembleOptions, jobId: string): Promise<UnsealedCas
   }
 }
 function walletApprovalFor(db: Db, ws: string, proposalId: string): string | null {
-  return db.get<{ id: string }>(`SELECT id FROM approvals WHERE user_id = ? AND subject = ? AND confirmed_at IS NOT NULL ORDER BY confirmed_at DESC LIMIT 1`, ws, `rail:${proposalId}`)?.id ?? null
+  return db.get<{ id: string }>(`SELECT id FROM approvals WHERE user_id = ? AND subject = ? AND confirmed_at IS NOT NULL ORDER BY confirmed_at DESC NULLS LAST LIMIT 1`, ws, `rail:${proposalId}`)?.id ?? null
 }
 /** The proof of one signed piece of vault authority: the document, the terms and their hash, the passkey signatures, the decision record. */
 function authorityProof(db: Db, s: Json, rpId: string): Json {

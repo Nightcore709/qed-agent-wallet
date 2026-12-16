@@ -34,7 +34,9 @@ import { randomBytes, timingSafeEqual } from 'node:crypto'
 import { generateAuthenticationOptions, generateRegistrationOptions, type RegistrationResponseJSON, verifyRegistrationResponse } from '@simplewebauthn/server'
 import { checkNewPassword, emailTagFor, hashPassword, IDLE_MS, rateLimit, storeEmailLogin, type Session, verifyPassword } from './auth.ts'
 import { AppError, audit, bad, type Db, j, newId, parse, whenIst } from './core.ts'
+import { opsSettings } from './ops/roles.ts'
 import { deliver, deliveryMode, linkOrigin, linkTo, maskAddress, notifyChannels, redactSpent } from './delivery.ts'
+import { reauthRpId } from './origin-switch.ts'
 import {
   activeContacts, completeRecovery, confirmNeeded, type CodeRow, type Credential, DUMMY_SALT, ES256, fail, handleOf, hasApprovingPasskey, hasPasskey, issueChallenge, isActiveLink,
   type ContactLink, matchCode, matchCodeAsync, passwordHeldUntil, PROTECTION_DELAY_MS, RECOVERY_DELAY_MS, RECOVERY_FINISH_WINDOW_MS, type RelyingParty, scryptCode, scryptCodeAsync, securityEvent, strongConfirm,
@@ -311,7 +313,7 @@ function peopleFor(db: Db, identifier: unknown): { id: string; handle: string; p
       WHERE c.kind = 'email' AND c.address_key = ? AND c.verified_at IS NOT NULL AND c.removed_at IS NULL AND u.kind = 'person'`, key)
   }
   const h = raw.toLowerCase().replace(/^@/, '')
-  return db.all<{ id: string; handle: string; pw_hash: string }>(`SELECT id, handle, pw_hash FROM users WHERE handle = ? AND kind = 'person'`, h)
+  return db.all<{ id: string; handle: string; pw_hash: string }>(`SELECT id, handle, pw_hash FROM users WHERE LOWER(handle) = LOWER(?) AND kind = 'person'`, h)
 }
 
 /** Tell confirmed addresses that are still inside their protection delay why nothing more was sent to them. */
@@ -455,7 +457,9 @@ export type LinkState =
 function closedError(r: RequestRow): AppError {
   return r.cancelled_by === 'expired'
     ? new AppError(409, 'recovery_lapsed', `This recovery was not finished within ${Math.round(RECOVERY_FINISH_WINDOW_MS / 86_400_000)} days of its wait ending, so it lapsed. If you are still locked out, ask for a new link and start again.`)
-    : new AppError(409, 'recovery_cancelled', 'This recovery was cancelled from one of the account\'s devices or by a recovery contact, so it cannot be finished. If you are the account\'s owner and still locked out, ask for a new link and start again.')
+    : r.cancelled_by === 'operators-off'
+      ? new AppError(409, 'recovery_cancelled', 'This recovery was cancelled because help from QED\'s operators with account recovery has been switched off. If you are the account\'s owner and still locked out, ask for a new link and start again.')
+      : new AppError(409, 'recovery_cancelled', 'This recovery was cancelled from one of the account\'s devices or by a recovery contact, so it cannot be finished. If you are the account\'s owner and still locked out, ask for a new link and start again.')
 }
 
 /**
@@ -519,19 +523,78 @@ export async function startRecoveryFromLink(db: Db, input: { token: unknown; cod
     throw new AppError(400, 'proof_failed', left > 0 ? `That did not match. ${left} ${left === 1 ? 'try' : 'tries'} left with this link.` : 'That did not match, and this link has now stopped working. Ask for a new one.', { [field]: 'That did not match.' })
   }
   const method = saved ? 'email+saved' : contact ? 'email+contact' : 'email+password'
-  const requestId = newId('rec', now), availableAt = now + RECOVERY_DELAY_MS, finishKey = randomBytes(18).toString('base64url')
-  db.tx(() => {
+  const finishKey = randomBytes(18).toString('base64url')
+  const { requestId, availableAt } = db.tx(() => {
     if (openRequest(db, person)) throw new AppError(409, 'recovery_open', 'A recovery of this account is already under way. Open the newest link to see it.')
     if (!spend(db, t.id, now)) throw gone('used')
     if (saved && db.run('UPDATE recovery_codes SET used_at = ? WHERE id = ? AND used_at IS NULL AND replaced_at IS NULL', now, saved.id).changes !== 1) throw new AppError(409, 'retry', 'That saved code was used meanwhile. Ask for a new link.')
     if (contact && db.run('UPDATE contact_codes SET used_at = ? WHERE id = ? AND used_at IS NULL AND replaced_at IS NULL AND expires_at > ? AND link_id IN (SELECT id FROM recovery_contacts WHERE removed_at IS NULL AND accepted_at IS NOT NULL AND effective_at <= ?)', now, contact.id, now, now).changes !== 1) throw new AppError(409, 'retry', 'That code was used meanwhile. Ask for a new link.')
     if (pwOk && db.get<{ pw_hash: string }>('SELECT pw_hash FROM users WHERE id = ?', person)?.pw_hash !== pwHash) throw new AppError(409, 'retry', 'The password changed meanwhile. Ask for a new link.')
-    db.run(`INSERT INTO recovery_requests (id, person_id, code_id, contact_code_id, method, started_at, available_at, via, secret_hash) VALUES (?, ?, ?, ?, ?, ?, ?, 'email', ?)`, requestId, person, saved?.id ?? 'none', contact?.id ?? null, method, now, availableAt, sha256hex(finishKey))
-    securityEvent(db, person, 'recovery-started', { requestId, availableAt, method }, now)
-    for (const c of activeContacts(db, person, now)) securityEvent(db, c, 'contact-recovery-started', { for: handleOf(db, person), availableAt }, now)
-    audit(db, now, person, 'system', 'recovery.start', requestId, { availableAt, method }, ip)
+    return recordEmailRecovery(db, person, { codeId: saved?.id ?? 'none', contactCodeId: contact?.id ?? null, method, secretHash: sha256hex(finishKey) }, now, ip)
   })
   return { requestId, availableAt, finishBy: availableAt + RECOVERY_FINISH_WINDOW_MS, finishKey }
+}
+
+/**
+ * The one way a recovery by email is written: the request, its wait (RECOVERY_DELAY_MS), and the word to every device and recovery
+ * contact of the account, any of which can stop it; finished later only with the finishing key whose hash is kept here, by a passkey
+ * that signs in only. Used by startRecoveryFromLink and by operator-assisted recovery (R17 OPS, O-5: switched off until the owner turns
+ * it on; server/ops/recovery.ts), so the two can never differ in what they wait for or whom they tell.
+ */
+function recordEmailRecovery(db: Db, person: string, r: { codeId: string; contactCodeId: string | null; method: string; secretHash: string }, now: number, ip: string | null): { requestId: string; availableAt: number } {
+  const requestId = newId('rec', now), availableAt = now + RECOVERY_DELAY_MS
+  db.tx(() => {
+    db.run(`INSERT INTO recovery_requests (id, person_id, code_id, contact_code_id, method, started_at, available_at, via, secret_hash) VALUES (?, ?, ?, ?, ?, ?, ?, 'email', ?)`, requestId, person, r.codeId, r.contactCodeId, r.method, now, availableAt, r.secretHash)
+    securityEvent(db, person, 'recovery-started', { requestId, availableAt, method: r.method }, now)
+    for (const c of activeContacts(db, person, now)) securityEvent(db, c, 'contact-recovery-started', { for: handleOf(db, person), availableAt }, now)
+    audit(db, now, person, 'system', 'recovery.start', requestId, { availableAt, method: r.method }, ip)
+  })
+  return { requestId, availableAt }
+}
+
+/**
+ * R17 OPS (O-5): the person's half of an operator-assisted recovery, asked from today's recovery link instead of a second proof. It spends
+ * the link and gives the browser a finishing key, exactly as startRecoveryFromLink does; it starts NO recovery. The caller (server/ops/
+ * recovery.ts) records the case in the same transaction, refuses unless the owner has switched the feature on, and starts the recovery
+ * only after a new identity check and two operators' approval (openOperatorRecovery).
+ */
+export function takeLinkForOperators(db: Db, token: unknown, ip: string, now: number): { personId: string; finishKey: string; secretHash: string } {
+  if (!rateLimit(db, `recover-start:${ip}`, 20, 15 * 60_000, now)) throw new AppError(429, 'too_many', 'Too many attempts from this address. Wait a few minutes.')
+  const t = linkToken(db, token, 'recovery-email', now)
+  const finishKey = randomBytes(18).toString('base64url')
+  db.tx(() => {
+    if (openRequest(db, t.person_id)) throw new AppError(409, 'recovery_open', 'A recovery of this account is already under way. Open the newest link to see it.')
+    if (!spend(db, t.id, now)) throw gone('used')
+  })
+  return { personId: t.person_id, finishKey, secretHash: sha256hex(finishKey) }
+}
+/** R17 OPS (O-5): starts the recovery two operators approved, with the finishing key the person's browser keeps. Same wait, same word to everyone. */
+export function openOperatorRecovery(db: Db, personId: string, secretHash: string, now: number): { requestId: string; availableAt: number } {
+  return db.tx(() => {
+    if (openRequest(db, personId)) throw new AppError(409, 'recovery_open', 'A recovery of this account is already under way.')
+    return recordEmailRecovery(db, personId, { codeId: 'none', contactCodeId: null, method: 'email+operators', secretHash }, now, null)
+  })
+}
+
+/**
+ * R17 OPS (O-5): cancels a recovery the operators approved, because the owner switched operator-assisted recovery off. The person and
+ * every recovery contact are told, as for any cancelled recovery. False when there is nothing open to cancel.
+ */
+export function cancelOperatorRecovery(db: Db, requestId: string, now: number): boolean {
+  return db.tx(() => {
+    const r = db.get<RequestRow>('SELECT * FROM recovery_requests WHERE id = ?', requestId)
+    if (!r || r.method !== 'email+operators' || r.cancelled_at || r.completed_at) return false
+    if (db.run(`UPDATE recovery_requests SET cancelled_at = ?, cancelled_by = 'operators-off' WHERE id = ? AND cancelled_at IS NULL AND completed_at IS NULL`, now, r.id).changes !== 1) return false
+    securityEvent(db, r.person_id, 'recovery-cancelled', { requestId: r.id, by: 'QED, because help from operators was switched off' }, now)
+    for (const c of activeContacts(db, r.person_id, now)) securityEvent(db, c, 'contact-recovery-cancelled', { for: handleOf(db, r.person_id) }, now)
+    return true
+  })
+}
+/** Before a recovery the operators approved is finished: refused, and cancelled, once the owner has switched the help off. */
+function refuseIfOperatorHelpOff(db: Db, r: RequestRow | undefined, now: number): void {
+  if (!r || r.method !== 'email+operators' || r.cancelled_at || r.completed_at || opsSettings(process.env).recovery) return
+  cancelOperatorRecovery(db, r.id, now)
+  throw closedError({ ...r, cancelled_by: 'operators-off' })
 }
 
 /**
@@ -545,6 +608,7 @@ export async function beginRecoveryFromLink(db: Db, rp: RelyingParty, input: { t
   if (t.subject) { const was = db.get<RequestRow>('SELECT * FROM recovery_requests WHERE id = ? AND person_id = ?', t.subject, t.person_id); if (was?.cancelled_at) throw closedError(was) }
   const r = openEmailRequest(db, t.person_id) ?? openRequest(db, t.person_id)
   if (!r) throw new AppError(409, 'recovery_unavailable', 'No recovery of this account is under way: it was cancelled, finished, or it lapsed. Ask for a new link to start one.')
+  refuseIfOperatorHelpOff(db, r, now)
   if (r.via !== 'email') throw new AppError(409, 'recovery_not_by_email', 'This recovery was started with saved codes, not by email, so an email link cannot finish it. Finish it in the browser that started it, with its reference: "Lost your passkey?", then "Finish it here", on the sign-in page.')
   if (now < r.available_at) throw new AppError(409, 'recovery_waiting', `This recovery can be finished from ${whenIst(r.available_at)}. Until then any of the account's passkeys, or a recovery contact, can cancel it.`)
   if (now >= r.available_at + RECOVERY_FINISH_WINDOW_MS) throw closedError({ ...r, cancelled_by: 'expired' })
@@ -566,6 +630,7 @@ export async function finishRecoveryFromLink(db: Db, rp: RelyingParty, input: { 
   const v = await verifyRegistrationResponse({ response: input.response as RegistrationResponseJSON, expectedChallenge: ch.challenge, expectedOrigin: rp.origins, expectedRPID: rp.id, requireUserVerification: true, supportedAlgorithmIDs: [ES256] }).catch(() => null)
   if (!v?.verified || !v.registrationInfo) throw fail('The passkey could not be created. Try again.')
   const info = v.registrationInfo
+  refuseIfOperatorHelpOff(db, db.get<RequestRow>('SELECT * FROM recovery_requests WHERE id = ?', String(ch.context.requestId)), now)
   return db.tx(() => {
     const r = db.get<RequestRow>('SELECT * FROM recovery_requests WHERE id = ?', String(ch.context.requestId))
     if (!r || r.person_id !== ch.person_id || r.via !== 'email' || r.cancelled_at || r.completed_at || now < r.available_at || now >= r.available_at + RECOVERY_FINISH_WINDOW_MS) throw new AppError(409, 'recovery_unavailable', 'That recovery is not open: it was cancelled or it lapsed, or it is already finished.')
@@ -605,7 +670,7 @@ const pendingRestore = (db: Db, personId: string, changeId?: string): { id: stri
 export async function beginAuthorityRequest(db: Db, rp: RelyingParty, s: Session, now: number): Promise<{ challengeId: string; options: unknown }> {
   const creds = usableCredentials(db, s.userId).filter((c) => c.authority === 'signin')
   if (!creds.length) throw new AppError(409, 'authority_full', hasPasskey(db, s.userId) ? 'Every passkey of yours can already approve.' : 'Add a passkey to this account first.')
-  const options = await generateAuthenticationOptions({ rpID: rp.id, userVerification: 'required', allowCredentials: creds.map((c) => ({ id: c.id, transports: parse<string[]>(c.transports, []) as never })) })
+  const options = await generateAuthenticationOptions({ rpID: reauthRpId(db, rp, creds, now), userVerification: 'required', allowCredentials: creds.map((c) => ({ id: c.id, transports: parse<string[]>(c.transports, []) as never })) })
   return { challengeId: issueChallenge(db, 'authority', s.userId, options.challenge, {}, now), options }
 }
 
