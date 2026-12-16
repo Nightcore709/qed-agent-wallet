@@ -18,11 +18,12 @@
  */
 import { approvalLapsed, consumeApproval, createApproval, getApproval, LAPSED_TEXT } from './approvals.ts'
 import { addDays, AppError, audit, bad, type Db, emit, j, newId, notFound, parse, refused, whenIst } from './core.ts'
+import { approvalDocumentFormat, readApprovalDocument } from './document-versions.ts'
 import { homeZone } from './home-currency.ts'
 import { zonedInstant, zonedParts } from '../shared/zone.ts'
 import { getProfile } from './household.ts'
 import { post } from './ledger.ts'
-import { dateText, limitAdvice, liquidity } from './liquidity.ts'
+import { dateText, limitAdvice, liquidity, programUsage } from './liquidity.ts'
 import type { Market } from './market.ts'
 import type { Analysis, AuthDoc } from './programs.ts'
 import { issueReceipt, sha256hex } from './receipts.ts'
@@ -32,8 +33,11 @@ import type { Authority, Ctx, PaymentParams, PlannedAction } from './types.ts'
 import { worstCase } from './valuation.ts'
 import { type GoalRun, monthlyFor, project, type Remedies, remedies } from '../shared/goal-math.ts'
 import { canonical } from '../shared/sha256.ts'
-import { homeMoneyExact } from '../shared/home-money.ts'
+import { homeMinor, homeMoneyExact, homeUnit, homeUnits, minorPerUnit } from '../shared/home-money.ts'
 import { householdHome } from './home-currency.ts'
+import { format3 } from './document-format3.ts'
+import { protectiveFigure } from './protective-table.ts'
+import { authorityOrNull, readAuthority, tryReadAuthority } from './document-versions.ts' // R17 EXCHANGE (review M2): the one door for an authority
 
 const DAY = 86_400_000
 /** Contributions are made at this time of their day (India time): after the morning's salary, before the day's spending. */
@@ -87,8 +91,12 @@ export function parseGoal(db: Db, userId: string, raw: Record<string, unknown>, 
   const name = typeof raw.name === 'string' ? raw.name.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60) : ''
   if (!name) err('name', 'Say what it is for, in a few words.')
   const target = raw.target
+  // DELIBERATE (lead's decision, R17): the least goal is the rupee 100's equivalent in the home currency (rounded up, so never lower in
+  // value than the rupee one), which is LOWER than the old count of 10,000 minor units for a household in another currency (USD 100.00 before, USD 1.10 now).
+  // R17 EXCHANGE (ADR-5 A5): the protective table's row, a minimum, from the table only (a tenth higher where the rate is synthetic)
+  const home = householdHome(db, userId), least = protectiveFigure('least-goal', home)
   if (typeof target !== 'number' || !Number.isSafeInteger(target)) err('target', 'Enter the amount you want to have set aside.')
-  else if (target < 10_000) err('target', 'The amount must be at least ₹100.')
+  else if (target < least) err('target', `The amount must be at least ${homeMoneyExact(least, home)}.`)
   else if (target > 100_000_000_000) err('target', 'The amount is too large.')
   const today = local(now).date, latest = latestGoalDate(today)
   const date = isDate(raw.date) ? raw.date : ''
@@ -110,10 +118,11 @@ export function parseGoal(db: Db, userId: string, raw: Record<string, unknown>, 
   const have = held(db, userId, self)
   let amount = 0
   if (raw.amount !== undefined && raw.amount !== null) {
-    if (typeof raw.amount !== 'number' || !Number.isSafeInteger(raw.amount) || raw.amount < 100 || raw.amount > (target as number)) err('amount', 'The monthly figure must be a whole number of paise, at least ₹1 and no more than the amount.')
+    // R17: the least monthly figure is ONE whole unit of the household's currency, as the sentence says (one yen, a thousand fils), not a hundred smallest units of any currency
+    if (typeof raw.amount !== 'number' || !Number.isSafeInteger(raw.amount) || raw.amount < minorPerUnit(home) || raw.amount > (target as number)) err('amount', `The monthly figure must be a whole number of ${homeMinor()}, at least ${homeMoneyExact(minorPerUnit())} and no more than the amount.`)
     else amount = raw.amount
   } else if (runs.length) {
-    const m = monthlyFor({ target: target as number, balance: have, growthBps: growthBps as number, today, date, runs: runs.map((d) => ({ date: d })), day, latest })
+    const m = monthlyFor({ target: target as number, balance: have, growthBps: growthBps as number, today, date, runs: runs.map((d) => ({ date: d })), day, latest, unit: minorPerUnit(home) })
     if (m === null || m <= 0) err('target', `${homeMoneyExact(have)} is already set aside for it: nothing more is needed.`)
     else amount = m
   }
@@ -125,8 +134,9 @@ export const goalTitle = (p: GoalParams): string => `Save ${homeMoneyExact(p.tar
 
 /**
  * What a goal's instruction may do is the goal itself: the monthly figure, once a month, as many times as contributions
- * fall before its date, until the end of that date. So the most its signed limits let it move in all is the goal (the
- * monthly figure was rounded up to the rupee, so it can be a few rupees over), not every calendar month's limit.
+ * fall before its date, until the end of that date. So the most its signed limits let it move in all is the goal, not
+ * every calendar month's limit: the monthly figure is rounded up, so the runs at the full figure can come to a little
+ * more than the goal, and goalCap and planGoal hold the document and every run to the goal itself (G-WALK W-11).
  */
 export function goalAuthority(p: GoalParams, a: Partial<Authority>, now: number): Authority {
   const runs = contributionDates(p.schedule, now, goalEnds(p.date)).length
@@ -163,10 +173,10 @@ export function analyseGoal(db: Db, market: Market, userId: string, p: GoalParam
   const first = runs[0], last = runs[runs.length - 1]
   const firstAt = firstDue(p.schedule, now)
   return {
-    tier: 'bounded', tierReason: 'Bounded by the goal: its monthly figure, once a month, until its date. It moves money only between your own accounts, into a set-aside no instruction can spend.',
+    tier: 'bounded', tierReason: 'Bounded by the goal. It moves money only between your own accounts.',
     headline: pr.onTrack ? `${homeMoneyExact(p.amount)} a month reaches ${homeMoneyExact(p.target)} by ${dateText(p.date)}` : `${homeMoneyExact(pr.shortfall)} short on ${dateText(p.date)} at ${homeMoneyExact(p.amount)} a month`,
     figures: [
-      { label: 'Each month', value: homeMoneyExact(p.amount), basis: 'recorded', note: `Worked out by QED: what is left of ${homeMoneyExact(p.target)} over the ${runs.length} contribution${runs.length === 1 ? '' : 's'} before ${dateText(p.date)}, rounded up to the rupee. The last one moves only what is left` },
+      { label: 'Each month', value: homeMoneyExact(p.amount), basis: 'recorded', note: `Worked out by QED: what is left of ${homeMoneyExact(p.target)} over the ${runs.length} contribution${runs.length === 1 ? '' : 's'} before ${dateText(p.date)}, rounded up to the ${homeUnit()}. The last one moves only what is left` },
       { label: 'Set aside now', value: homeMoneyExact(have), basis: 'recorded', note: 'In the set-aside, or on its way to it' },
       { label: 'Still scheduled', value: homeMoneyExact(pr.scheduled), basis: 'recorded', note: first ? `${runs.length} contribution${runs.length === 1 ? '' : 's'} on the ${ordinal(p.schedule.day)}, ${dateText(first)}${last && last !== first ? ` to ${dateText(last)}` : ''}` : 'None before the date' },
       { label: `On ${dateText(p.date)}`, value: homeMoneyExact(pr.projected), basis: p.growthBps > 0 ? 'modelled' : 'recorded', note: pr.onTrack ? `On track for ${homeMoneyExact(p.target)}` : `${homeMoneyExact(pr.shortfall)} short of ${homeMoneyExact(p.target)}` },
@@ -174,25 +184,36 @@ export function analyseGoal(db: Db, market: Market, userId: string, p: GoalParam
       ...(firstAt ? [{ label: 'First run', value: whenIst(firstAt), basis: 'recorded' as const }] : []),
     ],
     consequences: [
-      `On the ${ordinal(p.schedule.day)} of each month QED moves ${homeMoneyExact(p.amount)} from your bank account into a set-aside for ${p.name}, inside the same paper bank. The last contribution moves only what is left, so the set-aside never goes past ${homeMoneyExact(p.target)}.`,
-      'Money in the set-aside is not free to use, and no instruction can spend it, this one included. It stays there until you release it, and releasing needs your passkey.',
-      'A contribution is refused if it would take money that must stay in your bank for what falls due; the refusal and its reason are on the record.',
+      // R17 I-UX (the R16 word goal): the same facts in fewer words. What moves, when, from where and until when is the document's
+      // own line beside these (goalDoc may: "... until <date> or until <target> is set aside"), so it is not said again here
+      `The set-aside stays inside the same paper bank. The last contribution moves only what is left, so it never goes past ${homeMoneyExact(p.target)}.`,
+      // R17 I-WORDS (CLAIMS-I Major 6): the example releases with one tap and never uses a passkey
+      `The set-aside is not free to use, and no instruction can spend it, this one included. It stays until you release it${exampleHousehold(db, userId) ? '' : ' with your passkey'}.`,
+      'A contribution that would take money kept for what falls due is refused, with its reason on the record.',
       ruleText(p),
-      `When ${homeMoneyExact(p.target)} is set aside, or ${dateText(p.date)} has passed, nothing more is moved, and the money stays set aside until you release it.`,
     ],
     warnings, refusals, inputs: [], worst: { before: w.gHat, after: w.gHat, line: w.line, illustrative: w.illustrative, valid: w.valid }, computedAt: now,
   }
 }
 
-export function goalDoc(p: GoalParams): Pick<AuthDoc, 'may' | 'conditions' | 'never'> {
+/** The most a goal's instruction moves in all, whatever its other limits come to: the goal (planGoal holds every run to it). */
+export const goalCap = (p: GoalParams): number => p.target
+
+/** Whether the household is the example (server/example-account.ts EXAMPLE_KIND), which approves with one tap and has no passkey. */
+export const exampleHousehold = (db: Db, userId: string): boolean => db.get<{ kind: string }>('SELECT kind FROM users WHERE id = ?', userId)?.kind === 'example'
+/** How set-aside money is released: by the example's one tap (no passkey is said to it, R17 I-WORDS), or with the owner's passkey. */
+const staysWords = (db: Db, userId: string): string => (exampleHousehold(db, userId) ? 'It stays set aside until you release it.' : 'It stays set aside until you release it, and releasing needs your passkey.')
+
+export function goalDoc(p: GoalParams, example = false): Pick<AuthDoc, 'may' | 'conditions' | 'never'> & { limits: string[] } {
   return {
+    limits: [`At most ${homeMoneyExact(p.target)} in all, the goal itself: the last contribution is only what is still missing.`],
     may: [`Move ${homeMoneyExact(p.amount)} from your bank account into the set-aside for ${p.name} on day ${p.schedule.day} of each month, until ${dateText(p.date)} or until ${homeMoneyExact(p.target)} is set aside.`],
     conditions: [
       'Only if the money is free in your bank account at that moment: what is left must still cover everything due before your income is certain to arrive.',
       `The last contribution moves only what is left to reach ${homeMoneyExact(p.target)}.`,
       'Only into this set-aside, inside your own paper bank. Nothing leaves the bank.',
     ],
-    never: ['Spend, invest or pay anyone with the money set aside: no instruction can, this one included.', 'Move money out of the set-aside: only you can, with your passkey.', 'Act after the end date, or while paused or revoked.', 'Exceed any limit above, whatever the reason.'],
+    never: ['Spend, invest or pay anyone with the money set aside: no instruction can, this one included.', example ? 'Move money out of the set-aside: only you can, with the example\'s one tap.' : 'Move money out of the set-aside: only you can, with your passkey.', 'Act after the end date, or while paused or revoked.', 'Exceed any limit above, whatever the reason.'],
   }
 }
 
@@ -201,7 +222,12 @@ export function planGoal(db: Db, userId: string, goalId: string, p: GoalParams):
   const have = held(db, userId, goalId)
   const left = p.target - have
   if (left <= 0) return { actions: [], skip: `Nothing to move: ${homeMoneyExact(have)} is set aside for ${p.name}, the whole of ${homeMoneyExact(p.target)}.` }
-  const amount = Math.min(p.amount, left)
+  // G-WALK W-11: the limit it was signed with is the goal itself. The monthly figure is rounded up, so every run at the full
+  // figure can come to a little more than the goal (6 x 8,334 = 50,004 against 50,000): what this instruction has moved or
+  // has on its way, in all, never passes the goal, whatever was taken back out of the set-aside meanwhile.
+  const room = p.target - Number(programUsage(db, goalId, 0))
+  if (room <= 0) return { actions: [], skip: `Nothing to move: this instruction has moved ${homeMoneyExact(p.target)} for ${p.name} in all, the most it was signed for.` }
+  const amount = Math.min(p.amount, left, room)
   return { actions: [{ kind: 'payment', venue: 'paper-rail', summary: `Set aside ${homeMoneyExact(amount)} for ${p.name}`, params: { payeeHandle: SETASIDE_HANDLE, payeeName: p.name, amount: String(amount), purpose: 'goal', goalId } satisfies PaymentParams }] }
 }
 
@@ -211,7 +237,7 @@ export const goalReached = (db: Db, userId: string, goalId: string, p: { target:
 /** What the notice says when a goal is reached, or its date passes, about the money. */
 export function goalEndWords(db: Db, userId: string, goalId: string, p: GoalParams, why: 'reached' | 'date'): { title: string; body: string } {
   const have = setAside(db, userId, goalId)
-  const stays = 'It stays set aside until you release it, and releasing needs your passkey.'
+  const stays = staysWords(db, userId)
   if (why === 'reached') return { title: `${p.name}: reached`, body: `${homeMoneyExact(have)} is set aside for ${p.name}. Nothing more will be moved. ${stays}` }
   return { title: `${p.name}: its date has passed`, body: have > 0 ? `The date for ${p.name}, ${dateText(p.date)}, has passed with ${homeMoneyExact(have)} set aside for it${have < p.target ? `, ${homeMoneyExact(p.target - have)} short of ${homeMoneyExact(p.target)}` : ''}. Nothing more will be moved. ${stays}` : `The date for ${p.name}, ${dateText(p.date)}, has passed with nothing set aside for it. Nothing more will be moved.` }
 }
@@ -242,7 +268,7 @@ function versionOf(db: Db, p: ProgRow): { params: GoalParams; authority: Authori
   const v = p.live_version !== null
     ? db.get<{ params_json: string; authority_json: string }>('SELECT params_json, authority_json FROM program_versions WHERE program_id = ? AND version = ?', p.id, p.live_version)
     : db.get<{ params_json: string; authority_json: string }>(`SELECT params_json, authority_json FROM program_versions WHERE program_id = ? AND state = 'draft' ORDER BY version DESC LIMIT 1`, p.id)
-  const params = parse<GoalParams | null>(v?.params_json, null), authority = parse<Authority | null>(v?.authority_json, null)
+  const params = parse<GoalParams | null>(v?.params_json, null), authority = authorityOrNull(v?.authority_json)
   return params && authority ? { params, authority } : null
 }
 
@@ -261,7 +287,7 @@ export function goalView(db: Db, userId: string, goalId: string, now: number): G
   const waiting = w && waitAmount > 0 ? { runId: w.id, amount: waitAmount, state: w.state, deadline: w.deadline_at } : null
   // what a version in force would still do: the schedule from now, within its authority (re-signing starts the same way)
   const future = contributionDates(g.schedule, now, Math.min(goalEnds(g.date), signed ? v.authority.expiresAt : goalEnds(g.date)))
-  const base = { target: g.target, balance: have, monthly: g.amount, growthBps: g.growthBps, today, date: g.date, day: g.schedule.day, latest }
+  const base = { target: g.target, balance: have, monthly: g.amount, growthBps: g.growthBps, today, date: g.date, day: g.schedule.day, latest, unit: minorPerUnit(householdHome(db, userId)) }
   const runsNow: GoalRun[] = !signed ? future.map((d) => ({ date: d })) : p.state === 'active' ? [...(waiting ? [{ date: today, amount: waiting.amount }] : []), ...future.map((d) => ({ date: d }))] : []
   const pr = project({ ...base, runs: runsNow })
   const status: GoalStatus = have >= g.target ? 'reached' : !signed ? 'draft' : today > g.date ? 'date-passed' : !inForce ? 'stopped' : pr.onTrack ? 'on-track' : 'behind'
@@ -280,14 +306,14 @@ export function goalView(db: Db, userId: string, goalId: string, now: number): G
       : parts.length ? `${parts.join(', or ')}.` : null
   }
   const by = `by ${dateText(g.date)}`
-  const stays = 'It stays set aside until you release it, and releasing needs your passkey.'
+  const stays = staysWords(db, userId)
   const comes = (x: number): string => (x > 0 ? `${homeMoneyExact(x)} will be set aside ${by}` : `nothing will be set aside ${by}`)
   const ifNothing = status === 'reached' ? `${homeMoneyExact(have)} is set aside, the whole of ${homeMoneyExact(g.target)}. Nothing more is moved. ${stays}`
     : status === 'date-passed' ? (have > 0 ? `The date has passed with ${homeMoneyExact(have)} set aside, ${homeMoneyExact(g.target - have)} short of ${homeMoneyExact(g.target)}. Nothing more is moved. ${stays}` : 'The date has passed with nothing set aside. Nothing more is moved.')
     // ended without reaching it: revoked by the owner, or every contribution signed for made (money released meanwhile)
     : status === 'stopped' ? (p.state === 'revoked'
-      ? (have > 0 ? `You stopped saving for this. ${homeMoneyExact(have)} stays set aside until you release it, and releasing needs your passkey.` : 'You stopped saving for this. Nothing is set aside.')
-      : `Every contribution it was signed for has been made${have > 0 ? `, and ${homeMoneyExact(have)} is set aside, ${homeMoneyExact(g.target - have)} short of ${homeMoneyExact(g.target)}. It stays set aside until you release it, and releasing needs your passkey` : ', and nothing is set aside'}. To save the rest, write a new goal.`)
+      ? (have > 0 ? `You stopped saving for this. ${homeMoneyExact(have)} ${stays.replace(/^It stays/, 'stays')}` : 'You stopped saving for this. Nothing is set aside.')
+      : `Every contribution it was signed for has been made${have > 0 ? `, and ${homeMoneyExact(have)} is set aside, ${homeMoneyExact(g.target - have)} short of ${homeMoneyExact(g.target)}. ${stays.replace(/\.$/, '')}` : ', and nothing is set aside'}. To save the rest, write a new goal.`)
     : status === 'draft' ? `Nothing happens until you sign it. Signed now, ${homeMoneyExact(g.amount)} a month ${pr.onTrack ? `reaches ${homeMoneyExact(g.target)} ${by}` : `comes to ${homeMoneyExact(pr.projected)} ${by}, ${homeMoneyExact(pr.shortfall)} short`}.`
     // "if nothing is done" holds only if each contribution is made: one that asks first needs a yes each time, so it is said
     : status === 'on-track' ? `If every contribution still scheduled is made, ${comes(pr.projected)}, as planned.${pr.projected > 0 ? ' It stays set aside until you release it.' : ''}`
@@ -347,7 +373,7 @@ export function prepareRelease(ctx: Ctx, userId: string, goalId: string, raw: { 
   const have = setAside(db, userId, goalId)
   if (have <= 0) throw refused('nothing_set_aside', `Nothing is set aside for ${g.name}.`)
   const amount = raw.amount === undefined || raw.amount === null ? have : raw.amount
-  if (typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount < 1) throw bad('Enter the amount to release.', { amount: 'Enter the amount to release, in rupees.' })
+  if (typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount < 1) throw bad('Enter the amount to release.', { amount: `Enter the amount to release, in ${homeUnits()}.` })
   if (amount > have) throw bad(`Only ${homeMoneyExact(have)} is set aside for ${g.name}.`, { amount: `Only ${homeMoneyExact(have)} is set aside.` })
   const economicId = newId('rel', now)
   const summary = `Release ${homeMoneyExact(amount)} from the set-aside for ${g.name}`
@@ -359,7 +385,7 @@ export function prepareRelease(ctx: Ctx, userId: string, goalId: string, raw: { 
     { label: 'Once you approve', value: 'It is back in your bank account at once, free to use', basis: 'rule', note: 'An instruction may then use it within its limits. The goal\'s instruction carries on as you signed it.' },
   ]
   const document = canonical({
-    v: 2, kind: 'goal-release', currency: householdHome(db, userId), economicId, goalId, goal: g.name, sizePaise: amount, what: summary,
+    ...format3(db, householdHome(db, userId)), kind: 'goal-release', currency: householdHome(db, userId), economicId, goalId, goal: g.name, sizePaise: amount, what: summary,
     from: `The set-aside for ${g.name}`, to: 'Your bank account', stays: have - amount, lines,
     note: 'Approving releases exactly this, once. It is checked again against what is set aside at the moment it is made. On paper: no real money moves.',
   })
@@ -377,7 +403,7 @@ export function releaseSetAside(ctx: Ctx, userId: string, goalId: string, approv
   if (a.consumed_at) throw refused('approval_used', 'That approval has already been used.')
   if (approvalLapsed(a, now)) throw refused('approval_expired', LAPSED_TEXT)
   if (sha256hex(a.document) !== a.doc_hash) throw new AppError(500, 'approval_corrupt', 'The stored document does not match its hash. Nothing was done.')
-  const doc = JSON.parse(a.document) as { kind: string; economicId: string; goalId: string; goal: string; sizePaise: number; what: string }
+  const doc = readApprovalDocument<{ kind: string; economicId: string; goalId: string; goal: string; sizePaise: number; what: string }>(a).doc // R17 DOCV
   if (doc.kind !== 'goal-release' || doc.goalId !== goalId || a.subject !== `goal-release:${doc.economicId}`) throw refused('approval_mismatch', 'That approval was given for something else.')
   goalRow(db, userId, goalId)
   return db.tx(() => {
@@ -385,7 +411,7 @@ export function releaseSetAside(ctx: Ctx, userId: string, goalId: string, approv
     if (have < doc.sizePaise) throw refused('set_aside_changed', `Only ${homeMoneyExact(have)} is set aside for ${doc.goal} now, so nothing was released. Prepare the release again.`)
     consumeApproval(db, userId, approvalId, a.subject, a.doc_hash, now)
     const e = post(db, { userId, ts: now, kind: 'goal-release', ref: `goal-release:${doc.economicId}`, memo: `Released from the set-aside for ${doc.goal}`, meta: { goalId, approvalId, enteredByOwner: true, paper: true },
-      lines: [{ account: 'bank', amount: BigInt(doc.sizePaise) }, { account: goalAccount(goalId), amount: -BigInt(doc.sizePaise) }] })
+      lines: [{ account: 'bank', amount: BigInt(doc.sizePaise) }, { account: goalAccount(goalId), amount: -BigInt(doc.sizePaise) }], movement: { exempt: 'own' } }) // R17 LEDGER (ADR-2 decision 1): both accounts at the paper bank
     db.run('INSERT INTO program_events (program_id, user_id, ts, kind, actor, detail_json) VALUES (?, ?, ?, ?, ?, ?)', goalId, userId, now, 'released', 'owner', j({ amount: doc.sizePaise, approvalId, entry: e.seq }))
     audit(db, now, userId, 'owner', 'goal.release', goalId, { amount: doc.sizePaise, approvalId, docHash: a.doc_hash, entry: e.seq })
     issueReceipt(db, userId, 'goal-release', goalId, {

@@ -21,6 +21,8 @@ import { sealMigrationCopy } from './migration-copy.ts'
 import { verifyChain } from './receipts.ts'
 import { AMOUNT_TABLES, type AmountTable, toSchemaV5, V5_COLUMNS } from './schema-fixture.ts'
 import { makeKit, settle, T0 } from './testkit.ts'
+import { sqliteOnly } from './pg-sql.fixtures.ts'
+const only = sqliteOnly('it migrates an older SQLite store file to schema v6; openDb\'s migration steps run on a SQLite file only')
 
 type Row = Record<string, unknown>
 const folders: string[] = []
@@ -64,10 +66,10 @@ function snapshot(path: string): { version: unknown; columns: Record<string, str
 async function v5Database(): Promise<{ path: string; users: string[] }> {
   const k = makeKit()
   k.btc(6_600_000)
-  createAction(k.ctx, { userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-crypto', economicId: 'buy-1', params: { instrumentId: 'coindcx:BTCINR', side: 'buy', type: 'market', amount: '1000000', maxSlippageBps: 100, purpose: 'manual' }, approvalId: k.approveOwner('action:buy-1') })
+  k.ownerAction({ userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-crypto', economicId: 'buy-1', params: { instrumentId: 'coindcx:BTCINR', side: 'buy', type: 'market', amount: '1000000', maxSlippageBps: 100, purpose: 'manual' } })
   await settle(k)
   k.nav('amfi:120716', '2026-11-17', '178.8713')
-  createAction(k.ctx, { userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-mf', economicId: 'mf-1', params: { instrumentId: 'amfi:120716', side: 'buy', type: 'nav', amount: '500000', purpose: 'manual' }, approvalId: k.approveOwner('action:mf-1') })
+  k.ownerAction({ userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-mf', economicId: 'mf-1', params: { instrumentId: 'amfi:120716', side: 'buy', type: 'nav', amount: '500000', purpose: 'manual' } })
   await settle(k)
   k.clock.advance(12 * 3600_000)
   k.nav('amfi:120716', '2026-11-18', '180.0000')
@@ -96,7 +98,7 @@ function restoredCopy(manifest: string): string {
   return target
 }
 
-describe('schema v6: amounts as canonical integer text beside the INTEGER', () => {
+describe.skipIf(only.skip)('schema v6: amounts as canonical integer text beside the INTEGER' + only.note, () => {
   it('a v5 database with two households\' books moves to v6: every v5 column row for row as it was, the text beside each amount, receipts and verification unchanged', async () => {
     const { path, users } = await v5Database()
     const before = snapshot(path)

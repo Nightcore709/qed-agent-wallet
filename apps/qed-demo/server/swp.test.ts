@@ -13,6 +13,8 @@ import { sha256hex, verifyChain } from './receipts.ts'
 import { runTick, schedulerTick, triggerTick } from './runner.ts'
 import { type Kit, makeKit, settle } from './testkit.ts'
 import type { Authority } from './types.ts'
+import { approveWithPasskey } from './test-passkey.ts'
+import { ON_PG_ENGINE } from './pg-sql.fixtures.ts'
 
 const FUND = 'amfi:120716' // an index fund: no exit load modelled, taxed as an equity fund
 const LIQ = 'amfi:118701' // a liquid fund: a graded exit load in the first six days
@@ -20,7 +22,7 @@ const DAY = 86_400_000
 
 function sign(k: Kit, programId: string): void {
   const req = requestProgramApproval(k.ctx, k.userId, programId, ['schedule-over-limit'])
-  confirmApproval(k.db, k.userId, req.approvalId, { method: 'password', docHash: sha256hex(req.draft.document) }, k.clock.now())
+  approveWithPasskey(k.db, k.userId, req.approvalId, k.clock.now())
   activateProgram(k.ctx, k.userId, programId, req.approvalId)
 }
 async function cycle(k: Kit): Promise<void> {
@@ -34,7 +36,7 @@ async function run(k: Kit, ms: number, stepMs = 5000): Promise<void> { for (let 
 async function hold(k: Kit, id: string, rupees: number, nav = '180.0000'): Promise<void> {
   k.nav(id, '2026-11-18', nav)
   const eid = `seed-${id}`
-  createAction(k.ctx, { userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-mf', economicId: eid, params: { instrumentId: id, side: 'buy', type: 'nav', amount: String(rupees * 100), purpose: 'manual' }, approvalId: k.approveOwner(`action:${eid}`) })
+  k.ownerAction({ userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-mf', economicId: eid, params: { instrumentId: id, side: 'buy', type: 'nav', amount: String(rupees * 100), purpose: 'manual' } })
   await settle(k, 8, 1000)
 }
 const monthly = (day: number) => ({ type: 'monthly' as const, day, at: '10:00' })
@@ -139,7 +141,9 @@ describe('a signed plan runs', () => {
     const told = k.db.all<{ title: string; body: string }>(`SELECT title, body FROM notices WHERE user_id = ? AND kind = 'swp-finished'`, k.userId)
     expect(told.length).toBe(1)
     expect(told[0]!.body).toMatch(/no units .*finished|finished/i)
-    await run(k, 3 * DAY)
+    // three idle days: an engine cycle every 5 seconds is 51,840 cycles, each a few statements; on PostgreSQL, a round trip each, that ran past
+    // the test's time, so there a cycle every 10 minutes, which still passes every due time (R17 PG5)
+    await run(k, 3 * DAY, ON_PG_ENGINE ? 10 * 60_000 : 5000)
     expect(k.db.get<{ n: number }>(`SELECT COUNT(*) n FROM notices WHERE user_id = ? AND kind = 'swp-finished'`, k.userId)!.n).toBe(1)
     expect(runs(k, d.programId).length).toBe(3) // no run is started for a finished plan
     sound(k)

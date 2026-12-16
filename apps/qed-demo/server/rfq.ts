@@ -25,6 +25,8 @@ import type { Ctx } from './types.ts'
 import { canPrepare, type Role } from './workspaces.ts'
 import { navEntitlement } from './venues.ts'
 import { inrExact } from '../shared/money.ts'
+import { minorUnit } from '../shared/currency.ts'
+import { mulDiv, parseDec, pow10 } from '../shared/fixed.ts'
 
 export const QUOTE_VALID_MS = 60_000
 export const MAX_LEGS = 6
@@ -95,13 +97,13 @@ async function legQuote(ctx: Ctx, instrumentId: string, side: 'buy' | 'sell', am
   }
   if (inst.kind !== 'crypto_spot' || inst.venue !== 'paper-crypto') return { ...base, name: inst.name, kind: inst.kind, mid: null, why: 'No paper venue quotes this instrument.' }
   const book = await ctx.venues.crypto.book(inst)
-  const lv = (side === 'buy' ? book.asks : book.bids).map((l) => ({ price: Number(l.price), qty: Number(l.qty) })).filter((l) => l.price > 0 && l.qty > 0)
+  const lv = (side === 'buy' ? book.asks : book.bids).map((l) => ({ price: Number(l.price), qty: Number(l.qty), priceText: l.price, qtyText: l.qty })).filter((l) => l.price > 0 && l.qty > 0)
   if (!lv.length || !book.bids[0] || !book.asks[0]) return { ...base, name: inst.name, kind: 'crypto', mid: null, why: 'The venue\'s order book is empty or stale, so there is nothing to quote against.' }
   lv.sort((a, b) => (side === 'buy' ? a.price - b.price : b.price - a.price))
   const mid = (Number(book.bids[0].price) + Number(book.asks[0].price)) / 2
   const fee = ctx.venues.crypto.rules(inst).feeRate
   const feeRate = Number(fee)
-  const sources: Source[] = [bookSource(lv.map((l) => ({ price: l.price, paise: Math.round(l.price * l.qty * 100) })), feeRate), ...DEALERS.map((d) => dealerSource(d, mid, side))]
+  const sources: Source[] = [bookSource(lv.map((l) => ({ price: l.price, paise: Number(mulDiv(parseDec(l.priceText, 12), parseDec(l.qtyText, 12), pow10(24 - minorUnit('INR')), 'half')) })), feeRate), ...DEALERS.map((d) => dealerSource(d, mid, side))]
   const split = splitOrder(sources, side, amountPaise)
   const alone = sources.map((s) => splitOrder([s], side, amountPaise))
   const avg = (paise: number, qty: number): number | null => (qty > 0 ? paise / 100 / qty : null)

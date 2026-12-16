@@ -1,0 +1,5848 @@
+{
+ "countsByWord": {
+  "practice": 168,
+  "paper": 100,
+  "synthetic": 7,
+  "generated": 80,
+  "simulated": 25,
+  "demo": 5,
+  "valueless": 9
+ },
+ "pages": {
+  "/": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice money, as of",
+    "selector": "main#content > div.home > div.hm-grid.board > section.panel.hm-position:nth-of-type(1) > div.hm-pos-head:nth-of-type(1) > span.small.faint",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Paper household opened (no real money)",
+    "selector": "main#content > div.home > div.hm-grid.board > section.panel.hm-recent:nth-of-type(7) > ul.hm-days > li > span.what:nth-of-type(2)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Paper household opened (no real money)",
+    "selector": "main#content > div.home > div.hm-grid.board > section.panel.hm-recent:nth-of-type(7) > ul.hm-days > li:nth-of-type(3) > span.what:nth-of-type(2)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.onboard:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "JPY",
+     "BHD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Open your paper household",
+    "selector": "main#content > div.stack.setup-head > h1",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "JPY",
+     "BHD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "QED starts from these figures and checks every action against them. They are practice money: change them to resemble your own, or keep the e",
+    "selector": "main#content > div.stack.setup-head > p.muted",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "JPY",
+     "BHD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Start with about three months of example spending, so Spend can compare this month with last. These are practice entries, labelled as exampl",
+    "selector": "main#content > form.setup > div.setup-form > fieldset.setup-group:nth-of-type(5) > label.check",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "JPY",
+     "BHD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.onboard:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "JPY",
+     "BHD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Paper household opened (no real money)",
+    "selector": "main#content > div.home > div.hm-grid.board > section.panel.hm-recent:nth-of-type(7) > ul.hm-days > li:nth-of-type(2) > span.what:nth-of-type(2)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Paper household opened (no real money)",
+    "selector": "main#content > div.home > div.hm-grid.board > section.panel.hm-recent:nth-of-type(3) > ul.hm-days > li:nth-of-type(2) > span.what:nth-of-type(2)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.banner.wait:nth-of-type(2) > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "-"
+    ]
+   },
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.welcome:nth-of-type(3) > section.welcome-field > div.welcome-brand:nth-of-type(1) > span.practice-chip:nth-of-type(2)",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "-"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.banner.wait:nth-of-type(2) > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "-"
+    ]
+   },
+   {
+    "text": "Examples. QED here uses practice money: paper balances, valueless test tokens on a chain on this QED installation, and",
+    "selector": "div#root > div.welcome:nth-of-type(3) > section.welcome-field > p.welcome-fine",
+    "words": [
+     "practice",
+     "paper",
+     "valueless"
+    ],
+    "currencies": [
+     "-"
+    ]
+   },
+   {
+    "text": "prices generated on this installation (no market is used)",
+    "selector": "div#root > div.welcome:nth-of-type(3) > section.welcome-field > p.welcome-fine",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "-"
+    ]
+   }
+  ],
+  "/accounts": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice money,",
+    "selector": "main#content > div.acc > dl.panel.acc-sum > div:nth-of-type(2) > dd.s:nth-of-type(2)",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "At the paper bank, each in its own currency",
+    "selector": "div#currencies > section.panel.ccy > div.panel-head:nth-of-type(1) > p",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   },
+   {
+    "text": "Practice exchange desk",
+    "selector": "main#content > div.acc > div.acc-grid > div.acc-ccy > p.acc-desk > span.small.muted",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/pay": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "On paper: no real payment is made.",
+    "selector": "li#pay-free > div.pay-body:nth-of-type(2) > p.pay-quiet.pay-paper",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice: payees that fail on purpose",
+    "selector": "main#content > div.pay-page > details.disclose.pay-test > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Counts QED payments and paper-bank entries from 10 Dec.",
+    "selector": "main#content > div.pay-page > div.pay-history:nth-of-type(2) > section.panel.spg:nth-of-type(2) > p.spg-cover:nth-of-type(2)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   }
+  ],
+  "/pay/repeat/new": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/save": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/save/auto/new?kind=sweep": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/holdings?tab=portfolio": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice money. Every order needs your approval.",
+    "selector": "main#content > div.gr-page > header.page-head.gr-head > div > p",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Whatever you buy is listed here, with what it would fetch now. This is practice money: nothing here is real.",
+    "selector": "main#content > div.gr-page > div.gr-top > section.panel.gr-worth:nth-of-type(1) > div.empty-state.guided:nth-of-type(2) > div.es-words:nth-of-type(1) > p",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Simulated",
+    "selector": "main#content > div.gr-page > section.panel.gr-hold-panel > table.ledger.fixed > tbody > tr.gr-h-row > td.num.c-px:nth-of-type(1) > span.stamp.info:nth-of-type(2)",
+    "words": [
+     "simulated"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   }
+  ],
+  "/holdings?tab=trade": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice money. Every order needs your approval.",
+    "selector": "main#content > div.gr-page > header.page-head.gr-head > div > p",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "From synthetic values generated on this QED installation (presentation mode). Your order gets the NAV for its own day.",
+    "selector": "section#ticket > form.ticket > div.tk-now:nth-of-type(2) > p.tk-stage > span",
+    "words": [
+     "synthetic",
+     "generated"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   },
+   {
+    "text": "Simulated",
+    "selector": "section#prices > div.gr-table-head:nth-of-type(3) > span.stamp.info",
+    "words": [
+     "simulated"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   },
+   {
+    "text": "One generated NAV a day.",
+    "selector": "section#prices > div.gr-table-head:nth-of-type(3) > p.small.muted",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   },
+   {
+    "text": "synthetic values generated on this QED installation (presentation mode)",
+    "selector": "figure#chart > figcaption.small.muted",
+    "words": [
+     "synthetic",
+     "generated"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Simulated",
+    "selector": "div#us-shares > span.stamp.info",
+    "words": [
+     "simulated"
+    ],
+    "currencies": [
+     "USD"
+    ]
+   },
+   {
+    "text": "Synthetic prices generated on this QED installation, never market data.",
+    "selector": "div#us-shares > p.small.muted",
+    "words": [
+     "synthetic",
+     "generated"
+    ],
+    "currencies": [
+     "USD"
+    ]
+   },
+   {
+    "text": "Paper exchange: nothing is sent to a broker. 9:30 am to 4:00 pm New York time.",
+    "selector": "div#us-shares > p.small.muted",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "USD"
+    ]
+   },
+   {
+    "text": "Apple (paper, US)",
+    "selector": "section#prices > div.gr-scroll:nth-of-type(4) > table.ledger.fixed > tbody > tr:nth-of-type(1) > th > button.gr-pick",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "USD"
+    ]
+   },
+   {
+    "text": "Microsoft (paper, US)",
+    "selector": "section#prices > div.gr-scroll:nth-of-type(4) > table.ledger.fixed > tbody > tr:nth-of-type(2) > th > button.gr-pick",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "USD"
+    ]
+   },
+   {
+    "text": "NVIDIA (paper, US)",
+    "selector": "section#prices > div.gr-scroll:nth-of-type(4) > table.ledger.fixed > tbody > tr:nth-of-type(3) > th > button.gr-pick",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "USD"
+    ]
+   },
+   {
+    "text": "Invesco QQQ Trust (paper, US)",
+    "selector": "section#prices > div.gr-scroll:nth-of-type(4) > table.ledger.fixed > tbody > tr:nth-of-type(4) > th > button.gr-pick",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "USD"
+    ]
+   },
+   {
+    "text": "SPDR S&P 500 ETF Trust (paper, US)",
+    "selector": "section#prices > div.gr-scroll:nth-of-type(4) > table.ledger.fixed > tbody > tr:nth-of-type(5) > th > button.gr-pick",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "USD"
+    ]
+   },
+   {
+    "text": "Vanguard Total Stock Market ETF (paper, US)",
+    "selector": "section#prices > div.gr-scroll:nth-of-type(4) > table.ledger.fixed > tbody > tr:nth-of-type(6) > th > button.gr-pick",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "USD"
+    ]
+   },
+   {
+    "text": "Apple (paper, US)",
+    "selector": "figure#chart > div.pc-main:nth-of-type(2) > div.pc-left:nth-of-type(1) > div.pc-figure:nth-of-type(1) > p.pc-k:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "USD"
+    ]
+   },
+   {
+    "text": "Apple (paper, US)",
+    "selector": "figure#chart > div.pc-main:nth-of-type(2) > div.pc-side:nth-of-type(2) > div.pc-words > p.chart-q:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "USD"
+    ]
+   },
+   {
+    "text": "synthetic prices generated on this QED installation (not market data)",
+    "selector": "figure#chart > figcaption.small.muted",
+    "words": [
+     "synthetic",
+     "generated"
+    ],
+    "currencies": [
+     "USD"
+    ]
+   }
+  ],
+  "/holdings?tab=research": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice money. Every order needs your approval.",
+    "selector": "main#content > div.gr-page > header.page-head.gr-head > div > p",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/holdings?tab=automate": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice money. Every order needs your approval.",
+    "selector": "main#content > div.gr-page > header.page-head.gr-head > div > p",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/holdings/regular/new": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/holdings/lab": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Generated prices",
+    "selector": "main#content > div.lb-page > section.panel.lb-compare:nth-of-type(1) > div.lb-view:nth-of-type(2) > p.lb-meta:nth-of-type(1) > span.lb-chip.simulation",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   },
+   {
+    "text": "11 months are too short to tell these strategies apart: no difference is claimed until there are 36. The prices are synthetic, so this shows",
+    "selector": "main#content > div.lb-page > section.panel.lb-compare:nth-of-type(1) > div.lb-view:nth-of-type(2) > p.lb-lead-s:nth-of-type(2)",
+    "words": [
+     "synthetic"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/holdings/lab/stress": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/holdings/idea": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Not investment advice. Every trade is on paper.",
+    "selector": "main#content > div.ix-page > p.ix-fine",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/earn": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice money, not yours until released",
+    "selector": "main#content > div.earn > section.er-glance:nth-of-type(1) > button.tile.er-glance-t:nth-of-type(2) > span.s:nth-of-type(3)",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice money and the test chain (simulated)",
+    "selector": "main#content > div.earn > section.er-esc:nth-of-type(2) > details.er-esc-more.small > summary",
+    "words": [
+     "practice",
+     "simulated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice",
+    "selector": "div#er-panel > section.er-freelance > div.panel.er-start > fieldset.er-start-choice > label.er-start-opt.on:nth-of-type(1) > span > b",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice jobs",
+    "selector": "h3#escrow-h",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   },
+   {
+    "text": "Practice money: you play the client and the mediator too.",
+    "selector": "div#er-panel > section.er-freelance > section.er-kind.paper-work > div.er-kind-head > div > p",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   },
+   {
+    "text": "How the paper escrow decides",
+    "selector": "div#er-panel > section.er-freelance > section.er-kind.paper-work > details.er-how.small > summary",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   },
+   {
+    "text": "For Lakeview Studio, a paper client you play; opened 10 Dec",
+    "selector": "article#job-job_1m9ea4q9vjsgegba0d5 > header.er-job-head > div.er-job-name > p.er-job-who:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   },
+   {
+    "text": "Paper client",
+    "selector": "li#ms-mil_1m9ea4q9vbv3rbdhq88 > div.er-wide.er-client:nth-of-type(5) > p > span.er-role",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   },
+   {
+    "text": "Paper client",
+    "selector": "article#job-job_1m9ea4q9vjsgegba0d5 > ul.er-ms-list > li.er-ms.turn-you:nth-of-type(2) > div.er-wide.er-client:nth-of-type(5) > p > span.er-role",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   }
+  ],
+  "/earn::tab:Find work": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice money, not yours until released",
+    "selector": "main#content > div.earn > section.er-glance:nth-of-type(1) > button.tile.er-glance-t:nth-of-type(2) > span.s:nth-of-type(3)",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice money and the test chain (simulated)",
+    "selector": "main#content > div.earn > section.er-esc:nth-of-type(2) > details.er-esc-more.small > summary",
+    "words": [
+     "practice",
+     "simulated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Demo listings: they cannot be booked.",
+    "selector": "h3#demo-listings > span.small.faint",
+    "words": [
+     "demo"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Demo",
+    "selector": "div#er-panel > section.er-kind.er-dir > div.er-dir-list:nth-of-type(3) > article.panel.er-dir-item:nth-of-type(1) > div.er-dir-top > span.stamp.plain:nth-of-type(2)",
+    "words": [
+     "demo"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Northfield Analytics, Another QED installation (simulated)",
+    "selector": "div#er-panel > section.er-kind.er-dir > div.er-dir-list:nth-of-type(3) > article.panel.er-dir-item:nth-of-type(1) > p.small:nth-of-type(2)",
+    "words": [
+     "simulated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Demo",
+    "selector": "div#er-panel > section.er-kind.er-dir > div.er-dir-list:nth-of-type(3) > article.panel.er-dir-item:nth-of-type(2) > div.er-dir-top > span.stamp.plain:nth-of-type(2)",
+    "words": [
+     "demo"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Harbour Desk, Another QED installation (simulated)",
+    "selector": "div#er-panel > section.er-kind.er-dir > div.er-dir-list:nth-of-type(3) > article.panel.er-dir-item:nth-of-type(2) > p.small:nth-of-type(2)",
+    "words": [
+     "simulated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Demo",
+    "selector": "div#er-panel > section.er-kind.er-dir > div.er-dir-list:nth-of-type(3) > article.panel.er-dir-item:nth-of-type(3) > div.er-dir-top > span.stamp.plain:nth-of-type(2)",
+    "words": [
+     "demo"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Kaveri Traders, Another QED installation (simulated)",
+    "selector": "div#er-panel > section.er-kind.er-dir > div.er-dir-list:nth-of-type(3) > article.panel.er-dir-item:nth-of-type(3) > p.small:nth-of-type(2)",
+    "words": [
+     "simulated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "What a demo listing is",
+    "selector": "div#er-panel > section.er-kind.er-dir > details.er-demo-why.small > summary",
+    "words": [
+     "demo"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/earn::tab:Your listings": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice money, not yours until released",
+    "selector": "main#content > div.earn > section.er-glance:nth-of-type(1) > button.tile.er-glance-t:nth-of-type(2) > span.s:nth-of-type(3)",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice money and the test chain (simulated)",
+    "selector": "main#content > div.earn > section.er-esc:nth-of-type(2) > details.er-esc-more.small > summary",
+    "words": [
+     "practice",
+     "simulated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/earn::tab:Money in": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice money, not yours until released",
+    "selector": "main#content > div.earn > section.er-glance:nth-of-type(1) > button.tile.er-glance-t:nth-of-type(2) > span.s:nth-of-type(3)",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice money and the test chain (simulated)",
+    "selector": "main#content > div.earn > section.er-esc:nth-of-type(2) > details.er-esc-more.small > summary",
+    "words": [
+     "practice",
+     "simulated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/earn/bounties": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Local chain only, valueless test tokens. The Sepolia bounties above are records of 19 Oct 2026; nothing here reads, claims or funds them.",
+    "selector": "main#content > div.bt > section.bt-past:nth-of-type(3) > p.bt-past-say",
+    "words": [
+     "valueless"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/protect": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice money",
+    "selector": "section#enforced > div.pr-ladder-head > p",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/instructions": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/instructions/new": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/safeguards": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/security": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/your-data": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Paper balances are not paid out.",
+    "selector": "div#delete-account > div.yd-del > div.yd-del-info:nth-of-type(1) > section:nth-of-type(1) > ul.yd-list > li:nth-of-type(4)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "QED has a written procedure: contain it, keep the evidence, find out whose data was reached, and tell you without delay, through your accoun",
+    "selector": "section#data > div.yd-block:nth-of-type(4) > p.yd-note",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/vault": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/notifications": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/activity": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/passbook": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Paper household opened (no real money)",
+    "selector": "main#content > div.pb > section.panel.pb-sheet > div.pb-scroll:nth-of-type(3) > table.ledger.pb-table > tbody.pb-day:nth-of-type(1) > tr.pb-line:nth-of-type(2) > td.pb-what:nth-of-type(2) > span.pb-memo:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/tax": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "These are paper trades, so these are the tax figures of simulated trades. The rules are QED’s reading of the sources listed at the foot of t",
+    "selector": "main#content > div.tx > div.note.wait > p:nth-of-type(2)",
+    "words": [
+     "paper",
+     "simulated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "These are paper trades, so these are the tax figures of simulated trades. The rules are QED’s reading of the sources listed at the foot of t",
+    "selector": "main#content > div.tx > div.note.wait:nth-of-type(1) > p:nth-of-type(2)",
+    "words": [
+     "paper",
+     "simulated"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   },
+   {
+    "text": "Section 194S (Income-tax Act 2025 section 393(1) Table serial 8(vi)): tax deducted at 1% of the consideration for the transfer of a virtual ",
+    "selector": "main#content > div.tx > section.panel.tx-sec:nth-of-type(5) > ul.tx-list:nth-of-type(1) > li:nth-of-type(6)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   },
+   {
+    "text": "The paper venues and funds in this build are simulated, so these are the tax figures of simulated trades.",
+    "selector": "main#content > div.tx > section.panel.tx-sec:nth-of-type(5) > ul.tx-list:nth-of-type(3) > li:nth-of-type(8)",
+    "words": [
+     "paper",
+     "simulated",
+     "simulated"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   }
+  ],
+  "/evidence": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/judge": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "), read from files. Every step marked \"Newly reproduced\" was produced by QED's own code when the demonstration was recorded and is replayed ",
+    "selector": "main#content > div.jg > div.jg-demo-wrap:nth-of-type(1) > section.panel.jg-demo:nth-of-type(1) > p.small.muted:nth-of-type(4)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Paper activity",
+    "selector": "main#content > div.jg > div.jg-demo-wrap:nth-of-type(1) > ol.jg-flow > li.jg-st.is-done:nth-of-type(3) > section.panel.jg-card > header.jg-card-head > div.jg-tags > span.jg-tag.jg-tag-layer:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Paper activity",
+    "selector": "main#content > div.jg > div.jg-demo-wrap:nth-of-type(1) > ol.jg-flow > li.jg-st.is-done:nth-of-type(4) > section.panel.jg-card > header.jg-card-head > div.jg-tags > span.jg-tag.jg-tag-layer:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Accepted and paid in now: ₹10,000 left the bank (₹9,999.50 for units and ₹0.50 stamp duty), under the instruction you signed once with your ",
+    "selector": "main#content > div.jg > div.jg-demo-wrap:nth-of-type(1) > ol.jg-flow > li.jg-st.is-done:nth-of-type(4) > section.panel.jg-card > p.jg-finding",
+    "words": [
+     "synthetic"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Paper activity",
+    "selector": "main#content > div.jg > div.jg-demo-wrap:nth-of-type(1) > ol.jg-flow > li.jg-st.is-done:nth-of-type(5) > section.panel.jg-card > header.jg-card-head > div.jg-tags > span.jg-tag.jg-tag-layer:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Paper activity",
+    "selector": "main#content > div.jg > div.jg-demo-wrap:nth-of-type(1) > ol.jg-flow > li.jg-st.is-done:nth-of-type(6) > section.panel.jg-card > header.jg-card-head > div.jg-tags > span.jg-tag.jg-tag-layer:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "The wallet's payee book is fixed to one approved payee (chain/rail/treasury.ts: no address is accepted), so the landlord itself cannot be th",
+    "selector": "main#content > div.jg > div.jg-demo-wrap:nth-of-type(1) > section.panel.jg-demo-chain:nth-of-type(3) > p:nth-of-type(1)",
+    "words": [
+     "valueless",
+     "paper"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "The vendored October contracts (QEDVault and its co-signer) on this stack's own local Anvil chain, with valueless test tokens. It is not a p",
+    "selector": "main#content > div.jg > div.jg-demo-wrap:nth-of-type(1) > section.panel.jg-demo-chain:nth-of-type(3) > p.small.muted:nth-of-type(2)",
+    "words": [
+     "valueless"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Paper prices are made up on this QED installation (presentation mode): no market was asked. Conversions on the wallet trade against the test",
+    "selector": "main#content > div.jg > div.jg-top:nth-of-type(2) > section.panel.jg-who:nth-of-type(1) > ul.jg-who-list.small > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "A test-network prototype with a valueless token, not audited. The transactions above were made by the original QED release on Ethereum Sepol",
+    "selector": "main#content > div.jg > section.panel.jg-hist:nth-of-type(4) > div.jg-orig > p:nth-of-type(1)",
+    "words": [
+     "valueless"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "This release of QED runs the same contracts on its own local test chain, with valueless test tokens, and sends nothing to a public network:",
+    "selector": "main#content > div.jg > section.panel.jg-hist:nth-of-type(4) > div.jg-orig > p:nth-of-type(2)",
+    "words": [
+     "valueless"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/ask": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app.is-ask:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app.is-ask:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app.is-ask:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/business": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/business/services": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Give QED a small budget. It compares prices and buys only from the services you allow, never above your limits. Simulated: two test services",
+    "selector": "section#shop > div.pay-sec-head.cm-head:nth-of-type(1) > div > p",
+    "words": [
+     "simulated",
+     "paper"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   },
+   {
+    "text": "What is simulated, and what is not claimed",
+    "selector": "section#shop > div.pay-sec-head.cm-head:nth-of-type(1) > div > details.disclose.cm-note > summary",
+    "words": [
+     "simulated"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   },
+   {
+    "text": "Alpha Digest (simulated)",
+    "selector": "section#shop > div.cm-grid:nth-of-type(2) > div.cm-mandate:nth-of-type(1) > details.disclose.cm-set > form.cm-form > fieldset.cm-services > label:nth-of-type(1)",
+    "words": [
+     "simulated"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   },
+   {
+    "text": "Beta Briefs (simulated)",
+    "selector": "section#shop > div.cm-grid:nth-of-type(2) > div.cm-mandate:nth-of-type(1) > details.disclose.cm-set > form.cm-form > fieldset.cm-services > label:nth-of-type(2)",
+    "words": [
+     "simulated"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   },
+   {
+    "text": "A one-page digest of a mutual fund's published fact sheet. Synthetic text.",
+    "selector": "section#shop > div.cm-grid:nth-of-type(2) > div.cm-buy:nth-of-type(2) > div.cm-buy-in > p.pay-quiet.cm-says",
+    "words": [
+     "synthetic"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Give QED a small budget. It compares prices and buys only from the services you allow, never above your limits. Simulated: two test services",
+    "selector": "section#shop > div.pay-sec-head.cm-head > div > p",
+    "words": [
+     "simulated",
+     "paper"
+    ],
+    "currencies": [
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/workspace": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/workspace/desk": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Offset what workspaces owe each other, ask for quotes on a large order, and report to each client. Simulated: paper bank and simulated deale",
+    "selector": "main#content > div.workspace.desk > header.pg-head > p",
+    "words": [
+     "simulated",
+     "paper",
+     "simulated"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   },
+   {
+    "text": "Simulated paper bank",
+    "selector": "main#content > div.workspace.desk > section.pg-sec:nth-of-type(1) > div.pg-sec-head:nth-of-type(1) > div.pg-sec-t > span.pg-aside",
+    "words": [
+     "simulated",
+     "paper"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   },
+   {
+    "text": "Simulated: the money moves between two paper bank accounts inside QED. Nothing reaches a real bank, and QED is not a clearing house or a pay",
+    "selector": "main#content > div.workspace.desk > section.pg-sec:nth-of-type(1) > div.pg-sheet:nth-of-type(2) > div.wk-part > p.wk-hint",
+    "words": [
+     "simulated",
+     "paper"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   },
+   {
+    "text": "Paper venue and simulated dealers",
+    "selector": "main#content > div.workspace.desk > section.pg-sec:nth-of-type(2) > div.pg-sec-head > div.pg-sec-t > span.pg-aside",
+    "words": [
+     "paper",
+     "simulated"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/settle": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/more": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/about": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "QED here runs on practice money, on a test chain.",
+    "selector": "main#content > div.more > header.page-head > div > p",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "The bank account is paper money and the wallet holds test tokens of no value.",
+    "selector": "main#content > div.more > ul.about-lines > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Prices may be generated.",
+    "selector": "main#content > div.more > ul.about-lines > li:nth-of-type(2) > strong",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Here they are generated on this installation, and each is labelled as such.",
+    "selector": "main#content > div.more > ul.about-lines > li:nth-of-type(2)",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.banner.wait:nth-of-type(2) > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "-"
+    ]
+   },
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.welcome:nth-of-type(3) > section.welcome-field > div.welcome-brand:nth-of-type(1) > span.practice-chip:nth-of-type(2)",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "-"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.banner.wait:nth-of-type(2) > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "-"
+    ]
+   },
+   {
+    "text": "Examples. QED here uses practice money: paper balances, valueless test tokens on a chain on this QED installation, and",
+    "selector": "div#root > div.welcome:nth-of-type(3) > section.welcome-field > p.welcome-fine",
+    "words": [
+     "practice",
+     "paper",
+     "valueless"
+    ],
+    "currencies": [
+     "-"
+    ]
+   },
+   {
+    "text": "prices generated on this installation (no market is used)",
+    "selector": "div#root > div.welcome:nth-of-type(3) > section.welcome-field > p.welcome-fine",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "-"
+    ]
+   }
+  ],
+  "/readiness": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "A test build: valueless tokens on a local chain, paper venues and a paper bank",
+    "selector": "main#content > div.pr.pr-rd > div.pr-rd-board.board > section.panel.pr-rd-part:nth-of-type(1) > div.pr-rd-body:nth-of-type(2) > ul.pr-rd-rows > li:nth-of-type(1) > p.pr-rd-reason:nth-of-type(1) > span.pr-rd-t:nth-of-type(1)",
+    "words": [
+     "valueless",
+     "paper",
+     "paper"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "On an installation that runs its own practice chain, a program that took over QED's web service could reach that chain directly and move the",
+    "selector": "div.pr.pr-rd > section.panel.pr-rd-part:nth-of-type(2) > div.pr-rd-body:nth-of-type(2) > div.pr-rd-areas > section.pr-rd-area:nth-of-type(4) > ul.pr-rd-rows > li:nth-of-type(3) > p.pr-rd-reason > span.pr-rd-t:nth-of-type(1)",
+    "words": [
+     "practice",
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "No agreement is recorded, so every one of them runs on practice money only.",
+    "selector": "main#content > div.pr.pr-rd > section.panel.lg-routes:nth-of-type(3) > div.lg-head:nth-of-type(1) > p",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/holdings": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice money. Every order needs your approval.",
+    "selector": "main#content > div.gr-page > header.page-head.gr-head > div > p",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Whatever you buy is listed here, with what it would fetch now. This is practice money: nothing here is real.",
+    "selector": "main#content > div.gr-page > div.gr-top > section.panel.gr-worth:nth-of-type(1) > div.empty-state.guided:nth-of-type(2) > div.es-words:nth-of-type(1) > p",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Simulated",
+    "selector": "main#content > div.gr-page > section.panel.gr-hold-panel > table.ledger.fixed > tbody > tr.gr-h-row > td.num.c-px:nth-of-type(1) > span.stamp.info:nth-of-type(2)",
+    "words": [
+     "simulated"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   }
+  ],
+  "/save/auto/new": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/save/auto/new?kind=goal": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "None unless you name a rate. Money set aside here earns no interest on paper: a rate you name is your assumption, not a forecast, counted on",
+    "selector": "span#_r_5_-h",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/holdings/regular/new?kind=swp": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/holdings/regular/new?kind=rebalance": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "generated here",
+    "selector": "section.pr-cw-step > div.pr-cw-main > div.pr-cw-fields:nth-of-type(2) > div.pr-cq.cw-follows:nth-of-type(1) > dl.pr-cq-figs.cw-tiles > div:nth-of-type(1) > dd.n:nth-of-type(2) > span.basis-wrap > button.basis",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   },
+   {
+    "text": "generated here",
+    "selector": "section.pr-cw-step > div.pr-cw-main > div.pr-cw-fields:nth-of-type(2) > div.pr-cq.cw-follows:nth-of-type(1) > dl.pr-cq-figs.cw-tiles > div:nth-of-type(2) > dd.n:nth-of-type(2) > span.basis-wrap > button.basis",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   },
+   {
+    "text": "generated here",
+    "selector": "section.pr-cw-step > div.pr-cw-main > div.pr-cw-fields:nth-of-type(2) > div.pr-cq.cw-follows:nth-of-type(1) > dl.pr-cq-figs.cw-tiles > div:nth-of-type(3) > dd.n:nth-of-type(2) > span.basis-wrap > button.basis",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/instructions/new?kind=exit": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "generated here",
+    "selector": "section.pr-cw-step > div.pr-cw-main > div.pr-cw-fields:nth-of-type(2) > div.pr-cq.cw-follows:nth-of-type(1) > dl.pr-cq-figs.cw-tiles > div:nth-of-type(1) > dd.n:nth-of-type(2) > span.basis-wrap > button.basis",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/instructions/new?kind=split": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/pay/repeat/new?kind=bills": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/save/auto/new?kind=paydown": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/holdings/regular/new?kind=invest": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/instructions/new?kind=floor": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "generated here",
+    "selector": "section.pr-cw-step > div.pr-cw-main > div.pr-cw-fields:nth-of-type(2) > div.pr-cq.cw-follows:nth-of-type(1) > dl.pr-cq-figs.cw-tiles > div:nth-of-type(4) > dd.n:nth-of-type(2) > span.basis-wrap > button.basis",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   }
+  ],
+  "/vault/records": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/instructions/:id": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Nothing: this is practice money, so no bank, rail or venue checks it. If QED's server failed, nothing outside QED would stop a larger run fr",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-who:nth-of-type(2) > ul.pr-ix-who-list > li:nth-of-type(3) > p",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Nothing: this is practice money, so no bank, rail or venue checks it. If QED's server failed, nothing outside QED would stop a larger run fr",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-who:nth-of-type(4) > ul.pr-ix-who-list > li:nth-of-type(3) > p",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Only into this set-aside, inside your own paper bank. Nothing leaves the bank.",
+    "selector": "div.pr-ix-board.board > section.pr-ix-doc:nth-of-type(3) > article.idoc.inforce > div.doc-body:nth-of-type(2) > dl.doc-terms > div:nth-of-type(2) > dd > ul > li:nth-of-type(3)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves USD 135 from your bank account into a set-aside for Holiday, inside the same paper bank. The last contrib",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-follows:nth-of-type(4) > div.pr-cq > div.pr-cq-plain:nth-of-type(2) > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "USD"
+    ]
+   },
+   {
+    "text": "Only into this set-aside, inside your own paper bank. Nothing leaves the bank.",
+    "selector": "div.pr-ix-board.board > section.pr-ix-doc:nth-of-type(2) > article.idoc.inforce > div.doc-body:nth-of-type(2) > dl.doc-terms > div:nth-of-type(2) > dd > ul > li:nth-of-type(3)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves USD 135 from your bank account into a set-aside for Holiday, inside the same paper bank. The last contrib",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-follows:nth-of-type(5) > div.pr-cq > div.pr-cq-plain:nth-of-type(2) > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "USD"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves €122 from your bank account into a set-aside for Holiday, inside the same paper bank. The last contributi",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-follows:nth-of-type(4) > div.pr-cq > div.pr-cq-plain:nth-of-type(2) > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "EUR"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves €122 from your bank account into a set-aside for Holiday, inside the same paper bank. The last contributi",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-follows:nth-of-type(5) > div.pr-cq > div.pr-cq-plain:nth-of-type(2) > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "EUR"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves £102 from your bank account into a set-aside for Holiday, inside the same paper bank. The last contributi",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-follows:nth-of-type(4) > div.pr-cq > div.pr-cq-plain:nth-of-type(2) > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "GBP"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves £102 from your bank account into a set-aside for Holiday, inside the same paper bank. The last contributi",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-follows:nth-of-type(5) > div.pr-cq > div.pr-cq-plain:nth-of-type(2) > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "GBP"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves AED 485 from your bank account into a set-aside for Holiday, inside the same paper bank. The last contrib",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-follows:nth-of-type(4) > div.pr-cq > div.pr-cq-plain:nth-of-type(2) > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "AED"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves AED 485 from your bank account into a set-aside for Holiday, inside the same paper bank. The last contrib",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-follows:nth-of-type(5) > div.pr-cq > div.pr-cq-plain:nth-of-type(2) > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "AED"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves SGD 172 from your bank account into a set-aside for Holiday, inside the same paper bank. The last contrib",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-follows:nth-of-type(4) > div.pr-cq > div.pr-cq-plain:nth-of-type(2) > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "SGD"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves SGD 172 from your bank account into a set-aside for Holiday, inside the same paper bank. The last contrib",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-follows:nth-of-type(5) > div.pr-cq > div.pr-cq-plain:nth-of-type(2) > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "SGD"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves CNY 891 from your bank account into a set-aside for Holiday, inside the same paper bank. The last contrib",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-follows:nth-of-type(4) > div.pr-cq > div.pr-cq-plain:nth-of-type(2) > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "CNY"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves CNY 891 from your bank account into a set-aside for Holiday, inside the same paper bank. The last contrib",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-follows:nth-of-type(5) > div.pr-cq > div.pr-cq-plain:nth-of-type(2) > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "CNY"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves CNH 891 from your bank account into a set-aside for Holiday, inside the same paper bank. The last contrib",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-follows:nth-of-type(4) > div.pr-cq > div.pr-cq-plain:nth-of-type(2) > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "CNH"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves CNH 891 from your bank account into a set-aside for Holiday, inside the same paper bank. The last contrib",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-follows:nth-of-type(5) > div.pr-cq > div.pr-cq-plain:nth-of-type(2) > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "CNH"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves HKD 1,047 from your bank account into a set-aside for Holiday, inside the same paper bank. The last contr",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-follows:nth-of-type(4) > div.pr-cq > div.pr-cq-plain:nth-of-type(2) > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "HKD"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves HKD 1,047 from your bank account into a set-aside for Holiday, inside the same paper bank. The last contr",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-follows:nth-of-type(5) > div.pr-cq > div.pr-cq-plain:nth-of-type(2) > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "HKD"
+    ]
+   }
+  ],
+  "/record/:id": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "On paper: no real money moved.",
+    "selector": "main#content > div.rec > header.ac-doc-head > div.ac-doc-title:nth-of-type(1) > p",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "QED's paper review, by a stated rule, as there is no real payee to answer: a payee whose address begins with “refund” returns the money; any",
+    "selector": "main#content > div.rec > section.panel.ac-disputes > div.ac-dispute-go:nth-of-type(2) > dl.ac-dispute-rule > div:nth-of-type(1) > dd",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/pay/repeat/:id": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Nothing: this is practice money, so no bank, rail or venue checks it. If QED's server failed, nothing outside QED would stop a larger run fr",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-who:nth-of-type(1) > ul.pr-ix-who-list > li:nth-of-type(4) > p",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Card and UPI mandates in India must tell you 24 hours before a debit. A shorter notice here is a paper setting for review.",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-follows:nth-of-type(3) > div.pr-cq > div.note.wait:nth-of-type(2)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Nothing: this is practice money, so no bank, rail or venue checks it. If QED's server failed, nothing outside QED would stop a larger run fr",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-who:nth-of-type(3) > ul.pr-ix-who-list > li:nth-of-type(4) > p",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Card and UPI mandates in India must tell you 24 hours before a debit. A shorter notice here is a paper setting for review.",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-follows:nth-of-type(4) > div.pr-cq > div.note.wait:nth-of-type(2)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/save/auto/:id/amend": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "None unless you name a rate. Money set aside here earns no interest on paper: a rate you name is your assumption, not a forecast, counted on",
+    "selector": "span#_r_5_-h",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves ₹17,143 from your bank account into a set-aside for School fees, inside the same paper bank. The last con",
+    "selector": "form#compose-form > div.pr-cw-steps.pr-cw-last:nth-of-type(2) > section.pr-cw-step > div.pr-cw-main > div.pr-cw-fields:nth-of-type(2) > div.pr-cq.cw-follows:nth-of-type(1) > div.pr-cq-plain > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves USD 185 from your bank account into a set-aside for School fees, inside the same paper bank. The last con",
+    "selector": "form#compose-form > div.pr-cw-steps.pr-cw-last:nth-of-type(2) > section.pr-cw-step > div.pr-cw-main > div.pr-cw-fields:nth-of-type(2) > div.pr-cq.cw-follows:nth-of-type(1) > div.pr-cq-plain > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "USD"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves €168 from your bank account into a set-aside for School fees, inside the same paper bank. The last contri",
+    "selector": "form#compose-form > div.pr-cw-steps.pr-cw-last:nth-of-type(2) > section.pr-cw-step > div.pr-cw-main > div.pr-cw-fields:nth-of-type(2) > div.pr-cq.cw-follows:nth-of-type(1) > div.pr-cq-plain > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "EUR"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves £140 from your bank account into a set-aside for School fees, inside the same paper bank. The last contri",
+    "selector": "form#compose-form > div.pr-cw-steps.pr-cw-last:nth-of-type(2) > section.pr-cw-step > div.pr-cw-main > div.pr-cw-fields:nth-of-type(2) > div.pr-cq.cw-follows:nth-of-type(1) > div.pr-cq-plain > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "GBP"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves AED 665 from your bank account into a set-aside for School fees, inside the same paper bank. The last con",
+    "selector": "form#compose-form > div.pr-cw-steps.pr-cw-last:nth-of-type(2) > section.pr-cw-step > div.pr-cw-main > div.pr-cw-fields:nth-of-type(2) > div.pr-cq.cw-follows:nth-of-type(1) > div.pr-cq-plain > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "AED"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves SGD 236 from your bank account into a set-aside for School fees, inside the same paper bank. The last con",
+    "selector": "form#compose-form > div.pr-cw-steps.pr-cw-last:nth-of-type(2) > section.pr-cw-step > div.pr-cw-main > div.pr-cw-fields:nth-of-type(2) > div.pr-cq.cw-follows:nth-of-type(1) > div.pr-cq-plain > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "SGD"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves CNY 1,222 from your bank account into a set-aside for School fees, inside the same paper bank. The last c",
+    "selector": "form#compose-form > div.pr-cw-steps.pr-cw-last:nth-of-type(2) > section.pr-cw-step > div.pr-cw-main > div.pr-cw-fields:nth-of-type(2) > div.pr-cq.cw-follows:nth-of-type(1) > div.pr-cq-plain > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "CNY"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves CNH 1,222 from your bank account into a set-aside for School fees, inside the same paper bank. The last c",
+    "selector": "form#compose-form > div.pr-cw-steps.pr-cw-last:nth-of-type(2) > section.pr-cw-step > div.pr-cw-main > div.pr-cw-fields:nth-of-type(2) > div.pr-cq.cw-follows:nth-of-type(1) > div.pr-cq-plain > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "CNH"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves HKD 1,436 from your bank account into a set-aside for School fees, inside the same paper bank. The last c",
+    "selector": "form#compose-form > div.pr-cw-steps.pr-cw-last:nth-of-type(2) > section.pr-cw-step > div.pr-cw-main > div.pr-cw-fields:nth-of-type(2) > div.pr-cq.cw-follows:nth-of-type(1) > div.pr-cq-plain > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "HKD"
+    ]
+   }
+  ],
+  "/save/auto/:id": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Nothing: this is practice money, so no bank, rail or venue checks it. If QED's server failed, nothing outside QED would stop a larger run fr",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-who:nth-of-type(2) > ul.pr-ix-who-list > li:nth-of-type(3) > p",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Nothing: this is practice money, so no bank, rail or venue checks it. If QED's server failed, nothing outside QED would stop a larger run fr",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-who:nth-of-type(4) > ul.pr-ix-who-list > li:nth-of-type(3) > p",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Only into this set-aside, inside your own paper bank. Nothing leaves the bank.",
+    "selector": "div.pr-ix-board.board > section.pr-ix-doc:nth-of-type(3) > article.idoc.inforce > div.doc-body:nth-of-type(2) > dl.doc-terms > div:nth-of-type(2) > dd > ul > li:nth-of-type(3)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves USD 129 from your bank account into a set-aside for School fees, inside the same paper bank. The last con",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-follows:nth-of-type(4) > div.pr-cq > div.pr-cq-plain:nth-of-type(3) > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "USD"
+    ]
+   },
+   {
+    "text": "Only into this set-aside, inside your own paper bank. Nothing leaves the bank.",
+    "selector": "div.pr-ix-board.board > section.pr-ix-doc:nth-of-type(2) > article.idoc.inforce > div.doc-body:nth-of-type(2) > dl.doc-terms > div:nth-of-type(2) > dd > ul > li:nth-of-type(3)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves USD 129 from your bank account into a set-aside for School fees, inside the same paper bank. The last con",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-follows:nth-of-type(5) > div.pr-cq > div.pr-cq-plain:nth-of-type(3) > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "USD"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves €117 from your bank account into a set-aside for School fees, inside the same paper bank. The last contri",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-follows:nth-of-type(4) > div.pr-cq > div.pr-cq-plain:nth-of-type(3) > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "EUR"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves €117 from your bank account into a set-aside for School fees, inside the same paper bank. The last contri",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-follows:nth-of-type(5) > div.pr-cq > div.pr-cq-plain:nth-of-type(3) > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "EUR"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves £98 from your bank account into a set-aside for School fees, inside the same paper bank. The last contrib",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-follows:nth-of-type(4) > div.pr-cq > div.pr-cq-plain:nth-of-type(3) > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "GBP"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves £98 from your bank account into a set-aside for School fees, inside the same paper bank. The last contrib",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-follows:nth-of-type(5) > div.pr-cq > div.pr-cq-plain:nth-of-type(3) > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "GBP"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves AED 465 from your bank account into a set-aside for School fees, inside the same paper bank. The last con",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-follows:nth-of-type(4) > div.pr-cq > div.pr-cq-plain:nth-of-type(3) > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "AED"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves AED 465 from your bank account into a set-aside for School fees, inside the same paper bank. The last con",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-follows:nth-of-type(5) > div.pr-cq > div.pr-cq-plain:nth-of-type(3) > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "AED"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves SGD 165 from your bank account into a set-aside for School fees, inside the same paper bank. The last con",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-follows:nth-of-type(4) > div.pr-cq > div.pr-cq-plain:nth-of-type(3) > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "SGD"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves SGD 165 from your bank account into a set-aside for School fees, inside the same paper bank. The last con",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-follows:nth-of-type(5) > div.pr-cq > div.pr-cq-plain:nth-of-type(3) > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "SGD"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves CNY 855 from your bank account into a set-aside for School fees, inside the same paper bank. The last con",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-follows:nth-of-type(4) > div.pr-cq > div.pr-cq-plain:nth-of-type(3) > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "CNY"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves CNY 855 from your bank account into a set-aside for School fees, inside the same paper bank. The last con",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-follows:nth-of-type(5) > div.pr-cq > div.pr-cq-plain:nth-of-type(3) > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "CNY"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves CNH 855 from your bank account into a set-aside for School fees, inside the same paper bank. The last con",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-follows:nth-of-type(4) > div.pr-cq > div.pr-cq-plain:nth-of-type(3) > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "CNH"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves CNH 855 from your bank account into a set-aside for School fees, inside the same paper bank. The last con",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-follows:nth-of-type(5) > div.pr-cq > div.pr-cq-plain:nth-of-type(3) > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "CNH"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves HKD 1,005 from your bank account into a set-aside for School fees, inside the same paper bank. The last c",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-follows:nth-of-type(4) > div.pr-cq > div.pr-cq-plain:nth-of-type(3) > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "HKD"
+    ]
+   },
+   {
+    "text": "On the 2nd of each month QED moves HKD 1,005 from your bank account into a set-aside for School fees, inside the same paper bank. The last c",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-follows:nth-of-type(5) > div.pr-cq > div.pr-cq-plain:nth-of-type(3) > ul > li:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "HKD"
+    ]
+   }
+  ],
+  "/holdings/regular/:id": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   },
+   {
+    "text": "Nothing: this is practice money, so no bank, rail or venue checks it. If QED's server failed, nothing outside QED would stop a larger run fr",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-who:nth-of-type(2) > ul.pr-ix-who-list > li:nth-of-type(3) > p",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   },
+   {
+    "text": "Nothing: this is practice money, so no bank, rail or venue checks it. If QED's server failed, nothing outside QED would stop a larger run fr",
+    "selector": "main#content > div.pr.pr-ix > div.pr-ix-board.board > section.panel.pr-ix-who:nth-of-type(4) > ul.pr-ix-who-list > li:nth-of-type(3) > p",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR"
+    ]
+   }
+  ],
+  "/receipts/:id": [
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.app:nth-of-type(2) > header.topbar > span.topbar-start:nth-of-type(1) > span.practice-chip",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "QED's paper payment rail",
+    "selector": "main#content > div.rcp > article.instrument.ac-slip > div.i-body:nth-of-type(2) > dl.clauses.ac-clauses > dd:nth-of-type(4)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": "Execution was on paper: no real money moved.",
+    "selector": "main#content > div.rcp > article.instrument.ac-slip > div.i-body:nth-of-type(2) > div.i-sign > div.small.muted:nth-of-type(1)",
+    "words": [
+     "paper"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.app:nth-of-type(2) > div.banner.wait > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "INR",
+     "USD",
+     "EUR",
+     "GBP",
+     "AED",
+     "SGD",
+     "CNY",
+     "CNH",
+     "HKD"
+    ]
+   }
+  ],
+  "/nothing-here": [
+   {
+    "text": "Practice mode",
+    "selector": "div#root > div.banner.wait:nth-of-type(2) > details > summary",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "-"
+    ]
+   },
+   {
+    "text": "Practice money",
+    "selector": "div#root > div.welcome:nth-of-type(3) > section.welcome-field > div.welcome-brand:nth-of-type(1) > span.practice-chip:nth-of-type(2)",
+    "words": [
+     "practice"
+    ],
+    "currencies": [
+     "-"
+    ]
+   },
+   {
+    "text": ": generated prices, local test chain.",
+    "selector": "div#root > div.banner.wait:nth-of-type(2) > details > summary > span.pres-note-what",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "-"
+    ]
+   },
+   {
+    "text": "Examples. QED here uses practice money: paper balances, valueless test tokens on a chain on this QED installation, and",
+    "selector": "div#root > div.welcome:nth-of-type(3) > section.welcome-field > p.welcome-fine",
+    "words": [
+     "practice",
+     "paper",
+     "valueless"
+    ],
+    "currencies": [
+     "-"
+    ]
+   },
+   {
+    "text": "prices generated on this installation (no market is used)",
+    "selector": "div#root > div.welcome:nth-of-type(3) > section.welcome-field > p.welcome-fine",
+    "words": [
+     "generated"
+    ],
+    "currencies": [
+     "-"
+    ]
+   }
+  ]
+ }
+}

@@ -1,6 +1,6 @@
 /**
  * What a screen's first draw waits for (R11 and R12 perf, the phone profile: 390 px, CPU 4x, a slow 4G link). A screen
- * runs only once every file it imports statically has arrived, so the on-chain wallet's page (Vault.tsx, about 33 KB
+ * runs only once every file it imports statically has arrived, so the blockchain wallet's page (Vault.tsx, about 33 KB
  * compressed, the largest screen) and its inline parts (WalletInline.tsx, which imports it) are fetched as their own
  * chunk, once the screen has drawn: Spend, Save and Grow already did. Protect imported the inline mandate statically,
  * and its first draw waited for the wallet's page, the last of its files to arrive (R12: 2.12 s, after its own code at
@@ -25,7 +25,7 @@ const waitsFor = (screen: string): string[] => [...closure(join(SRC, screen))].m
 
 describe('what a screen draws first without', () => {
   for (const screen of ['app/App.tsx', 'screens/Home.tsx', 'screens/Pay.tsx', 'screens/Save.tsx', 'screens/Holdings.tsx', 'screens/Protect.tsx', 'screens/Activity.tsx', 'screens/Earn.tsx']) {
-    it(`${screen} does not wait for the on-chain wallet's page or its inline parts`, () => {
+    it(`${screen} does not wait for the blockchain wallet's page or its inline parts`, () => {
       expect(waitsFor(screen).filter((f) => f === 'screens/Vault.tsx' || f === 'screens/WalletInline.tsx')).toEqual([])
     })
   }

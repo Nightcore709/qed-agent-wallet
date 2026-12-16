@@ -30,6 +30,7 @@
  *
  * A test stack (QED_TEST_STACK=1) may shorten the wait with QED_NEW_PAYEE_HOLD_SEC, and every sentence then says so.
  */
+import { PRODUCTION_WAIT_SEC } from './production-waits.ts'
 import { type Db, ist, whenIst } from './core.ts'
 import type { Profile } from './household.ts'
 import { homeMoneyExact } from '../shared/home-money.ts'
@@ -39,7 +40,7 @@ export const NEW_FOR_MS = 24 * 3600_000
 /** The default amount (₹10,000): what goes to a new payee above it waits. */
 export const DEFAULT_HOLD_ABOVE = 1_000_000
 /** The default wait, in hours. */
-export const DEFAULT_HOLD_HOURS = 24
+export const DEFAULT_HOLD_HOURS = PRODUCTION_WAIT_SEC.newPayeeHold / 3600
 /** The waits a household may choose, in hours. */
 export const HOLD_HOURS: readonly number[] = [1, 4, 12, 24, 48, 72]
 /** No wait at all: the household switched it off (a loosening, so it takes effect only after the protection delay, R13). */
@@ -66,7 +67,7 @@ export const holdMsOf = (profile: Pick<Profile, 'newPayeeHoldHours'>): number =>
 
 export interface PayeeAge { id: string; name: string; handle: string; createdAt: number }
 export function payeeByHandle(db: Db, userId: string, handle: string): PayeeAge | undefined {
-  return db.get<PayeeAge>('SELECT id, name, handle, created_at createdAt FROM payees WHERE user_id = ? AND handle = ?', userId, handle)
+  return db.get<PayeeAge>('SELECT id, name, handle, created_at "createdAt" FROM payees WHERE user_id = ? AND handle = ?', userId, handle)
 }
 /** Whether an address is a third party rather than one of the household's own accounts at its bank. */
 export const isThirdParty = (handle: string): boolean => !handle.endsWith('@paperbank')

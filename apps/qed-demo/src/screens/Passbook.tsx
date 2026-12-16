@@ -16,10 +16,12 @@
  */
 import { Download } from 'lucide-react'
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react'
-import { api, fmt, getDisplayZone, navigate, useData, useNow, zoneDay, zoneHead, zoneIso, zoneName, zoneWeekday } from '../lib/core.ts'
+import { api, fmt, getDisplayZone, keepFigure, navigate, useData, useNow, zoneDay, zoneHead, zoneIso, zoneName, zoneWeekday } from '../lib/core.ts'
 import { zoneLabel } from '../../shared/zone.ts'
 import { useUrlState } from '../lib/url-state.ts'
 import { Btn, Field, Link, Problem, Seal, useAction, WHO } from '../ui/kit.tsx'
+import { useMoneyWords } from '../ui/money-mode.tsx'
+import { PRINT_WORDS, PrintButton, PrintNote } from '../ui/print.tsx'
 import type { PassbookLine, Since, StatementView } from '../lib/types.ts'
 import { Paise } from '../ui/charts.tsx'
 import { fmtDec } from '../../shared/fixed.ts'
@@ -151,7 +153,7 @@ function go(e: React.MouseEvent<HTMLAnchorElement>, to: string): void {
   navigate(to)
 }
 /** Rupees with paise from a figure the server sent as a number where exact and as text always. */
-const rupees = (n: number | null, text: string): string => (n !== null ? fmt.money(n, true) : homeMoneyExact(BigInt(text)))
+const rupees = (n: number | null, text: string): string => (n !== null ? fmt.money(n, true) : keepFigure(homeMoneyExact(BigInt(text))))
 /** Hand a file to the browser to save. */
 function save(name: string, body: string): void {
   const url = URL.createObjectURL(new Blob([body], { type: 'text/csv;charset=utf-8' }))
@@ -207,6 +209,7 @@ function DatesForm({ id, choice, today, focus, onShow }: { id: string; choice: C
 }
 
 export function PassbookScreen() {
+  const modeWords = useMoneyWords() // R17 review: the money mode in the server's words, or none
   const now = useNow(1000)
   const [choice, setChoice] = useUrlState<Choice>('/passbook', choiceFrom, choiceQuery)
   const [datesOpen, setDatesOpen] = useState(choice.kind === 'dates')
@@ -215,7 +218,13 @@ export function PassbookScreen() {
   const book = useData<StatementView>(`/api/passbook?${queryOf(choice)}&limit=${limit}`, ['action', 'run', 'bill', 'program', 'profile'])
   const [since, closeSince] = useAbsence()
   const datesId = useId()
-  const pick = (c: Choice) => { setChoice(c); setLimit(FIRST_LINES(c)) }
+  // R17 J-FIX-A: "Print or save as PDF" prints every line of the period. The screen reads the latest 10 lines (since opening)
+  // or 40, and on paper there is no "Show earlier entries", so the button first reads the rest (the limit raised to the
+  // period's count), waits until they are drawn, then opens the print dialog. A read that fails says so and prints nothing.
+  const [printing, setPrinting] = useState(false)
+  const [printFailed, setPrintFailed] = useState<typeof book.error>(null)
+  const errorAtPress = useRef<typeof book.error>(null) // only a read that fails after the press stops the printing
+  const pick = (c: Choice) => { setChoice(c); setLimit(FIRST_LINES(c)); setPrinting(false) }
   const csv = useAction(async () => {
     const all = await api<StatementView>('GET', `/api/passbook?${queryOf(choice)}&limit=100000`)
     const at = Date.now(), opened = all.opened !== null ? istDate(all.opened) : null
@@ -224,6 +233,21 @@ export function PassbookScreen() {
 
   // the statement for the period chosen; another period's, still showing while the new one is read, is not passed off as it
   const v = book.data && isFor(book.data, choice) ? book.data : null
+  useEffect(() => {
+    if (!printing || !v) return
+    if (book.error && book.error !== errorAtPress.current) { setPrinting(false); setPrintFailed(book.error); return }
+    // lines entered while the rest was read: read up to the new count
+    if (v.more) { if (v.count > limit) setLimit(v.count); return }
+    setPrinting(false)
+    window.print()
+  }, [printing, v, book.error, limit])
+  const print = (): void => {
+    if (!v) return
+    setPrintFailed(null)
+    if (!v.more) { window.print(); return }
+    errorAtPress.current = book.error
+    setLimit(v.count); setPrinting(true)
+  }
   const reading = !v && !book.error
   const live = v ? running(v.period, now) : true
   const opened = v?.opened ?? null
@@ -244,12 +268,16 @@ export function PassbookScreen() {
 
   return (
     <div className="pb">
+      <PrintNote />
       <ActivityHead at="statement" title="Statement">Your bank account line by line, for the period you choose: the balance at its start, what came in and what went out, each line with who caused it and the balance after it, and the balance at its end. While the period runs, what is expected next follows the line marked now.</ActivityHead>
       {since ? <SinceLast since={since} onClose={closeSince} /> : null}
       <section className="panel pb-sheet" aria-labelledby="book-h">
         <header className="pb-head">
-          <div className="pb-title"><h2 id="book-h">Bank statement</h2><p>{words ?? 'Your bank account, in paper money for practice.'}</p></div>
-          <Btn small busy={csv.busy} disabled={!v} onClick={() => void csv.run()}><Download aria-hidden="true" />Download it (CSV)</Btn>
+          <div className="pb-title"><h2 id="book-h">Bank statement</h2><p>{words ?? (modeWords ? `Your bank account, in ${modeWords.toLowerCase()}.` : 'Your bank account.')}</p></div>
+          <div className="pb-head-acts">
+            <Btn small busy={csv.busy} disabled={!v} onClick={() => void csv.run()}><Download aria-hidden="true" />Download it (CSV)</Btn>
+            <PrintButton small disabled={!v} busy={printing} onPrint={print} />
+          </div>
         </header>
         <div className="pb-period">
           <div className="seg pb-seg" role="group" aria-label="Period">
@@ -272,14 +300,15 @@ export function PassbookScreen() {
             ]} />
           </div>
         ) : reading ? <div key="figs-wait" className="pb-figs pb-figs-wait" aria-hidden="true"><span className="skel" /></div> : null}
-        <Problem error={csv.error} />
+        <Problem error={csv.error ?? printFailed} />
         {/* Each state keyed, so the table arrives as a new block rather than as the loading block moved down (CLS). */}
         {!v ? (book.error ? <div key="problem" className="pb-problem"><Problem error={book.error} /><Btn small onClick={book.reload}>Try again</Btn></div> : <div key="loading" className="pb-loading" aria-busy="true"><p className="loading-line">Reading your bank account…</p>{[0, 1, 2, 3].map((i) => <span key={i} className="skel" />)}</div>) : (
           <div key="table" className="pb-scroll" tabIndex={0} role="region" aria-label="Passbook table; scroll sideways on a narrow screen">
             <table className="ledger pb-table">
               <caption className="sr">Your bank account for {words}: one line per entry with the balance after it{live ? ', then what is expected' : ''}</caption>
               <thead><tr><th scope="col" className="pb-time">Entered</th><th scope="col">What</th><th scope="col" className="num pb-wide">Money out</th><th scope="col" className="num pb-wide">Money in</th><th scope="col" className="num pb-narrow">Amount and balance</th><th scope="col" className="num pb-bal">Balance</th></tr></thead>
-              {v.more ? <tbody><tr className="pb-earlier"><td colSpan={6}><Btn small tone="quiet" onClick={() => setLimit((x) => x + 40)}>{v.period.kind === 'all' ? 'Show earlier entries' : 'Show earlier entries in this period'}</Btn></td></tr></tbody> : null}
+              {/* on paper printed with the browser's own Print, the lines not read are said, and the button that prints them all */}
+              {v.more ? <tbody><tr className="pb-earlier"><td colSpan={6}><Btn small tone="quiet" onClick={() => setLimit((x) => x + 40)}>{v.period.kind === 'all' ? 'Show earlier entries' : 'Show earlier entries in this period'}</Btn><p className="pb-part">This paper shows the {v.lines.length} latest of the {plural(v.count, 'line')} {v.period.kind === 'all' ? 'since the account was opened' : 'in this period'}. The statement&rsquo;s &ldquo;{PRINT_WORDS}&rdquo; button prints every one.</p></td></tr></tbody> : null}
               {past.length === 0 ? <tbody><tr className="pb-nothing"><td colSpan={6}>{
                 v.period.kind === 'all' ? 'Nothing has been entered in your bank account yet.'
                   : before ? (opened !== null ? `Your bank account was opened on ${fmt.dayYear(opened)}, after this period. Nothing was entered in it before then.` : 'Your bank account has not been opened yet.')
@@ -295,10 +324,10 @@ export function PassbookScreen() {
                       <tr key={l.seq} className={`pb-line ${l.actionId ? 'clickable' : ''}`} onClick={open}>
                         <td className="pb-time">{fmt.time(l.ts)}</td>
                         <td className="pb-what">
-                          <span className="pb-memo">{l.actionId ? <a href={`/record/${l.actionId}`} onClick={(e) => go(e, `/record/${l.actionId}`)}>{l.memo}</a> : l.memo}</span>
+                          <span className="pb-memo">{l.actionId ? <a href={`/record/${l.actionId}`} onClick={(e) => go(e, `/record/${l.actionId}`)}>{keepFigure(l.memo)}</a> : keepFigure(l.memo)}</span>
                           <span className="pb-ref">
                             <span className="pb-time-in">{fmt.time(l.ts)}. </span>
-                            <span className={l.actor === 'qed' ? 'by-qed' : l.actor === 'you' ? 'by-you' : ''}>{byWho(l.actor)}</span>{l.programTitle ? <>, under “{l.programTitle}”</> : null}{l.actionId ? '.' : ','}
+                            <span className={l.actor === 'qed' ? 'by-qed' : l.actor === 'you' ? 'by-you' : ''}>{byWho(l.actor)}</span>{l.programTitle ? <>, under “{keepFigure(l.programTitle)}”</> : null}{l.actionId ? '.' : ','}
                             {l.receiptId ? <> <a href={`/receipts/${l.receiptId}`} className="pb-receipt" onClick={(e) => go(e, `/receipts/${l.receiptId}`)}><Seal />Receipt kept</a></> : null}
                             {!l.actionId ? <> entry no. {l.seq}.</> : null}
                             {effect ? ` ${effect}` : ''}
@@ -306,7 +335,7 @@ export function PassbookScreen() {
                         </td>
                         <td className="num pb-out pb-wide">{l.amount < 0 ? fmt.money(-l.amount, true) : ''}</td>
                         <td className="num pb-in pb-wide">{l.amount > 0 ? fmt.money(l.amount, true) : ''}</td>
-                        <td className={`num pb-narrow ${l.amount > 0 ? 'pb-in' : 'pb-out'}`}>{l.amount > 0 ? fmt.signed(l.amount) : `−${fmt.money(-l.amount, true)}`}<span className="pb-after">{fmt.money(l.balance, true)} after</span></td>
+                        <td className={`num pb-narrow ${l.amount > 0 ? 'pb-in' : 'pb-out'}`}>{l.amount > 0 ? fmt.signed(l.amount) : `−${fmt.money(-l.amount, true)}`}<span className="pb-after"><span className="nowrap">{fmt.money(l.balance, true)}</span> after</span></td>
                         <td className="num pb-bal">{fmt.money(l.balance, true)}</td>
                       </tr>
                     )
@@ -322,14 +351,14 @@ export function PassbookScreen() {
                     return (
                       <tr key={i} className={`pb-exp ${projected < 0 ? 'short' : ''}`}>
                         <td className="pb-time">{fmt.day(e.dueAt)}<span className="sub">{fmt.time(e.dueAt)}</span></td>
-                        <td className="pb-what"><span className="pb-memo">{e.kind === 'program' && e.subject ? <Link to={`/instructions/${e.subject}`}>{e.label}</Link> : e.kind === 'bill' && e.subject ? <Link to={`/pay?bill=${e.subject}#pay-review`}>{e.label}</Link> : e.label}</span>
+                        <td className="pb-what"><span className="pb-memo">{e.kind === 'program' && e.subject ? <Link to={`/instructions/${e.subject}`}>{keepFigure(e.label)}</Link> : e.kind === 'bill' && e.subject ? <Link to={`/pay?bill=${e.subject}#pay-review`}>{keepFigure(e.label)}</Link> : keepFigure(e.label)}</span>
                           <span className="pb-ref"><span className="pb-time-in">{fmt.dayTime(e.dueAt)}. </span>
                             {e.kind === 'bill'
-                              ? (e.by ? <>A bill. <span className="by-qed">QED will pay it</span> under “{e.by.title}”.</> : <span className="pb-due">A bill nobody will pay unless you do. {e.unpaid}</span>)
+                              ? (e.by ? <>A bill. <span className="by-qed">QED will pay it</span> under “{keepFigure(e.by.title)}”.</> : <span className="pb-due">A bill nobody will pay unless you do. {e.unpaid ? keepFigure(e.unpaid) : null}</span>)
                               : <><span className={e.kind === 'program' ? 'by-qed' : ''}>{EXPECTED_BY[e.kind] ?? ''}</span>{e.certain ? '.' : '. The amount is an estimate.'}</>}</span></td>
                         <td className="num pb-out pb-wide">{e.amount < 0 ? fmt.money(-e.amount) : ''}</td>
                         <td className="num pb-in pb-wide">{e.amount > 0 ? fmt.money(e.amount) : ''}</td>
-                        <td className={`num pb-narrow ${e.amount > 0 ? 'pb-in' : 'pb-out'}`}>{e.amount > 0 ? fmt.signed(e.amount, false) : `−${fmt.money(-e.amount)}`}<span className="pb-after">{projected < 0 ? `short by ${fmt.money(-projected)}` : `${fmt.money(projected)} after`}</span></td>
+                        <td className={`num pb-narrow ${e.amount > 0 ? 'pb-in' : 'pb-out'}`}>{e.amount > 0 ? fmt.signed(e.amount, false) : `−${fmt.money(-e.amount)}`}<span className="pb-after">{projected < 0 ? <>short by <span className="nowrap">{fmt.money(-projected)}</span></> : <><span className="nowrap">{fmt.money(projected)}</span> after</>}</span></td>
                         <td className="num pb-bal">{projected < 0 ? `short by ${fmt.money(-projected)}` : fmt.money(projected)}</td>
                       </tr>
                     )

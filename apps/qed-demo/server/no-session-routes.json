@@ -1,0 +1,276 @@
+{
+  "about": "Every route that needs no session, generated from the dispatcher (server/no-session.ts). Regenerate with `npm run no-session:gen`; a change here is reviewed.",
+  "count": 45,
+  "routes": [
+    {
+      "method": "POST",
+      "path": "/api/csp-report",
+      "how": "before-the-table",
+      "protection": "a browser's own report: size-limited, rate limited per address, writes only the refusal log"
+    },
+    {
+      "method": "GET",
+      "path": "/api/health",
+      "how": "before-the-table",
+      "protection": "the platform probe; under a public origin it says only whether the engine runs"
+    },
+    {
+      "method": "GET",
+      "path": "/api/live",
+      "how": "before-the-table",
+      "protection": "the platform probe: the process answers"
+    },
+    {
+      "method": "GET",
+      "path": "/api/ready",
+      "how": "before-the-table",
+      "protection": "the platform probe; under a public origin it carries no detail"
+    },
+    {
+      "method": "GET",
+      "path": "/api/adviser/queue",
+      "how": "route-table",
+      "protection": "rate limits, uniform answers and the interface's own header; see docs/PERMISSIONS.md"
+    },
+    {
+      "method": "POST",
+      "path": "/api/adviser/reviews/:id",
+      "how": "route-table",
+      "protection": "rate limits, uniform answers and the interface's own header; see docs/PERMISSIONS.md"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/email/confirm",
+      "how": "route-table",
+      "protection": "rate limits, uniform answers and the interface's own header; see docs/PERMISSIONS.md"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/example",
+      "how": "route-table",
+      "protection": "rate limits, uniform answers and the interface's own header; see docs/PERMISSIONS.md"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/google/begin",
+      "how": "route-table",
+      "protection": "rate limits, uniform answers and the interface's own header; see docs/PERMISSIONS.md"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/google/finish",
+      "how": "route-table",
+      "protection": "rate limits, uniform answers and the interface's own header; see docs/PERMISSIONS.md"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/login",
+      "how": "route-table",
+      "protection": "rate limits, uniform answers and the interface's own header; see docs/PERMISSIONS.md"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/passkey/login/begin",
+      "how": "route-table",
+      "protection": "rate limits, uniform answers and the interface's own header; see docs/PERMISSIONS.md"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/passkey/login/finish",
+      "how": "route-table",
+      "protection": "rate limits, uniform answers and the interface's own header; see docs/PERMISSIONS.md"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/passkey/signup/begin",
+      "how": "route-table",
+      "protection": "rate limits, uniform answers and the interface's own header; see docs/PERMISSIONS.md"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/passkey/signup/finish",
+      "how": "route-table",
+      "protection": "rate limits, uniform answers and the interface's own header; see docs/PERMISSIONS.md"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/password/forgot",
+      "how": "route-table",
+      "protection": "rate limits, uniform answers and the interface's own header; see docs/PERMISSIONS.md"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/password/reset/state",
+      "how": "route-table",
+      "protection": "rate limits, uniform answers and the interface's own header; see docs/PERMISSIONS.md"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/password/reset",
+      "how": "route-table",
+      "protection": "rate limits, uniform answers and the interface's own header; see docs/PERMISSIONS.md"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/pause-with-code",
+      "how": "route-table",
+      "protection": "rate limits, uniform answers and the interface's own header; see docs/PERMISSIONS.md"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/recovery/link/assist",
+      "how": "route-table",
+      "protection": "rate limits, uniform answers and the interface's own header; see docs/PERMISSIONS.md"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/recovery/link/passkey/begin",
+      "how": "route-table",
+      "protection": "rate limits, uniform answers and the interface's own header; see docs/PERMISSIONS.md"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/recovery/link/passkey/finish",
+      "how": "route-table",
+      "protection": "rate limits, uniform answers and the interface's own header; see docs/PERMISSIONS.md"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/recovery/link/start",
+      "how": "route-table",
+      "protection": "rate limits, uniform answers and the interface's own header; see docs/PERMISSIONS.md"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/recovery/link/state",
+      "how": "route-table",
+      "protection": "rate limits, uniform answers and the interface's own header; see docs/PERMISSIONS.md"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/recovery/link",
+      "how": "route-table",
+      "protection": "rate limits, uniform answers and the interface's own header; see docs/PERMISSIONS.md"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/recovery/passkey/begin",
+      "how": "route-table",
+      "protection": "rate limits, uniform answers and the interface's own header; see docs/PERMISSIONS.md"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/recovery/passkey/finish",
+      "how": "route-table",
+      "protection": "rate limits, uniform answers and the interface's own header; see docs/PERMISSIONS.md"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/recovery/start",
+      "how": "route-table",
+      "protection": "rate limits, uniform answers and the interface's own header; see docs/PERMISSIONS.md"
+    },
+    {
+      "method": "POST",
+      "path": "/api/auth/signup",
+      "how": "route-table",
+      "protection": "rate limits, uniform answers and the interface's own header; see docs/PERMISSIONS.md"
+    },
+    {
+      "method": "GET",
+      "path": "/api/dev/outbox",
+      "how": "route-table",
+      "protection": "rate limits, uniform answers and the interface's own header; see docs/PERMISSIONS.md"
+    },
+    {
+      "method": "GET",
+      "path": "/api/judge/adversarial",
+      "how": "route-table",
+      "protection": "public: committed files only, rate limited per address"
+    },
+    {
+      "method": "GET",
+      "path": "/api/judge/demo/cases/:id",
+      "how": "route-table",
+      "protection": "public: committed files only, rate limited per address"
+    },
+    {
+      "method": "GET",
+      "path": "/api/judge/demo",
+      "how": "route-table",
+      "protection": "public: committed files only, rate limited per address"
+    },
+    {
+      "method": "GET",
+      "path": "/api/judge/october",
+      "how": "route-table",
+      "protection": "public: committed files only, rate limited per address"
+    },
+    {
+      "method": "GET",
+      "path": "/api/judge/recorded/:run/cases/:id",
+      "how": "route-table",
+      "protection": "public: committed files only, rate limited per address"
+    },
+    {
+      "method": "GET",
+      "path": "/api/judge/recorded",
+      "how": "route-table",
+      "protection": "public: committed files only, rate limited per address"
+    },
+    {
+      "method": "GET",
+      "path": "/api/metrics",
+      "how": "route-table",
+      "protection": "rate limits, uniform answers and the interface's own header; see docs/PERMISSIONS.md"
+    },
+    {
+      "method": "GET",
+      "path": "/api/session",
+      "how": "route-table",
+      "protection": "rate limits, uniform answers and the interface's own header; see docs/PERMISSIONS.md"
+    },
+    {
+      "method": "GET",
+      "path": "/*",
+      "how": "static",
+      "protection": "the built interface and its files only (GET and HEAD outside /api/); no data"
+    },
+    {
+      "method": "POST",
+      "path": "/hooks/column-bank",
+      "how": "webhook",
+      "protection": "HMAC-SHA256 of the raw body, key = the endpoint secret, in the Column-Signature header; a secret per mode; raw body; an event id seen before changes nothing; its own rate limit"
+    },
+    {
+      "method": "POST",
+      "path": "/hooks/gocardless",
+      "how": "webhook",
+      "protection": "HMAC-SHA256 (hex) of the raw body, key = the endpoint secret, in the Webhook-Signature header; a secret per mode; raw body; an event id seen before changes nothing; its own rate limit"
+    },
+    {
+      "method": "POST",
+      "path": "/hooks/lithic",
+      "how": "webhook",
+      "protection": "Standard Webhooks: HMAC-SHA256 over \"webhook-id.webhook-timestamp.body\" with the subscription secret (whsec_ then base64), v1 signatures; a secret per mode; raw body; an event id seen before changes nothing; its own rate limit"
+    },
+    {
+      "method": "POST",
+      "path": "/hooks/persona",
+      "how": "webhook",
+      "protection": "Persona-Signature: t=<unix>,v1=<hex HMAC-SHA256 of \"<t>.<body>\">, one set per active secret; a secret per mode; raw body; an event id seen before changes nothing; its own rate limit"
+    },
+    {
+      "method": "POST",
+      "path": "/hooks/postmark",
+      "how": "webhook",
+      "protection": "HTTP Basic Auth in the webhook address (Postmark does not sign webhooks); a secret per mode; raw body; an event id seen before changes nothing; its own rate limit"
+    },
+    {
+      "method": "POST",
+      "path": "/hooks/razorpay",
+      "how": "webhook",
+      "protection": "HMAC-SHA256 (hex) of the raw body, key = the webhook secret, in X-Razorpay-Signature; the event id in x-razorpay-event-id; a secret per mode; raw body; an event id seen before changes nothing; its own rate limit"
+    }
+  ]
+}

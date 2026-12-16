@@ -5,15 +5,19 @@
  * and each says what works here instead, the saved recovery codes.
  */
 export type NoDeliveryCase = 'reset' | 'recover' | 'address'
-export const CANNOT_SEND = 'This installation of QED cannot send email or text messages'
+/** R17 H-CLEAR (the owner's final push): each sentence says first what works on this installation, then that nothing is sent. */
+export const SENDS_NONE = 'QED sends no email or text message here'
 
 export function noDeliveryWords(what: NoDeliveryCase): string {
   switch (what) {
-    case 'reset': return `${CANNOT_SEND}, so a password cannot be reset by email here. If you have lost the password, recover the account with one of your saved recovery codes and a code from your recovery contact.`
-    case 'recover': return `${CANNOT_SEND}, so a recovery cannot start by email here. Recover with one of your saved recovery codes and a code from your recovery contact, or the account's password.`
-    case 'address': return `${CANNOT_SEND}, so it cannot confirm an email address or a phone number here, or reach you outside QED. Keep your saved recovery codes: on this installation they are your way back in.`
+    case 'reset': return `Reset a lost password with one of your saved recovery codes and a code from your recovery contact: ${SENDS_NONE}.`
+    case 'recover': return `Recover with one of your saved recovery codes and a code from your recovery contact, or the account's password: ${SENDS_NONE}.`
+    case 'address': return `QED reaches you inside QED: ${SENDS_NONE}, so no address or phone number gets added. Keep your saved recovery codes: they are your way back in.`
   }
 }
+
+/** The title over those words on a page. */
+export const noDeliveryTitle = (what: NoDeliveryCase): string => (what === 'address' ? 'QED reaches you inside QED' : 'Use your saved recovery codes')
 
 /**
  * What the pages say for a message the local test outbox kept (QED_DELIVERY=outbox, this build's only adapter): it was not

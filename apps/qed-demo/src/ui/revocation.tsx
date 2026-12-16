@@ -3,7 +3,7 @@
  * acknowledged is shown as such, never as revoked. The paper bank is a simulated institution and says so.
  */
 import { lazy, Suspense } from 'react'
-import { useData, fmt } from '../lib/core.ts'
+import { useData, fmt, keepFigure } from '../lib/core.ts'
 import { Loading, Problem } from './kit.tsx'
 
 // the wallet's signing flow lives with its page: loaded only when a revocation waits for the wallet's mandate
@@ -21,7 +21,7 @@ export function ChannelList({ r }: { r: RevocationRecord }) {
         <li key={c.channel} className={`rv-ch ${c.state}`}>
           <b>{c.label}{c.simulated ? <span className="rv-sim"> (simulated)</span> : null}</b>
           <span className="rv-state">{STATE[c.state]}{c.answeredAt ? `, ${fmt.dayTime(c.answeredAt)}` : ''}</span>
-          <small>{c.detail}{c.reference ? ` Reference: ${c.reference}.` : ''}</small>
+          <small>{keepFigure(c.detail)}{c.reference ? ` Reference: ${c.reference}.` : ''}</small>
         </li>
       ))}
     </ul>

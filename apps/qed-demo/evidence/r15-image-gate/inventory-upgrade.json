@@ -1,0 +1,204 @@
+{
+ "at": "2026-11-28T14:37:15.552Z",
+ "schema": "11",
+ "users": [
+  {
+   "id": "usr_1m8h8smcqnn9bhezr19",
+   "handle": "ownermx0i6xfb",
+   "kind": "person"
+  },
+  {
+   "id": "usr_1m8h8sv7pz193wg2s5v",
+   "handle": "ownermx0i72v1",
+   "kind": "person"
+  },
+  {
+   "id": "usr_1m8h8sw2y3j736v7a96",
+   "handle": "ownermx0i73is",
+   "kind": "person"
+  },
+  {
+   "id": "usr_1m8h90wxgdmts5ftzxb",
+   "handle": "ownermx0ic16r",
+   "kind": "person"
+  }
+ ],
+ "actions": [
+  {
+   "id": "act_1m8h8sn3nvd04gyjy02",
+   "user_id": "usr_1m8h8smcqnn9bhezr19",
+   "state": "done"
+  },
+  {
+   "id": "act_1m8h8svmrcbz8tknf76",
+   "user_id": "usr_1m8h8sv7pz193wg2s5v",
+   "state": "done"
+  },
+  {
+   "id": "act_1m8h90xgbxj4q8xcprw",
+   "user_id": "usr_1m8h90wxgdmts5ftzxb",
+   "state": "done"
+  },
+  {
+   "id": "act_1m8h91071rpw0nj1b8f",
+   "user_id": "usr_1m8h90wxgdmts5ftzxb",
+   "state": "done"
+  }
+ ],
+ "receipts": 4,
+ "credentials": 4,
+ "quotesByProvider": {
+  "coindcx": 9,
+  "synthetic": 25,
+  "synthetic-markets": 41
+ },
+ "dailyBySource": {
+  "synthetic": 2574,
+  "synthetic-markets": 3293
+ },
+ "providerStatus": [
+  {
+   "provider": "amfi",
+   "state": "idle",
+   "messages": 2,
+   "last_ok": 1795876194410,
+   "last_error_at": null
+  },
+  {
+   "provider": "binance",
+   "state": "idle",
+   "messages": 9366,
+   "last_ok": 1795876224970,
+   "last_error_at": null
+  },
+  {
+   "provider": "coinbase",
+   "state": "idle",
+   "messages": 270,
+   "last_ok": 1795876225022,
+   "last_error_at": null
+  },
+  {
+   "provider": "coindcx",
+   "state": "live",
+   "messages": 243,
+   "last_ok": 1795876629963,
+   "last_error_at": null
+  },
+  {
+   "provider": "frankfurter",
+   "state": "idle",
+   "messages": 560,
+   "last_ok": 1795876192711,
+   "last_error_at": null
+  },
+  {
+   "provider": "nyfed",
+   "state": "idle",
+   "messages": 60,
+   "last_ok": 1795876195648,
+   "last_error_at": null
+  },
+  {
+   "provider": "synthetic",
+   "state": "live",
+   "messages": 36,
+   "last_ok": 1795876633762,
+   "last_error_at": null
+  },
+  {
+   "provider": "synthetic-markets",
+   "state": "live",
+   "messages": 54,
+   "last_ok": 1795876633832,
+   "last_error_at": null
+  }
+ ],
+ "holdings": [
+  {
+   "user_id": "usr_1m8h90wxgdmts5ftzxb",
+   "id": "coindcx:BTCINR",
+   "provider": "coindcx"
+  }
+ ],
+ "standIns": {
+  "coindcx": 0
+ },
+ "chainBooks": [
+  {
+   "user_id": "usr_1m8h8smcqnn9bhezr19",
+   "rail_workspace": "qed-6e5022841917ade6e74515ea"
+  }
+ ],
+ "boundary": {
+  "public": true,
+  "denied": [
+   "amfi",
+   "binance",
+   "bis",
+   "cbb-recorded",
+   "coinbase",
+   "fbil-recorded",
+   "fed-h10",
+   "fed-h15",
+   "finnhub",
+   "frankfurter",
+   "french-data-library",
+   "hkma-recorded",
+   "mfapi-history",
+   "nyfed"
+  ],
+  "stored": {
+   "total": 0,
+   "rows": []
+  },
+  "heldDenied": {
+   "households": 0,
+   "instruments": []
+  }
+ },
+ "migrationCopies": [
+  "mc-20261128T143045Z-910835.manifest.json"
+ ],
+ "backups": [
+  "bk-20261128T143303Z-730982.manifest.json"
+ ],
+ "secrets": {
+  "master.key": {
+   "plaintext": false,
+   "sealed": true
+  },
+  "cosigner.key": {
+   "plaintext": false,
+   "sealed": true
+  }
+ },
+ "wallet": {
+  "qed-6e5022841917ade6e74515ea": {
+   "status": 200,
+   "treasury": "9999700",
+   "contracts": {
+    "vault": "0x686C7698aCFAB3B70BD938494db9703E14F5c520",
+    "reserve": "0x1018c069809A9629c35380a149B96eaB2e618506",
+    "execution": "0xbf16d56ac6C5716E7e27786Ccc08646d3eD57d6F",
+    "lens": "0xC555042fb0b62d9DEc23b0569f247a683D61570F",
+    "tUSD": "0x4873D596F8b59f00BD2Be4B6D834AcF1b9bBb74D",
+    "tEUR": "0x0C9EE227b45F903cE46D4E5A9A1D4Ff264c08517",
+    "tETH": "0x3c81f5512199D2B661258B2cA17d12a20c93D915",
+    "pools": [
+     "0xf5Dfe87cD832BEbEd315bdFd058F8f45f63D6712",
+     "0x1513b45cC591A4470eaf8BD1400AAD862C3E0d60",
+     "0x0Be1455ee234Cc8c9E94756fDF5BEe7DF69a3435",
+     "0x3598863B119267006e0B70B9AE85485f07678e38",
+     "0xCF7Af8D490eBB2ABA1cEb3e7fa6C10937895fAEe"
+    ],
+    "treasuryPolicy": "0x3436908097aC7299B5Af85308cBBe5627D886Ebc",
+    "asset": "0x856d2ACdCFb48211F36483D07F030960BcaAB6F7",
+    "reserveAsset": "0x4873D596F8b59f00BD2Be4B6D834AcF1b9bBb74D",
+    "ownerAccount": "0x76Fd04BDDa1c76d91cdDD5247bbE91BA53985Dc8"
+   },
+   "mandate": "active"
+  }
+ },
+ "chainBlock": 76
+}

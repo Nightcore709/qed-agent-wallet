@@ -1,0 +1,97 @@
+/* Cards (R17 CARDS lane; src/screens/cards/Cards.tsx). Tokens only (DESIGN.md M2); the rows follow My accounts' (accounts.css .acc-row).
+   A wide column (the card, purchases, disputes) and a 380 px side (try the card, wallets, checks, requests) from 960 px; one column below,
+   in the document's order. What needs the owner (a 3-D Secure check) is the one amber panel, across the page, above both (M5, Von Restorff). */
+.cd-head .crumb { margin-bottom: var(--s2); }
+.cd-mode { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s1) var(--s2); margin-top: var(--s3); font-size: var(--t-small); color: var(--ink-3); }
+.cd-page > .note { margin-bottom: var(--s5); }
+
+.cd-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--s5); }
+.cd-main, .cd-side { display: grid; gap: var(--s5); align-content: start; min-width: 0; }
+@media (min-width: 960px) { .cd-grid { grid-template-columns: minmax(0, 1fr) 380px; } }
+
+/* what needs the owner now: the one amber panel */
+.cd-needs { margin-bottom: var(--s5); background: var(--due-bg); border-color: color-mix(in oklab, var(--due) 28%, transparent); }
+.cd-needs .panel-head p { color: var(--ink-2); }
+.cd-needs > p { margin-top: var(--s3); }
+
+/* rows: what (and its state) on the left, the figure on the right, the action under or beside them */
+.cd-list { display: grid; list-style: none; margin: 0; padding: 0; }
+.cd-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: var(--s4); row-gap: var(--s2); align-items: baseline; padding: var(--s3) 0; border-top: 1px solid var(--rule); }
+.cd-row:first-child { border-top: 0; padding-top: 0; }
+.cd-row:last-child { padding-bottom: 0; }
+.cd-what { display: grid; gap: 2px; min-width: 0; }
+.cd-what b { font-weight: 620; overflow-wrap: anywhere; }
+.cd-what > span { font-size: var(--t-micro); color: var(--ink-3); }
+.cd-what > .cd-state { font-size: var(--t-small); color: var(--ink-2); margin-top: var(--s1); }
+.cd-state .stamp { vertical-align: baseline; }
+.cd-row > .cd-state { justify-self: end; }
+.cd-fig { font-weight: 650; font-variant-numeric: tabular-nums lining-nums; text-align: right; white-space: nowrap; }
+.cd-fig.quiet { color: var(--ink-3); font-weight: 500; }
+.cd-act { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--s2); }
+.cd-check .cd-act { justify-content: flex-start; }
+@media (min-width: 720px) {
+  .cd-purchases .cd-row, .cd-check { grid-template-columns: minmax(0, 1fr) auto auto; }
+  .cd-purchases .cd-act, .cd-check .cd-act { grid-column: auto; justify-self: end; }
+}
+.cd-inline { grid-column: 1 / -1; margin-top: var(--s2); padding: var(--s4); border-radius: var(--r-md); background: var(--well); border: 1px solid var(--rim); }
+
+/* the card: an ID-1 object (85.60 by 53.98 mm), the last four digits only */
+.cd-faces { display: grid; gap: var(--s5); list-style: none; margin: 0; padding: 0; }
+.cd-card { display: grid; gap: var(--s4); align-items: center; }
+@media (min-width: 720px) { .cd-card { grid-template-columns: minmax(0, 340px) minmax(0, 1fr); } }
+.cd-face {
+  position: relative; display: grid; grid-template-rows: auto 1fr auto; gap: var(--s3); aspect-ratio: 85.6 / 53.98; width: 100%; max-width: 340px;
+  padding: var(--s5); border-radius: var(--r-lg); color: var(--ink); container-type: inline-size;
+  background: linear-gradient(135deg, var(--pane-3), var(--pane-2) 55%, var(--sheet-2)); border: 1px solid var(--rim); box-shadow: var(--lift-2);
+}
+.cd-face::after { content: ''; position: absolute; inset: 0; border-radius: inherit; pointer-events: none; background: linear-gradient(115deg, var(--gloss), transparent 45%); opacity: .5; }
+.cd-face.frozen { background-image: var(--hatch), linear-gradient(135deg, var(--pane-3), var(--pane-2) 55%, var(--sheet-2)); }
+.cd-face.cancelled { border-style: dashed; box-shadow: none; color: var(--ink-3); }
+.cd-face-top { display: flex; justify-content: space-between; align-items: baseline; gap: var(--s3); }
+.cd-face-brand { font-weight: 720; letter-spacing: var(--track-h); color: var(--brand); }
+.cd-face-kind { font-size: var(--t-micro); color: var(--ink-2); text-align: right; }
+.cd-face-num { align-self: center; display: flex; flex-wrap: nowrap; gap: .6ch; white-space: nowrap; font-family: var(--mono); font-size: min(var(--t-fig-s), 6cqi); letter-spacing: .04em; color: var(--ink-3); }
+.cd-face-num b { color: var(--ink); font-weight: 650; }
+.cd-face-foot { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--s2); }
+.cd-face-limit { font-size: var(--t-micro); color: var(--ink-2); }
+.cd-card-act { display: grid; gap: var(--s2); justify-items: start; }
+.cd-card-act .btn svg { width: 16px; height: 16px; }
+.cd-foot { margin-top: var(--s4); padding-top: var(--s3); border-top: 1px solid var(--rule); }
+
+/* forms: actions finish inside their own panel */
+.cd-form { display: grid; gap: var(--s4); }
+.cd-form .form-grid > .field { display: flex; flex-direction: column; gap: 6px; }
+.cd-form .form-grid > .field > .input, .cd-form .form-grid > .field > .money { margin-top: auto; }
+.cd-start .cd-form { max-width: 760px; }
+.cd-coming { margin: 0 0 var(--s3); }
+.cd-form > p { margin: 0; }
+.cd-form-act { display: flex; flex-wrap: wrap; gap: var(--s2); align-items: center; }
+.cd-consent { display: flex; gap: var(--s2); align-items: center; min-height: 44px; cursor: pointer; }
+.cd-consent input, .cd-reasons input { width: 20px; height: 20px; accent-color: var(--act); flex: none; }
+.cd-reasons { display: grid; gap: 0 var(--s4); border: 0; margin: 0; padding: 0; min-width: 0; }
+.cd-reasons legend { font-weight: 600; font-size: var(--t-small); margin-bottom: var(--s1); padding: 0; }
+.cd-reasons label { display: flex; gap: var(--s2); align-items: center; min-height: 44px; font-size: var(--t-small); cursor: pointer; }
+@media (min-width: 600px) { .cd-reasons { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* a dispute's clocks: who owes what, by when */
+.cd-clocks { grid-column: 1 / -1; display: grid; gap: var(--s1); margin: var(--s1) 0 0; font-size: var(--t-micro); }
+.cd-disputes > p { margin-top: var(--s4); padding-top: var(--s3); border-top: 1px solid var(--rule); }
+.cd-clocks > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--s3); }
+.cd-clocks dt { color: var(--ink-2); }
+.cd-clocks dd { margin: 0; font-variant-numeric: tabular-nums lining-nums; }
+/* what every clock is and is not, said once under the list: the stamp leads, the sentence runs on beside it */
+.cd-clocks-note .stamp { margin-right: var(--s1); vertical-align: baseline; }
+
+/* before the first card: what the card does, three tiles in a row, one column on a phone */
+.cd-tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--s4); list-style: none; margin: var(--s5) 0 0; padding: 0; }
+.cd-tiles .tile { display: grid; gap: var(--s2); align-content: start; }
+.cd-tiles svg { width: 20px; height: 20px; color: var(--ink-2); }
+.cd-tiles b { font-weight: 620; }
+.cd-tiles span { font-size: var(--t-small); color: var(--ink-2); line-height: 1.45; }
+@media (max-width: 719px) { .cd-tiles { grid-template-columns: minmax(0, 1fr); } }
+
+/* the terms the passkey signs, in the approval sheet */
+.cd-terms { display: grid; gap: var(--s2); margin: 0 0 var(--s4); padding-left: 1.1em; }
+.cd-how { margin-top: var(--s6); }
+.cd-how ul { display: grid; gap: var(--s2); margin-top: var(--s3); }
+@media (forced-colors: active) { .cd-face { border: 1px solid CanvasText; background: Canvas; } .cd-face::after { display: none; } }

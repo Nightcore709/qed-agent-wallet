@@ -28,15 +28,18 @@
  * Exit codes: 0 done; 1 refused or failed (the code and the message say why); 2 usage.
  */
 import { spawnSync } from 'node:child_process'
-import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync, statSync, unlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { basename, dirname, join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
 import { BackupError, createBackup, listManifests, type Manifest, purposeOf, readManifest, reencryptBackup, restoreBackup, verifySealed } from '../server/backup.ts'
-import { APP_ROOT, loadConfig } from '../server/core.ts'
+import { backupMarginBytes, guardedBackup, liveDbBytes, SpaceRefused } from '../server/backup-guard.ts'
+import { policyFromEnv, retentionOn } from '../server/backup-retention.ts'
+import { APP_ROOT, Db, loadConfig } from '../server/core.ts'
 import { initKeys, kekProvider, keyPaths, migrationCopyDir } from '../server/key-config.ts'
 import { EnvKekProvider, FileKekProvider, KEY_PURPOSES, KeyError, Keyring, type Kek, type KeyPurpose, samePath } from '../server/keys.ts'
 import { type ArchiveManifest, ArchiveError, listArchives, readArchive, reencryptArchive, verifyArchive } from '../server/plaintext-archive.ts'
+import { pruneLocal } from '../server/offsite.ts'
 import { keepScratch, makeScratch } from '../server/scratch.ts'
 import { applyExpiry, SEALED_WINDOW_DAYS } from '../server/sealed-expiry.ts'
 import { sweepOrRefuse } from '../server/sealed.ts'
@@ -382,8 +385,27 @@ try {
   if (cmd === 'init-keys') initKeysCmd()
   else if (cmd === 'status') statusCmd()
   else if (cmd === 'create') {
-    const r = createBackup({ db: dbPath, outDir: v.out ?? paths.backupDir, keyring: ring('backup'), ...(v.temp ? { tempParent: v.temp } : {}), log: say })
-    if (v.json) print('', r)
+    // R17: free space first (server/backup-guard.ts). Refused, with the reason and an incident, when under twice the newest backup plus a
+    // margin is free; where retention is on (the default under a public origin) the old backups are pruned first and the check made once more.
+    const outDir = v.out ?? paths.backupDir
+    const tempDir = v.temp ?? dirname(resolve(dbPath))
+    let retention: boolean, policy: ReturnType<typeof policyFromEnv>, margin: number
+    try { retention = retentionOn(process.env); policy = policyFromEnv(process.env); margin = backupMarginBytes(process.env) } catch (e) { throw new Refusal('configuration', e instanceof Error ? e.message : String(e)) }
+    // retention prunes the installation's own backup folder only, never a folder named with --out
+    if (retention && !samePath(outDir, paths.backupDir)) { retention = false; say(`retention does not prune ${outDir}: it is not this installation's backup folder (${paths.backupDir})`) }
+    let incidents: Db | null = null
+    try { incidents = existsSync(dbPath) ? new Db(dbPath) : null } catch { incidents = null }
+    try {
+      const r = guardedBackup({
+        backupDir: outDir, tempDir, dbBytes: liveDbBytes(dbPath), marginBytes: margin, retention, db: incidents, now: Date.now, log: say,
+        prune: () => { const p = pruneLocal(paths.backupDir, policy, (f) => unlinkSync(f)); say(`retention pruned ${p.deleted.length} file${p.deleted.length === 1 ? '' : 's'} from ${paths.backupDir}, kept ${p.kept} backups${p.failed.length ? `, could not remove ${p.failed.length}` : ''}`); return { deleted: p.deleted.length } },
+        create: () => createBackup({ db: dbPath, outDir, keyring: ring('backup'), ...(v.temp ? { tempParent: v.temp } : {}), log: say }),
+      })
+      if (v.json) print('', r)
+    } catch (e) {
+      if (e instanceof SpaceRefused) throw new Refusal(e.code, e.message)
+      throw e
+    } finally { try { incidents?.close() } catch { /* already closed */ } }
   } else if (cmd === 'verify') verifyCmd()
   else if (cmd === 'drill') drillCmd()
   else if (cmd === 'restore') {

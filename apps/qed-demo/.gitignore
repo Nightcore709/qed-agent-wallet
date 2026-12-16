@@ -17,3 +17,10 @@ browser/results/
 
 # Intermediate design iterations (scripts/design-shots.ts): kept locally, not committed
 evidence/design/wip-*/
+
+# The every-control inventory (browser/coverage/inventory.ts) is generated, 16 MB: kept out of the repository; REPORT.md and gaps.json are its committed summary.
+browser/coverage/controls.json
+
+# R17 ADAPTERS (ADR-3 A4, the lead's decision of 10 Dec): the three generated registries (server/adapters/registry.generated.ts, hook-registry.generated.ts and
+# sim/registry.generated.ts) ARE tracked: a fresh checkout, `git archive` and the image build must not need a generator. `npm run adapters:gen` rewrites them and
+# server/adapters/registry.test.ts fails on any difference from the modules folder.

@@ -4,6 +4,7 @@ import { issueReceipt } from './receipts.ts'
 import { createBusiness, addMember } from './workspaces.ts'
 import { accessLog, applyDueDeletions, logMemberRead, purgeApprovers, purgeCandidates, runPurge, cancelDeletion, DELETION_DELAY_MS, deletionState, eraseAccount, exportPerson, liveTables, logAccess, moneyInFlight, openFor, RETENTION, requestDeletion, retentionSchedule, sealFor, TABLES } from './records.ts'
 import { makeKit, T0 } from './testkit.ts'
+import { dropTrigger } from './pg-sql.fixtures.ts'
 
 describe('every table is decided', () => {
   it('lists every table of the schema, so a new table cannot be missed silently', () => {
@@ -15,9 +16,9 @@ describe('every table is decided', () => {
   it('treats any table with a column that names a person as a person table, with a way to find the rows', () => {
     const k = makeKit()
     for (const t of liveTables(k.db)) {
-      const cols = k.db.all<{ name: string }>(`PRAGMA table_info(${t})`).map((c) => c.name)
+      const cols = k.db.all<{ name: string }>(`SELECT name FROM pragma_table_info('${t}')`).map((c) => c.name)
       const names = cols.some((c) => ['user_id', 'person_id', 'contact_id', 'approver_id'].includes(c))
-      if (names) expect(['person', 'secret'], `${t} names a person`).toContain(TABLES[t]!.scope)
+      if (names) expect(['person', 'secret', 'operator'], `${t} names a person`).toContain(TABLES[t]!.scope)
       const rule = TABLES[t]!
       if (rule.scope === 'person') {
         expect(rule.where, t).toBeTruthy()
@@ -31,7 +32,7 @@ describe('every table is decided', () => {
     }
   })
   it('names a schedule row for every person table, with its source behind the periods', () => {
-    expect(retentionSchedule().length).toBe(Object.values(TABLES).filter((r) => r.scope !== 'shared').length)
+    expect(retentionSchedule().length).toBe(Object.values(TABLES).filter((r) => r.scope !== 'shared' && r.scope !== 'operator').length) // R17 RISK: an operator record is on no schedule a household is shown
     expect(RETENTION.sources.map((s) => s.id)).toEqual(['R1', 'R2', 'R3', 'R4'])
     expect(RETENTION.physical).toMatch(/does not claim physical erasure/)
   })
@@ -152,7 +153,7 @@ describe('deletion', () => {
   })
 })
 
-describe('deletion is refused while the on-chain wallet holds funds or has jobs in flight', () => {
+describe('deletion is refused while the blockchain wallet holds funds or has jobs in flight', () => {
   const holder = (k: ReturnType<typeof makeKit>, code: string, text: string): void => {
     const a = ensureAccount(k.db, k.userId, code, 'asset', 'INR', 'Treasury') // the asset is beside the point here: the code is what the check reads
     k.db.run('INSERT INTO balances (account_id, amount, amount_text) VALUES (?, ?, ?) ON CONFLICT (account_id) DO UPDATE SET amount = excluded.amount, amount_text = excluded.amount_text', a.id, Number(text), text)
@@ -160,8 +161,8 @@ describe('deletion is refused while the on-chain wallet holds funds or has jobs 
   it('refuses with the reason when a wallet account holds a balance', () => {
     const k = makeKit()
     holder(k, 'chain:treasury:eip155:31337/erc20:0xabc', '5000000')
-    expect(moneyInFlight(k.db, k.userId).join()).toMatch(/on-chain wallet holds test tokens/)
-    expect(() => requestDeletion(k.db, k.userId, 'delete my account', T0)).toThrow(/on-chain wallet holds test tokens/)
+    expect(moneyInFlight(k.db, k.userId).join()).toMatch(/blockchain wallet holds test tokens/)
+    expect(() => requestDeletion(k.db, k.userId, 'delete my account', T0)).toThrow(/blockchain wallet holds test tokens/)
   })
   it('allows it again when the wallet is empty', () => {
     const k = makeKit()
@@ -292,7 +293,7 @@ describe('the purge', () => {
   })
   it('is refused, and changes nothing, when the receipt chain does not verify', () => {
     const { k, after } = erased()
-    k.db.exec('DROP TRIGGER receipts_no_update')
+    dropTrigger(k.db, 'receipts_no_update')
     k.db.run(`UPDATE receipts SET body_json = '{"n":2}' WHERE user_id = ?`, k.userId)
     const c = purgeCandidates(k.db, after)[0]!
     expect(c.receiptsOk).toBe(false)
@@ -303,7 +304,7 @@ describe('the purge', () => {
   })
   it('is refused when the ledger does not verify', () => {
     const { k, after } = erased()
-    k.db.exec('DROP TRIGGER postings_no_update')
+    dropTrigger(k.db, 'postings_no_update')
     k.db.run(`UPDATE postings SET amount = amount + 1, amount_text = CAST(amount + 1 AS TEXT) WHERE id = 1`)
     const c = purgeCandidates(k.db, after)[0]!
     expect(c.ledgerOk).toBe(false)

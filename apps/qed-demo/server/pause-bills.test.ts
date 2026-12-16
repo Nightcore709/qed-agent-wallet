@@ -10,6 +10,7 @@ import { clearStop, setStop } from './runner.ts'
 import { makeKit } from './testkit.ts'
 import { billCover } from './valuation.ts'
 import { needsYou } from './views.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 const DAY = 86_400_000
 
@@ -20,7 +21,7 @@ describe('a paused QED pays no bill, and says so (R7-111 F4)', () => {
     k.db.run('INSERT INTO payees (id, user_id, name, handle, category, created_at, verified_at) VALUES (?, ?, ?, ?, ?, ?, ?)', payee, k.userId, 'City Power', 'power@upi', 'utility', k.clock.now(), k.clock.now())
     const d = saveDraft(k.ctx, k.userId, { kind: 'bills', params: { payeeHandles: ['power@upi'], capPerBill: 300_000 }, authority: { expiresAt: k.clock.now() + 30 * DAY, maxPerRun: 300_000, maxPerMonth: 1_000_000 } })
     const req = requestProgramApproval(k.ctx, k.userId, d.programId, [])
-    confirmApproval(k.db, k.userId, req.approvalId, { method: 'passkey', docHash: sha256hex(req.draft.document) }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, req.approvalId, k.clock.now())
     activateProgram(k.ctx, k.userId, d.programId, req.approvalId)
     k.db.run("INSERT INTO bills (id, user_id, payee_id, amount, due_at, memo, state, created_at) VALUES (?, ?, ?, ?, ?, ?, 'due', ?)", 'bill_1', k.userId, payee, 245_000, k.clock.now() + 2 * DAY, 'November', k.clock.now())
     const items = () => needsYou(k.db, k.userId, k.clock.now()).filter((n) => n.type === 'pay-bill')

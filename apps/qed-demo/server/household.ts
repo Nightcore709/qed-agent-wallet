@@ -7,15 +7,19 @@
  */
 import { AppError, bad, type Db, j, parse } from './core.ts'
 import { balance, ensureAccount, post } from './ledger.ts'
+import { paperHolders } from './movements.ts'
+import { BANKED_FIGURES, DEFAULT_MONEY_MODE, type MoneyMode, paperSourceRefusal } from './mode.ts'
 import { DEFAULT_HOLD_ABOVE, DEFAULT_HOLD_HOURS, HOLD_HOURS, isHoldHours } from './new-payee.ts'
 import { term } from './registry.ts'
+import { limitIn, protectiveFigure } from './protective-table.ts'
+import { authorityOrNull, readAuthority, tryReadAuthority } from './document-versions.ts' // R17 EXCHANGE (review M2): the one door for an authority
 import { X5_DEFAULT, type X5Model } from '../shared/kernel/index.ts'
 import { fromAmountText } from '../shared/amount-text.ts'
 import { toNum } from '../shared/fixed.ts'
 import { DEFAULT_ZONE, isZone, zonedInstant, zonedParts } from '../shared/zone.ts'
 import { LEGAL_JURISDICTIONS } from './legal.ts'
 import { type HomeBasis, fromRupeeFigure, homeBasis, homeCurrencyOfJson, homeRefusal } from './home-currency.ts'
-import { UNITS_WORD } from '../shared/home-money.ts'
+import { homeMinor, homeMoney, UNITS_WORD } from '../shared/home-money.ts'
 import { type Currency, isPaperCurrency, PAPER_CURRENCIES } from '../shared/currency.ts'
 const PAPER_CURRENCY_LIST = PAPER_CURRENCIES.join(', ')
 
@@ -71,21 +75,56 @@ export const zoneOf = (p: Pick<Profile, 'timeZone'>): string => p.timeZone ?? DE
 /** The household's home currency: the rupee when none was written. */
 export const homeCurrencyOf = (p: Pick<Profile, 'homeCurrency'>): Currency => (p.homeCurrency && isPaperCurrency(p.homeCurrency) ? p.homeCurrency : 'INR')
 export const jurisdictionOf = (p: Pick<Profile, 'jurisdiction'>): string => p.jurisdiction ?? 'IN'
+/** Whether the household said which country it lives in (G-WALK W-15): one made in a currency other than the rupee may never have been asked, and a refusal then claims no country for it. */
+export const countryOnRecord = (p: Pick<Profile, 'jurisdiction'>): boolean => p.jurisdiction !== undefined
 export const householdZone = (db: Db, userId: string): string => zoneOf(getProfile(db, userId))
 
 /**
  * The example household in a currency: the rupee example as it is, another currency's converted once at the recorded rate
  * (home-currency.ts) with the rate and source returned beside it. Thresholds round down.
+ * R17 EXCHANGE (ADR-5 A5): the two protective figures among them are rows of the protective table (server/protective-table.ts):
+ * the floor a minimum, rounded UP (it was to the nearest, below the rupee floor's value for the yen, the dinar and the Hong Kong
+ * dollar); the new payee's hold a limit, fixed by the table's rule (never above the conversion rounded down, as before).
  */
-export function defaultsFor(currency: Currency): { opening: OpeningBalances; profile: Profile; basis: HomeBasis | null } {
+export function defaultsFor(currency: Currency, at?: number): { opening: OpeningBalances; profile: Profile; basis: HomeBasis | null } {
   if (currency === 'INR') return { opening: DEFAULT_OPENING, profile: DEFAULT_PROFILE, basis: null }
   const n = (v: number): number => fromRupeeFigure(v, currency, 'nearest')
   const o = DEFAULT_OPENING, p = DEFAULT_PROFILE
   return {
     opening: { bank: n(o.bank), fd: n(o.fd), card: n(o.card), personalLoan: n(o.personalLoan), homeLoan: n(o.homeLoan) },
-    profile: { ...p, income: n(p.income), spending: n(p.spending), line: n(p.line), personalLoanEmi: n(p.personalLoanEmi), homeLoanEmi: n(p.homeLoanEmi), newPayeeHoldAbove: fromRupeeFigure(p.newPayeeHoldAbove, currency, 'down'), homeCurrency: currency },
-    basis: homeBasis(currency),
+    profile: { ...p, income: n(p.income), spending: n(p.spending), line: protectiveFigure('default-floor', currency), personalLoanEmi: n(p.personalLoanEmi), homeLoanEmi: n(p.homeLoanEmi), newPayeeHoldAbove: limitIn('new-payee-hold-above', currency), homeCurrency: currency },
+    basis: homeBasis(currency, at),
   }
+}
+
+/**
+ * R17 H-DEMO4: the example household's fixed deposit, 18 lakh rupees (the one-tap example opens with it, server/example-account.ts),
+ * so that with the bank's 8 lakh it holds more than the 24.2 lakh it owes.
+ */
+export const EXAMPLE_FD = 180_000_000
+/**
+ * R17 J-POLISH (RISK-237, DELTA-I): the figures set-up's "Use the example figures" puts in, in a home currency: the example household's
+ * own, its fixed deposit included (converted as the other figures are), where they had left the deposit out and a household opened
+ * from them owed more than it held. defaultsFor is unchanged: tests, seeds and the research checkers keep its figures.
+ */
+export function setupExample(currency: Currency, at?: number): OpeningBalances {
+  return { ...defaultsFor(currency, at).opening, fd: currency === 'INR' ? EXAMPLE_FD : fromRupeeFigure(EXAMPLE_FD, currency, 'nearest') }
+}
+
+/**
+ * R17 G-SETUP: a complete set-up request (POST /api/household) with the example's figures in a currency, every field given, for
+ * tests, seeding and scripts: set-up takes no default for a field (shared/setup-fields.ts), so whoever opens a household states
+ * each figure. `over` replaces any of them. Where the household opens empty (test money), use `emptySetup`.
+ */
+export function exampleSetup(currency: Currency = 'INR', over: { opening?: Partial<OpeningBalances>; profile?: Partial<Profile> } = {}): { opening: OpeningBalances; profile: Partial<Profile> } {
+  const d = defaultsFor(currency)
+  const { income, spending, line, personalLoanEmi, homeLoanEmi } = d.profile
+  return { opening: { ...d.opening, ...over.opening }, profile: { income, spending, line, personalLoanEmi, homeLoanEmi, homeCurrency: currency, ...over.profile } }
+}
+/** The same where the household opens empty (test money, server/mode.ts): the currency, the everyday spending and the floor. */
+export function emptySetup(currency: Currency = 'INR', over: Partial<Profile> = {}): { profile: Partial<Profile> } {
+  const d = defaultsFor(currency)
+  return { profile: { spending: d.profile.spending, line: d.profile.line, homeCurrency: currency, ...over } }
 }
 
 export interface OpeningBalances { bank: number; fd: number; card: number; personalLoan: number; homeLoan: number }
@@ -102,7 +141,7 @@ const STANDARD: [string, 'asset' | 'liability' | 'income' | 'expense' | 'equity'
   ['loan:home', 'liability', 'Home loan', true],
   ['clear:pay', 'clearing', 'Payments in progress', true],
   ['clear:mf', 'clearing', 'Fund purchases awaiting units', true],
-  ['trade:INR', 'trading', 'Rupees exchanged for holdings', false],
+  ['trade:INR', 'trading', 'Rupees exchanged for holdings', false], // rupee-ok: the account of the INR asset, a ledger name
   ['eq:opening', 'equity', 'Opening position', false],
   ['inc:salary', 'income', 'Salary', false],
   ['inc:interest', 'income', 'Interest received', false],
@@ -126,18 +165,30 @@ export function getProfile(db: Db, userId: string): Profile {
 
 const isPaise = (v: unknown, max = 100_000_000_000): v is number => typeof v === 'number' && Number.isSafeInteger(v) && v >= 0 && v <= max
 
-/** The figures and protections a person may change after set-up (api.ts PATCH /api/profile; loosening.ts). */
-export const PROFILE_KEYS = ['income', 'incomeDay', 'spending', 'line', 'personalLoanEmi', 'homeLoanEmi', 'emiDay', 'lateDays', 'lostSalaries', 'newPayeeHoldAbove', 'newPayeeHoldHours'] as const
+/**
+ * The figures and protections a person may change after set-up (api.ts PATCH /api/profile; loosening.ts). R17 G-SETUP: and the home
+ * time zone, which a change moves only after the protection delay (loosening.ts: the days and months the limits are counted in move with it).
+ */
+export const PROFILE_KEYS = ['income', 'incomeDay', 'spending', 'line', 'personalLoanEmi', 'homeLoanEmi', 'emiDay', 'lateDays', 'lostSalaries', 'newPayeeHoldAbove', 'newPayeeHoldHours', 'timeZone'] as const
 export type ProfileKey = typeof PROFILE_KEYS[number]
+
+/** R17 K-FIX (QA-MONEY F6): a profile figure refused by what is wrong with it: below zero, above the most QED takes (named), else not a whole number. */
+const PROFILE_MOST = 100_000_000_000
+function profileWhy(v: unknown, subject: string, wholeWords: string, home: Currency): string | null {
+  if (v === undefined || isPaise(v)) return null
+  if (typeof v === 'number' && Number.isFinite(v) && v < 0) return `${subject} cannot be below zero.`
+  if (typeof v === 'number' && Number.isSafeInteger(v) && v > PROFILE_MOST) return `${subject} can be at most ${homeMoney(PROFILE_MOST, home)}.`
+  return wholeWords
+}
 
 export function validateProfile(p: Partial<Profile>, home: Currency = 'INR'): Record<string, string> {
   const e: Record<string, string> = {}
   const u = UNITS_WORD[home]
-  if (p.income !== undefined && !isPaise(p.income)) e.income = `Enter monthly income as a whole number of ${u}.`
-  if (p.spending !== undefined && !isPaise(p.spending)) e.spending = `Enter monthly spending as a whole number of ${u}.`
-  if (p.line !== undefined && !isPaise(p.line)) e.line = `Enter the floor as a whole number of ${u}.`
-  if (p.personalLoanEmi !== undefined && !isPaise(p.personalLoanEmi)) e.personalLoanEmi = `Enter the instalment as a whole number of ${u}.`
-  if (p.homeLoanEmi !== undefined && !isPaise(p.homeLoanEmi)) e.homeLoanEmi = `Enter the instalment as a whole number of ${u}.`
+  const income = profileWhy(p.income, 'Monthly income', `Enter monthly income as a whole number of ${u}.`, home); if (income) e.income = income
+  const spending = profileWhy(p.spending, 'Monthly spending', `Enter monthly spending as a whole number of ${u}.`, home); if (spending) e.spending = spending
+  const line = profileWhy(p.line, 'The floor', `Enter the floor as a whole number of ${u}.`, home); if (line) e.line = line
+  const pEmi = profileWhy(p.personalLoanEmi, 'The instalment', `Enter the instalment as a whole number of ${u}.`, home); if (pEmi) e.personalLoanEmi = pEmi
+  const hEmi = profileWhy(p.homeLoanEmi, 'The instalment', `Enter the instalment as a whole number of ${u}.`, home); if (hEmi) e.homeLoanEmi = hEmi
   for (const k of ['incomeDay', 'emiDay'] as const) if (p[k] !== undefined && !(Number.isInteger(p[k]) && p[k]! >= 1 && p[k]! <= 28)) e[k] = 'Choose a day from 1 to 28.'
   if (p.lateDays !== undefined && !(Number.isInteger(p.lateDays) && p.lateDays >= 0 && p.lateDays <= 15)) e.lateDays = 'Choose from 0 to 15 days.'
   if (p.lostSalaries !== undefined && !(Number.isInteger(p.lostSalaries) && p.lostSalaries >= 0 && p.lostSalaries <= 3)) e.lostSalaries = 'Choose from 0 to 3 salaries.'
@@ -150,17 +201,47 @@ export function validateProfile(p: Partial<Profile>, home: Currency = 'INR'): Re
   return e
 }
 
-export function saveProfile(db: Db, userId: string, patch: Partial<Profile>): Profile {
-  const errors = validateProfile(patch, homeCurrencyOf(getProfile(db, userId)))
+export function saveProfile(db: Db, userId: string, patch: Partial<Profile>, opts: { dueChange?: boolean } = {}): Profile {
+  const have = getProfile(db, userId)
+  const errors = validateProfile(patch, homeCurrencyOf(have))
+  // R17: the day and month windows of what the household signed read its zone (liquidity.ts), so after set-up nothing moves it at
+  // once. R17 G-SETUP: the household may change it, as a change that waits out the protection delay (loosening.ts changeProfile, a
+  // fresh passkey, cancellable, starting at a midnight of the zone in force); only that change, when due, writes it here
+  // (passkeys.ts applyDueChanges). A household made without one counts India's days (zoneOf) until it changes it.
+  if (have.setup && !opts.dueChange && patch.timeZone !== undefined && patch.timeZone !== zoneOf(have)) errors.timeZone = 'Your home time zone changes only after the protection delay. Change it under Safeguards.'
+  // R17 review M1: nor is the home currency: the books are kept in it. No route changes it today (PATCH /api/profile refuses a different one and
+  // only PROFILE_KEYS reach here); this makes it so below the routes too.
+  if (have.setup && patch.homeCurrency !== undefined && patch.homeCurrency !== homeCurrencyOf(have)) errors.homeCurrency = 'The home currency is chosen when the household is set up and cannot be changed afterwards.'
+  // R17 (ADR-5 A7), round 3: nor is the country the household declared: the gate reads it (what is offered where) and a country moved later could lift a
+  // closure. A declaration may add a restriction and never lifts one: a household with none declared is read as India and may declare once; one that has
+  // declared a country keeps it. (No route sets it after set-up: PROFILE_KEYS has no jurisdiction.)
+  if (have.jurisdiction !== undefined && patch.jurisdiction !== undefined && patch.jurisdiction !== have.jurisdiction) errors.jurisdiction = 'The country is chosen when the household is set up and cannot be changed afterwards.'
   if (Object.keys(errors).length) throw bad('Some profile values are not valid.', errors)
-  const next = { ...getProfile(db, userId), ...patch }
+  const next = { ...have, ...patch }
   db.run('UPDATE users SET profile_json = ? WHERE id = ?', j(next), userId)
   return next
 }
 
+/** The zero figures a household without paper sources gets; a non-zero figure in the request is refused with the sentence. */
+function bankedFigures(asked: Partial<Profile>, sentence: string): Partial<Profile> {
+  const errors: Record<string, string> = {}
+  for (const k of BANKED_FIGURES) { const v = asked[k]; if (v !== undefined && v !== null && Number(v) !== 0) errors[k] = `A figure for this is not taken in this mode. ${sentence}` }
+  if (Object.keys(errors).length) throw bad('Income and instalments are not taken in this mode. ' + sentence, errors)
+  return { income: 0, personalLoanEmi: 0, homeLoanEmi: 0 }
+}
+/** For a change to a household's profile (PATCH /api/profile): the same refusal of figures nothing can back. */
+export function assertNoBankedFigures(mode: MoneyMode, patch: Partial<Profile>): void {
+  const s = paperSourceRefusal(mode, 'income-salary')
+  if (s) bankedFigures(patch, s)
+}
+
 /** Create the paper household once: accounts, opening balances and the recorded profile. All money here is paper. */
-export function openHousehold(db: Db, userId: string, opening: OpeningBalances, profile: Partial<Profile>, now: number): Profile {
-  for (const [k, v] of Object.entries(opening)) if (!isPaise(v)) throw bad(`Opening balance "${k}" must be a whole number of paise.`)
+export function openHousehold(db: Db, userId: string, opening: OpeningBalances, profile: Partial<Profile>, now: number, mode: MoneyMode = DEFAULT_MONEY_MODE): Profile {
+  // R17 (ADR-1, server/mode.ts): where a paper counterparty may not pay (sandbox, live) a household starts with NO income and NO instalments, and a figure
+  // for them is refused until a banking adapter can back it
+  const noBanked = paperSourceRefusal(mode, 'income-salary')
+  if (noBanked) profile = { ...profile, ...bankedFigures(profile, noBanked) }
+  for (const [k, v] of Object.entries(opening)) if (!isPaise(v)) throw bad(`Opening balance "${k}" must be a whole number of ${homeMinor()}.`)
   // The home currency is chosen here and only here. The rupee is written as nothing: a household of rupees is the one that has none.
   const chosen = profile.homeCurrency
   const refused = chosen === undefined ? {} : validateProfile({ homeCurrency: chosen })
@@ -184,7 +265,8 @@ export function openHousehold(db: Db, userId: string, opening: OpeningBalances, 
     add('loan:home', opening.homeLoan, false)
     if (lines.length) {
       lines.push({ account: 'eq:opening', amount: equity })
-      post(db, { userId, ts: now, kind: 'opening', ref: 'opening', memo: 'Paper household opened (no real money)', meta: { paper: true }, lines })
+      post(db, { userId, ts: now, kind: 'opening', ref: 'opening', memo: 'Paper household opened (no real money)', meta: { paper: true }, lines,
+        movement: { at: 'booked', source: 'route:household', kind: 'opening', counterparty: 'paper-bank', rail: 'paper-bank', legs: paperHolders(lines) } })
     }
     // The wait on payments to new payees is a safeguard changed only with a passkey: set-up, which a password session may do,
     // starts it at its defaults whatever the request says (server/new-payee.ts).
@@ -192,7 +274,7 @@ export function openHousehold(db: Db, userId: string, opening: OpeningBalances, 
     if (home === 'INR') return saveProfile(db, userId, { ...figures, setup: true })
     // Another home currency: every figure the request left out starts at the example's, converted at the recorded rate, and the
     // rate and its source are kept with the profile. Validated in the chosen currency's words.
-    const d = defaultsFor(home)
+    const d = defaultsFor(home, now)
     const { setup: _s, ...example } = d.profile
     const errors = validateProfile(figures, home)
     if (Object.keys(errors).length) throw bad('Some profile values are not valid.', errors)
@@ -238,7 +320,7 @@ export function householdModel(db: Db, userId: string, now: number, exceptProgra
     `SELECT p.title, v.params_json, v.authority_json FROM programs p JOIN program_versions v ON v.program_id = p.id AND v.version = p.live_version WHERE p.user_id = ? AND p.state = 'active' AND p.kind = 'invest' AND p.id != ?`, userId, exceptProgramId)
   for (const g of progs) {
     const prm = parse<{ amount?: number; schedule?: { type?: string; minutes?: number } }>(g.params_json, {})
-    const cap = parse<{ maxPerMonth?: number }>(g.authority_json, {}).maxPerMonth
+    const cap = authorityOrNull(g.authority_json)?.maxPerMonth
     // What the schedule asks for, but never more than the monthly limit the owner signed: runs beyond it are refused.
     const perMonth = Math.min(monthlyRuns(prm.schedule) * (prm.amount ?? 0), typeof cap === 'number' ? cap : Number.POSITIVE_INFINITY)
     if (perMonth > 0) counted.push({ label: `Investing instruction: ${g.title}`, monthly: Math.round(perMonth), source: 'program' })

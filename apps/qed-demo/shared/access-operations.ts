@@ -21,7 +21,7 @@
  *                    exact terms: passkeys.ts approvalChallenge); there is no password, Google or email path to it
  *   recover-access   server/recovery.ts (password reset, recovery by email), server/passkeys.ts startRecovery (saved codes)
  *   recover-wallet   server/recovery.ts requestAuthority (a recovered device asks, waits, can be stopped);
- *                    server/rail-signers.ts (the on-chain wallet's own signers, recovery key, guardian and time-lock)
+ *                    server/rail-signers.ts (the blockchain wallet's own signers, recovery key, guardian and time-lock)
  */
 
 export type OperationId = 'enter' | 'enrol-device' | 'approve' | 'recover-access' | 'recover-wallet'
@@ -36,13 +36,13 @@ export const OPERATIONS: readonly Operation[] = [
   { id: 'enter', title: 'Signing in',
     plain: 'Your email and password, Google where it is offered, or your device. Signing in lets you look and prepare. It approves nothing.' },
   { id: 'enrol-device', title: 'Setting up a device',
-    plain: 'Your fingerprint, Face ID or device PIN, for faster, more secure access. The first device is set up after you sign in; each further one is confirmed from a device you already use.' },
+    plain: 'Your fingerprint, face or device PIN, for faster, more secure access. The first device is set up after you sign in; each further one is confirmed from a device you already use.' },
   { id: 'approve', title: 'Approving money',
     plain: 'Always on your device. Its check signs the exact terms you see, and that signature is what QED and the wallet verify. A password, Google, an email code or being signed in never approves.' },
   { id: 'recover-access', title: 'Getting back in',
     plain: 'A forgotten password is reset through your verified email. With every device lost, your email and one more proof start a recovery that waits, tells every device and contact of yours, and can be stopped.' },
   { id: 'recover-wallet', title: 'Getting back authority over your wallet',
-    plain: 'Separate from getting back in. A device added by a recovery signs in only; it approves again after a further wait that your other devices or your recovery contact can stop. The on-chain wallet changes its signers only under its own rules.' },
+    plain: 'Separate from getting back in. A device added by a recovery signs in only; it approves again after a further wait that your other devices or your recovery contact can stop. The blockchain wallet changes its signers only under its own rules.' },
 ]
 
 /** What a person can present. 'device' is a passkey with approval authority; 'recovered-device' one that signs in only. */
@@ -53,7 +53,7 @@ export const PROOFS: readonly Proof[] = [
   { id: 'session', title: 'Being signed in already' },
   { id: 'saved-code', title: 'A saved recovery code' },
   { id: 'recovered-device', title: 'A device added by a recovery' },
-  { id: 'device', title: 'Your device (fingerprint, Face ID or PIN)' },
+  { id: 'device', title: 'Your device (fingerprint, face or PIN)' },
 ]
 
 /** The proofs of an ordinary sign-in and what follows from one: the ones that must never approve or take the wallet. */
@@ -80,10 +80,10 @@ export const can = (proof: ProofId, operation: OperationId): Grant => GRANTS[pro
 export const operationWords = (id: OperationId): Operation => OPERATIONS.find((o) => o.id === id)!
 
 /** One sentence for the sign-in page and every place an ordinary sign-in is offered. */
-export const ORDINARY_SIGN_IN_LIMIT = 'Signing in lets you look and set things up. Moving money is approved on your device, with your fingerprint, Face ID or device PIN.'
+export const ORDINARY_SIGN_IN_LIMIT = 'Signing in lets you look and set things up. Moving money is approved on your device, with your fingerprint, face or device PIN.'
 
 /** The owner's sentence for the step after an account is opened (R14), and what QED says where a device has no such check. */
-export const ENROL_WORDS = 'Use your fingerprint, Face ID or device PIN for faster, more secure access.'
-export const DEVICE_SIGN_IN = 'Sign in with your fingerprint, Face ID or device PIN'
+export const ENROL_WORDS = 'Use your fingerprint, face or device PIN for faster, more secure access.'
+export const DEVICE_SIGN_IN = 'Sign in with your fingerprint, face or device PIN'
 export const NO_DEVICE_CHECK = 'This device has no fingerprint, face or PIN check that QED can use. You can use a phone nearby, or a security key, instead.'
-export const NO_PASSKEYS_AT_ALL = 'This browser cannot set up a device for QED. Open QED in a current Safari, Chrome, Edge or Firefox to use your fingerprint, Face ID or device PIN. Until then you sign in with your email and password.'
+export const NO_PASSKEYS_AT_ALL = 'This browser cannot set up a device for QED. Open QED in a current Safari, Chrome, Edge or Firefox to use your fingerprint, face or device PIN. Until then you sign in with your email and password.'

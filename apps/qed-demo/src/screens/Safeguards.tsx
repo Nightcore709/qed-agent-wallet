@@ -8,19 +8,28 @@
  * The bank reserve's parts live here too (`ReserveFigures`, `ReserveWhy`, `ReserveAllows`, `Envelope`): Save builds its
  * instrument from them, and this page shows them in brief, with a link to Save for each day.
  */
+import { kindOpen, useFeatures } from '../ui/closed.tsx'
+import { useMoneyWords } from '../ui/money-mode.tsx'
+import { sourceRunningWord } from '../lib/sources.ts'
 import { ChevronRight, ListChecks, ShieldCheck } from 'lucide-react'
 import { KindTag } from '../ui/kinds.tsx'
-import { type ReactNode, useState } from 'react'
+import { type ReactNode, useEffect, useRef, useState } from 'react'
 import { calibrated } from '../lib/limits.ts'
 import { canonical, sha256 } from '../../shared/sha256.ts'
-import { api, beginSignOut, endSignOut, fmt, httpsOnly, navigate, useData, useNow } from '../lib/core.ts'
-import { confirmWithPasskey } from '../lib/passkey.ts'
+import { api, ApiError, beginSignOut, endSignOut, fmt, httpsOnly, navigate, useData, useNow } from '../lib/core.ts'
+import { withPasskeyIfAsked } from '../lib/stepup.ts'
 import type { AuthorityEnvelope, Home, Liquidity, Market, Receipt, Term } from '../lib/types.ts'
 import { FloorRule, Paise } from '../ui/charts.tsx'
 import { Basis, Btn, Field, Link, MoneyBar, MoneyInput, Note, Problem, Stamp, Swatch, useAction, useStepUpWhenAsked, useSession } from '../ui/kit.tsx'
+import { browserZones, deviceZone, zoneChoices, zonesDiffer, zoneTimeWords } from '../ui/zone-choice.ts'
+import { DEFAULT_ZONE, isZone } from '../../shared/zone.ts'
+import { SETUP_MISSING } from '../../shared/setup-fields.ts'
 import { ReserveBasis } from '../ui/reserve.tsx'
-import { profileChangeLines, protectionDelayWords, SOURCE, sessionDevice, statusLine } from '../lib/words.ts'
+import { monthLeft, profileChangeLines, protectionDelayWords, SOURCE, sessionDevice, statusLine } from '../lib/words.ts'
 import { Skel, useHashTarget } from '../ui/page.tsx'
+import { Fold } from '../ui/enforced.tsx'
+import { SubmitRefusal, useRefusalFocus } from '../ui/form-check.tsx'
+import { HelpLink } from '../ui/help-link.tsx'
 
 interface System {
   now: number
@@ -35,11 +44,11 @@ interface System {
 }
 
 // SOURCE, statusLine and sessionDevice live in lib/words.ts, Skel and useHashTarget in ui/page.tsx (R12 perf: taken from
-// here, Instructions and Security, they brought Protect and the on-chain wallet into Save, Grow and the Statement).
+// here, Instructions and Security, they brought Protect and the blockchain wallet into Save, Grow and the Statement).
 export { SOURCE, Skel, useHashTarget }
 const STATUS: Record<string, [string, 'ok' | 'wait' | 'plain', string]> = {
   verified: ['Checked against its source', 'ok', 'read from a published source on the date shown'],
-  unverified: ['Not yet checked', 'wait', 'taken from a source that has not been re-read for this build'],
+  unverified: ['Not yet checked', 'wait', 'taken from a source that has not been read again'],
   modelled: ['Modelled', 'plain', 'an assumption QED states; no published term stands behind it'],
 }
 const span = (ms: number): string => (ms < 90_000 ? `${Math.round(ms / 1000)} seconds` : ms < 5_400_000 ? `${Math.round(ms / 60_000)} minutes` : `${(ms / 3_600_000).toFixed(1)} hours`)
@@ -91,32 +100,42 @@ function FloorForm({ line, worst, onSaved }: { line: number; worst: number; onSa
   const [v, setV] = useState<number | null>(line)
   const lowering = v !== null && v < line
   const needPasskey = lowering && !session.stepUpFresh
+  // R17 G-FORMS (W-20): "Set the floor" was disabled with no reason once the field was empty. It now says why, beside the field
+  // and by the button, and focus moves to the field; nothing is changed.
+  const [formRef, refuse] = useRefusalFocus<HTMLFormElement>()
+  const [why, setWhy] = useState<{ field: string; button: string } | null>(null)
+  useEffect(() => { setWhy(null) }, [v])
   const save = useAction(async () => {
     if (v === null) return
-    if (needPasskey) await confirmWithPasskey()
-    await api('PATCH', '/api/profile', { line: v })
+    await withPasskeyIfAsked(() => api('PATCH', '/api/profile', { line: v }), session.hasPasskey)
     await reload(); onSaved()
   })
+  const submit = (): void => {
+    if (v === null) { setWhy({ field: 'Enter the floor you want to keep. Zero is an answer: type 0.', button: 'Nothing was changed. Enter the floor you want to keep: the field is marked above.' }); refuse(); return }
+    if (v === line) { setWhy({ field: 'This is your floor now. Type a different figure to change it.', button: 'Nothing was changed: that is already your floor.' }); refuse(); return }
+    void save.run()
+  }
   return (
-    <form className="stack pr-sg-form" onSubmit={(e) => { e.preventDefault(); void save.run() }}>
-      <Field label="Keep at least this if markets fell to your limits" hint="QED refuses its own purchases that would go below this. You can still go below it by hand." error={save.error?.fields.line}>{(p) => <MoneyInput {...p} value={v} onChange={setV} />}</Field>
+    <form ref={formRef} noValidate className="stack pr-sg-form" onSubmit={(e) => { e.preventDefault(); submit() }}>
+      <Field label="Keep at least this if markets fell to your limits" hint="QED refuses its own purchases that would go below this. You can still go below it by hand." error={why?.field ?? save.error?.fields.line}>{(p) => <MoneyInput {...p} value={v} onChange={setV} />}</Field>
       {v !== null && v > worst ? <Note tone="wait">That is more than you would keep today if markets fell to your limits ({fmt.money(worst, true)}). QED could buy nothing for you, and an instruction that holds your floor would start selling.</Note> : null}
       {lowering ? <p className="small muted">Lowering the floor weakens your protection, so your passkey confirms it and it takes effect only after {protectionDelayWords(session.delays?.protectionMs ?? DELAY_MS)}; until then any of your passkeys can cancel it, and you, and any recovery contacts you have, are told in QED. Raising it takes effect at once.</p> : null}
       {save.error && !save.error.fields.line ? <Problem error={save.error} /> : null}
-      <div><Btn type="submit" busy={save.busy} disabled={v === null || v === line}>{needPasskey ? 'Confirm with your passkey and set the floor' : 'Set the floor'}</Btn></div>
+      <SubmitRefusal>{why?.button}</SubmitRefusal>
+      <div><Btn type="submit" busy={save.busy}>{needPasskey ? 'Confirm with your passkey and set the floor' : 'Set the floor'}</Btn></div>
     </form>
   )
 }
 
 /** The floor as one rule with its figures: what would be left, the floor, and the room between them; then what it counts. */
-function Floor({ o, now, onSaved }: { o: Home['overview']; now: number; onSaved: () => void }) {
-  const [editing, setEditing] = useState(false)
+function Floor({ o, now, onSaved, start }: { o: Home['overview']; now: number; onSaved: () => void; /** Opened by "Change your floor" above: its form is shown at once. */ start?: boolean }) {
+  const [editing, setEditing] = useState(!!start)
   const w = o.worst
   const fall = w.holdingsValue - w.holdingsWorst
   const above = w.cushion >= 0
   return (
     <section className="panel pr-sg-panel pr-sg-floor" id="floor" aria-labelledby="floor-h">
-      <div className="pr-sg-head"><h2 id="floor-h">If markets fell to your limits</h2><span className="pr-kinds"><KindTag kind="set" /><KindTag kind="enforced" by="server" /></span><span className="pr-sg-asof">As of {fmt.time(o.asOf, true)} IST{now - o.asOf > 120_000 ? `, ${fmt.age(now - o.asOf)}` : ''}</span></div>
+      <div className="pr-sg-head"><h2 id="floor-h">Your floor</h2><span className="pr-kinds"><KindTag kind="set" /><KindTag kind="enforced" by="server" /></span><span className="pr-sg-asof">As of {fmt.timeZone(o.asOf, true)}{now - o.asOf > 120_000 ? `, ${fmt.age(now - o.asOf)}` : ''}</span></div>
       <Terms label="Your floor, as a subtraction" terms={[
         { k: <>Left if markets fell to your limits <Basis kind="limit" /></>, v: fmt.money(w.gHat, true), s: 'If every holding fell by its limit at once and everything due in the next 30 days were paid' },
         { op: '−', k: 'Your floor', v: fmt.money(w.line, true), s: 'You set it. QED refuses its own purchases that would take you below it' },
@@ -126,8 +145,8 @@ function Floor({ o, now, onSaved }: { o: Home['overview']; now: number; onSaved:
       <p className="pr-sg-legend">Solid is what you would still have; hatched is what your holdings would lose if each fell by its limit at once{fall > 0 ? ` (${fmt.money(fall, true)})` : ''}. The upright mark is your floor, and QED's bracket the room {above ? 'above' : 'below'} it.</p>
       {!w.valid ? <Note tone="void" title="This figure cannot be relied on right now">{w.invalidReasons.join('. ')}. While that lasts QED refuses purchases that depend on it.</Note> : null}
       {w.illustrative ? <p className="small wait">Some limits below are illustrative. They have not been calibrated against price history, so a real fall could be larger than this page allows for.</p> : null}
+      <Fold className="how" summary="What it counts">
       <div className="pr-sg-parts">
-        <h3>What it counts</h3>
         <dl className="pr-sg-lines">
           {w.parts.map((p, i) => <div key={i}><dt>{p.label}<small>{p.note}</small></dt><dd className={p.amount < 0 ? 'neg' : ''}>{p.amount < 0 ? minus(p.amount) : fmt.money(p.amount, true)}</dd></div>)}
           <div className="total"><dt>If markets fell to your limits</dt><dd>{fmt.money(w.gHat, true)}</dd></div>
@@ -136,6 +155,7 @@ function Floor({ o, now, onSaved }: { o: Home['overview']; now: number; onSaved:
         </dl>
         <p className="small muted">Loans are not subtracted: only the instalments due in the next 30 days are. This is a test of what you could lay hands on, not your net worth ({fmt.money(o.netWorth)}).</p>
       </div>
+      </Fold>
       <p className="pr-sg-said"><b>How it holds:</b> QED's server refuses its own purchases that would take you below it. You can still go below it by hand.</p>
       <WaitingLine keys={['line']} />
       <div className="pr-sg-act">{editing ? <><FloorForm line={w.line} worst={w.gHat} onSaved={() => { setEditing(false); onSaved() }} /><p><Btn small tone="quiet" onClick={() => setEditing(false)}>Close</Btn></p></> : <Btn onClick={() => setEditing(true)}>Change your floor</Btn>}</div>
@@ -160,20 +180,19 @@ const changedOnly = <T extends Record<string, unknown>>(next: T, was: Record<str
  * and its cancel, which any of the person's passkeys can make. Shown once, at the top of Safeguards; each part of the
  * page it touches says so in a line that points here.
  */
-function WaitingChange() {
+export function WaitingChange() {
   const { session, reload } = useSession()
   const c = session.profileChange
   const cancel = useAction(async () => {
     if (!c) return
-    if (!session.stepUpFresh) await confirmWithPasskey()
-    await api('POST', `/api/security/changes/${c.id}/cancel`)
+    await withPasskeyIfAsked(() => api('POST', `/api/security/changes/${c.id}/cancel`), session.hasPasskey)
     await reload()
   })
   if (!c) return null
   return (
     <section className="pr-sg-waiting" id="waiting" aria-labelledby="waiting-h">
       <Note tone="wait">
-        <h2 id="waiting-h" className="pr-sg-waiting-h">Waiting until {fmt.full(c.effectiveAt)}: a change that loosens your protections</h2>
+        <h2 id="waiting-h" className="pr-sg-waiting-h">Waiting until {fmt.full(c.effectiveAt)}: {Object.keys(c.after).every((k) => k === 'timeZone') ? 'a change of your home time zone' : 'a change that loosens your protections'}</h2>
         <ul className="pr-sg-waiting-list">{profileChangeLines(c).map((l) => <li key={l}>{l}</li>)}</ul>
         <p className="small">You asked for it {fmt.dayTime(c.requestedAt)}. Until the time above, what is in force now still applies, and any of your passkeys can cancel it; after that it applies by itself. It was announced in your notices, and in your recovery contacts' notices if you have any.</p>
         <div><Btn small tone="void" busy={cancel.busy} onClick={() => void cancel.run()}>{session.stepUpFresh ? 'Cancel this change' : 'Confirm with your passkey and cancel this change'}</Btn></div>
@@ -204,8 +223,7 @@ function NewPayeeForm({ profile, onSaved }: { profile: Home['profile']; onSaved:
   const looser = (above ?? 0) > profile.newPayeeHoldAbove || strict(Number(hours)) < strict(profile.newPayeeHoldHours)
   const save = useAction(async () => {
     if (above === null) return
-    if (!session.stepUpFresh) await confirmWithPasskey()
-    await api('PATCH', '/api/profile', changedOnly({ newPayeeHoldAbove: above, newPayeeHoldHours: Number(hours) }, profile))
+    await withPasskeyIfAsked(() => api('PATCH', '/api/profile', changedOnly({ newPayeeHoldAbove: above, newPayeeHoldHours: Number(hours) }, profile)), session.hasPasskey)
     await reload(); onSaved()
   })
   return (
@@ -250,8 +268,7 @@ function ReserveForm({ profile, lostSoFar, onSaved }: { profile: Home['profile']
   const changed = Number(late) !== profile.lateDays || Number(lost) !== profile.lostSalaries
   const needPasskey = weaker && !session.stepUpFresh
   const save = useAction(async () => {
-    if (needPasskey) await confirmWithPasskey()
-    await api('PATCH', '/api/profile', changedOnly({ lateDays: Number(late), lostSalaries: Number(lost) }, profile))
+    await withPasskeyIfAsked(() => api('PATCH', '/api/profile', changedOnly({ lateDays: Number(late), lostSalaries: Number(lost) }, profile)), session.hasPasskey)
     await reload(); onSaved()
   })
   return (
@@ -275,6 +292,7 @@ export type ReserveData = { liquidity: Liquidity; envelope: AuthorityEnvelope }
  * days under the free part it may come from.
  */
 export function ReserveFigures({ l, held, may, asOf }: { l: Liquidity; held: number; may: number; asOf: number }) {
+  const modeWords = useMoneyWords() // R17 review: the money mode in the server's words ("Paper money for practice" stood here)
   const short = l.short > 0
   const free = short ? 0 : l.free
   const kept = Math.min(l.available, l.need)
@@ -284,14 +302,14 @@ export function ReserveFigures({ l, held, may, asOf }: { l: Liquidity; held: num
   return (
     <div className="rv-figs">
       <Terms label="What is free, as a subtraction" terms={[
-        { k: 'In your bank', v: fmt.money(l.available, true), s: held > 0 ? `Not counting ${fmt.money(held, true)} held for orders in flight and payments on hold` : `Paper money for practice, as of ${fmt.time(asOf)}` },
-        { op: '−', k: <><Swatch tone="kept" />Must stay in the bank</>, v: <span data-reserve="need">{fmt.money(l.need, true)}</span>, s: l.binding ? `For what falls due to ${fmt.isoDay(l.binding.date)}, at worst` : 'Nothing due needs money that is not certain to arrive first' },
+        { k: 'In your bank', v: fmt.money(l.available, true), s: held > 0 ? `Not counting ${fmt.money(held, true)} held for orders in flight and payments on hold` : `${modeWords ? `${modeWords}, as of` : 'As of'} ${fmt.time(asOf)}` },
+        { op: '−', k: <><Swatch tone="kept" />Kept for what is due</>, v: <span data-reserve="need">{fmt.money(l.need, true)}</span>, s: l.binding ? `For what falls due to ${fmt.isoDay(l.binding.date)}, at worst` : 'Nothing due needs money that is not certain to arrive first' },
         { op: '=', hero: true, k: <><Swatch tone={short ? 'short' : 'free'} />{short ? 'Short' : 'Free to use'}</>, v: short ? fmt.money(l.short, true) : <Paise paise={free} />, tone: short ? 'short' : undefined, s: short ? 'If the worst you allow for happens, something due could not be paid. Nothing has failed yet' : 'No day needs it, even at worst' },
       ]} />
       <MoneyBar className="rv-bar" label={label} parts={[{ tone: 'free', value: free, reach: may > 0 ? may : 0 }, { tone: 'kept', value: kept }, { tone: 'short', value: l.short }]} />
       <p className="rv-sum" aria-hidden="true">{short
         ? <><b>{fmt.money(l.available, true)}</b> in your bank − <b>{fmt.money(l.need, true)}</b> must stay leaves you <b className="short">{fmt.money(l.short, true)}</b> short.</>
-        : <><b>{fmt.money(l.available, true)}</b> in your bank − <b>{fmt.money(l.need, true)}</b> must stay = <b>{fmt.money(free, true)}</b> free.{may > 0 ? <> The line under the bar is the most QED may move in 30 days, <b>{fmt.money(may)}</b>, all instructions together, always from the free part.</> : ' No instruction in force can take money from the bank.'}</>}</p>
+        : <><b>{fmt.money(l.available, true)}</b> in your bank − <b>{fmt.money(l.need, true)}</b> kept = <b>{fmt.money(free, true)}</b> free.{may > 0 ? <> The line under the bar is the most QED may move in 30 days, <b>{fmt.money(may)}</b>, all instructions together, always from the free part.</> : ' No instruction in force can take money from the bank.'}</>}</p>
     </div>
   )
 }
@@ -313,8 +331,7 @@ function EachDue({ l }: { l: Liquidity }) {
   const b = l.binding
   if (!b || b.items.length === 0) return null
   return (
-    <details className="rv-each">
-      <summary>Each bill and instalment, with its day ({b.items.length})</summary>
+    <Fold className="rv-each" summary={<>Each bill and instalment, with its day ({b.items.length})</>}>
       <div className="table-scroll" tabIndex={0} role="region" aria-label="Each bill and instalment to the hardest day">
         <table className="ledger rv-each-table">
           <caption className="sr">Every bill and instalment due to {fmt.isoDay(b.date)}, each with its day</caption>
@@ -322,7 +339,7 @@ function EachDue({ l }: { l: Liquidity }) {
           <tbody>{b.items.map((d, i) => <tr key={i}><td className="date">{d.step === 0 ? 'Today' : fmt.isoDay(d.date)}</td><td>{d.label}</td><td className="num">{fmt.money(d.amount, true)}</td></tr>)}</tbody>
         </table>
       </div>
-    </details>
+    </Fold>
   )
 }
 
@@ -359,7 +376,7 @@ export function ReserveWhy({ l, brief = false }: { l: Liquidity; /** On Safeguar
     <section className="rv-why" aria-labelledby="why-h">
       <div className="rv-sub-head"><h3 id="why-h">What the figure pays for</h3><p>{b ? `Everything due to ${fmt.isoDay(b.date)}, the hardest day${allowing ? `, with ${allowing}` : ''}` : `The next ${l.horizonDays} days`}</p></div>
       {!b ? <p className="small muted">Nothing due in the next {l.horizonDays} days needs money that is not certain to arrive first.</p>
-        : brief ? <details className="rv-each"><summary>The {b.items.length + (living ? 1 : 0) + (b.inflows > 0 ? 1 : 0)} lines that add up to {fmt.money(l.need, true)}, everything due to {fmt.isoDay(b.date)}</summary>{lines}</details>
+        : brief ? <Fold className="rv-each" summary={<>The {b.items.length + (living ? 1 : 0) + (b.inflows > 0 ? 1 : 0)} lines that add up to {fmt.money(l.need, true)}, everything due to {fmt.isoDay(b.date)}</>}>{lines}</Fold>
         : <>{lines}<EachDue l={l} /></>}
       {whyWords(l)}
     </section>
@@ -391,7 +408,7 @@ export function ReserveAllows({ l, profile, onSaved, here = false, notCounted = 
 }
 /** What the reserve figure does not count, behind its disclosure: under what it allows for on Safeguards, beside what it pays for on Save. */
 export function NotCounted({ l }: { l: Liquidity }) {
-  return <details className="rv-not"><summary>What it does not count</summary><ul className="small muted">{l.notCounted.map((t) => <li key={t}>{t}</li>)}</ul></details>
+  return <Fold className="rv-not" summary={<>What it does not count</>}><ul className="small muted">{l.notCounted.map((t) => <li key={t}>{t}</li>)}</ul></Fold>
 }
 
 /** The most the signed instructions could take, by their limits, over three windows: the bracket's figure, line by line. */
@@ -417,14 +434,59 @@ export function Envelope({ env }: { env: AuthorityEnvelope }) {
           {env.instructions.length > 1 ? <li className="total"><b>All of them together</b><dl>{env.windows.map((w) => <div key={w.days}><dt>{w.days === 1 ? 'Today' : `In ${w.days} days`}</dt><dd>{fmt.money(w.most)}</dd></div>)}</dl></li> : null}
         </ul>
       ) : null}
-      <p className="small muted env-note">These are the most each signed instruction's limits allow, not what it usually does. A monthly limit counts calendar months, so 30 days that run across a month's end can allow two months' limits. None of it can come out of what must stay in the bank: QED refuses a run that would.</p>
+      <p className="small muted env-note">The most each rule's limits allow, not what it usually does. None of it can come out of what is kept for what is due.</p>
+      <Fold className="how" summary="How this works"><div className="how-b"><p>A monthly limit counts calendar months, so 30 days that run across a month's end can allow two months' limits. QED refuses a run that would take from what is kept for what is due.</p></div></Fold>
     </section>
   )
 }
 
 // ------------------------------------------------------------------------------------------------ the household, the records, the sessions
 
-function HouseholdForm({ profile, onSaved }: { profile: Home['profile']; onSaved: () => void }) {
+/** The household figures form: also the one on My accounts (Accounts.tsx), so there is one editor and one set of rules. */
+/**
+ * R17 G-SETUP: the household's home time zone. Its instructions run, its statements close and its limits count their days and months
+ * on it, wherever its people are, as a bank's standing orders do. A change moves those days, so the passkey confirms it and it waits
+ * out the protection delay, starting at a midnight of the zone in force (server/loosening.ts). The shell's notice (App.tsx
+ * DeviceZoneNotice) opens this with this device's zone chosen (?zone=), when the person asks it to.
+ */
+export function HomeZone() {
+  const { session, reload } = useSession()
+  const stored = session.profile?.timeZone
+  const home = isZone(stored) ? stored : DEFAULT_ZONE
+  const [device] = useState(deviceZone)
+  const [askedFor] = useState<string | null>(() => { const z = new URLSearchParams(window.location.search).get('zone'); return z && isZone(z) && zonesDiffer(z, home) ? z : null })
+  const [open, setOpen] = useState(askedFor !== null)
+  // this device's zone first when it is another, then every zone the browser names, each as a place's time with its name beside it
+  const [choices] = useState(() => { const all = zoneChoices(browserZones(), device).map((z) => z.value).filter((z) => z !== home); return device && all.includes(device) ? [device, ...all.filter((z) => z !== device)] : all })
+  const [to, setTo] = useState<string>(askedFor ?? '')
+  const [startsAt, setStartsAt] = useState<number | null>(null)
+  const missing = 'Choose the time zone to change to.'
+  const save = useStepUpWhenAsked(async () => {
+    if (to === '') throw new ApiError(400, 'invalid', missing, { timeZone: missing })
+    const r = await api<{ waiting: { effectiveAt: number } | null }>('PATCH', '/api/profile', { timeZone: to })
+    setStartsAt(r.waiting?.effectiveAt ?? null); await reload()
+  })
+  return (
+    <>
+      <p>QED runs your household on <strong data-testid="home-zone">{zoneTimeWords(home)}</strong>. Your instructions run, your statements close and your limits count their days and months on it, wherever you are.</p>
+      {zonesDiffer(device, home) ? <p className="small">This device is on {zoneTimeWords(device!)}. A time shown beside something scheduled names its zone.</p> : null}
+      <WaitingLine keys={['timeZone']} />
+      {open ? (
+        <form className="stack pr-sg-form" noValidate onSubmit={(e) => { e.preventDefault(); void save.run() }}>
+          <Field label="Change it to" error={save.error?.fields.timeZone}>{(p) => <select className="input" {...p} aria-required value={to} onChange={(e) => setTo(e.target.value)}>{to === '' ? <option value="" disabled>Choose a time zone</option> : null}{choices.map((z) => <option key={z} value={z}>{zoneTimeWords(z)} ({z.replaceAll('_', ' ')})</option>)}</select>}</Field>
+          <p className="small muted">Moving it moves the days and months your limits count, so your passkey confirms it and it takes effect after {protectionDelayWords(session.delays?.protectionMs ?? DELAY_MS)}, at midnight {zoneTimeWords(home)}. Until then any of your passkeys can cancel it.</p>
+          {save.field}
+          {save.error && !save.error.fields.timeZone ? <Problem error={save.error} /> : null}
+          {startsAt ? <p className="small wait" role="status">Your home time zone changes at {fmt.full(startsAt)}: see the change waiting at the top of this page.</p> : null}
+          <div><Btn type="submit" busy={save.busy}>Change the home time zone</Btn></div>
+        </form>
+      ) : null}
+      <p className="pr-sg-act">{open ? <Btn small tone="quiet" onClick={() => setOpen(false)}>Close</Btn> : <Btn small onClick={() => setOpen(true)}>Change the home time zone</Btn>}</p>
+    </>
+  )
+}
+
+export function HouseholdForm({ profile, onSaved }: { profile: Home['profile']; onSaved: () => void }) {
   const { session, reload } = useSession()
   const [m, setM] = useState<Record<string, number | null>>({ income: profile.income, spending: profile.spending, personalLoanEmi: profile.personalLoanEmi, homeLoanEmi: profile.homeLoanEmi })
   const [incomeDay, setIncomeDay] = useState(String(profile.incomeDay)), [emiDay, setEmiDay] = useState(String(profile.emiDay))
@@ -433,19 +495,25 @@ function HouseholdForm({ profile, onSaved }: { profile: Home['profile']; onSaved
   // says when, and why (server/loosening.ts).
   const [waits, setWaits] = useState(false)
   const save = useStepUpWhenAsked(async () => {
-    const r = await api<{ deferred: boolean }>('PATCH', '/api/profile', changedOnly({ income: m.income ?? 0, spending: m.spending ?? 0, personalLoanEmi: m.personalLoanEmi ?? 0, homeLoanEmi: m.homeLoanEmi ?? 0, incomeDay: Number(incomeDay), emiDay: Number(emiDay) }, profile))
+    // R17 G-SETUP: a figure left empty is not taken as 0: zero is an answer the person types. Each empty one is named, in set-up's words.
+    const empty = (['income', 'spending', 'personalLoanEmi', 'homeLoanEmi'] as const).filter((k) => m[k] === null || m[k] === undefined)
+    if (empty.length) throw new ApiError(400, 'missing_fields', empty.length === 1 ? 'Fill in the empty field to save these figures.' : `Fill in the ${empty.length} empty fields to save these figures.`, Object.fromEntries(empty.map((k) => [k, SETUP_MISSING[k]])))
+    const r = await api<{ deferred: boolean }>('PATCH', '/api/profile', changedOnly({ income: m.income!, spending: m.spending!, personalLoanEmi: m.personalLoanEmi!, homeLoanEmi: m.homeLoanEmi!, incomeDay: Number(incomeDay), emiDay: Number(emiDay) }, profile))
     setWaits(r.deferred); setSaved(true); await reload(); onSaved()
   })
   const f = save.error?.fields ?? {}
-  const money = (k: string, label: string, hint?: string) => <Field label={label} hint={hint} error={f[k]}>{(p) => <MoneyInput {...p} value={m[k] ?? null} onChange={(x) => { setSaved(false); setM((s) => ({ ...s, [k]: x })) }} />}</Field>
+  // a refusal that names fields takes the keyboard to the first of them, as set-up does (WCAG 2.2 3.3.1)
+  const formRef = useRef<HTMLFormElement>(null)
+  useEffect(() => { if (save.error?.code === 'missing_fields') formRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus() }, [save.error])
+  const money = (k: string, label: string, hint?: string) => <Field label={label} hint={hint} error={f[k]}>{(p) => <MoneyInput {...p} aria-required value={m[k] ?? null} onChange={(x) => { setSaved(false); setM((s) => ({ ...s, [k]: x })) }} />}</Field>
   const day = (v: string, set: (s: string) => void, label: string, k: string) => <Field label={label} hint="1 to 28." error={f[k]}>{(p) => <input {...p} className="input" inputMode="numeric" value={v} onChange={(e) => { setSaved(false); set(e.target.value) }} />}</Field>
   return (
-    <form className="stack pr-sg-form" onSubmit={(e) => { e.preventDefault(); void save.run() }}>
+    <form className="stack pr-sg-form" ref={formRef} noValidate onSubmit={(e) => { e.preventDefault(); void save.run() }}>
       <div className="form-grid">
         {money('income', 'Salary, each month')}
         {day(incomeDay, setIncomeDay, 'Salary arrives on day', 'incomeDay')}
       </div>
-      {money('spending', 'Everyday spending, each month', 'The no-regret check and the bank reserve both count this figure.')}
+      {money('spending', 'Everyday spending, each month', 'The no-regret check and what is kept for what is due both count this figure.')}
       <div className="form-grid">
         {money('personalLoanEmi', 'Personal loan instalment')}
         {money('homeLoanEmi', 'Home loan instalment')}
@@ -453,10 +521,11 @@ function HouseholdForm({ profile, onSaved }: { profile: Home['profile']; onSaved
       {day(emiDay, setEmiDay, 'Instalments leave on day', 'emiDay')}
       {save.field}
       {save.error && Object.keys(f).length === 0 ? <Problem error={save.error} /> : null}
+      {save.error?.code === 'missing_fields' ? <p className="small err" role="alert">{save.error.message}</p> : null}
       {saved ? waits
-        ? <p className="small wait">These figures lower what must stay in your bank, so they take effect only after {protectionDelayWords(session.delays?.protectionMs ?? DELAY_MS)}: see the change waiting at the top of this page.</p>
+        ? <p className="small wait">These figures lower what is kept for what is due, so they take effect only after {protectionDelayWords(session.delays?.protectionMs ?? DELAY_MS)}: see the change waiting at the top of this page.</p>
         : <p className="small ok">Saved. Checks made from now on use these figures; instructions already signed keep the figures they were signed with.</p> : null}
-      <p className="small muted">Figures that lower what must stay in your bank free money for QED's instructions, so your passkey confirms them and they take effect only after {protectionDelayWords(session.delays?.protectionMs ?? DELAY_MS)}. Others take effect at once.</p>
+      <p className="small muted">Figures that lower what is kept for what is due free money for QED's instructions, so your passkey confirms them and they take effect only after {protectionDelayWords(session.delays?.protectionMs ?? DELAY_MS)}. Others take effect at once.</p>
       <div><Btn type="submit" busy={save.busy}>Save these figures</Btn></div>
     </form>
   )
@@ -497,7 +566,7 @@ function ChainCheck({ userId }: { userId: string }) {
 function Sessions() {
   const { session, reload } = useSession()
   const [asking, setAsking] = useState(false)
-  const out = useAction(async () => { if (!session.stepUpFresh) await confirmWithPasskey(); beginSignOut(); try { await api('POST', '/api/auth/logout-everywhere') } catch (e) { endSignOut(); throw e } await reload(); navigate('/', true) })
+  const out = useAction(async () => { beginSignOut(); try { await withPasskeyIfAsked(() => api('POST', '/api/auth/logout-everywhere'), session.hasPasskey) } catch (e) { endSignOut(); throw e } await reload(); navigate('/', true) })
   const list = session.sessions ?? []
   return (
     <>
@@ -539,8 +608,12 @@ function SgRow({ id, title, hid, tags, status, aside, wide, children }: { id?: s
   )
 }
 
+/** Which fold at the foot of the page holds a part that other pages link to. */
+const HASH_FOLD: Record<string, string> = { floor: 'floor', reserve: 'reserve', engine: 'depends', sources: 'depends', records: 'records', 'new-payees': 'protect', household: 'protect', 'time-zone': 'protect' }
+
 export function SafeguardsScreen() {
-  const now = useNow(1000)
+   const features = useFeatures()
+ const now = useNow(1000)
   const { session } = useSession()
   const home = useData<Home>('/api/home', ['action', 'program', 'profile', 'recon', 'nav', 'stop'])
   const sys = useData<System>('/api/system', ['engine', 'recon', 'receipt', 'provider'])
@@ -548,8 +621,19 @@ export function SafeguardsScreen() {
   const recent = useData<{ receipts: Receipt[] }>('/api/receipts?limit=6', ['receipt'])
   const liq = useData<ReserveData>('/api/liquidity', ['action', 'program', 'profile', 'bill', 'run'])
   const [household, setHousehold] = useState(false), [newPayees, setNewPayees] = useState(false)
+  // the folds at the foot, by name; a link to a part inside one (/safeguards#records) opens it
+  const [open, setOpen] = useState<Record<string, boolean>>(() => { const f = HASH_FOLD[location.hash.slice(1)]; return f ? { [f]: true } : {} })
+  const [floorStart, setFloorStart] = useState(0)
+  const fold = (k: string) => ({ open: !!open[k], onOpen: (o: boolean) => setOpen((x) => ({ ...x, [k]: o })) })
+  const show = (k: string, id: string) => { setOpen((x) => ({ ...x, [k]: true })); setTimeout(() => document.getElementById(id)?.scrollIntoView({ block: 'start' }), 80) }
+  // a link to a part inside a fold, followed while this page is open, opens the fold too
+  useEffect(() => {
+    const on = () => { const id = decodeURIComponent(location.hash.slice(1)); const f = HASH_FOLD[id]; if (!f) return; setOpen((x) => ({ ...x, [f]: true })); setTimeout(() => document.getElementById(id)?.scrollIntoView({ block: 'start' }), 120) }
+    window.addEventListener('hashchange', on); window.addEventListener('popstate', on)
+    return () => { window.removeEventListener('hashchange', on); window.removeEventListener('popstate', on) }
+  }, [])
   const ready = !!(home.data && sys.data && liq.data)
-  useHashTarget(ready, (target) => { if (target === 'household') setHousehold(true) })
+  useHashTarget(ready, (target) => { if (target === 'household') setHousehold(true); const f = HASH_FOLD[target]; if (f) setOpen((x) => ({ ...x, [f]: true })) })
   const error = home.error ?? sys.error ?? liq.error
   if (!home.data || !sys.data || !liq.data) return <div className="pr pr-sg"><SafeguardsHead />{error ? <Problem error={error} /> : <SafeguardsSkeleton />}</div>
 
@@ -563,24 +647,47 @@ export function SafeguardsScreen() {
   const records = s.ledger.breaks.length === 0 && s.receipts.ok && (s.recon ? s.recon.ok : true)
   const may = liq.data.envelope.windows.find((x) => x.days === 30)?.most ?? 0
   const reload = () => { liq.reload(); home.reload() }
+  // what is left this month of the monthly limits of the rules that can spend (the same count each rule's page shows)
+  const lefts = home.data.programs.filter((p) => p.state === 'active' && p.kind !== 'floor' && p.kind !== 'exit').map((p) => monthLeft(p)).filter((x): x is NonNullable<ReturnType<typeof monthLeft>> => x !== null)
+  const monthOf = lefts.reduce((n, x) => n + x.of, 0), monthLeftNow = lefts.reduce((n, x) => n + x.left, 0)
 
   return (
     <div className="pr pr-sg">
       <SafeguardsHead />
 
-      <nav className="pr-sg-glance" aria-label="How each safeguard stands now">
-        <a href="#floor"><span className="g-k">Your floor<KindTag kind="set" /></span>{w.valid ? <Stamp tone={w.cushion >= 0 ? 'ok' : 'void'}>{w.cushion >= 0 ? 'Above it' : 'Below it'}</Stamp> : <Stamp tone="void">Cannot be relied on</Stamp>}<span className="g-v">{w.cushion >= 0 ? `${fmt.money(w.cushion, true)} above` : `${fmt.money(-w.cushion, true)} below`}</span></a>
-        <a href="#engine"><span className="g-k">The engine<KindTag kind="watched" /></span>{e.running ? <Stamp tone="ok">Running</Stamp> : <Stamp tone="void">Not running</Stamp>}<span className="g-v">{e.lastBeat ? `Heartbeat ${fmt.age(now - e.lastBeat)}` : 'No heartbeat yet'}</span></a>
-        <a href="#sources"><span className="g-k">Prices<KindTag kind="watched" /></span>{live === s.providers.length ? <Stamp tone="ok">All live</Stamp> : <Stamp tone="wait">{`${s.providers.length - live} not live`}</Stamp>}<span className="g-v">{live} of {s.providers.length} sources</span></a>
-        <a href="#records"><span className="g-k">Records<KindTag kind="watched" /></span>{records ? <Stamp tone="ok">Consistent</Stamp> : <Stamp tone="void">Needs attention</Stamp>}<span className="g-v">{s.receipts.count} receipt{s.receipts.count === 1 ? '' : 's'}, {s.receipts.ok ? 'chain intact' : `broken at no. ${s.receipts.brokenAt}`}</span></a>
-      </nav>
+      <div className="pr-sg-levels">
+        <section className="panel pr-sg-level" aria-labelledby="lv-floor-h">
+          <div className="pr-sg-level-head"><h2 id="lv-floor-h">Your floor</h2>{w.valid ? <Stamp tone={w.cushion >= 0 ? 'ok' : 'void'}>{w.cushion >= 0 ? 'Above it' : 'Below it'}</Stamp> : <Stamp tone="void">Cannot be relied on</Stamp>}</div>
+          <p className="pr-sg-level-v">{fmt.money(w.line)}</p>
+          <p className="pr-sg-level-d">{w.valid ? `If markets fell to your limits you would be ${fmt.money(Math.abs(w.cushion), true)} ${w.cushion >= 0 ? 'above' : 'below'} it.` : 'Your worst case cannot be worked out now.'}</p>
+          <HelpLink topic="floor" />
+          <div className="pr-sg-level-act"><Btn onClick={() => { setFloorStart((n) => n + 1); show('floor', 'floor') }}>Change your floor</Btn></div>
+        </section>
+        <section className="panel pr-sg-level" aria-labelledby="lv-kept-h">
+          <div className="pr-sg-level-head"><h2 id="lv-kept-h">Kept for what is due</h2>{l.short > 0 ? <Stamp tone="void">Short</Stamp> : <Stamp tone="ok">Covered</Stamp>}</div>
+          <p className="pr-sg-level-v">{fmt.money(l.need, true)}</p>
+          <p className="pr-sg-level-d">{l.short > 0 ? `Your bank is ${fmt.money(l.short, true)} short of it.` : `${fmt.money(l.free, true)} of your bank is free to use.`}</p>
+          <HelpLink topic="due" />
+          <div className="pr-sg-level-act"><Btn onClick={() => show('reserve', 'allow-h')}>Change what it allows for</Btn></div>
+        </section>
+      </div>
+      <section className="panel pr-sg-spend" aria-labelledby="lv-spend-h">
+        <div><h2 id="lv-spend-h">What QED may spend</h2><p className="pr-sg-level-d">At most, in the next 30 days, by the limits of the rules you signed. Never from what is kept.{monthOf > 0 ? <> <b>{fmt.money(monthLeftNow)} left</b> of {fmt.money(monthOf)} this month.</> : null}</p></div>
+        <p className="pr-sg-level-v">{fmt.money(may)}</p>
+        <div className="pr-sg-level-act"><Link className="btn" to="/instructions">Change in Your rules</Link></div>
+      </section>
+      {session.stop ? <p className="pr-sg-pause"><Stamp tone="wait">Paused</Stamp><strong>{pauseWords(session.stop)}</strong></p> : null}
 
       <WaitingChange />
 
-      <Floor o={o} now={now} onSaved={() => home.reload()} />
+      <div className="pr-sg-folds">
+        <Fold className="pr-sg-fold" {...fold('floor')} summary="How your floor is worked out">
+      <Floor key={floorStart} start={floorStart > 0} o={o} now={now} onSaved={() => home.reload()} />
+        </Fold>
 
+        <Fold className="pr-sg-fold" {...fold('reserve')} summary={"How what is kept is worked out"}>
       <section className="panel pr-sg-panel" id="reserve" aria-labelledby="reserve-h">
-        <div className="pr-sg-head"><h2 id="reserve-h">What must stay in the bank</h2><span className="pr-kinds"><KindTag kind="set" /><KindTag kind="enforced" by="server" /></span><span className="pr-sg-asof">Worked out for {fmt.isoDay(l.today)}</span></div>
+        <div className="pr-sg-head"><h2 id="reserve-h">Kept for what is due</h2><span className="pr-kinds"><KindTag kind="set" /><KindTag kind="enforced" by="server" /></span><span className="pr-sg-asof">Worked out for {fmt.isoDay(l.today)}</span></div>
         <ReserveFigures l={l} held={o.bankHeld} may={may} asOf={o.asOf} />
         <ReserveBasis l={l} />
         <ReserveShort l={l} />
@@ -589,20 +696,25 @@ export function SafeguardsScreen() {
         <p className="pr-sg-said"><b>How it holds:</b> whatever your instructions' limits say, none of it can come out of what must stay; QED's server refuses a run that would.</p>
         <p className="pr-sg-more"><Link to="/save">Each day, with every bill and instalment, on Save<ChevronRight aria-hidden="true" /></Link></p>
       </section>
+        </Fold>
 
+        <Fold className="pr-sg-fold" {...fold('spend')} summary="What each rule could take">
       <Envelope env={liq.data.envelope} />
+        </Fold>
 
+        <Fold className="pr-sg-fold" {...fold('protect')} summary={"What protects you: protective rules, new payees, household figures, time zone"}>
       <section className="panel pr-sg-band" aria-labelledby="band-protect-h">
         <h2 id="band-protect-h" className="pr-sg-band-h">What protects you</h2>
         <div className="pr-sg-rows">
           <SgRow title="What acts to protect you" hid="guards-h" wide tags={<span className="pr-kinds"><KindTag kind="set" /><KindTag kind="enforced" by="server" /></span>} aside="Instructions that only ever sell, carried out by QED's engine">
             {guards.length ? <ul className="pr-sg-list">{guards.map((p) => <li key={p.id}><Link to={`/instructions/${p.id}`} className="cover"><b className="t">{p.title}</b><span className={`sub ${p.watching ? 'wait' : ''}`}>{statusLine(p, now, session.stop)}</span></Link></li>)}</ul>
-              : <div className="empty-state compact"><span className="glyph"><ShieldCheck aria-hidden="true" /></span><p>Nothing is watching your floor or your prices. <Link to="/instructions/new?kind=floor">Write an instruction to hold your floor</Link>, or one to <Link to="/instructions/new?kind=exit">sell if a price falls</Link>.</p></div>}
-            <dl className="pr-sg-how">
+              : <div className="empty-state compact"><span className="glyph"><ShieldCheck aria-hidden="true" /></span><p>Nothing is watching your floor or your prices.{kindOpen('floor', features) ? <> <Link to="/instructions/new?kind=floor">Write an instruction to hold your floor</Link>, or one to <Link to="/instructions/new?kind=exit">sell if a price falls</Link>.</> : null}</p></div>}
+            {session.stop ? <p className="small"><strong className="wait">{pauseWords(session.stop)}</strong></p> : null}
+            <Fold className="how" summary="Pausing QED, approval and the two price sources"><dl className="pr-sg-how">
               <div><dt>Pause QED<KindTag kind="set" /></dt><dd>The status button in the bar at the top of every page, on a wide screen and on a phone. It halts every instruction at once, protective selling included, unless you choose when stopping to keep protective selling running. It needs no confirmation to stop; resuming needs your passkey. {session.stop ? <strong className="wait">{pauseWords(session.stop)}</strong> : pauseWords(null)}</dd></div>
               <div><dt>Approval<KindTag kind="enforced" by="server" /></dt><dd>Every approval is your passkey signing the exact terms shown, after your device's own check, such as a fingerprint, a face or a PIN. The signature covers that one document and is spent when used.</dd></div>
               <div><dt>Two price sources<KindTag kind="enforced" by="server" /></dt><dd>A digital-asset order is refused if the venue's price and an independent price disagree by more than 3%.</dd></div>
-            </dl>
+            </dl></Fold>
           </SgRow>
           <SgRow title="The limit on each holding" hid="limits-h" wide tags={<Stamp tone="plain">An assumption</Stamp>} aside="How far QED assumes each could fall; your floor and every worst case rest on it">
             {o.holdings.length === 0 ? <div className="empty-state compact"><span className="glyph"><ShieldCheck aria-hidden="true" /></span><p>You hold nothing that can fall in value.</p></div> : (
@@ -642,9 +754,14 @@ export function SafeguardsScreen() {
             {household ? <div className="pr-sg-act"><HouseholdForm profile={home.data.profile} onSaved={() => home.reload()} /><p><Btn small tone="quiet" onClick={() => setHousehold(false)}>Close</Btn></p></div>
               : <p className="pr-sg-act"><Btn small onClick={() => setHousehold(true)}>Change these figures</Btn></p>}
           </SgRow>
+          <SgRow id="time-zone" title="Your home time zone" hid="time-zone-h" wide tags={<KindTag kind="set" />} aside="The clock your schedules, statements and limits keep">
+            <HomeZone />
+          </SgRow>
         </div>
       </section>
+        </Fold>
 
+        <Fold className="pr-sg-fold" {...fold('depends')} summary={<>What QED depends on{e.running ? <Stamp tone="ok">Running</Stamp> : <Stamp tone="void">Not running</Stamp>}</>}>
       <section className="panel pr-sg-band" aria-labelledby="band-depends-h">
         <h2 id="band-depends-h" className="pr-sg-band-h">What QED depends on, now</h2>
         <div className="pr-sg-rows">
@@ -658,28 +775,29 @@ export function SafeguardsScreen() {
             <h4 className="pr-sg-sub">Time it was not running</h4>
             {s.downtime.length === 0 ? <p className="small muted">None on record.</p> : <>
               <p className="small">{s.downtimeDay.gaps ? <>In the last 24 hours: <strong>{span(s.downtimeDay.ms)}</strong> in {s.downtimeDay.gaps} gap{s.downtimeDay.gaps === 1 ? '' : 's'}. {s.downtimeDay.missed ? `${s.downtimeDay.missed} of your scheduled runs fell in them, were missed, and were not run late.` : 'None of your scheduled runs was missed.'}</> : 'None in the last 24 hours.'}</p>
-              <details className="pr-sg-more-d">
-                <summary>Each gap, newest first ({s.downtime.length}{s.downtime.length === 40 ? ' most recent' : ''})</summary>
+              <Fold className="pr-sg-more-d" summary={<>Each gap, newest first ({s.downtime.length}{s.downtime.length === 40 ? ' most recent' : ''})</>}>
                 <ul className="pr-sg-list small">
                   {s.downtime.map((d) => <li key={d.id}><span>{fmt.dayTime(d.from_ts)} to {fmt.time(d.to_ts)} ({span(d.to_ts - d.from_ts)}){d.missed_runs ? <strong>, {d.missed_runs} run{d.missed_runs === 1 ? '' : 's'} missed</strong> : ''}{d.note ? <span className="muted">. {d.note}</span> : null}</span></li>)}
                 </ul>
-              </details>
+              </Fold>
             </>}
             <p className="small muted">A gap is written down when the engine returns. Nothing is ever executed for a time it was not running.</p>
           </SgRow>
-          <SgRow id="sources" title="Where the figures come from" hid="src-h" tags={<KindTag kind="watched" />} status={live === s.providers.length ? <Stamp tone="ok">All live</Stamp> : <Stamp tone="wait">{`${s.providers.length - live} not live`}</Stamp>} aside={`${live} of ${s.providers.length} live`}>
+          <SgRow id="sources" title="Where the figures come from" hid="src-h" tags={<KindTag kind="watched" />} status={live === s.providers.length ? <Stamp tone="ok">All running</Stamp> : <Stamp tone="wait">{`${s.providers.length - live} not running`}</Stamp>} aside={`${live} of ${s.providers.length} running`}>
             <ul className="pr-sg-list pr-sg-sources">
               {s.providers.map((p) => { const n = SOURCE[p.provider] ?? [p.provider, '']; const on = p.state === 'live'; return (
-                <li key={p.provider}><div className="src"><b>{n[0]}</b><Stamp tone={on ? 'ok' : 'void'}>{on ? 'Live' : p.state[0]!.toUpperCase() + p.state.slice(1)}</Stamp></div>
+                <li key={p.provider}><div className="src"><b>{n[0]}</b><Stamp tone={on ? 'ok' : 'void'}>{on ? sourceRunningWord(p.provider) : p.state[0]!.toUpperCase() + p.state.slice(1)}</Stamp></div>
                   <span className="sub">{n[1]}. Last heard <span className="tabular">{p.last_ok ? fmt.age(now - p.last_ok) : 'never'}</span>{p.reconnects ? `; reconnected ${p.reconnects} time${p.reconnects === 1 ? '' : 's'}` : ''}.{!on && p.last_error ? ` ${p.last_error}` : ''}</span></li>) })}
             </ul>
             <p className="small muted">All are public feeds that need no account. A price older than its limit is marked stale and cannot be used to execute. {s.counts.samples.toLocaleString('en-IN')} price samples and {s.counts.dailyValues.toLocaleString('en-IN')} daily values are stored on this QED installation.</p>
             {clock ? <p className="small muted">This computer's clock is {Math.abs(clock.offset_ms).toFixed(0)} ms {clock.offset_ms > 0 ? 'behind' : 'ahead of'} {clock.reference.replace(/^binance/, 'Binance\'s')}, give or take {clock.uncertainty_ms.toFixed(0)} ms (checked {fmt.age(now - clock.ts)}). Every time on a record is this computer's.</p> : <p className="small wait">This computer's clock has not been checked against an outside reference yet.</p>}
           </SgRow>
-          <SgRow title="Rates and rules QED relies on" hid="terms-h" tags={<Stamp tone="plain">Relied on</Stamp>} aside={`${terms.length} on record`}>
+          {/* R17 (the lead's decision D-b): India's market and rail charges, shown to a household whose part for the Indian markets is
+              open (the session's features), and said to be in rupees; another household is not shown India's charges as its own */}
+          {features.rupeeInstruments ? <SgRow title="Rates and rules QED relies on" hid="terms-h" tags={<Stamp tone="plain">Relied on</Stamp>} aside={`${terms.length} on record`}>
+            <p className="small">Figures in rupees: the charges and rules of India's markets and payment rails.</p>{/* rupee-ok: India's own charges, shown only where the Indian markets are open */}
             <p className="small muted">{(['verified', 'unverified', 'modelled'] as const).filter((k) => tally[k]).map((k) => `${tally[k]} ${STATUS[k]![0].toLowerCase()} (${STATUS[k]![2]})`).join('; ')}.</p>
-            <details className="pr-sg-more-d">
-              <summary>Show all {terms.length}</summary>
+            <Fold className="pr-sg-more-d" summary={<>Show all {terms.length}</>}>
               <div className="pr-sg-scroll" tabIndex={0} role="region" aria-label="Rates and rules; scroll sideways on a narrow screen">
                 <table className="ledger pr-sg-terms">
                   <thead><tr><th scope="col">What</th><th scope="col">Standing</th><th scope="col" className="wide-only">Source</th></tr></thead>
@@ -688,15 +806,17 @@ export function SafeguardsScreen() {
                       <td className="wide-only small">{httpsOnly(t.source_url) ? <a href={httpsOnly(t.source_url)} target="_blank" rel="noreferrer noopener">{t.source}<span className="sr"> (another site, in a new tab)</span></a> : t.source}</td></tr>) })}</tbody>
                 </table>
               </div>
-            </details>
-          </SgRow>
+            </Fold>
+          </SgRow> : null}
           <SgRow title="The model behind Ask" hid="ai-h" tags={<Stamp tone="plain">Enforces nothing</Stamp>} status={s.ai.provider === 'none' ? <Stamp tone="plain">None configured</Stamp> : null}>
             {s.ai.provider === 'none' ? null : <p className="small"><strong>{s.ai.model}</strong></p>}
             <p className="small muted">{s.ai.detail} It only proposes. It holds no credential, calls no tool and cannot approve, send or change anything.</p>
           </SgRow>
         </div>
       </section>
+        </Fold>
 
+        <Fold className="pr-sg-fold" {...fold('records')} summary={<>Records and sessions{records ? <Stamp tone="ok">Consistent</Stamp> : <Stamp tone="void">Needs attention</Stamp>}</>}>
       <section className="panel pr-sg-band" aria-labelledby="band-records-h">
         <h2 id="band-records-h" className="pr-sg-band-h">Your records, and who is signed in</h2>
         <div className="pr-sg-rows">
@@ -708,24 +828,25 @@ export function SafeguardsScreen() {
             </dl>
             {session.user ? <ChainCheck userId={session.user.id} /> : null}
             {recent.data?.receipts.length ? (
-              <details className="pr-sg-more-d">
-                <summary>The latest {recent.data.receipts.length} receipts, with their fingerprints</summary>
+              <Fold className="pr-sg-more-d" summary={<>The latest {recent.data.receipts.length} receipts, with their fingerprints</>}>
                 <ul className="pr-sg-list">
                   {recent.data.receipts.map((r) => <li key={r.id}><Link to={`/receipts/${r.id}`} className="cover"><b className="t">No. {r.seq}: {String(r.body.what ?? r.kind)}</b><span className="sub">{fmt.dayTime(r.ts)}, fingerprint <span className="code">{fmt.hash(r.hash)}</span></span></Link></li>)}
                 </ul>
-              </details>
+              </Fold>
             ) : null}
           </SgRow>
-          <SgRow title="Where you are signed in" hid="sess-h" wide tags={<KindTag kind="watched" />}><Sessions /></SgRow>
+          <SgRow title="Where you are signed in" hid="sess-h" wide tags={<KindTag kind="watched" />}><Fold className="how" summary="Show the sessions, and end one"><Sessions /></Fold></SgRow>
         </div>
       </section>
+        </Fold>
+      </div>
     </div>
   )
 }
 
 /** The page's head, drawn before any of its data (DESIGN.md M11). */
 function SafeguardsHead() {
-  return <header className="page-head"><div><h1>Safeguards</h1><p>What stands between you and a bad outcome, and how far each safeguard can be relied on at this moment. Where something is an assumption, an estimate or simply not running, this page says so. Why the build as a whole is not ready for real money: <Link to="/readiness">Readiness</Link>.</p></div></header>
+  return <header className="page-head"><div><h1>Safeguards</h1><p>Your limits, what protects them, and what QED depends on.</p></div></header>
 }
 
 function SafeguardsSkeleton() {

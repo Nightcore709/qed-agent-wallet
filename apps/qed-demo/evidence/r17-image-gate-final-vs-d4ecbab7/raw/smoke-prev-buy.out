@@ -1,0 +1,10 @@
+    24 ms  ready  {"status":200,"ready":true,"checks":{"database":true,"schema":true,"engine":true,"approval-origins":true,"accepting":true,"wallet":true}}
+    29 ms  live  {"status":200}
+   401 ms  signed up with a passkey  {"handle":"ownermxmjax3y","userId":"usr_1m9rz6r8y8y6z89gw41","cookie":"qed_session","recoveryCodes":10,"rpId":"qed.localhost"}
+   423 ms  paper household opened  {}
+   453 ms  payee added  {"payeeId":"pye_1m9rz6rnkwca6c2d2qq","nameCheck":"unknown"}
+   537 ms  payment approved with the passkey  {"approvalId":"apr_1m9rz6rpa9ayv1f4ef6","amountPaise":123400,"method":"passkey","complete":true}
+   545 ms  payment submitted to the engine  {"actionId":"act_1m9rz6rrwefydy2eze4","state":"planned"}
+  4419 ms  payment as the engine left it  {"state":"done","economicId":"man_1m9rz6rpa94p83x8jkd","receipt":"rcp_1m9rz6wdr7ttn1wwy8f","rail":"settled"}
+  4429 ms  receipts  {"count":1,"chain":{"ok":true,"count":1,"brokenAt":null,"head":"a63110e99d07f98e702639ad80d0ee838db62deae1f1865ea7283bebdc5cef0b"}}
+  5504 ms  bought with the passkey  {"instrument":"coindcx:BTCINR","actionId":"act_1m9rz6wkmya7cjcafwr","state":"done"}

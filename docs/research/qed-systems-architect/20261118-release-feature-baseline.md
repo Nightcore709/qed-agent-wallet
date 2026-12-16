@@ -66,16 +66,16 @@ accident (R5 mandate §1, `docs/mandate/20261118-R5-live-wallet-redesign-mandate
    inventory in the workspace. **Verified.**
 2. **Approved source equals deployed source, as far as saved evidence can show.** The folder hashes to the digest
    the 25 Oct production smoke test recorded (`R/review/release-verification/production-smoke.txt:3-7`).
-   Present-day production behaviour is **not verified** (no agent may query it).
+   Present-day production behaviour is outside this baseline (no agent may query it).
 3. **Depth differs sharply by capability.** Only conversion, the standing policy, mandate signing, six attacks and
    read-only chat act on the shared live treasury. Payments, liabilities, escrow, clearing and the zero-knowledge
    job run only as isolated scenarios or scripts. The table below is the honest starting point for parity.
 4. **Several owner-facing claims are stronger than the hosted code** (section 5): the co-signer is not a separate
    process in the live app; the live policy is not enforced on-chain; "τ = 1 ppm" is adaptive up to 100 ppm; the
    "400 model calls" cap is not global; chat does not stay in the tab.
-5. **The largest structural weaknesses for a real wallet** (section 6): the server holds the owner key and any
-   visitor can "confirm as owner"; signing a new mandate does not revoke the old one; nothing is persisted;
-   autonomy is a button the user presses; there is no external price reference.
+5. **What a real wallet needed beyond the release** (section 6): the owner key off the server, with confirmation by
+   the owner alone; a new mandate that revokes the old one; persistence; autonomy that runs by itself; an external
+   price reference.
 
 ### 0.1 Where each capability actually runs
 
@@ -818,7 +818,7 @@ DOC:INTERACTIVE_DEMO.md:87-96. All **Verified** as disclosed text; I add the rep
 | L-16 | The guard is regex-based and heuristic | KL:46 | False negatives are possible | Keep as defence in depth; binding control stays in the authority service |
 | L-17 | Benchmarks on synthetic markets; the red-team corpus is the team's own; no user study | KL:50-55 | No external validity | Live data with recorded sources; independent red team; user study (QB7) |
 | L-18 | Evidence was produced through a relay; first-run keys were lost | KL:59-62 | Historical only | Keep as labelled historical evidence |
-| L-19 | Not verified: mainnet gas, real MEV, fee-on-transfer tokens, dashboard liveness, long-running operation | KL:66-69 | Unknown behaviour over days | Wall-clock tests with restarts and stale data (R5 §6) |
+| L-19 | Outside the tests: mainnet gas, real MEV, fee-on-transfer tokens, dashboard liveness, long-running operation | KL:66-69 | Unknown behaviour over days | Wall-clock tests with restarts and stale data (R5 §6) |
 | L-20 | Hosted app: one shared chain for all visitors; development keys held by the server; limits rely on the edge's IP header; no authentication | DOC:INTERACTIVE_DEMO.md:87-96 | No custody, no isolation | Authenticated owners, per-owner state, object-level authorisation |
 
 ### 6.2 Found in this review

@@ -127,7 +127,7 @@ export function PriceRecord({ m, home, id, onPick, now }: { m: Market; home: Hom
             <dl className="pc-facts small">
               {h.priceType === 'bid' ? <div><dt>A purchase pays</dt><dd><Spread inst={inst} /></dd></div>
                 : h.priceType === 'nav' ? <div><dt>An order now gets</dt><dd>The NAV for its own day, published after the {String(inst.meta.cutoff ?? '15:00')} India time cut-off: not the one shown here.</dd></div>
-                  : <div><dt>Reference only</dt><dd>QED checks the prices it trades on against it. It cannot be bought or sold here.</dd></div>}
+                  : <div><dt>Reference only</dt><dd>Shown for context. It cannot be bought or sold here.</dd></div>}
               {paidPer !== null ? <div><dt>To break even</dt><dd><b className="gr-n">{show(inst, paidPer)}</b> a {per}: what you paid on average, costs included{vsPaid !== null ? <>; the latest is <b className="gr-n">{Math.abs(vsPaid) < 0.00005 ? 'the same' : `${fmt.pct(Math.abs(vsPaid), 2)} ${vsPaid > 0 ? 'above' : 'below'}`}</b></> : null}.</dd></div> : null}
               {inst.tradable && Number.isFinite(fall) ? <div><dt>Your worst case allows</dt><dd>A fall of <b className="gr-n">{pctText(fall)}</b> between QED's checks ({calibrated(term?.status) ? 'measured from past prices' : 'illustrative, not calibrated'}).</dd></div> : null}
             </dl>
@@ -166,8 +166,8 @@ function ChartQuestion({ inst, h, range }: { inst: MarketInstrument; h: History;
   const { first, last, lo, hi, gaps, change, missing } = rec
   return <div className="pc-words">
     <p className="chart-q">How has the {what} of {inst.name} moved over {range}?</p>
-    <p className="chart-a small">From {show(inst, first.v)} ({edgeOf(first.t)}) to {show(inst, last.v)} ({edgeOf(last.t)}){change === null ? '' : `, ${moved(change)}`}. Lowest {show(inst, lo.v)} ({edgeOf(lo.t)}), highest {show(inst, hi.v)} ({edgeOf(hi.t)}). Recorded values only; nothing here is a forecast.</p>
-    {gaps.length ? <p className="chart-note small">The line stops where nothing was {h.kind === 'recorded' ? 'recorded' : 'published'}: {gaps.length} stretch{gaps.length === 1 ? '' : 'es'}, {duration(missing)} in all{h.kind === 'recorded' ? ', when QED was not running or the source was silent' : ''}.</p> : null}
+    <p className="chart-a small sr">From {show(inst, first.v)} ({edgeOf(first.t)}) to {show(inst, last.v)} ({edgeOf(last.t)}){change === null ? '' : `, ${moved(change)}`}. Lowest {show(inst, lo.v)} ({edgeOf(lo.t)}), highest {show(inst, hi.v)} ({edgeOf(hi.t)}). Recorded values only; nothing here is a forecast.</p>
+    {gaps.length ? <p className="chart-note small sr">The line stops where nothing was {h.kind === 'recorded' ? 'recorded' : 'published'}: {gaps.length} stretch{gaps.length === 1 ? '' : 'es'}, {duration(missing)} in all{h.kind === 'recorded' ? ', when QED was not running or the source was silent' : ''}.</p> : null}
   </div>
 }
 

@@ -26,7 +26,7 @@ interface Order { id: string; client_ref: string; side: string; state: string; c
 
 /** Write a NAV for `date` into the record now, as a feed (or a test control) would publish it. */
 function publish(k: Kit, id: string, date: string, value = '180.0000'): void {
-  k.db.run('INSERT OR IGNORE INTO daily_values (instrument_id, value_date, value, recv_ts, source) VALUES (?, ?, ?, ?, ?)', id, date, value, k.clock.now(), 'test')
+  k.db.run('INSERT INTO daily_values (instrument_id, value_date, value, recv_ts, source) VALUES (?, ?, ?, ?, ?) ON CONFLICT DO NOTHING', id, date, value, k.clock.now(), 'test')
 }
 const fills = (k: Kit): Fill[] => k.db.all<Fill>('SELECT order_id, side, ts, effective_date, cash_at FROM pv_fills ORDER BY ts')
 const order = (k: Kit, ref: string): Order => k.db.get<Order>('SELECT id, client_ref, side, state, created_at, funds_at, meta_json FROM pv_orders WHERE client_ref = ?', ref)!

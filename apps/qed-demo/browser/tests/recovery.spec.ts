@@ -12,10 +12,12 @@
 import { createHash, randomBytes } from 'node:crypto'
 import { AxeBuilder } from '@axe-core/playwright'
 import { type Browser, expect, type Page, test } from '../support/test.ts'
+import { usualHow } from '../support/compose.ts'
 import { addAuthenticator, type VirtualAuthenticator } from '../support/passkey.ts'
 import { addPayeeOnSpend, choosePayeeOnSpend } from '../support/payee.ts'
 import { force, query } from '../support/stack.ts'
 import { shot } from '../support/vault.ts'
+import { fillHousehold } from '../support/household.ts' // R17 G-SETUP: every set-up field, typed
 
 // Each journey opens browsers of its own (owner, contact, a new device); they are closed when it ends, so that their pages'
 // live connections do not pile up on the stack while the next journeys run (one worker runs them all in turn).
@@ -94,7 +96,7 @@ async function accountWithEmail(page: Page, handle: string, email: string, opts:
     codes = await page.getByRole('list', { name: 'Recovery codes' }).locator('li').allInnerTexts()
     await page.getByRole('button', { name: 'Continue' }).click()
     // the address, added under Security: sending its confirmation is enough to go on
-    await page.goto('/security')
+    await page.goto('/security#addresses')
     await page.getByLabel('Add an email address').fill(email)
     await page.getByRole('button', { name: 'Send a confirmation' }).click()
     // kept in the simulated outbox, never said to be sent (R13): the address waits to be confirmed, and the history says where the message is
@@ -102,7 +104,7 @@ async function accountWithEmail(page: Page, handle: string, email: string, opts:
     await expect(page.getByText(/A confirmation for an email address was kept in the simulated outbox, not sent/).first()).toBeVisible()
     await page.goto('/')
   }
-  if (opts.household) { await page.getByRole('button', { name: 'Open the household' }).click(); await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible() }
+  if (opts.household) { await fillHousehold(page); await page.getByRole('button', { name: 'Open the household' }).click(); await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible() }
   // the confirmation link, from the outbox, opened in this browser
   const link = await fromOutbox(page, email, 'Confirm your email address for QED')
   const v = await page.context().newPage()
@@ -208,7 +210,7 @@ test('forgot password: a link from the outbox sets a new password, ends every se
   // every session ended, the other device's too; nobody was signed in by the link; every address was told
   expect(query('SELECT COUNT(*) n FROM sessions WHERE user_id = ? AND revoked_at IS NULL', u!.id)).toEqual([{ n: 0 }])
   await other.reload()
-  await expect(other.getByRole('button', { name: 'Sign in with your fingerprint, Face ID or device PIN' })).toBeVisible()
+  await expect(other.getByRole('button', { name: 'Sign in with your fingerprint, face or device PIN' })).toBeVisible()
   expect(await has(page, email, 'QED: Your password was reset')).toBe(true)
   // the old password no longer opens it; the new one does
   await page.getByRole('button', { name: 'Go to sign in' }).click()
@@ -305,7 +307,7 @@ test('a lost passkey: an email link and a saved code start a recovery that waits
   await expect(page.getByText(`Signed in as Test ${handle}`)).toBeVisible()
   // signed out and in again with the new passkey
   await page.getByRole('button', { name: 'Sign out' }).click()
-  await page.getByRole('button', { name: 'Sign in with your fingerprint, Face ID or device PIN' }).click()
+  await page.getByRole('button', { name: 'Sign in with your fingerprint, face or device PIN' }).click()
   await expect(page.getByText(`Signed in as Test ${handle}`)).toBeVisible()
   const session = await page.evaluate(async () => (await fetch('/api/session')).json()) as Record<string, unknown>
   expect(session).toMatchObject({ authenticated: true, authMethod: 'passkey', passkeyAuthority: 'signin', stepUpFresh: false })
@@ -331,6 +333,7 @@ test('the recovered passkey is refused an approval, by the sheet and by the serv
   await page.goto('/pay')
   await addPayeeOnSpend(page, 'Corner Shop', 'corner.shop@upi')
   await page.getByLabel('How much').fill('250')
+  await usualHow(page)
   await page.getByRole('button', { name: 'See what this would do' }).click()
   const sheet = page.getByRole('dialog')
   await expect(sheet.getByText('Your passkey cannot approve this yet')).toBeVisible()
@@ -366,6 +369,7 @@ test('the recovered passkey is refused an approval, by the sheet and by the serv
   await page.goto('/pay')
   await choosePayeeOnSpend(page, 'corner.shop@upi')
   await page.getByLabel('How much').fill('250')
+  await usualHow(page)
   await page.getByRole('button', { name: 'See what this would do' }).click()
   await expect(sheet.getByRole('button', { name: 'Approve and send with your passkey' })).toBeDisabled()
   await sheet.getByRole('button', { name: 'Not now' }).click()
@@ -377,6 +381,7 @@ test('the recovered passkey is refused an approval, by the sheet and by the serv
   await page.goto('/pay')
   await choosePayeeOnSpend(page, 'corner.shop@upi')
   await page.getByLabel('How much').fill('250')
+  await usualHow(page)
   await page.getByRole('button', { name: 'See what this would do' }).click()
   await expect(sheet.getByText('Your passkey cannot approve this yet')).toHaveCount(0)
   await sheet.getByRole('button', { name: 'Approve and send with your passkey' }).click()
@@ -574,28 +579,32 @@ test('suspected compromise: every session ends from "If something is wrong", and
   const t = await addAuthenticator(thief)
   await t.load(stolen)
   await thief.goto('/')
-  await thief.getByRole('button', { name: 'Sign in with your fingerprint, Face ID or device PIN' }).click()
+  await thief.getByRole('button', { name: 'Sign in with your fingerprint, face or device PIN' }).click()
   await expect(thief.getByText(`Signed in as Test ${handle}`)).toBeVisible()
   // the owner, on the device with the other passkey: "If something is wrong", then end every session
   await owner.goto('/security')
   const wrong = owner.getByRole('region', { name: 'If something is wrong' })
+  // R16: the region leads with its actions; the cases are behind "What to do, case by case", which a person opens
+  await wrong.getByText('What to do, case by case').click()
   await expect(wrong.getByText('You think someone else is in')).toBeVisible()
   await shots(owner, 'if-wrong')
   await wrong.getByRole('button', { name: 'End every session' }).click()
   await owner.getByRole('button', { name: 'End every session, this one too' }).click()
-  await expect(owner.getByRole('button', { name: 'Sign in with your fingerprint, Face ID or device PIN' })).toBeVisible()
+  await expect(owner.getByRole('button', { name: 'Sign in with your fingerprint, face or device PIN' })).toBeVisible()
   const [u] = query<{ id: string }>('SELECT id FROM users WHERE handle = ?', handle)
   expect(query('SELECT COUNT(*) n FROM sessions WHERE user_id = ? AND revoked_at IS NULL', u!.id)).toEqual([{ n: 0 }])
   await thief.reload()
-  await expect(thief.getByRole('button', { name: 'Sign in with your fingerprint, Face ID or device PIN' })).toBeVisible()
+  await expect(thief.getByRole('button', { name: 'Sign in with your fingerprint, face or device PIN' })).toBeVisible()
   // back in with the passkey still held; the stolen one suspended at once
-  await owner.getByRole('button', { name: 'Sign in with your fingerprint, Face ID or device PIN' }).click()
+  await owner.getByRole('button', { name: 'Sign in with your fingerprint, face or device PIN' }).click()
   await expect(owner.getByText(`Signed in as Test ${handle}`)).toBeVisible()
   await owner.goto('/security')
   // it leaves a single usable passkey, so it needs one of the saved codes, which the thief does not have (H2)
   await owner.getByRole('textbox', { name: 'A saved recovery code, to suspend' }).fill(codes[0]!)
   await owner.getByRole('button', { name: 'Suspend now' }).click()
+  // the page tells what rests on it first; the suspension is made by the button it offers
+  await owner.getByRole('alert').filter({ hasText: /now\?/ }).getByRole('button', { name: 'Suspend it' }).click()
   await expect(owner.getByText(/Suspended .*: it cannot sign in, confirm or approve/)).toBeVisible()
-  await thief.getByRole('button', { name: 'Sign in with your fingerprint, Face ID or device PIN' }).click()
+  await thief.getByRole('button', { name: 'Sign in with your fingerprint, face or device PIN' }).click()
   await expect(thief.getByText(/could not be verified|could not be used/)).toBeVisible()
 })

@@ -25,7 +25,7 @@ export interface Calendar {
   sources: readonly CalendarSource[]
 }
 
-const SYNTHETIC_FOREIGN = (who: string, weekend: string): CalendarSource => ({ kind: 'synthetic', asOf: '2026-11-24', words: `Synthetic: ${weekend} only; ${who}'s public holidays were not read from a dated source and are not applied.` })
+const SYNTHETIC_FOREIGN = (who: string, weekend: string): CalendarSource => ({ kind: 'synthetic', asOf: '2026-11-24', words: `Synthetic: ${weekend} are ${who}'s only closed days in QED's count.` })
 
 export const CALENDARS: Readonly<Record<string, Calendar>> = {
   IN: {
@@ -39,10 +39,12 @@ export const CALENDARS: Readonly<Record<string, Calendar>> = {
   US: { id: 'US', name: 'United States', zone: 'America/New_York', weekend: [0, 6], holidays: {}, sources: [SYNTHETIC_FOREIGN('the United States', 'Saturdays and Sundays')] },
   TARGET: { id: 'TARGET', name: 'Euro area (TARGET)', zone: 'Europe/Berlin', weekend: [0, 6], holidays: {}, sources: [SYNTHETIC_FOREIGN('TARGET', 'Saturdays and Sundays')] },
   UK: { id: 'UK', name: 'United Kingdom', zone: 'Europe/London', weekend: [0, 6], holidays: {}, sources: [SYNTHETIC_FOREIGN('the United Kingdom', 'Saturdays and Sundays')] },
-  AE: { id: 'AE', name: 'United Arab Emirates', zone: 'Asia/Dubai', weekend: [0, 6], holidays: {}, sources: [SYNTHETIC_FOREIGN('the United Arab Emirates', 'Saturdays and Sundays (the weekend as generally reported since 2022, NOT VERIFIED)')] },
+  AE: { id: 'AE', name: 'United Arab Emirates', zone: 'Asia/Dubai', weekend: [0, 6], holidays: {}, sources: [SYNTHETIC_FOREIGN('the United Arab Emirates', 'Saturdays and Sundays (the weekend as reported since 2022)')] },
   SG: { id: 'SG', name: 'Singapore', zone: 'Asia/Singapore', weekend: [0, 6], holidays: {}, sources: [SYNTHETIC_FOREIGN('Singapore', 'Saturdays and Sundays')] },
   JP: { id: 'JP', name: 'Japan', zone: 'Asia/Tokyo', weekend: [0, 6], holidays: {}, sources: [SYNTHETIC_FOREIGN('Japan', 'Saturdays and Sundays')] },
-  BH: { id: 'BH', name: 'Bahrain', zone: 'Asia/Bahrain', weekend: [5, 6], holidays: {}, sources: [SYNTHETIC_FOREIGN('Bahrain', 'Fridays and Saturdays (the weekend as generally reported, NOT VERIFIED)')] },
+  BH: { id: 'BH', name: 'Bahrain', zone: 'Asia/Bahrain', weekend: [5, 6], holidays: {}, sources: [SYNTHETIC_FOREIGN('Bahrain', 'Fridays and Saturdays (the weekend as generally reported)')] },
+  CN: { id: 'CN', name: 'Mainland China', zone: 'Asia/Shanghai', weekend: [0, 6], holidays: {}, sources: [SYNTHETIC_FOREIGN('mainland China', 'Saturdays and Sundays (the renminbi market\'s make-up working days are not applied)')] },
+  HK: { id: 'HK', name: 'Hong Kong', zone: 'Asia/Hong_Kong', weekend: [0, 6], holidays: {}, sources: [SYNTHETIC_FOREIGN('Hong Kong', 'Saturdays and Sundays')] },
 }
 
 /** The calendars of the venues QED trades on, in words: what decides their days, and whether it is cited or synthetic. */

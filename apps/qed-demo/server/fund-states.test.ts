@@ -13,9 +13,9 @@ import { makeKit, settle, type Kit } from './testkit.ts'
 import { FUND_PAY_IN_MS, fundEntitlement, PaperFundVenue } from './venues.ts'
 import type { OrderParams } from './types.ts'
 
-const buy = (k: Kit, eid: string, amount = '500000', instrumentId = 'amfi:120716') => createAction(k.ctx, {
+const buy = (k: Kit, eid: string, amount = '500000', instrumentId = 'amfi:120716') => k.ownerAction({
   userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-mf', economicId: eid,
-  params: { instrumentId, side: 'buy', type: 'nav', amount, purpose: 'manual' } satisfies OrderParams, approvalId: k.approveOwner(`action:${eid}`),
+  params: { instrumentId, side: 'buy', type: 'nav', amount, purpose: 'manual' } satisfies OrderParams,
 })
 const events = (k: Kit, id: string) => k.db.all<{ payload_json: string }>(`SELECT payload_json FROM events WHERE type = 'action' ORDER BY id`).map((e) => JSON.parse(e.payload_json) as { id: string; state: string; venueState?: string }).filter((e) => e.id === id)
 
@@ -107,7 +107,7 @@ describe('the paper registrar: with the registrar, money received, units allotte
     k.nav('amfi:118701', '2026-11-17', '7033.4995')
     buy(k, 'lb', '10000000', 'amfi:118701')
     await settle(k)
-    const s = createAction(k.ctx, { userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-mf', economicId: 'ls', params: { instrumentId: 'amfi:118701', side: 'sell', type: 'nav', sellAll: true, purpose: 'manual' }, approvalId: k.approveOwner('action:ls') })
+    const s = k.ownerAction({ userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-mf', economicId: 'ls', params: { instrumentId: 'amfi:118701', side: 'sell', type: 'nav', sellAll: true, purpose: 'manual' } })
     await settle(k)
     expect(k.venues.funds.get('ls')).toMatchObject({ state: 'accepted', fundsAt: null })
     k.clock.advance(20 * 3600_000)
@@ -147,12 +147,18 @@ describe('the order sheet names the NAV day as a person reads it, and why (T4-a)
     for (const l of [...pv.lines, ...out.lines]) expect(`${l.value} ${l.note ?? ''}`).not.toMatch(iso)
   })
 
-  it('in presentation mode the sheet says its NAV is synthetic, never AMFI\'s', async () => {
+  it('in presentation mode the sheet says its NAV is synthetic, never AMFI\'s; elsewhere it says generated here, without "presentation mode"', async () => {
+    const was = process.env.QED_PRESENTATION; process.env.QED_PRESENTATION = '1'
+    try { await presentationSheet(true) } finally { if (was === undefined) delete process.env.QED_PRESENTATION; else process.env.QED_PRESENTATION = was }
+    await presentationSheet(false)
+  })
+  async function presentationSheet(presentation: boolean): Promise<void> {
     const k = makeKit()
     k.market.update({ instrumentId: 'amfi:120716', type: 'nav', price: '101.2345', sourceTs: Date.parse('2026-11-17T00:00:00+05:30'), precision: 'day', recvTs: k.clock.now(), provider: 'synthetic' })
     const pv = await previewAction(k.ctx, k.userId, { kind: 'order', instrumentId: 'amfi:120716', side: 'buy', type: 'nav', amount: 2_500_000 })
     const said = [...pv.lines.map((l) => `${l.value} ${l.note ?? ''}`), ...((JSON.parse(pv.document) as { basis?: string[] }).basis ?? [])].join(' ')
-    expect(said).toMatch(/synthetic NAV generated on this QED installation \(presentation mode\)/)
+    expect(said).toMatch(presentation ? /synthetic NAV generated on this QED installation \(presentation mode\)/ : /synthetic NAV generated on this QED installation, as this address may not show the provider's prices/)
+    if (!presentation) expect(said).not.toMatch(/presentation mode/)
     expect(said).not.toMatch(/AMFI/)
-  })
+  }
 })

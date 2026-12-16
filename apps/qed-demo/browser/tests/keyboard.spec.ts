@@ -8,6 +8,7 @@ import { expect, type Locator, type Page, test } from '../support/test.ts'
 import { addAuthenticator } from '../support/passkey.ts'
 import { query } from '../support/stack.ts'
 import { shot } from '../support/vault.ts'
+import { fillHousehold } from '../support/household.ts' // R17 G-SETUP: every set-up field, typed
 
 const unique = (p: string) => `${p}${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`
 
@@ -39,6 +40,7 @@ async function signUp(page: Page): Promise<string> {
   await type(page, page.getByLabel('Name to sign with'), `Owner ${handle}`)
   await press(page, page.getByRole('button', { name: 'Create account with a passkey' }))
   await press(page, page.getByRole('button', { name: 'Continue' }))
+  await fillHousehold(page)
   await press(page, page.getByRole('button', { name: 'Open the household' }))
   await expect(page.getByRole('button', { name: 'Open the household' })).toHaveCount(0)
   return handle
@@ -71,20 +73,23 @@ test('by keyboard alone: set up the on-chain vault, accept it, sign a mandate an
   test.setTimeout(240_000)
   await addAuthenticator(page)
   await signUp(page)
-  // to the on-chain wallet from home, where it is listed among the accounts (the Clear redesign has no separate vault section)
-  await press(page, page.getByRole('link', { name: 'On-chain wallet' }).first())
+  // to the blockchain wallet from home through My accounts, where it is listed among the accounts (R15 final moved the
+  // accounts from Home to My accounts; Home keeps the one link "All accounts")
+  await press(page, page.getByRole('link', { name: 'All accounts' }))
+  await expect(page.getByRole('heading', { level: 1, name: 'My accounts' })).toBeVisible()
+  await press(page, page.getByRole('link', { name: 'Blockchain wallet' }).first())
   await press(page, page.getByRole('button', { name: 'Confirm with your passkey and set it up' }))
   await expect(page.getByText('Your wallet is waiting for you to accept it')).toBeVisible({ timeout: 60_000 })
   await press(page, page.getByRole('button', { name: 'Review it and accept with your passkey' }))
   await approveByKeyboard(page)
   // back to the vault from the job page, then a mandate
-  await press(page, page.getByRole('link', { name: 'On-chain wallet' }).first())
+  await press(page, page.getByRole('link', { name: 'Blockchain wallet' }).first())
   await type(page, page.getByLabel('Most in one payment, in test rupees'), '250')
   await press(page, page.getByRole('button', { name: 'See the exact mandate' }))
   await approveByKeyboard(page)
   // a payment, from the vault's own section navigation
-  await press(page, page.getByRole('link', { name: 'On-chain wallet' }).first())
-  await press(page, page.getByRole('navigation', { name: 'On-chain wallet sections' }).getByRole('link', { name: 'Pay and set aside' }))
+  await press(page, page.getByRole('link', { name: 'Blockchain wallet' }).first())
+  await press(page, page.getByRole('navigation', { name: 'Blockchain wallet sections' }).getByRole('link', { name: 'Pay and set aside' }))
   const pay = page.getByRole('region', { name: 'Pay CloudCo' })
   await type(page, pay.getByLabel('How much, in test rupees'), '3')
   await press(page, pay.getByRole('button', { name: 'See the exact terms' }))

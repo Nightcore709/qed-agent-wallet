@@ -59,7 +59,7 @@ function askPaperBank(db: Db, revocationId: string, userId: string, programId: s
 }
 
 /**
- * Revoke an instruction everywhere, in one transaction. `hasWallet` says whether the household has an on-chain wallet (the
+ * Revoke an instruction everywhere, in one transaction. `hasWallet` says whether the household has a blockchain wallet (the
  * route reads it from the wallet's record). Returns the revocation as recorded.
  */
 export function revokeEverywhere(ctx: Ctx, userId: string, programId: string, hasWallet: boolean): Revocation | null {

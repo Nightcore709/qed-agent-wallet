@@ -29,6 +29,7 @@ import { seedRegistry } from './registry.ts'
 import { makeKit, T0 } from './testkit.ts'
 import type { Ctx } from './types.ts'
 import { actor } from './workspaces.ts'
+import { dropTrigger } from './pg-sql.fixtures.ts'
 
 const DAY = 86_400_000
 const H = 3_600_000
@@ -194,7 +195,7 @@ describe('timers come from the stored terms and the step that started them, neve
     const { ms: [m] } = job(w)
     submit(w, m!)
     // a write past the append-only guard: the stored terms are altered
-    w.db.exec('DROP TRIGGER earn_terms_no_update')
+    dropTrigger(w.db, 'earn_terms_no_update')
     w.db.run(`UPDATE earn_terms SET terms_json = replace(terms_json, '"ms":604800000', '"ms":3600000')`)
     w.clock.set(T0 + 2 * H)
     expect(tick(w)).toBe(0)
@@ -208,7 +209,7 @@ describe('timers come from the stored terms and the step that started them, neve
   it('an engine stopped across a deadline applies it once on start, dated at the deadline and recorded late; restarting again, and opening the database again, change nothing', async () => {
     const path = tempDb()
     const clock = new FakeClock(T0)
-    const first = new Engine({ dbPath: path }, { clock, live: false })
+    const first = new Engine({ dbPath: path, moneyMode: 'paper' }, { clock, live: false })
     first.db.run('INSERT INTO users (id, handle, display_name, pw_hash, created_at) VALUES (?, ?, ?, ?, ?)', 'usr_restart', 'restart', 'Restart', 'x', T0)
     openHousehold(first.db, 'usr_restart', DEFAULT_OPENING, {}, T0)
     first.start()
@@ -223,7 +224,7 @@ describe('timers come from the stored terms and the step that started them, neve
     again.close()
     const due = T0 + 2 * DAY
     clock.set(due + 3 * H)
-    const second = new Engine({ dbPath: path }, { clock, live: false })
+    const second = new Engine({ dbPath: path, moneyMode: 'paper' }, { clock, live: false })
     second.start()
     await second.tick()
     const v: World = { db: second.db, ctx: second.ctx, clock, userId: 'usr_restart' }
@@ -234,7 +235,7 @@ describe('timers come from the stored terms and the step that started them, neve
     expect(String(receipts(v, m!)[0]!.resolution)).toMatch(/recorded late/)
     second.stop()
     clock.advance(DAY)
-    const third = new Engine({ dbPath: path }, { clock, live: false })
+    const third = new Engine({ dbPath: path, moneyMode: 'paper' }, { clock, live: false })
     third.start()
     await third.tick()
     const x: World = { db: third.db, ctx: third.ctx, clock, userId: 'usr_restart' }
@@ -623,8 +624,9 @@ describe('no conflicting or duplicate payouts', () => {
     submit(w, m!)
     w.db.close()
     const at = T0 + 7 * DAY
-    const src = `import { Db, openDb } from ${JSON.stringify(join(APP_ROOT, 'server', 'core.ts'))}; import { escrowTick } from ${JSON.stringify(join(APP_ROOT, 'server', 'escrow.ts'))};
-      const run = Db.prototype.run; Db.prototype.run = function (sql, ...p) { if (sql.startsWith('INSERT INTO receipts')) process.kill(process.pid, 'SIGKILL'); return run.call(this, sql, ...p) };
+    // the kill comes as the receipt is written, on either engine's handle (R17 PG5: PgDb's own run on PostgreSQL)
+    const src = `import { Db, openDb } from ${JSON.stringify(join(APP_ROOT, 'server', 'core.ts'))}; import { escrowTick } from ${JSON.stringify(join(APP_ROOT, 'server', 'escrow.ts'))}; import { PgDb } from ${JSON.stringify(join(APP_ROOT, 'server', 'pg-db.ts'))};
+      for (const C of [Db, PgDb]) { const run = C.prototype.run; C.prototype.run = function (sql, ...p) { if (sql.startsWith('INSERT INTO receipts')) process.kill(process.pid, 'SIGKILL'); return run.call(this, sql, ...p) } }
       escrowTick({ db: openDb(${JSON.stringify(path)}), clock: { now: () => ${at} } })`
     const signal = await new Promise<string | null>((done) => spawn(process.execPath, ['--input-type=module', '-e', src], { stdio: 'ignore' }).on('exit', (_c, s) => done(s)))
     expect(signal).toBe('SIGKILL')

@@ -8,12 +8,15 @@
 #                                      and the engine
 #   scripts/review-build.sh stop       stops them gracefully (SIGTERM, then waits); never SIGKILL
 #   scripts/review-build.sh start      builds the interface; archives the stopped wallet service's data under the backup
-#                                      key; starts the wallet service with its secrets sealed at rest (QED_RAIL_SEAL=1,
-#                                      docs/ENCRYPTION.md section 9) only if a key-encryption key already exists (never
-#                                      made here: npm run keys:init and its escrow are the operator's) and that archive
-#                                      succeeded; then the engine and the API together (a database at an older schema is
-#                                      migrated once, after a sealed copy; keys in ~/.qed/keys), then the live-reload
-#                                      interface
+#                                      key and, when a key-encryption key exists, prepares its secrets to be sealed at
+#                                      rest (QED_RAIL_SEAL=1, docs/ENCRYPTION.md section 9; the key is never made here:
+#                                      npm run keys:init and its escrow are the operator's). With a key, a failed archive
+#                                      or a failed prepare starts nothing (R15, F-5); with none, it starts unsealed and
+#                                      says so on its first line. Then it migrates the database to completion, as the
+#                                      supervisor does (node server/main.ts migrate: an older schema is migrated once,
+#                                      after a sealed copy, keys in ~/.qed/keys; the movement register's cut-over is
+#                                      recorded once); a failure starts nothing (R17, O-26). Then the wallet service, the
+#                                      engine and the API together, and the live-reload interface
 #   scripts/review-build.sh restart    stop, then start
 #   scripts/review-build.sh logs-private   makes every log owner-only (mode 600), those already there included
 #
@@ -31,7 +34,9 @@ pid_on() { lsof -nP -iTCP:"$1" -sTCP:LISTEN -t 2>/dev/null | head -1 || true; }
 # the wallet service's chain: the pid its pid file names, if that process is an Anvil; else one still on 8546 (started
 # before R13, when the chain listened there)
 chain_pid() { local p; p=$(cat "$APP/data/rail/anvil.pid" 2>/dev/null || true); if [ -n "$p" ] && ps -p "$p" -o command= 2>/dev/null | grep -q anvil; then echo "$p"; else pid_on 8546; fi; }
-engine_pid() { for p in $(pgrep -f "node server/main.ts engine" || true); do [ "$(lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')" = "$APP" ] && echo "$p"; done | head -1; }
+# Every `node server/main.ts engine` on the machine is looked at (block 2's and the lanes' too): the first whose working folder is
+# this build's is the answer, and none is an empty answer, never a failure (R17 G: under pipefail the old loop failed the stop).
+engine_pid() { local p; for p in $(pgrep -f "node server/main.ts engine" || true); do if [ "$(lsof -a -p "$p" -d cwd -Fn 2>/dev/null | sed -n 's/^n//p')" = "$APP" ]; then echo "$p"; return 0; fi; done; return 0; }
 wait_gone() { local pid=$1 i; for i in $(seq 1 40); do kill -0 "$pid" 2>/dev/null || return 0; sleep 0.5; done; echo "  process $pid did not stop within 20 s" >&2; return 1; }
 # the wallet service listens before it is ready, and stays up answering 503 when its start is refused (a missing key or
 # secret, for example), so its readiness is waited for, and a refusal is shown with its reason
@@ -68,33 +73,80 @@ backup_rail() {
   node scripts/plaintext-copies.ts archive "${args[@]}" --assume-closed "$APP/data/rail.db" --out "${QED_BACKUP_DIR:-$HOME/.qed/backups}/wallet-service"
 }
 
-start() {
-  [ -n "$(pid_on 5175)" ] && { echo "a review API is already running on 5175; use restart" >&2; return 1; }
-  logs_private
-  echo "building the interface"; npm run -s build > "$LOGS/review-build.log" 2>&1
-  # each service detached: no input from this terminal, output to its log, and no subshell left waiting on it
-  # (a subshell that waited on the wallet service held the caller's output open, 24 Nov)
-  # the wallet service's secrets are sealed only when a key-encryption key exists and its stopped data were archived
-  # first (independent review of 09db70b, M-2); without either it starts as before, and already sealed secrets are read
-  # sealed either way
-  # the archive comes first, so it holds the files exactly as the stopped service left them, whatever prepare finds
-  # (re-check of d67c514, N-6); then prepare, which never makes a key-encryption key nor a keyring for sealed secrets
-  local seal=0 archived=0
-  if [ -z "$(pid_on 5176)" ]; then
-    if backup_rail; then archived=1; else echo "  the wallet service's data could not be archived, so its secrets are not sealed this time" >&2; fi
-    if [ "$archived" = 1 ] && node scripts/wallet-sealing.ts prepare; then seal=1; fi
-  fi
-  echo "starting the wallet service$([ "$seal" = 1 ] && echo ', its secrets sealed at rest')"
-  ( cd chain && export QED_RAIL_SEAL=$seal && exec nohup node serve.ts >> "$LOGS/rail.log" 2>&1 < /dev/null ) & disown; wait_port 5176; wait_ready || return 1
-  echo "starting the engine and the API"
-  nohup npm run -s engine >> "$LOGS/review-engine.log" 2>&1 < /dev/null & disown
+# R15 (review F-5): whether a key-encryption key exists: 0 it does, 3 none, anything else it is there but cannot be read
+kek_present() { node scripts/wallet-sealing.ts kek > /dev/null 2>&1; }
+prepare_seal() { node scripts/wallet-sealing.ts prepare; }
+build_interface() { echo "building the interface"; npm run -s build > "$LOGS/review-build.log" 2>&1; }
+# each service detached: no input from this terminal, output to its log, and no subshell left waiting on it
+# (a subshell that waited on the wallet service held the caller's output open, 24 Nov)
+launch_wallet() { ( cd chain && export QED_RAIL_SEAL=$1 && exec nohup node serve.ts >> "$LOGS/rail.log" 2>&1 < /dev/null ) & disown; wait_port 5176; wait_ready; }
+# R17 G-START (O-26): the migration, to completion, before the wallet service, the engine and the API, as the supervisor runs it
+# (scripts/deploy/supervise.ts): without it a store with books from before the movement register has no cut-over, every change to
+# money is refused and the engine runs no pass. Idempotent: on a store that has its mark it changes nothing. Its output: its own log.
+migrate_db() { QED_WEB_PORT=5174 node server/main.ts migrate >> "$LOGS/review-migrate.log" 2>&1 < /dev/null; }
+launch_engine_api() {
+  # the engine checks every approval's passkey assertion against the origins the API accepts (R15, F-1), so both are given
+  # the live-reload interface's port: an approval signed at http://localhost:5174 is then carried out, as before
+  QED_WEB_PORT=5174 nohup npm run -s engine >> "$LOGS/review-engine.log" 2>&1 < /dev/null & disown
   QED_WEB_PORT=5174 nohup npm run -s api >> "$LOGS/review-api.log" 2>&1 < /dev/null & disown
   wait_port 5175
-  echo "starting the live-reload interface"; nohup npm run -s dev >> "$LOGS/vite-dev.log" 2>&1 < /dev/null & disown
-  wait_port 5174
+}
+launch_dev() { nohup npm run -s dev >> "$LOGS/vite-dev.log" 2>&1 < /dev/null & disown; wait_port 5174; }
+
+# How the wallet service's secrets start (SEAL=1 sealed at rest, 0 plaintext), decided before anything is started. The
+# stopped service's data are archived under the backup key first, so the archive holds the files exactly as it left them
+# (re-check of d67c514, N-6); then prepare, which never makes a key-encryption key nor a keyring for sealed secrets.
+# R15 (review F-5): fails closed. With a key-encryption key, a failure to archive or to prepare stops the start (return 1,
+# with the reason and the command to run); the service is never started with plaintext secrets beside a key that could
+# seal them. With no key at all it starts unsealed, as documented, and start says so on its first line. $1: kek_present's status.
+seal_plan() {
+  SEAL=0
+  local kek=$1 rc=0
+  # a wallet service already running would be joined by a second one with no say over how its secrets were kept
+  if [ -n "$(pid_on 5176)" ]; then echo "stopped: a wallet service is already running on 5176. Nothing was started. Run: scripts/review-build.sh restart" >&2; return 1; fi
+  if [ "$kek" = 3 ]; then
+    backup_rail || echo "  the wallet service's data could not be archived (no key-encryption key, so its secrets stay in plaintext either way)" >&2
+    return 0
+  fi
+  if ! backup_rail; then
+    echo "stopped: a key-encryption key exists, but the stopped wallet service's data could not be archived under the backup key (the reason is above), so sealing them would have no copy to roll back to. Nothing was started. Fix the reason, then run: scripts/review-build.sh start" >&2
+    return 1
+  fi
+  prepare_seal || rc=$?
+  if [ "$rc" != 0 ]; then
+    echo "stopped: a key-encryption key exists, but sealing the wallet service's secrets could not be prepared (exit $rc; the reason is above). It was not started with plaintext secrets. Nothing was started. See why with: node scripts/wallet-sealing.ts prepare; fix it, then run: scripts/review-build.sh start" >&2
+    return 1
+  fi
+  SEAL=1
+}
+
+start() {
+  [ -n "$(pid_on 5175)" ] && { echo "a review API is already running on 5175; use restart" >&2; return 1; }
+  local kek=0
+  kek_present || kek=$?
+  # with no key at all, the first line says the wallet service's secrets will be in plaintext
+  if [ "$kek" = 3 ]; then echo "no key-encryption key: the wallet service starts with its secrets in plaintext (to seal them: npm run keys:init, escrow the key as docs/ENCRYPTION.md section 4 says, then start again)"
+  elif [ "$kek" != 0 ]; then echo "stopped: a key-encryption key is configured but could not be read (see: node scripts/wallet-sealing.ts kek). Nothing was started." >&2; return 1; fi
+  logs_private
+  build_interface
+  seal_plan "$kek" || return 1
+  echo "migrating the database (its log: $LOGS/review-migrate.log)"
+  if ! migrate_db; then
+    echo "stopped: the database could not be opened or migrated (the reason is at the end of $LOGS/review-migrate.log). Nothing was started. Fix the reason, then run: scripts/review-build.sh start" >&2
+    return 1
+  fi
+  echo "starting the wallet service$([ "$SEAL" = 1 ] && echo ', its secrets sealed at rest')"
+  launch_wallet "$SEAL" || return 1
+  echo "starting the engine and the API"
+  launch_engine_api
+  echo "starting the live-reload interface"
+  launch_dev
   echo "Open http://localhost:5174"
   status
 }
+
+# Sourced by its test (server/review-build-seal.test.ts) with QED_REVIEW_BUILD_LIB=1: the functions only, nothing run.
+[ "${QED_REVIEW_BUILD_LIB:-}" = 1 ] && return 0
 
 case "${1:-}" in
   status) status ;;
@@ -102,5 +154,5 @@ case "${1:-}" in
   stop) stop ;;
   start) start ;;
   restart) stop; start ;;
-  *) sed -n '2,15p' "$0"; exit 2 ;;
+  *) sed -n '2,23p' "$0"; exit 2 ;;
 esac

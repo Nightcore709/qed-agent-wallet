@@ -25,6 +25,7 @@ import { activateProgram, KINDS, requestProgramApproval, saveDraft } from './pro
 import { sha256hex } from './receipts.ts'
 import { runTick, schedulerTick, triggerTick } from './runner.ts'
 import { makeKit, type Kit } from './testkit.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 const DAY = 86_400_000
 async function cycle(k: Kit): Promise<void> {
@@ -36,7 +37,7 @@ async function cycle(k: Kit): Promise<void> {
 }
 function sign(k: Kit, programId: string): void {
   const req = requestProgramApproval(k.ctx, k.userId, programId, ['schedule-over-limit'])
-  confirmApproval(k.db, k.userId, req.approvalId, { method: 'passkey', docHash: sha256hex(req.draft.document) }, k.clock.now())
+  approveWithPasskey(k.db, k.userId, req.approvalId, k.clock.now())
   activateProgram(k.ctx, k.userId, programId, req.approvalId)
 }
 

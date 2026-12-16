@@ -15,8 +15,10 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, type Locator, type Page, test } from '../support/test.ts'
+import { useQedSuggestions } from '../support/compose.ts'
 import { addAuthenticator } from '../support/passkey.ts'
 import { extraPort, startExtraStack } from '../support/stack.ts'
+import { fillHousehold } from '../support/household.ts' // R17 G-SETUP: every set-up field, typed
 
 const PORT = Number(process.env.QED_GOALS_PORT ?? extraPort(22))
 const DAY = 86_400_000
@@ -56,17 +58,18 @@ test('a goal: QED\'s monthly figure, signed with the passkey; behind when a cont
   await page.getByLabel('Name to sign with').fill('Meera Iyer')
   await page.getByRole('button', { name: 'Create account with a passkey' }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
-  await page.getByRole('button', { name: 'Open the household' }).click()
+  await fillHousehold(page); await page.getByRole('button', { name: 'Open the household' }).click()
   await expect(page.getByRole('button', { name: 'Open the household' })).toHaveCount(0)
   const [me] = s.query<{ id: string }>('SELECT id FROM users WHERE handle = ?', handle)
 
   // ---- Save: no goal yet; "Save for a goal" opens the instruction form for one
   await page.goto(`${s.base}/save`)
   const goals = page.locator('#goals')
-  await expect(goals.getByRole('heading', { name: 'Saving for goals' })).toBeVisible()
+  await expect(goals.getByRole('heading', { name: 'Goals' })).toBeVisible()
   await expect(goals.getByRole('heading', { name: 'No goal yet' })).toBeVisible()
   await goals.getByRole('link', { name: 'Save for a goal' }).click()
-  await expect(page).toHaveURL(/\/instructions\/new\?kind=goal$/)
+  // R15: Save names itself, so that signing leads back to it
+  await expect(page).toHaveURL(/\/save\/auto\/new\?kind=goal$/) // R16: a saving instruction is written inside Save
 
   // ---- what it is for, how much, by when: QED works out the monthly figure as it is typed
   const today = new Date(Date.now() + 19_800_000)
@@ -75,16 +78,17 @@ test('a goal: QED\'s monthly figure, signed with the passkey; behind when a cont
   await page.getByLabel('How much').fill('50000')
   await page.getByLabel('By', { exact: true }).fill(by)
   const live = page.locator('aside.pr-cw-live')
-  await expect(live.getByText('QED works out')).toBeVisible()
+  await expect(live.getByRole('heading', { name: 'What signing would allow' })).toBeVisible()
   const figure = (await live.locator('.pr-cw-says-big').innerText()).split('\n')[0]!
   expect(figure).toMatch(/^₹[\d,]+ a month$/)
   await expect(page.getByRole('radio', { name: /^Ask me each time/ })).toBeChecked() // asks first unless the owner chooses
+  await useQedSuggestions(page) // R17 G-FORMS: the day to set money aside is QED's suggestion, used as a person would
   await page.getByRole('button', { name: 'Review and sign' }).click()
   const sheet = page.getByRole('dialog', { name: 'Sign this instruction' })
   await expect(sheet.getByText(/^Move ₹[\d,]+ from your bank account into the set-aside for Holiday in March on day \d+ of each month, until .+ or until ₹50,000 is set aside\.$/)).toBeVisible()
   await expect(sheet.getByText('Spend, invest or pay anyone with the money set aside: no instruction can, this one included.')).toBeVisible()
   await sheet.getByRole('button', { name: 'Sign and put in force with your passkey' }).click()
-  await page.waitForURL(/\/instructions\/prg_/)
+  await page.waitForURL(/\/(?:instructions|holdings\/regular|save\/auto|pay\/repeat)\/prg_/)
 
   // what was signed, as the database holds it: the goal, QED's figure, asking first, bounded by the goal
   const [prog] = s.query<{ id: string; next_due_at: number; params_json: string; authority_json: string }>(`SELECT p.id, p.next_due_at, v.params_json, v.authority_json FROM programs p JOIN program_versions v ON v.program_id = p.id AND v.version = p.live_version WHERE p.user_id = ? AND p.kind = 'goal' AND p.state = 'active'`, me!.id)
@@ -100,6 +104,11 @@ test('a goal: QED\'s monthly figure, signed with the passkey; behind when a cont
   await expect(card.getByText('On track', { exact: true })).toBeVisible()
   await expect(card.getByText(`${rupees(params.amount)} on the`)).toBeVisible()
   await shot(page, 'signed-record', card)
+  // R17 DELTA-G D-06: Your rules gives the goal the same limit the sheet signed: never more than the goal, whatever the monthly
+  // figure rounds up to (server/views.ts programSummary; G-LAST)
+  await page.goto(`${s.base}/instructions`)
+  await expect(page.getByText(/^Not over ₹50,000 before /)).toBeVisible()
+  await expect(page.getByText(/₹50,00[1-9]/)).toHaveCount(0)
 
   // ---- the first contribution day comes (the stack's clock is moved to just after it): QED asks, and nobody answers
   moveClockTo(prog!.next_due_at + 3_000)
@@ -112,7 +121,6 @@ test('a goal: QED\'s monthly figure, signed with the passkey; behind when a cont
   const need = page.locator('article.need').filter({ has: page.getByRole('heading', { name: 'Holiday in March is behind' }) })
   await expect(need).toBeVisible()
   await expect(need.getByText(/^To catch up: ₹[\d,]+ more a month, or \d+ \w+ \d{4} instead of \d+ \w+ \d{4}, or ₹[\d,]+ now\.$/)).toBeVisible()
-  await expect(need.getByText(/If you change nothing and every contribution still scheduled is made, ₹[\d,]+ will be set aside by .+, ₹[\d,]+ short of ₹50,000\./)).toBeVisible()
   await shot(page, 'home-need', need)
   await need.getByRole('link', { name: 'See how to catch up' }).click()
 
@@ -120,7 +128,10 @@ test('a goal: QED\'s monthly figure, signed with the passkey; behind when a cont
   await expect(page).toHaveURL(new RegExp(`/save#goal-${prog!.id}$`))
   await expect(card).toBeInViewport()
   await expect(card.getByText('Behind', { exact: true })).toBeVisible()
+  // R16 (337cc5f0): the rule and what happens if nothing changes are on the goal's card, behind "How this is worked out"
+  await card.getByText('How this is worked out').click()
   await expect(card.getByText(/^On track means: what is set aside now, plus every contribution still scheduled before .+, reaches ₹50,000 on that date\. Growth: none counted\.$/)).toBeVisible()
+  await expect(card.getByText(/If you change nothing and every contribution still scheduled is made, ₹[\d,]+ will be set aside by .+, ₹[\d,]+ short of ₹50,000\./)).toBeVisible()
   const view = await page.evaluate(async (id) => ((await (await fetch('/api/goals')).json()) as { goals: { id: string; shortfall: number; remedies: { more: { extra: number; monthly: number }; later: { date: string }; now: { amount: number } } }[] }).goals.find((g) => g.id === id)!, prog!.id)
   expect(view.shortfall).toBeGreaterThan(0)
   const fix = card.getByRole('list', { name: 'To catch up, any one of these' })

@@ -20,6 +20,7 @@ import { seedRegistry } from './registry.ts'
 import { T0 } from './testkit.ts'
 import type { Ctx, PaymentParams } from './types.ts'
 import { PaperCryptoVenue, PaperFundVenue, PaperRail } from './venues.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 const USER = 'usr_test'
 const dirs: string[] = []
@@ -51,7 +52,7 @@ function before(db: Db, first: () => void): void {
 async function approvedPayment(api: Ctx, amount: number) {
   const y = addPayee(api.db, USER, { name: 'Ravi Kumar', handle: 'ravi.kumar@upi', category: 'family' }, api.clock.now())
   const pv = await previewAction(api, USER, { kind: 'payment', purpose: 'spend', payeeId: y.id, amount })
-  confirmApproval(api.db, USER, pv.approvalId, { method: 'passkey', docHash: pv.docHash }, api.clock.now())
+  approveWithPasskey(api.db, USER, pv.approvalId, api.clock.now())
   const hold = (JSON.parse(pv.document) as { action: { params: PaymentParams } }).action.params.hold
   return { act: submitApprovedAction(api, USER, pv.approvalId), until: hold?.until ?? null }
 }

@@ -23,6 +23,7 @@ import { addAuthenticator } from '../support/passkey.ts'
 import { allowSignups, extraPort, query, startExtraStack } from '../support/stack.ts'
 import { type StandIn, startOidcStandIn } from '../../server/oidc-standin.ts'
 import { DEVICE_SIGN_IN, ENROL_WORDS, NO_DEVICE_CHECK, ORDINARY_SIGN_IN_LIMIT } from '../../shared/access-operations.ts'
+import { fillHousehold } from '../support/household.ts' // R17 G-SETUP: every set-up field, typed
 
 test.afterEach(async ({ browser, context }) => { for (const c of browser.contexts()) if (c !== context) await c.close().catch(() => {}) })
 
@@ -193,7 +194,7 @@ test('recovery: the address is confirmed by its link and waits, the first device
   await expect(owner.getByRole('list', { name: 'Recovery codes' }).locator('li')).toHaveCount(10)
   const codes = await owner.getByRole('list', { name: 'Recovery codes' }).locator('li').allInnerTexts()
   await owner.getByRole('button', { name: 'Continue' }).click()
-  await owner.getByRole('button', { name: 'Open the household' }).click()
+  await fillHousehold(owner); await owner.getByRole('button', { name: 'Open the household' }).click()
   await expect(owner.getByRole('button', { name: 'Open the household' })).toHaveCount(0)
   const [u] = query<{ id: string }>('SELECT id FROM users WHERE handle = ?', handle)
 
@@ -208,7 +209,7 @@ test('recovery: the address is confirmed by its link and waits, the first device
   await expect(owner.locator('#ordinary').getByText(email)).toBeVisible()
   await expect(owner.locator('#ordinary').getByText('verified', { exact: true })).toBeVisible()
   // the five separate things, said on the page
-  await expect(owner.getByRole('heading', { name: 'Five separate things' })).toBeVisible()
+  await owner.getByText('Signing in is not approving: the five separate things', { exact: true }).click()
   for (const t of ['Signing in', 'Setting up a device', 'Approving money', 'Getting back in', 'Getting back authority over your wallet']) await expect(owner.locator('.sy-ops').getByText(t, { exact: true })).toBeVisible()
   await expect(owner.getByText(/10 of 10 unused/).first()).toBeVisible()
   await shots(owner, '6-security')
@@ -341,15 +342,16 @@ test.describe('an installation that cannot send email (production today)', () =>
   test.beforeAll(async () => { s = await startExtraStack(PORT, { QED_DELIVERY: 'none' }) })
   test.afterAll(async () => { await s?.stop() })
 
-  test('the account opens and works; its address is plainly not verified, verifying is said to be unavailable, and nothing is said to be sent', async ({ page }) => {
+  test('the account opens and works; the note says what works (the address signs in) and that nothing is sent, never what is missing', async ({ page }) => {
     test.setTimeout(120_000)
     await addAuthenticator(page)
     const handle = unique('nd'), email = `${handle}@example.in`
     await signUpWithEmail(page, { name: 'Nisha Rao', email, password: pass(), handle }, s.base)
-    const note = page.locator('.note').filter({ hasText: `${email} is not verified` })
+    // R17 H-CLEAR: what works, never "cannot send email"
+    const note = page.locator('.note').filter({ hasText: `You sign in with ${email}` })
     await expect(note).toBeVisible()
-    await expect(note).toContainText('cannot send email')
-    await expect(note).toContainText('Nothing was sent to it')
+    await expect(note).toContainText('Your account works fully with this address and your password. QED sends nothing to it here.')
+    await expect(page.getByText(/cannot send email|is not verified/)).toHaveCount(0)
     await expect(page.getByText(/Check your email|is on its way|Confirmation sent|simulated outbox/)).toHaveCount(0)
     await shots(page, '9-no-email-device-step')
     const [u] = s.query<{ id: string }>('SELECT id FROM users WHERE handle = ?', handle)
@@ -359,16 +361,20 @@ test.describe('an installation that cannot send email (production today)', () =>
     // the device, then the way back in: here the saved codes are the way back, and the page says why
     await page.getByRole('button', { name: 'Set up device sign-in' }).click()
     await expect(page.getByRole('heading', { name: 'Device sign-in is set up' })).toBeVisible()
-    await expect(page.getByText(/This installation cannot send email, so the codes are the way back/)).toBeVisible()
+    await expect(page.getByText('These codes are your way back in if you lose your device: keep them somewhere safe.', { exact: true })).toBeVisible()
     await expect(page.getByRole('list', { name: 'Recovery codes' }).locator('li')).toHaveCount(10)
     await shots(page, '10-no-email-codes')
     await page.getByRole('button', { name: 'Continue' }).click()
-    await page.getByRole('button', { name: 'Open the household' }).click()
+    await fillHousehold(page); await page.getByRole('button', { name: 'Open the household' }).click()
     await expect(page.getByRole('button', { name: 'Open the household' })).toHaveCount(0)
     await page.goto(`${s.base}/security`)
     const row = page.locator('#ordinary')
-    await expect(row.getByText('not verified', { exact: true })).toBeVisible()
-    await expect(row.getByText(/cannot send email, so verifying is unavailable here; nothing was sent/)).toBeVisible()
+    await expect(row.getByText('not verified', { exact: true })).toHaveCount(0)
+    await expect(row.getByText('Your account works fully with this address. QED sends nothing to it here.', { exact: true })).toBeVisible()
+    // R17 H-CLEAR: the page's note says what works here (QED reaches you inside QED; the saved codes), never "not available"
+    await page.getByText('Email and phone for notices', { exact: true }).click()
+    await expect(page.locator('.note').filter({ hasText: 'QED reaches you inside QED' })).toContainText('Keep your saved recovery codes: they are your way back in.')
+    await expect(page.getByText(/Email is not available here|cannot send email/)).toHaveCount(0)
     await expect(row.getByRole('button', { name: /Send/ })).toHaveCount(0)
     await shots(page, '11-no-email-security')
     // the developer outbox does not exist here

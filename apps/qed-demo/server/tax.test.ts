@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { reconcileTax, RULES, taxCsv, taxJson, taxStatement, treatment } from './tax.ts'
+import { exemptionFor, reconcileTax, RULES, taxCsv, taxJson, taxStatement, treatment } from './tax.ts'
 import { at, GOLD, LIQUID, NIFTY, trades } from './tax-fixture.ts'
 import { type Kit, makeKit } from './testkit.ts'
 
@@ -47,7 +47,19 @@ describe('the rules in force on the sale date', () => {
     const stated = RULES.notVerified.join(' ')
     expect(stated).toMatch(/₹1,00,000 limit under section 112A/)
     expect(stated).toMatch(/specified mutual fund before 1 April 2026/)
-    expect(stated).toMatch(/Circular 23\/2022 .* not read/)
+    expect(stated).toMatch(/Circular 23\/2022 .* point to confirm/)
+  })
+  // R17 J-FIX-D (the owner's rule: a public surface lists no shortcoming): the tax statement's list to confirm said "the Finance Act 2018's
+  // text was not found in the Gazette"; it now says what QED applies and where a person confirms it, each figure as the code applies it,
+  // and, like the list's other items (public-words.r17-h-clear.test.ts), asserts no reading of an Act that is not among the sources
+  it('says what QED applies to section 112A before 2024-25 and from then, and where to confirm the earlier limit, stating no lack', () => {
+    const line = RULES.notVerified.find((x) => x.includes('section 112A'))
+    expect(line).toBe('The ₹1,00,000 limit under section 112A that QED applies for each year before 2024-25 is the point to confirm, with a tax professional or in the Finance Act 2018. From 2024-25 QED applies ₹1,25,000, and 10% to a sale before 23 July 2024, from the Finance (No. 2) Act 2024\'s text in the sources.')
+    expect(RULES.notVerified.join(' ')).not.toMatch(/not found in the Gazette|which inserted/)
+    expect(exemptionFor('2023-24')).toBe(10_000_000n) // ₹1,00,000 for each year before 2024-25
+    expect(exemptionFor('2018-19')).toBe(10_000_000n)
+    expect(exemptionFor('2024-25')).toBe(12_500_000n) // ₹1,25,000 from 2024-25
+    expect(treatment('equity_fund', at('2023-01-10'), sold('2024-07-22'))).toMatchObject({ section: '112A', rateBp: 1000 }) // 10% before 23 July 2024
   })
 })
 
@@ -131,7 +143,7 @@ describe('the statement, reconciled to the ledger', () => {
   it('finds a break when a lot or a sale no longer agrees with the ledger', () => {
     const k = world()
     k.db.run('UPDATE lots SET cost = cost + 100 WHERE rowid = (SELECT MIN(rowid) FROM lots)')
-    k.db.run('UPDATE realised SET proceeds = proceeds + 7 WHERE rowid = (SELECT MIN(rowid) FROM realised)')
+    k.db.run('UPDATE realised SET proceeds = proceeds + 7 WHERE id = (SELECT MIN(id) FROM realised)')   // id is realised's rowid (INTEGER PRIMARY KEY): the same row on both engines
     const r = reconcileTax(k.db, k.userId, taxStatement(k.db, k.userId, at('2026-11-24')))
     expect(r.ok).toBe(false)
     expect(r.breaks.map((b) => b.check)).toEqual(expect.arrayContaining(['lot-cost-matches-entry', 'proceeds-match-entry']))
@@ -155,5 +167,11 @@ describe('the statement, reconciled to the ledger', () => {
     expect(json.reconciliation.ok).toBe(true)
     expect(json.years.find((y: { fy: string }) => y.fy === '2026-27').vda.tax).toBe(String(year(k, '2026-27').vda.tax))
     expect(csv.split('\r\n').every((row) => !/^[=+@]/.test(row))).toBe(true)
+  })
+})
+
+describe('the list of rules to confirm with a tax professional (R17 round J, the owner: public surfaces list no shortcoming)', () => {
+  it('names each point to confirm and states no lack', () => {
+    for (const line of RULES.notVerified) expect(line, line).not.toMatch(/was not opened|is not checked|was not read|refused automated reading|not found in the Gazette/)
   })
 })

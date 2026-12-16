@@ -27,6 +27,8 @@ import { registerAmountSql } from '../server/amount-sql.ts'
 import { fromAmountText } from '../shared/amount-text.ts'
 import { toNum } from '../shared/fixed.ts'
 import { approve, authenticatorFor, signUp } from './lib/passkey-client.ts'
+import { migrateFirst } from './lib/migrate-first.ts' // R17 G-START (O-26): migrate to completion before the engine and the API
+import { exampleHousehold } from './lib/example-household.ts' // R17 G-SETUP: set-up takes every field
 
 const here = dirname(fileURLToPath(import.meta.url))
 const app = join(here, '..')
@@ -91,11 +93,12 @@ const bank = (): number => toNum(fromAmountText(one<{ t: string }>(`SELECT b.amo
 
 try {
   console.log(`Scratch database: ${dbPath}; services on port ${port}`)
+  migrateFirst(app, env)
   start('engine'); start('api')
   await until(() => undefined, 1500)
   for (let i = 0; i < 60 && (await healthy()) !== 200; i++) await sleep(500)
   csrf = (await signUp(ok, passkey, 'recovery', 'Recovery Test')).csrf
-  await ok('POST', '/api/household', {})
+  await ok('POST', '/api/household', await exampleHousehold((p) => ok('GET', p)))
   const fresh = await until(() => one(`SELECT 1 x FROM quotes WHERE instrument_id = 'coindcx:BTCINR' AND price_type = 'ask' AND recv_ts > ?`, Date.now() - 10_000), 40_000)
   step('setup', 'services up and a live rupee price for bitcoin is arriving', 'a quote under 10 seconds old', fresh ? 'fresh quote on record' : 'no fresh quote within 40 s', !!fresh)
 

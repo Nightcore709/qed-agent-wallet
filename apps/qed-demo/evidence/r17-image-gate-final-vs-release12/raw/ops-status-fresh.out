@@ -1,0 +1,635 @@
+{
+ "engine": {
+  "running": true,
+  "pid": 173,
+  "startedAt": 1797205132964,
+  "lastBeat": 1797205224272,
+  "ageMs": 777,
+  "ticks": 91,
+  "lastTickMs": 233
+ },
+ "providers": [
+  {
+   "provider": "synthetic",
+   "state": "live",
+   "since": 1797205133061,
+   "last_ok": 1797205223220,
+   "last_error": null,
+   "messages": 30,
+   "reconnects": 0
+  },
+  {
+   "provider": "synthetic-markets",
+   "state": "live",
+   "since": 1797205133211,
+   "last_ok": 1797205223308,
+   "last_error": null,
+   "messages": 30,
+   "reconnects": 0
+  }
+ ],
+ "quotes": [
+  {
+   "instrument_id": "amfi:118701",
+   "price_type": "nav",
+   "price": "105.3264",
+   "source_ts": 1796927400000,
+   "recv_ts": 1797205223208,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "amfi:118719",
+   "price_type": "nav",
+   "price": "105.2475",
+   "source_ts": 1796927400000,
+   "recv_ts": 1797205223208,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "amfi:119110",
+   "price_type": "nav",
+   "price": "104.8032",
+   "source_ts": 1796927400000,
+   "recv_ts": 1797205223208,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "amfi:119771",
+   "price_type": "nav",
+   "price": "104.6127",
+   "source_ts": 1796927400000,
+   "recv_ts": 1797205223208,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "amfi:119788",
+   "price_type": "nav",
+   "price": "92.8786",
+   "source_ts": 1796927400000,
+   "recv_ts": 1797205223208,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "amfi:120684",
+   "price_type": "nav",
+   "price": "136.5306",
+   "source_ts": 1796927400000,
+   "recv_ts": 1797205223208,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "amfi:120716",
+   "price_type": "nav",
+   "price": "102.3464",
+   "source_ts": 1796927400000,
+   "recv_ts": 1797205223208,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "amfi:122639",
+   "price_type": "nav",
+   "price": "111.2556",
+   "source_ts": 1796927400000,
+   "recv_ts": 1797205223208,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "amfi:148381",
+   "price_type": "nav",
+   "price": "132.2838",
+   "source_ts": 1796927400000,
+   "recv_ts": 1797205223208,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "binance:BTCUSDT",
+   "price_type": "ask",
+   "price": "59970.52",
+   "source_ts": 1797205223208,
+   "recv_ts": 1797205223208,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "binance:BTCUSDT",
+   "price_type": "bid",
+   "price": "59946.54",
+   "source_ts": 1797205223208,
+   "recv_ts": 1797205223208,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "binance:BTCUSDT",
+   "price_type": "last",
+   "price": "59958.53",
+   "source_ts": 1797205223208,
+   "recv_ts": 1797205223208,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "binance:ETHUSDT",
+   "price_type": "ask",
+   "price": "3001.09",
+   "source_ts": 1797205223208,
+   "recv_ts": 1797205223208,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "binance:ETHUSDT",
+   "price_type": "bid",
+   "price": "2999.89",
+   "source_ts": 1797205223208,
+   "recv_ts": 1797205223208,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "binance:ETHUSDT",
+   "price_type": "last",
+   "price": "3000.49",
+   "source_ts": 1797205223208,
+   "recv_ts": 1797205223208,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "binance:PAXGUSDT",
+   "price_type": "ask",
+   "price": "2499.85",
+   "source_ts": 1797205223208,
+   "recv_ts": 1797205223208,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "binance:PAXGUSDT",
+   "price_type": "bid",
+   "price": "2498.85",
+   "source_ts": 1797205223208,
+   "recv_ts": 1797205223208,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "binance:PAXGUSDT",
+   "price_type": "last",
+   "price": "2499.35",
+   "source_ts": 1797205223208,
+   "recv_ts": 1797205223208,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "coinbase:BTCUSD",
+   "price_type": "ask",
+   "price": "60001.27",
+   "source_ts": 1797205223208,
+   "recv_ts": 1797205223208,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "coinbase:BTCUSD",
+   "price_type": "bid",
+   "price": "59977.28",
+   "source_ts": 1797205223208,
+   "recv_ts": 1797205223208,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "coinbase:BTCUSD",
+   "price_type": "last",
+   "price": "59989.28",
+   "source_ts": 1797205223208,
+   "recv_ts": 1797205223208,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "coindcx:BTCINR",
+   "price_type": "ask",
+   "price": "5212117.70",
+   "source_ts": 1797205223208,
+   "recv_ts": 1797205223208,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "coindcx:BTCINR",
+   "price_type": "bid",
+   "price": "5206908.18",
+   "source_ts": 1797205223208,
+   "recv_ts": 1797205223208,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "coindcx:BTCINR",
+   "price_type": "last",
+   "price": "5209512.94",
+   "source_ts": 1797205223208,
+   "recv_ts": 1797205223208,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "coindcx:ETHINR",
+   "price_type": "ask",
+   "price": "260823.59",
+   "source_ts": 1797205223208,
+   "recv_ts": 1797205223208,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "coindcx:ETHINR",
+   "price_type": "bid",
+   "price": "260562.90",
+   "source_ts": 1797205223208,
+   "recv_ts": 1797205223208,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "coindcx:ETHINR",
+   "price_type": "last",
+   "price": "260693.25",
+   "source_ts": 1797205223208,
+   "recv_ts": 1797205223208,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "coindcx:USDTINR",
+   "price_type": "ask",
+   "price": "86.75",
+   "source_ts": 1797205223208,
+   "recv_ts": 1797205223208,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "coindcx:USDTINR",
+   "price_type": "bid",
+   "price": "86.67",
+   "source_ts": 1797205223208,
+   "recv_ts": 1797205223208,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "coindcx:USDTINR",
+   "price_type": "last",
+   "price": "86.71",
+   "source_ts": 1797205223208,
+   "recv_ts": 1797205223208,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "ecb:EURINR",
+   "price_type": "reference",
+   "price": "95.0236",
+   "source_ts": 1797186600000,
+   "recv_ts": 1797205223208,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "ecb:USDINR",
+   "price_type": "reference",
+   "price": "85.0174",
+   "source_ts": 1797186600000,
+   "recv_ts": 1797205223208,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "gsec:GS2036",
+   "price_type": "ask",
+   "price": "100.8905",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "gsec:GS2036",
+   "price_type": "bid",
+   "price": "100.7896",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "gsec:GS2036",
+   "price_type": "last",
+   "price": "100.8401",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "gsec:GS2036",
+   "price_type": "rate",
+   "price": "6.4500",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "gsec:TB91",
+   "price_type": "ask",
+   "price": "99.0433",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "gsec:TB91",
+   "price_type": "bid",
+   "price": "98.9937",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "gsec:TB91",
+   "price_type": "last",
+   "price": "99.0185",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "gsec:TB91",
+   "price_type": "rate",
+   "price": "5.4000",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "nyfed:EFFR",
+   "price_type": "rate",
+   "price": "4.10",
+   "source_ts": 1797186600000,
+   "recv_ts": 1797205223208,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "nyfed:SOFR",
+   "price_type": "rate",
+   "price": "4.00",
+   "source_ts": 1797186600000,
+   "recv_ts": 1797205223208,
+   "provider": "synthetic"
+  },
+  {
+   "instrument_id": "xchg:GOLDBEES",
+   "price_type": "ask",
+   "price": "102.70",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xchg:GOLDBEES",
+   "price_type": "bid",
+   "price": "102.68",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xchg:GOLDBEES",
+   "price_type": "last",
+   "price": "102.69",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xchg:HDFCBANK",
+   "price_type": "ask",
+   "price": "1500.45",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xchg:HDFCBANK",
+   "price_type": "bid",
+   "price": "1499.55",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xchg:HDFCBANK",
+   "price_type": "last",
+   "price": "1500.00",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xchg:NIFTYBEES",
+   "price_type": "ask",
+   "price": "289.36",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xchg:NIFTYBEES",
+   "price_type": "bid",
+   "price": "289.30",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xchg:NIFTYBEES",
+   "price_type": "last",
+   "price": "289.33",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xchg:RELIANCE",
+   "price_type": "ask",
+   "price": "1000.30",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xchg:RELIANCE",
+   "price_type": "bid",
+   "price": "999.70",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xchg:RELIANCE",
+   "price_type": "last",
+   "price": "1000.00",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xchg:TCS",
+   "price_type": "ask",
+   "price": "3000.90",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xchg:TCS",
+   "price_type": "bid",
+   "price": "2999.10",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xchg:TCS",
+   "price_type": "last",
+   "price": "3000.00",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xus:AAPL",
+   "price_type": "ask",
+   "price": "200.06",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xus:AAPL",
+   "price_type": "bid",
+   "price": "199.94",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xus:AAPL",
+   "price_type": "last",
+   "price": "200.00",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xus:MSFT",
+   "price_type": "ask",
+   "price": "400.12",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xus:MSFT",
+   "price_type": "bid",
+   "price": "399.88",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xus:MSFT",
+   "price_type": "last",
+   "price": "400.00",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xus:NVDA",
+   "price_type": "ask",
+   "price": "120.04",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xus:NVDA",
+   "price_type": "bid",
+   "price": "119.96",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xus:NVDA",
+   "price_type": "last",
+   "price": "120.00",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xus:QQQ",
+   "price_type": "ask",
+   "price": "450.05",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xus:QQQ",
+   "price_type": "bid",
+   "price": "449.95",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xus:QQQ",
+   "price_type": "last",
+   "price": "450.00",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xus:SPY",
+   "price_type": "ask",
+   "price": "500.05",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xus:SPY",
+   "price_type": "bid",
+   "price": "499.95",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xus:SPY",
+   "price_type": "last",
+   "price": "500.00",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xus:VTI",
+   "price_type": "ask",
+   "price": "270.03",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xus:VTI",
+   "price_type": "bid",
+   "price": "269.97",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  },
+  {
+   "instrument_id": "xus:VTI",
+   "price_type": "last",
+   "price": "270.00",
+   "source_ts": 1797205223281,
+   "recv_ts": 1797205223281,
+   "provider": "synthetic-markets"
+  }
+ ],
+ "clock": null,
+ "downtime": []
+}

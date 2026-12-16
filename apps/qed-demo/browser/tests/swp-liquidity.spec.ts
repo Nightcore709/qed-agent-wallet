@@ -8,8 +8,10 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, type Page, test } from '../support/test.ts'
+import { fillSchedule, useQedSuggestions, usualHow } from '../support/compose.ts'
 import { addAuthenticator } from '../support/passkey.ts'
 import { extraPort, startExtraStack } from '../support/stack.ts'
+import { fillHousehold } from '../support/household.ts' // R17 G-SETUP: every set-up field, typed
 
 const PORT = Number(process.env.QED_SWP_PORT ?? extraPort(64))
 test.describe.configure({ mode: 'serial' })
@@ -41,13 +43,14 @@ async function newOwner(page: Page, handle: string): Promise<void> {
   await page.getByLabel('Name to sign with').fill('Withdrawal Owner')
   await page.getByRole('button', { name: 'Create account with a passkey' }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
-  await page.getByRole('button', { name: 'Open the household' }).click()
+  await fillHousehold(page); await page.getByRole('button', { name: 'Open the household' }).click()
   await expect(page.getByRole('button', { name: 'Open the household' })).toHaveCount(0)
 }
 async function buy(page: Page, id: string, rupees: string): Promise<string> {
-  await page.goto(`${s.base}/holdings`)
+  await page.goto(`${s.base}/holdings?tab=trade`)
   await page.getByLabel('What', { exact: true }).selectOption(id)
   await page.getByLabel('With how much').fill(rupees)
+  await usualHow(page)
   await page.getByRole('button', { name: 'See what this would do' }).click()
   const sheet = page.getByRole('dialog', { name: 'Approve this order' })
   await expect(sheet).toBeVisible()
@@ -81,6 +84,7 @@ test('a withdrawal plan across two funds: the breakdown before approval, the pas
   await page.getByLabel('Withdraw from').selectOption(INDEX)
   await page.getByLabel('HDFC Overnight Fund (Direct, Growth)').check()
   await page.getByLabel('Each time', { exact: true }).fill('5000')
+  await fillSchedule(page, { type: 'monthly', day: 5, at: '10:00' }) // R17 G-FORMS: the schedule and the limits are the person's
   const breakdown = page.getByTestId('withdrawal-breakdown')
   await expect(breakdown).toBeVisible({ timeout: 20_000 })
   await expect(breakdown.getByText('1. HDFC Overnight Fund (Direct, Growth)')).toBeVisible() // its money arrives first
@@ -94,11 +98,12 @@ test('a withdrawal plan across two funds: the breakdown before approval, the pas
   await breakdown.getByText('The rule, in words').click()
   await expect(breakdown.getByText(/never sells so much that less than your reserve is left/)).toBeVisible()
   await page.getByLabel('On its own').check()
+  await useQedSuggestions(page)
 
   // 3. signed with the passkey: the signed document names both funds and the rule
   await page.getByRole('button', { name: 'Review and sign' }).click()
   await page.getByRole('button', { name: 'Sign and put in force with your passkey' }).click()
-  await page.waitForURL(/\/instructions\/prg_/)
+  await page.waitForURL(/\/(?:instructions|holdings\/regular|save\/auto|pay\/repeat)\/prg_/)
   const [doc] = s.query<{ document: string }>(`SELECT document FROM approvals WHERE user_id = ? AND purpose = 'program-version' AND confirmed_at IS NOT NULL`, u!.id)
   expect(doc!.document).toMatch(/UTI Nifty 50 Index Fund.*HDFC Overnight Fund|HDFC Overnight Fund.*UTI Nifty 50 Index Fund/s)
   expect(doc!.document).toMatch(/Order of sale/)

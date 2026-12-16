@@ -10,6 +10,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { authenticatorFor, signUp, stepUp } from '../scripts/lib/passkey-client.ts'
 import { routeTable, startApi } from './api.ts'
 import { loadConfig } from './core.ts'
+import { exampleSetup } from './household.ts' // R17 G-SETUP: set-up takes every field
 
 type J = Record<string, any>
 const PORT = 20000 + Math.floor(Math.random() * 20000)
@@ -40,8 +41,8 @@ describe('the watchlist over HTTP', () => {
     await signUp(v.ok, kv, 'watch-v', 'Viewer V')
     // before the household is set up there is nothing to watch with
     expect((await a.call('GET', '/api/watchlist')).json.error?.code).toBe('not_set_up')
-    await a.ok('POST', '/api/household', {})
-    await b.ok('POST', '/api/household', { profile: { homeCurrency: 'USD' } })
+    await a.ok('POST', '/api/household', exampleSetup())
+    await b.ok('POST', '/api/household', exampleSetup('USD'))
 
     // a change without the CSRF token is refused and writes nothing
     expect((await a.call('POST', '/api/watchlist', { instrumentId: 'coindcx:BTCINR' }, 'wrong')).status).toBe(403)
@@ -68,7 +69,7 @@ describe('the watchlist over HTTP', () => {
     const ws = await a.ok('POST', '/api/workspaces', { name: 'Shared watching' })
     await stepUp(a.ok, ka)
     await a.ok('POST', '/api/workspace/members', { handle: 'watch-v', role: 'viewer' })
-    await a.ok('POST', '/api/household', {})
+    await a.ok('POST', '/api/household', exampleSetup())
     await a.ok('POST', '/api/watchlist', { instrumentId: 'xchg:TCS' })
     await v.ok('POST', `/api/workspaces/${String(ws.id)}/switch`)
     expect((await v.ok('GET', '/api/session')).workspace).toMatchObject({ role: 'viewer' })
@@ -79,7 +80,7 @@ describe('the watchlist over HTTP', () => {
     expect((await v.ok('GET', '/api/watchlist')).count).toBe(1)
 
     // each change that did something is audited, with the role that made it; a repeat and a refusal write nothing
-    expect(api.ctx.db.all(`SELECT actor, action, subject FROM audit WHERE action LIKE 'watchlist.%' ORDER BY id`)).toEqual([
+    expect(api.ctx.db.all(`SELECT actor, action, subject FROM audit WHERE LOWER(action) LIKE LOWER('watchlist.%') ORDER BY id`)).toEqual([
       { actor: 'owner', action: 'watchlist.add', subject: 'coindcx:BTCINR' }, { actor: 'owner', action: 'watchlist.add', subject: 'amfi:120716' },
       { actor: 'owner', action: 'watchlist.add', subject: 'amfi:120716' }, { actor: 'owner', action: 'watchlist.add', subject: 'xchg:TCS' }])
   }, 60_000)

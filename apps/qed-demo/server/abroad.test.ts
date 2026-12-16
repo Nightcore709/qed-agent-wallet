@@ -12,12 +12,13 @@ import { DEFAULT_OPENING } from './household.ts'
 import { convertApproved, prepareConversion } from './fx.ts'
 import { balance, verifyLedger } from './ledger.ts'
 import { makeKit } from './testkit.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 /** Wednesday 25 Nov 2026, 10:30 IST: an India business day, before the cut-off. */
 const T1 = Date.parse('2026-11-25T05:00:00Z')
 type Kit = ReturnType<typeof makeKit>
 const kitAt = (opts: Parameters<typeof makeKit>[0] = {}) => makeKit({ start: T1, ...opts })
-const approve = (k: Kit, p: { approvalId: string; docHash: string }) => confirmApproval(k.db, k.userId, p.approvalId, { method: 'passkey', docHash: p.docHash }, k.clock.now())
+const approve = (k: Kit, p: { approvalId: string; docHash: string }) => approveWithPasskey(k.db, k.userId, p.approvalId, k.clock.now())
 const sums = (k: Kit) => k.db.all<{ asset_id: string; s: string }>('SELECT asset_id, amount_sum(amount_text) s FROM postings GROUP BY asset_id')
 
 const usPayee = (k: Kit) => addAbroadPayee(k.db, k.userId, { name: 'Anita Rao', country: 'US', currency: 'USD', routing: '021000021', account: '123456789' }, k.clock.now())
@@ -48,14 +49,17 @@ describe('a payment abroad on a paper route', () => {
     const p = usPayee(k)
     const pv = prepareAbroad(k.ctx, k.userId, { payeeId: p.id, amount: '1000.00', purpose: 'family', from: 'INR' })
     const d = JSON.parse(pv.document)
-    expect(d).toMatchObject({ v: 2, kind: 'xb-payment', route: { id: 'paper-usd-us' }, receives: { instrument: 'iso4217:USD', exponent: 2, minor: '100000' }, purpose: 'family', timeZone: 'Asia/Kolkata', calendar: 'US' })
+    expect(d).toMatchObject({ v: 3, kind: 'xb-payment', route: { id: 'paper-usd-us' }, receives: { instrument: 'iso4217:USD', exponent: 2, minor: '100000' }, purpose: 'family', timeZone: 'Asia/Kolkata', calendar: 'US' })
     expect(d.quote.fee).toEqual({ instrument: 'iso4217:INR', exponent: 2, minor: '50000' }) // the route's fee, in place of the desk's
     expect(d.valueDate).toBe('2026-11-26')
     expect(d.tcs).toMatchObject({ computed: true, amount: { minor: '0' } }) // ₹1,000 is under the ten-lakh threshold
     expect(pv.lines.map((l) => l.label)).toEqual(expect.arrayContaining(['To', 'Route', 'They receive', 'Rate', 'Reference', 'Spread', 'Fee', 'Tax collected at source', 'Liberalised Remittance Scheme', 'Value date', 'Quote expires']))
     expect(new Set(pv.lines.map((l) => l.label)).size).toBe(pv.lines.length) // each term once on the sheet
-    expect(pv.warnings).toEqual([])
-    expect(d.acknowledged).toEqual({ belowFloor: false, intoReserve: false })
+    // R17 (P8): the sheet now also says what the second floor check finds: counting the ₹1,20,000 of instalments due after the next 30 days,
+    // ₹84,000 or so going abroad takes the example household's worst case below its floor. The owner accepts it by signing (until R17: no
+    // warning, and nothing acknowledged)
+    expect(pv.warnings).toEqual(['With the ₹1,20,000.00 on record that falls due after the next 30 days counted, this takes your worst case to ₹4,35,677.42, below your floor of ₹5,00,000.00. You may do it yourself; QED\'s instructions may not.'])
+    expect(d.acknowledged).toEqual({ belowFloor: false, intoReserve: false, belowFloorWithLaterDues: true })
     approve(k, pv)
     const bankBefore = balance(k.db, k.userId, 'bank')
     const paid = payAbroad(k.ctx, k.userId, pv.approvalId)
@@ -129,7 +133,7 @@ describe('a payment abroad on a paper route', () => {
     approve(k, first); payAbroad(k.ctx, k.userId, first.approvalId)
     try { prepareAbroad(k.ctx, k.userId, { payeeId: p.id, amount: '50000.01', purpose: 'education', from: 'INR' }); expect.unreachable() } catch (e) {
       expect(e).toMatchObject({ code: 'lrs_ceiling' })
-      expect((e as Error).message).toMatch(/USD 2,50,000\.01.*Liberalised Remittance Scheme.*RBI.*6 Sep 2024.*not advice/)
+      expect((e as Error).message).toMatch(/USD 250,000\.01.*Liberalised Remittance Scheme.*RBI.*6 Sep 2024.*not advice/)
     }
     expect(prepareAbroad(k.ctx, k.userId, { payeeId: p.id, amount: '50000.00', purpose: 'education', from: 'INR' }).approvalId).toBeTruthy()
   })

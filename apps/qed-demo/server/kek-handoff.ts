@@ -11,6 +11,7 @@
  */
 import { chmodSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join, resolve } from 'node:path'
+import './kek-pipe.ts' // R17 (ADR-6 A3): a key-encryption key given on a pipe is read and its descriptor closed at once
 
 /** The form `npm run keys:init` gives a key-encryption key record. */
 export const KEK_RECORD = /^qedkek1:[^\s:]+:[^\s:]+:[^\s:]+$/

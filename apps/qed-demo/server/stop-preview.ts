@@ -11,6 +11,7 @@ import { KINDS } from './programs.ts'
 import { nextDue } from './schedule.ts'
 import type { Schedule } from './types.ts'
 import { commitments } from './valuation.ts'
+import { authorityOrNull, readAuthority, tryReadAuthority } from './document-versions.ts' // R17 EXCHANGE (review M2): the one door for an authority
 
 export interface StopItem { label: string; amount: number | null; dueAt: number; why: string }
 const HORIZON_MS = 14 * 86_400_000
@@ -26,7 +27,7 @@ export function stopPreview(db: Db, userId: string, now: number): { skipped: Sto
   for (const g of progs) {
     const params = parse<Record<string, unknown>>(g.params_json, {})
     const schedule = (KINDS as unknown as Record<string, { schedule?: (p: never) => Schedule | undefined }>)[g.kind]?.schedule?.(params as never)
-    const why = parse<{ runMode?: string }>(g.authority_json, {}).runMode === 'approve' ? 'Not asked for while paused' : 'Does not run while paused'
+    const why = authorityOrNull(g.authority_json)?.runMode === 'approve' ? 'Not asked for while paused' : 'Does not run while paused'
     const amount = typeof params.amount === 'number' ? params.amount : null
     let at: number | null = g.next_due_at
     for (let n = 0; at !== null && at <= until && n < MAX_EACH; n++) { skipped.push({ label: g.title, amount, dueAt: at, why }); at = schedule ? nextDue(schedule, at) : null }

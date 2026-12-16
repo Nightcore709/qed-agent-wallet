@@ -1,5 +1,5 @@
 /**
- * Activity's rows for the on-chain wallet's books (Activity.tsx withBooks; server/chain-books.ts): each booked entry with
+ * Activity's rows for the blockchain wallet's books (Activity.tsx withBooks; server/chain-books.ts): each booked entry with
  * the time it took effect on the chain and the time QED entered it, the test-token label, each movement counted once,
  * and a disagreement between the books and the chain as a row of trouble with its figures.
  */
@@ -9,7 +9,7 @@ import { dayBookCsv, searchText, summarise, walletEvents, whoName, withBooks, ty
 
 const UNITS = { asset: { symbol: 'tINR', decimals: 2 }, reserve: { symbol: 'tUSD', decimals: 6 } }
 const T = Date.parse('2026-11-24T10:00:00Z')
-const holder = (amount: string) => ({ code: 'chain:treasury:x', name: 'On-chain wallet: treasury vault', asset: 'x', symbol: 'tINR', decimals: 2, words: 'test rupees', amount_text: amount, holder: true })
+const holder = (amount: string) => ({ code: 'chain:treasury:x', name: 'Blockchain wallet: treasury vault', asset: 'x', symbol: 'tINR', decimals: 2, words: 'test rupees', amount_text: amount, holder: true })
 const other = (amount: string) => ({ code: 'chain:paid:x', name: 'Paid', asset: 'x', symbol: 'tINR', decimals: 2, words: 'test rupees', amount_text: amount, holder: false })
 const entry = (o: Partial<ChainEntry>): ChainEntry => ({ seq: 1, entryTs: T + 60_000, effectiveTs: T, kind: 'chain-payment', memo: 'Paid CloudCo', txHash: '0xab', logIndex: 0, blockNumber: '12', blockTimestamp: T / 1000, jobId: null, escrow: null, counterparty: { kind: 'payee', label: 'CloudCo' }, recordedLate: false, reverses: null, lines: [holder('-350'), other('350')], ...o })
 const books = (entries: ChainEntry[], comparison: ChainBooksView['comparison'] = null): ChainBooksView => ({ network: 'eip155:31337', words: 'valueless test tokens on a local chain', ordering: '', rule: '', assets: [], entries, comparison })
@@ -41,7 +41,7 @@ describe('the wallet\'s books in Activity', () => {
 
   it('a disagreement is a row of trouble with its figures; nothing was corrected', () => {
     const [row] = withBooks([], books([], { state: 'disagrees', at: T, block: 40, why: null, assets: [{ asset: 'x', symbol: 'tINR', decimals: 2, words: 'test rupees', books: '149650', inFlight: '0', chain: '149150', difference: '-500' }] }))
-    expect(row).toMatchObject({ what: 'Your books and your on-chain wallet disagree', bucket: 'trouble', stamp: { tone: 'void', word: 'Books and chain disagree' }, after: 'Nothing was corrected' })
+    expect(row).toMatchObject({ what: 'Your books and your blockchain wallet disagree', bucket: 'trouble', stamp: { tone: 'void', word: 'Books and chain disagree' }, after: 'Nothing was corrected' })
     expect(row!.detail.join(' | ')).toMatch(/the books hold 1,496.50 test rupees with 0.00 test rupees in flight; the chain holds 1,491.50 test rupees/)
   })
 

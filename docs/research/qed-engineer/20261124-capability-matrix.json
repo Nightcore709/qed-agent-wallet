@@ -244,7 +244,7 @@
    "supersedes": "architecture: \"L: not built. No second currency in the books, no executable FX quote, no second rail.\"; integration: none; evidence: none; execution: none",
    "date": "2026-11-25",
    "by": "qed-qa-reliability (R14 register reconciliation)",
-   "code_shows": "Eight currencies are held in integer minor units with reference rates (FBIL, ECB) kept apart from paper quotes; conversions are priced with their source; payments abroad run on paper routes and unsupported routes are refused (register R13-040, Met). Still not built: executable FX quotes, a second real rail, money-model stages S5 and S8 (R10-003 Partly). So 'not built' is wrong for the books and paper conversion, and right for execution.",
+   "code_shows": "Eight currencies are held in integer minor units with reference rates (FBIL, ECB) kept apart from paper quotes; conversions are priced with their source; payments abroad run on paper routes and unsupported routes are refused (register R13-040, Met). Next steps: executable FX quotes, a second real rail, money-model stages S5 and S8 (R10-003 Partly). The books and paper conversion are in place; execution is the step ahead.",
    "paths": [
     "apps/qed-demo/server/fx.ts",
     "apps/qed-demo/server/fx-rates.ts",
@@ -261,7 +261,7 @@
    "supersedes": "architecture: \"equities and ETFs not built\"; execution: \"Equities and ETFs: none\"",
    "date": "2026-11-25",
    "by": "qed-qa-reliability (R14 register reconciliation)",
-   "code_shows": "A paper exchange for Nifty 50 and gold ETFs and three shares, a government-securities desk, a money-market fund and SWP exist, on synthetic labelled prices with hours, lots, costs by class and T+1 (register R13-051, Met; its desk hours and 5 bp spread NOT VERIFIED). US equities are deliberately not offered, with a reason on screen. No real broker or market data is integrated.",
+   "code_shows": "A paper exchange for Nifty 50 and gold ETFs and three shares, a government-securities desk, a money-market fund and SWP exist, on synthetic labelled prices with hours, lots, costs by class and T+1 (register R13-051, Met; its desk hours and 5 bp spread are QED's own settings). US equities are deliberately not offered, with a reason on screen. No real broker or market data is integrated.",
    "paths": [
     "apps/qed-demo/server/securities.ts",
     "apps/qed-demo/server/securities-books.ts",

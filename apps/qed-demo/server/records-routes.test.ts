@@ -10,6 +10,7 @@ import { authenticatorFor, signUp, stepUp } from '../scripts/lib/passkey-client.
 import { startApi } from './api.ts'
 import { loadConfig } from './core.ts'
 import { applyDueDeletions, eraseAccount, purgeCandidates } from './records.ts'
+import { exampleSetup } from './household.ts' // R17 G-SETUP: set-up takes every field
 
 type J = Record<string, any>
 const PORT = 20000 + Math.floor(Math.random() * 20000)
@@ -35,7 +36,7 @@ describe('data rights routes', () => {
   it('exports, logs the sign-in, and deletes only after a passkey confirmation, the delay and no cancellation', async () => {
     const c = client(), key = authenticatorFor(PORT)
     const made = await signUp(c.ok, key, `rec-${PORT}`, 'Record Keeper')
-    await c.ok('POST', '/api/household', { opening: { bank: 5_000_000, fd: 0, card: 0, personalLoan: 0, homeLoan: 0 } }).catch(() => undefined)
+    await c.ok('POST', '/api/household', exampleSetup('INR', { opening: { bank: 5_000_000, fd: 0, card: 0, personalLoan: 0, homeLoan: 0 } })).catch(() => undefined)
 
     const view = await c.ok('GET', '/api/data')
     expect(view.deletion.pending).toBeNull()
@@ -122,7 +123,7 @@ describe('data rights routes', () => {
       const other = client(); await signUp(other.ok, authenticatorFor(PORT), `other-${PORT}`, 'Other')
       expect((await other.call('GET', '/api/records/purge')).status).toBe(403)
       // no fresh passkey confirmation: refused
-      db.run('UPDATE sessions SET stepup_at = NULL, stepup_method = NULL WHERE user_id = ?', (db.get<{ id: string }>('SELECT id FROM users WHERE handle = ?', handle)!).id)
+      db.run('UPDATE sessions SET stepup_at = NULL, stepup_method = NULL WHERE user_id = ?', (db.get<{ id: string }>('SELECT id FROM users WHERE LOWER(handle) = LOWER(?)', handle)!).id)
       const no = await op.call('POST', '/api/records/purge', { personId: g.userId, previewDigest: cand.previewDigest })
       expect([no.status, no.json.error?.code]).toEqual([401, 'stepup_required'])
       await stepUp(op.ok, opKey)

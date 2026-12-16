@@ -28,6 +28,7 @@
  * discovered at run time. On an isolated test stack only (QED_TEST_STACK=1, no public origin) QED_GOOGLE_ISSUER points
  * the flow at a local stand-in issuer (server/oidc-standin.ts), which the interface then labels as a stand-in.
  */
+import { egressFetch } from './egress.ts'
 import { createHash, createPublicKey, type KeyObject, randomBytes, timingSafeEqual, verify as verifySignature } from 'node:crypto'
 import { freeHandle } from './access.ts'
 import { endPresented, rateLimit, type NewSession, type Session } from './auth.ts'
@@ -94,7 +95,7 @@ export async function verifyIdToken(token: unknown, o: { clientId: string; issue
  * The issuer's signing keys by key id, from its JWKS. Kept for an hour; a key id not in the kept set makes one new read
  * (keys rotate), at most once a minute, so tokens with made-up key ids cannot make QED ask again and again.
  */
-export function jwksKeys(uri: string, fetchImpl: typeof fetch = fetch): KeyFor {
+export function jwksKeys(uri: string, fetchImpl: typeof fetch = (u, i) => egressFetch('google', u as string, i)): KeyFor {
   let keys = new Map<string, KeyObject>(), readAt = 0
   const read = async (now: number): Promise<void> => {
     readAt = now
@@ -158,7 +159,7 @@ async function exchange(g: GoogleConfig, code: string, verifier: string): Promis
   const failed = (): AppError => new AppError(502, 'google_failed', 'Google did not complete the sign-in, so nothing was changed. Try again.')
   let res: Response
   try {
-    res = await fetch(g.tokenEndpoint, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10_000), headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
+    res = await egressFetch('google', g.tokenEndpoint, { method: 'POST', redirect: 'error', signal: AbortSignal.timeout(10_000), headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
       body: new URLSearchParams({ grant_type: 'authorization_code', code, client_id: g.clientId, client_secret: g.clientSecret, redirect_uri: g.redirectUri, code_verifier: verifier }).toString() })
   } catch { throw failed() }
   if (!res.ok) throw failed()

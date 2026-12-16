@@ -25,7 +25,7 @@ export async function pauseWithCode(ctx: Ctx, input: { handle: unknown; code: un
   if (!rateLimit(db, `recovery:${ip}`, 10, 3600_000, now)) throw new AppError(429, 'too_many', 'Too many attempts from this address. Try again later.')
   const handle = typeof input.handle === 'string' ? input.handle.trim().toLowerCase().replace(/^@/, '') : ''
   const code = typeof input.code === 'string' ? input.code : ''
-  const person = db.get<{ id: string }>(`SELECT id FROM users WHERE handle = ? AND kind = 'person'`, handle)
+  const person = db.get<{ id: string }>(`SELECT id FROM users WHERE LOWER(handle) = LOWER(?) AND kind = 'person'`, handle)
   // an unknown handle costs the same derivation as a real attempt and answers the same
   if (!person) { await scryptCodeAsync(DUMMY_SALT, code); return { ok: true } }
   const rows = db.all<CodeRow>('SELECT id, salt, code_hash, algo FROM recovery_codes WHERE person_id = ? AND used_at IS NULL AND replaced_at IS NULL', person.id)

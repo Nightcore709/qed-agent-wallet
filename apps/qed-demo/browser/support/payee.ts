@@ -8,13 +8,15 @@ import { expect, type Page } from '@playwright/test'
 
 const escapeRe = (s: string): string => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
-export async function addPayeeOnSpend(page: Page, name: string, address: string): Promise<void> {
+export async function addPayeeOnSpend(page: Page, name: string, address: string, kind = 'other'): Promise<void> {
   // the form is open when there is no payee yet, and one press away after that: wait for the page to draw either
   const open = page.getByRole('button', { name: 'Add a payee', exact: true }), field = page.getByLabel('Name', { exact: true })
   await expect(open.or(field)).toBeVisible()
   if (await open.isVisible()) await open.click()
   await page.getByLabel('Name', { exact: true }).fill(name)
   await page.getByLabel('Payment address').fill(address)
+  // R17 G-FORMS2: the payee's kind starts unchosen and is required; the person chooses it
+  await page.locator('form.pay-add-form').getByLabel('Kind', { exact: true }).selectOption(kind)
   await page.getByRole('button', { name: 'Add this payee', exact: true }).click()
   const added = page.getByRole('radiogroup', { name: 'To' }).getByRole('radio', { name: new RegExp(`\\(${escapeRe(address)}\\)$`) })
   const asks = page.getByLabel('I checked this address with the payee myself, not from a message or a call')

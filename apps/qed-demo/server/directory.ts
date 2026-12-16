@@ -95,7 +95,7 @@ export function publishListing(db: Db, who: string, raw: unknown, now: number): 
   if (Object.keys(fields).length) throw bad('Check the highlighted fields.', fields)
   const problem = problemOf(b.problem)
   if (!personOf(db, who)) throw refused('households_only', 'The directory lists households\' work; a business workspace cannot publish here in this build.')
-  if (!vaultOf(db, who)) throw refused('wallet_needed', 'Work in the directory is paid through the escrow on the chain. Set up your on-chain wallet first, under Vault.')
+  if (!vaultOf(db, who)) throw refused('wallet_needed', 'Work in the directory is paid through the escrow on the chain. Set up your blockchain wallet first, under Vault.')
   if ((db.get<{ n: number }>(`SELECT COUNT(*) n FROM directory_listings WHERE user_id = ? AND state = 'open'`, who)?.n ?? 0) >= 20) throw refused('too_many_listings', 'You have 20 open listings. Close one before publishing another.')
   const id = newId('lst', now)
   db.run(`INSERT INTO directory_listings (id, user_id, kind, title, detail, problem_json, amount, deliver_within_hours, state, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'open', ?)`, id, who, b.kind as string, title, detail, j(problem), b.amount as number, b.deliverWithinHours as number, now)
@@ -129,7 +129,7 @@ export function sendQuote(db: Db, who: string, listingId: string, raw: unknown, 
   if (!isHours(b.deliverWithinHours)) fields.deliverWithinHours = 'A delivery time from 1 to 336 hours.'
   const note = clean(b.note, 400)
   if (Object.keys(fields).length) throw bad('Check the highlighted fields.', fields)
-  if (!personOf(db, who) || !vaultOf(db, who)) throw refused('wallet_needed', 'Work in the directory is paid through the escrow on the chain, into your on-chain wallet. Set it up first, under Vault.')
+  if (!personOf(db, who) || !vaultOf(db, who)) throw refused('wallet_needed', 'Work in the directory is paid through the escrow on the chain, into your blockchain wallet. Set it up first, under Vault.')
   // a dispute step: the decider named by handle, the paper escrow's defaults unless set (test seconds on a test stack only)
   const dispute = b.dispute === undefined || b.dispute === null ? null : disputeChoice(db, who, l.user_id, { ...disputeDefaults(), may: { pay: true, refund: true, split: true }, ...(b.dispute as Json) })
   const id = newId('quo', now)
@@ -180,8 +180,8 @@ export function takeOffer(db: Db, who: string, listingId: string, now: number): 
 /** The job on the provider's side, as its own form would make it: one milestone, the listing's work, the agreed price and time. */
 function createJobFor(db: Db, x: { providerWs: string; clientWs: string; listing: Listing; amount: number; hours: number; dispute: string | null }, now: number): string {
   const client = personOf(db, x.clientWs)
-  if (!client || !vaultOf(db, x.clientWs)) throw refused('wallet_needed', 'Work from the directory is paid through the escrow on the chain. Set up your on-chain wallet first, under Vault.')
-  if (!vaultOf(db, x.providerWs)) throw refused('provider_unavailable', 'That household no longer has an on-chain wallet to be paid into.')
+  if (!client || !vaultOf(db, x.clientWs)) throw refused('wallet_needed', 'Work from the directory is paid through the escrow on the chain. Set up your blockchain wallet first, under Vault.')
+  if (!vaultOf(db, x.providerWs)) throw refused('provider_unavailable', 'That household no longer has a blockchain wallet to be paid into.')
   const dispute = x.dispute ? parse<Parameters<typeof insertChainJob>[1]['dispute']>(x.dispute, null) : null
   const made = insertChainJob(db, { providerWs: x.providerWs, personId: x.providerWs, client, title: x.listing.title, problem: parse<Json>(x.listing.problem_json, {}), dispute, milestones: [{ title: 'The work', amount: x.amount, deliverWithinHours: x.hours }], extra: { from: { directory: x.listing.id } } }, now)
   return made.id

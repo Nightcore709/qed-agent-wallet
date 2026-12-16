@@ -1,0 +1,137 @@
+{
+  "base": "http://127.0.0.1:13010",
+  "origin": "http://qed.localhost:13010",
+  "startedAt": "2026-12-13T23:40:11.144Z",
+  "steps": [
+    {
+      "name": "ready",
+      "atMs": 145,
+      "status": 200,
+      "ready": true,
+      "checks": {
+        "database": true,
+        "schema": true,
+        "engine": true,
+        "approval-origins": true,
+        "outbox": true,
+        "accepting": true,
+        "wallet": true
+      }
+    },
+    {
+      "name": "live",
+      "atMs": 163,
+      "status": 200
+    },
+    {
+      "name": "signed up with a passkey",
+      "atMs": 800,
+      "handle": "ownermxmhkw4s",
+      "userId": "usr_1m9rwee5cdt083pr8gf",
+      "cookie": "qed_session",
+      "recoveryCodes": 10,
+      "rpId": "qed.localhost"
+    },
+    {
+      "name": "paper household opened",
+      "atMs": 850
+    },
+    {
+      "name": "payee added",
+      "atMs": 913,
+      "payeeId": "pye_1m9rweew8w7mvtmbjz0",
+      "nameCheck": "unknown"
+    },
+    {
+      "name": "payment approved with the passkey",
+      "atMs": 1181,
+      "approvalId": "apr_1m9rweewteqgs2hr1jz",
+      "amountPaise": 123400,
+      "method": "passkey",
+      "complete": true
+    },
+    {
+      "name": "payment submitted to the engine",
+      "atMs": 1201,
+      "actionId": "act_1m9rwef57vzebvwn9n9",
+      "state": "planned"
+    },
+    {
+      "name": "payment as the engine left it",
+      "atMs": 4589,
+      "state": "done",
+      "economicId": "man_1m9rweewt1g9b553jwg",
+      "receipt": "rcp_1m9rwej8xefs26emc5k",
+      "rail": "settled"
+    },
+    {
+      "name": "receipts",
+      "atMs": 4608,
+      "count": 1,
+      "chain": {
+        "ok": true,
+        "count": 1,
+        "brokenAt": null,
+        "head": "6f340da3397c06daf240fb57157b0044f2ea6baa1a595788bc8ddc451a6f8289"
+      }
+    },
+    {
+      "name": "wallet created, owned by the passkey",
+      "atMs": 5369,
+      "status": "awaiting-acceptance",
+      "signers": 1,
+      "threshold": 1
+    },
+    {
+      "name": "wallet: provision",
+      "atMs": 5802,
+      "job": "99d0590c-841c-4db9-aab1-2d6fd32a3338",
+      "status": "done",
+      "outcome": "executed",
+      "summary": "The owner account accepted ownership of the treasury and reserve vaults; the opening grant of 100,000.00 test tINR arrived in the vault. No mandate is signed ye",
+      "error": null
+    },
+    {
+      "name": "wallet accepted: the opening grant arrived",
+      "atMs": 6038,
+      "provisioned": true,
+      "treasury": "10000000",
+      "cosigner": "separate-process"
+    },
+    {
+      "name": "wallet: mandate",
+      "atMs": 6398,
+      "job": "55be0294-28fd-4242-83f7-bcb725663bcd",
+      "status": "done",
+      "outcome": "executed",
+      "summary": "Owner signed mandate v1: ≤ 2,500.00 tINR per conversion, ≤ 10,000.00 a day, payees unchanged",
+      "error": null
+    },
+    {
+      "name": "wallet: pay",
+      "atMs": 6837,
+      "job": "89b9b901-445e-44eb-bd46-f373d1ebcf77",
+      "status": "done",
+      "outcome": "executed",
+      "summary": "Paid 3.00 tINR to CloudCo; treasury now 99,997.00 tINR.",
+      "error": null
+    },
+    {
+      "name": "wallet after the payment",
+      "atMs": 6866,
+      "treasury": "9999700",
+      "mandate": "active"
+    }
+  ],
+  "actionId": "act_1m9rwef57vzebvwn9n9",
+  "ok": true,
+  "wallet": true,
+  "readiness": {
+    "status": 200,
+    "homeContext": {
+      "total": 0,
+      "sites": []
+    }
+  },
+  "finishedAt": "2026-12-13T23:40:18.107Z"
+}

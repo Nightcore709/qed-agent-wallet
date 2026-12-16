@@ -8,8 +8,10 @@
 import { Download } from 'lucide-react'
 import { useId, useState } from 'react'
 import { inrExact } from '../../shared/money.ts'
-import { api, fmt, httpsOnly, useData } from '../lib/core.ts'
+import { api, fmt, httpsOnly, useData, zoneDay } from '../lib/core.ts'
 import { Btn, Loading, Note, Problem, Stamp, useAction } from '../ui/kit.tsx'
+import { IndiaRules } from '../ui/india-rules.tsx'
+import { PrintButton, PrintNote } from '../ui/print.tsx'
 import { ActivityHead } from './Activity.tsx'
 
 interface Line { fy: string; cls: string; term: string; section: string; rateBp: number | null; modelled: boolean; proceeds: string; cost: string; gain: string; note: string }
@@ -41,24 +43,31 @@ function save(name: string, body: string, type: string): void {
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
+/** The downloaded statement's file name: the day it was made, on the household's calendar (G-WALK W-21; it carried the rule set's date). */
+export const statementFileName = (s: { generatedAt: number }, ext: 'csv' | 'json'): string => `qed-tax-statement-${zoneDay(s.generatedAt)}.${ext}`
+
 export function TaxScreen() {
   const st = useData<Statement>('/api/tax', ['action', 'run'])
   const [pick, setPick] = useState<string | null>(null)
   const tabs = useId()
-  const csv = useAction(async () => { const s = await api<Statement>('GET', '/api/tax?csv=1'); save(`qed-tax-statement-${s.ruleSet.asOf}.csv`, s.csv ?? '', 'text/csv;charset=utf-8') })
-  const json = useAction(async () => { const s = await api<Statement>('GET', '/api/tax'); save(`qed-tax-statement-${s.ruleSet.asOf}.json`, JSON.stringify(s, null, 2), 'application/json') })
+  const csv = useAction(async () => { const s = await api<Statement>('GET', '/api/tax?csv=1'); save(statementFileName(s, 'csv'), s.csv ?? '', 'text/csv;charset=utf-8') })
+  const json = useAction(async () => { const s = await api<Statement>('GET', '/api/tax'); save(statementFileName(s, 'json'), JSON.stringify(s, null, 2), 'application/json') })
   const s = st.data
   const years = s ? [...s.years].reverse() : []
   const y = s ? years.find((x) => x.fy === pick) ?? years[0] : undefined
 
   return (
     <div className="tx">
+      <PrintNote />
       <ActivityHead title="Tax statement" actions={s ? <>
         <Btn small busy={csv.busy} onClick={() => void csv.run()}><Download aria-hidden="true" />Download CSV</Btn>
         <Btn small busy={json.busy} onClick={() => void json.run()}><Download aria-hidden="true" />Download JSON</Btn>
+        <PrintButton small />
       </> : null}>Realised gains from your holdings, by financial year (April to March) and kind of asset, worked out from the ledger&rsquo;s first-in, first-out lots.</ActivityHead>
+      {/* R17 DF-8: a household in another currency is told once that the year, the rates and the clock here are India's */}
+      <IndiaRules>These are India&rsquo;s rules: India&rsquo;s tax year (1 April to 31 March), India&rsquo;s rates on capital gains and India&rsquo;s clock, whatever your home currency. This is not a statement for tax anywhere else.</IndiaRules>
       <Note tone="wait" title={s ? `${s.label}. Rule set dated ${fmt.dayYear(Date.parse(s.ruleSet.asOf))}.` : 'Modelled, not tax advice.'}>
-        <p>These are paper trades, so these are the tax figures of simulated trades. The rules are QED&rsquo;s reading of the sources listed at the foot of this page; some are not verified against the Act&rsquo;s own text. Check with a tax professional before you file anything.</p>
+        <p>These are paper trades, so these are the tax figures of simulated trades. The rules are QED&rsquo;s reading of the sources listed at the foot of this page; the ones to confirm are listed there too. Check with a tax professional before you file anything.</p>
       </Note>
       <Problem error={csv.error ?? json.error} />
       {!s ? (st.error ? <><Problem error={st.error} /><Btn small onClick={st.reload}>Try again</Btn></> : <Loading what="Working out your tax statement" />) : !y ? (
@@ -144,7 +153,7 @@ export function TaxScreen() {
           <section className="panel tx-sec" aria-labelledby="tx-src">
             <h2 id="tx-src">Sources, as read on {fmt.dayYear(Date.parse(s.ruleSet.asOf))}</h2>
             <ul className="tx-list">{s.ruleSet.sources.map((x) => <li key={x.id}>{x.claim}. {httpsOnly(x.url) ? <a href={httpsOnly(x.url)} target="_blank" rel="noreferrer noopener">{new URL(x.url).hostname}<span className="sr"> (another site, in a new tab)</span></a> : <span>{String(x.url)}</span>}</li>)}</ul>
-            <h3>Not verified</h3>
+            <h3>To confirm with a tax professional</h3>
             <ul className="tx-list">{s.ruleSet.notVerified.map((x) => <li key={x}>{x}</li>)}</ul>
             <h3>Assumptions</h3>
             <ul className="tx-list">{s.assumptions.map((x) => <li key={x}>{x}</li>)}</ul>

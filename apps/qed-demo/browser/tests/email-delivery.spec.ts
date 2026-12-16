@@ -180,7 +180,7 @@ test('there is no developer outbox and no phone-number form where email goes thr
   await signUp(page, { name: 'Nina Paul', email, password: pass(), handle })
   expect((await page.request.get(`${s.base}/api/dev/outbox`)).status()).toBe(404)
   await page.getByRole('button', { name: 'Not now' }).click()
-  await page.goto(`${s.base}/security`)
+  await page.goto(`${s.base}/security#addresses`)
   await expect(page.getByRole('heading', { name: /Security/ }).first()).toBeVisible()
   await expect(page.getByLabel('Add an email address')).toBeVisible()
   await expect(page.getByText('Add a phone number for security notices')).toHaveCount(0)

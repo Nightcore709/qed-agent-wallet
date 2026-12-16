@@ -1,0 +1,34 @@
+{
+ "id": "IN",
+ "name": "India (RBI holiday matrix, Mumbai)",
+ "zone": "Asia/Kolkata",
+ "weekend": [
+  0
+ ],
+ "saturdaysOff": [
+  2,
+  4
+ ],
+ "coverage": {
+  "from": "2026-11-01",
+  "to": "2026-11-30"
+ },
+ "holidays": [
+  {
+   "day": "2026-11-10",
+   "name": "Bank holiday (Mumbai)"
+  },
+  {
+   "day": "2026-11-24",
+   "name": "Bank holiday (Mumbai)"
+  }
+ ],
+ "cutOff": null,
+ "sources": [
+  {
+   "url": "https://www.rbi.org.in/Scripts/HolidayMatrixDisplay.aspx",
+   "readOn": "2026-11-19",
+   "words": "RBI holiday matrix, Mumbai, November 2026 (10 and 24 Nov), and the second and fourth Saturdays (research CAL-04, Verified). Other months were not read, so they are NOT covered: a question about them is refused, never answered from weekends alone. UPI, IMPS and RTGS run outside bank hours; NEFT's 24x7 limits are the partner's. India is covered for November 2026 ONLY, and that coverage has ended: RBI's holiday matrix is read a month at a time and its robots policy refuses programs (robots.txt answers a program 'Unauthorised Access'), so the other months are NOT fetched by any script. They may be read by a person in a browser and transcribed here with the date read; until then India fails closed and an incident is raised (calendarIncidents)."
+  }
+ ]
+}

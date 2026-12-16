@@ -1,0 +1,151 @@
+node v26.13.1 x86_64
+openssl 3.5.9
+sha3-256 hashes: true
+ml-kem-768 keygen ok ml-kem-768
+ml-kem-1024 keygen ok ml-kem-1024
+ml-dsa-65 keygen ok ml-dsa-65
+slh-dsa-sha2-192s keygen ok slh-dsa-sha2-192s
+sha3-256(abc) 3a985da74fe225b2045c172d6bd390bd855f086e3e9d525b46bfe24511431532 expect 3a985da74fe225b2045c172d6bd390bd855f086e3e9d525b46bfe24511431532
+=== selftest
+QED R17 start-up self-test (not product code): once, cold, in a process of its own
+node v26.13.1, OpenSSL 3.5.9, linux/x64, 2026-12-10T03:21:41.983Z, load average 0.62 0.9 1.02
+vectors carried: 49364 bytes (ML-KEM-1024 (NIST) 4768; ML-DSA-65 (NIST) 5479; SLH-DSA-SHA2-192s (NIST) 24464; the hand-off pair (Composite ML-KEM draft 24) 3490; the composite signature (RFC 10073) 8909; QED's own layer (layer-vector.py) 2254)
+
+passes    26.85 ms  SHA-256: the digest of "abc"
+passes     2.39 ms  SHA-512: the digest of "abc"
+passes     1.29 ms  SHA3-256: the digest of "abc"
+passes    16.93 ms  HKDF-SHA-256: RFC 5869, test case 1
+passes    26.42 ms  AES-256-GCM: test case 14 of the GCM specification; a changed tag is refused
+passes    54.16 ms  ML-KEM-1024: NIST decapsulation vector; a changed ciphertext gives another secret
+passes    14.45 ms  ML-DSA-65: NIST verification vector; a changed signature is refused
+passes     8.64 ms  SLH-DSA-SHA2-192s: NIST verification vector; a changed signature is refused
+passes    39.21 ms  the hand-off's KEM, id-MLKEM1024-ECDH-P384-SHA3-256: the draft's vector decapsulates to its secret; a changed ML-KEM ciphertext does not
+passes    18.44 ms  the composite signature, id-MLDSA65-Ed25519-SHA512: RFC 10073's vector verifies in both halves, without and with its context; its Ed25519 half is reproduced from its private key; a changed signature is refused
+passes     1.14 ms  QED's own layer: the combiner, the content key bound to the header and the sealed bytes equal the Python known answer; a changed tag is refused
+
+the checks together: 213.85 ms; the whole process, Node's own start included: 810 ms
+every check passed
+selftest exit 0
+=== kat
+QED R17 post-quantum known-answer run
+node v26.13.1, OpenSSL 3.5.9, linux/x64, 2026-12-10T03:21:44.194Z
+checks 3293 (one per vector and direction): agree 873, differ 0, not run 2420
+
+by direction:
+  key generation                     agree  159  differ  0  not run  120
+  encapsulation                      agree    0  differ  0  not run   92
+  decapsulation                      agree  116  differ  0  not run    6
+  key check                          agree   60  differ  0  not run    0
+  verification                       agree  482  differ  0  not run 1207
+  signing                            agree    0  differ  0  not run  995
+  variation made by this script      agree   50  differ  0  not run    0
+  signing, the deterministic half    agree    3  differ  0  not run    0
+  combiner                           agree    3  differ  0  not run    0
+
+agree    25/25  [key generation] NIST ACVP: ML-KEM-512: the seed (d, z) gives the standard's encapsulation key, by the stable PKCS #8 import and by the raw import alike
+agree    25/25  [key generation] NIST ACVP: ML-KEM-768: the seed (d, z) gives the standard's encapsulation key, by the stable PKCS #8 import and by the raw import alike
+agree    25/25  [key generation] NIST ACVP: ML-KEM-1024: the seed (d, z) gives the standard's encapsulation key, by the stable PKCS #8 import and by the raw import alike
+agree    25/25  [decapsulation] NIST ACVP: ML-KEM-512: the ciphertexts of the encapsulation vectors, decapsulated, give their secrets
+agree    25/25  [decapsulation] NIST ACVP: ML-KEM-768: the ciphertexts of the encapsulation vectors, decapsulated, give their secrets
+agree    25/25  [decapsulation] NIST ACVP: ML-KEM-1024: the ciphertexts of the encapsulation vectors, decapsulated, give their secrets
+agree    10/10  [decapsulation] NIST ACVP: ML-KEM-512: decapsulation vectors, 5 with an altered ciphertext: the secret is the standard's in every case (for an altered one, its implicit-rejection value)
+agree    10/10  [decapsulation] NIST ACVP: ML-KEM-768: decapsulation vectors, 5 with an altered ciphertext: the secret is the standard's in every case (for an altered one, its implicit-rejection value)
+agree    10/10  [decapsulation] NIST ACVP: ML-KEM-1024: decapsulation vectors, 5 with an altered ciphertext: the secret is the standard's in every case (for an altered one, its implicit-rejection value)
+agree    10/10  [key check] NIST ACVP: ML-KEM-512: decapsulation-key check (FIPS 203, 7.3): an invalid key is refused, a valid one used
+agree    10/10  [key check] NIST ACVP: ML-KEM-512: encapsulation-key check (FIPS 203, 7.2): an invalid key is refused, a valid one used
+agree    10/10  [key check] NIST ACVP: ML-KEM-768: decapsulation-key check (FIPS 203, 7.3): an invalid key is refused, a valid one used
+agree    10/10  [key check] NIST ACVP: ML-KEM-768: encapsulation-key check (FIPS 203, 7.2): an invalid key is refused, a valid one used
+agree    10/10  [key check] NIST ACVP: ML-KEM-1024: decapsulation-key check (FIPS 203, 7.3): an invalid key is refused, a valid one used
+agree    10/10  [key check] NIST ACVP: ML-KEM-1024: encapsulation-key check (FIPS 203, 7.2): an invalid key is refused, a valid one used
+agree    25/25  [key generation] NIST ACVP: ML-DSA-44: the seed gives the standard's public key, by the stable PKCS #8 import and by the raw import alike
+agree    25/25  [key generation] NIST ACVP: ML-DSA-65: the seed gives the standard's public key, by the stable PKCS #8 import and by the raw import alike
+agree    25/25  [key generation] NIST ACVP: ML-DSA-87: the seed gives the standard's public key, by the stable PKCS #8 import and by the raw import alike
+agree    15/15  [verification] NIST ACVP: ML-DSA-44 verification vectors (external interface, pure): valid accepted, each altered one refused
+agree    15/15  [verification] NIST ACVP: ML-DSA-65 verification vectors (external interface, pure): valid accepted, each altered one refused
+agree    15/15  [verification] NIST ACVP: ML-DSA-87 verification vectors (external interface, pure): valid accepted, each altered one refused
+agree    14/14  [verification] NIST ACVP: SLH-DSA-SHA2-128f verification vectors (external interface, pure): valid accepted, each altered one refused
+agree    14/14  [verification] NIST ACVP: SLH-DSA-SHA2-192f verification vectors (external interface, pure): valid accepted, each altered one refused
+agree    14/14  [verification] NIST ACVP: SLH-DSA-SHA2-256f verification vectors (external interface, pure): valid accepted, each altered one refused
+agree    14/14  [verification] NIST ACVP: SLH-DSA-SHAKE-128f verification vectors (external interface, pure): valid accepted, each altered one refused
+agree    14/14  [verification] NIST ACVP: SLH-DSA-SHAKE-192f verification vectors (external interface, pure): valid accepted, each altered one refused
+agree    14/14  [verification] NIST ACVP: SLH-DSA-SHAKE-256f verification vectors (external interface, pure): valid accepted, each altered one refused
+agree    14/14  [verification] NIST ACVP: SLH-DSA-SHA2-128s verification vectors (external interface, pure): valid accepted, each altered one refused
+agree    14/14  [verification] NIST ACVP: SLH-DSA-SHA2-192s verification vectors (external interface, pure): valid accepted, each altered one refused
+agree    14/14  [verification] NIST ACVP: SLH-DSA-SHA2-256s verification vectors (external interface, pure): valid accepted, each altered one refused
+agree    14/14  [verification] NIST ACVP: SLH-DSA-SHAKE-128s verification vectors (external interface, pure): valid accepted, each altered one refused
+agree    14/14  [verification] NIST ACVP: SLH-DSA-SHAKE-192s verification vectors (external interface, pure): valid accepted, each altered one refused
+agree    14/14  [verification] NIST ACVP: SLH-DSA-SHAKE-256s verification vectors (external interface, pure): valid accepted, each altered one refused
+agree    15/15  [verification] NIST ACVP: ML-DSA-44 signing vectors (external interface, pure, deterministic): the standard's signature verifies under its public key
+agree    15/15  [verification] NIST ACVP: ML-DSA-65 signing vectors (external interface, pure, deterministic): the standard's signature verifies under its public key
+agree    15/15  [verification] NIST ACVP: ML-DSA-87 signing vectors (external interface, pure, deterministic): the standard's signature verifies under its public key
+agree    15/15  [verification] NIST ACVP: ML-DSA-44 signing vectors (external interface, pure, with given randomness): the standard's signature verifies under its public key
+agree    15/15  [verification] NIST ACVP: ML-DSA-65 signing vectors (external interface, pure, with given randomness): the standard's signature verifies under its public key
+agree    15/15  [verification] NIST ACVP: ML-DSA-87 signing vectors (external interface, pure, with given randomness): the standard's signature verifies under its public key
+agree     7/7   [verification] NIST ACVP: SLH-DSA-SHA2-128f signing vectors (external interface, pure, deterministic): the standard's signature verifies under its public key
+agree     7/7   [verification] NIST ACVP: SLH-DSA-SHA2-192f signing vectors (external interface, pure, deterministic): the standard's signature verifies under its public key
+agree     7/7   [verification] NIST ACVP: SLH-DSA-SHA2-256f signing vectors (external interface, pure, deterministic): the standard's signature verifies under its public key
+agree     7/7   [verification] NIST ACVP: SLH-DSA-SHAKE-128f signing vectors (external interface, pure, deterministic): the standard's signature verifies under its public key
+agree     7/7   [verification] NIST ACVP: SLH-DSA-SHAKE-192f signing vectors (external interface, pure, deterministic): the standard's signature verifies under its public key
+agree     7/7   [verification] NIST ACVP: SLH-DSA-SHAKE-256f signing vectors (external interface, pure, deterministic): the standard's signature verifies under its public key
+agree     7/7   [verification] NIST ACVP: SLH-DSA-SHA2-128s signing vectors (external interface, pure, deterministic): the standard's signature verifies under its public key
+agree     7/7   [verification] NIST ACVP: SLH-DSA-SHA2-192s signing vectors (external interface, pure, deterministic): the standard's signature verifies under its public key
+agree     7/7   [verification] NIST ACVP: SLH-DSA-SHA2-256s signing vectors (external interface, pure, deterministic): the standard's signature verifies under its public key
+agree     7/7   [verification] NIST ACVP: SLH-DSA-SHAKE-128s signing vectors (external interface, pure, deterministic): the standard's signature verifies under its public key
+agree     7/7   [verification] NIST ACVP: SLH-DSA-SHAKE-192s signing vectors (external interface, pure, deterministic): the standard's signature verifies under its public key
+agree     7/7   [verification] NIST ACVP: SLH-DSA-SHAKE-256s signing vectors (external interface, pure, deterministic): the standard's signature verifies under its public key
+agree     7/7   [verification] NIST ACVP: SLH-DSA-SHA2-128f signing vectors (external interface, pure, with given randomness): the standard's signature verifies under its public key
+agree     7/7   [verification] NIST ACVP: SLH-DSA-SHA2-192f signing vectors (external interface, pure, with given randomness): the standard's signature verifies under its public key
+agree     7/7   [verification] NIST ACVP: SLH-DSA-SHA2-256f signing vectors (external interface, pure, with given randomness): the standard's signature verifies under its public key
+agree     7/7   [verification] NIST ACVP: SLH-DSA-SHAKE-128f signing vectors (external interface, pure, with given randomness): the standard's signature verifies under its public key
+agree     7/7   [verification] NIST ACVP: SLH-DSA-SHAKE-192f signing vectors (external interface, pure, with given randomness): the standard's signature verifies under its public key
+agree     7/7   [verification] NIST ACVP: SLH-DSA-SHAKE-256f signing vectors (external interface, pure, with given randomness): the standard's signature verifies under its public key
+agree     7/7   [verification] NIST ACVP: SLH-DSA-SHA2-128s signing vectors (external interface, pure, with given randomness): the standard's signature verifies under its public key
+agree     7/7   [verification] NIST ACVP: SLH-DSA-SHA2-192s signing vectors (external interface, pure, with given randomness): the standard's signature verifies under its public key
+agree     7/7   [verification] NIST ACVP: SLH-DSA-SHA2-256s signing vectors (external interface, pure, with given randomness): the standard's signature verifies under its public key
+agree     7/7   [verification] NIST ACVP: SLH-DSA-SHAKE-128s signing vectors (external interface, pure, with given randomness): the standard's signature verifies under its public key
+agree     7/7   [verification] NIST ACVP: SLH-DSA-SHAKE-192s signing vectors (external interface, pure, with given randomness): the standard's signature verifies under its public key
+agree     7/7   [verification] NIST ACVP: SLH-DSA-SHAKE-256s signing vectors (external interface, pure, with given randomness): the standard's signature verifies under its public key
+agree     3/3   [key generation] RFC 10073: ML-DSA-44, -65, -87 alone: the seed gives the public key
+agree     3/3   [verification] RFC 10073: ML-DSA-44, -65, -87 alone: the signature verifies; the one made with a context verifies only with it
+agree     8/8   [verification] RFC 10073: Composite ML-DSA with Ed25519, Ed448 or ECDSA (P-256, P-384, P-521): the RFC's signature verifies in both halves, without and with a context
+agree     8/8   [variation made by this script] RFC 10073: the same signatures with one byte changed in the ML-DSA half: that half fails, the traditional half still verifies, the whole is refused
+agree     8/8   [variation made by this script] RFC 10073: the same signatures with one byte changed in the traditional half: that half fails, the ML-DSA half still verifies, the whole is refused
+agree     8/8   [variation made by this script] RFC 10073: the same signatures read under another algorithm's label (a signature moved to another suite): both halves fail
+agree     8/8   [variation made by this script] RFC 10073: the signature made with a context, read without it: both halves fail
+agree     3/3   [key generation] RFC 10073: Composite ML-DSA with Ed25519 or Ed448: the two private halves give the RFC's public key
+agree     3/3   [signing, the deterministic half] RFC 10073: Composite ML-DSA with Ed25519 or Ed448: signing M' with the traditional private key reproduces the traditional half of the RFC's signature byte for byte, without and with a context
+agree     3/3   [combiner] Composite ML-KEM draft 24: Appendix F, worked examples (MLKEM768-ECDH-P256-SHA3-256, MLKEM768-X25519-SHA3-256, MLKEM1024-ECDH-P384-SHA3-256): SHA3-256 over the five given inputs gives the draft's secret
+agree     2/2   [decapsulation] Composite ML-KEM draft 24: ML-KEM-768 and ML-KEM-1024 alone: decapsulating the draft's ciphertext under its seed gives its secret
+agree     5/5   [decapsulation] Composite ML-KEM draft 24: ML-KEM-768 or -1024 beside X25519, X448 or ECDH (P-256, P-384, P-521): the combiner over this runtime's two halves gives the draft's secret (MLKEM768-X25519-SHA3-256, MLKEM768-ECDH-P256-SHA3-256, MLKEM768-ECDH-P384-SHA3-256, MLKEM1024-X448-SHA3-256, MLKEM1024-ECDH-P521-SHA3-256)
+agree     1/1   [decapsulation] Composite ML-KEM draft 24: the pair the record chooses for the hand-off, id-MLKEM1024-ECDH-P384-SHA3-256, on its own line: public key 1665 bytes, ciphertext 1665, private key 128, secret 32
+agree     6/6   [variation made by this script] Composite ML-KEM draft 24: the same with the ML-KEM secret replaced by zeros (that half known to an attacker): the result changes, and still depends on the other half
+agree     6/6   [variation made by this script] Composite ML-KEM draft 24: the same with the traditional secret replaced by zeros (that half known to an attacker): the result changes, and still depends on the ML-KEM half
+agree     6/6   [variation made by this script] Composite ML-KEM draft 24: the same with one byte of the ML-KEM ciphertext changed: another secret, no error (the opener must then fail on its own tag)
+agree     3/3   [key generation] X-Wing draft 11: Appendix C: the 32-byte key, expanded with SHAKE-256, gives this runtime's ML-KEM-768 and X25519 keys and the draft's public key
+agree     3/3   [decapsulation] X-Wing draft 11: Appendix C: decapsulating the draft's ciphertext gives its secret
+
+NOT RUN, by direction and reason (never counted as agreeing):
+   75 in  3 groups. [encapsulation] NIST ACVP: node:crypto takes no randomness input for an encapsulation or a signature, so the vector's output cannot be reproduced
+  405 in 27 groups. [verification] NIST ACVP: node:crypto offers the pure, external ML-DSA interface only (no pre-hash variant, no internal interface, no external mu)
+  792 in 72 groups. [verification] NIST ACVP: node:crypto offers the pure, external SLH-DSA interface only (no pre-hash variant, no internal interface, no external mu)
+  984 in 96 groups. [signing] NIST ACVP: node:crypto takes no randomness input for an encapsulation or a signature, so the vector's output cannot be reproduced
+  120 in 12 groups. [key generation] NIST ACVP: node:crypto has no seeded SLH-DSA key generation; the private key it imports already holds the public root
+   11 in  2 groups. [signing] RFC 10073: node:crypto takes no randomness input for an encapsulation or a signature, so the vector's output cannot be reproduced
+   10 in  1 groups. [verification] RFC 10073: a pair QED does not use (RSA or Brainpool); this script does not build it
+    6 in  1 groups. [decapsulation] Composite ML-KEM draft 24: a pair QED does not use (RSA or Brainpool); this script does not build it
+   14 in  1 groups. [encapsulation] Composite ML-KEM draft 24: node:crypto takes no randomness input for an encapsulation or a signature, so the vector's output cannot be reproduced
+    3 in  1 groups. [encapsulation] X-Wing draft 11: node:crypto takes no randomness input for an encapsulation or a signature, so the vector's output cannot be reproduced
+
+files read (bytes, SHA-256):
+acvp/ML-KEM-keyGen-FIPS203.json  558841  1708c2d54d17a53577cd56694c002ef7a6687baaf05d567a077fee770a56d713
+acvp/ML-KEM-encapDecap-FIPS203.json  1466549  42d4cf0816c9998fd43259ffd28773944be096a94dff2140346fa3f6de75f055
+acvp/ML-DSA-keyGen-FIPS204.json  882437  d4f2771fcb883f8cb77503b6e10416b0e2d4f7c20f5cd4998fa387a3b8ac9c8c
+acvp/ML-DSA-sigVer-FIPS204.json  4641144  4854f7925098fab1a5d934ad9d18c7173588257fded326749977630d5fe9173a
+acvp/SLH-DSA-sigVer-FIPS205.json  30797642  fc63f0985992bad1e68d24a74b3eec2b82199b4a94b06ba7195b61c44ec092d0
+acvp/ML-DSA-sigGen-FIPS204.json  8959562  ba88872cab864233a00a440bd8702fc6592ab28c46f556d608c82e36a6b0d3b6
+acvp/SLH-DSA-sigGen-FIPS205.json  38236348  88ebee9d9aa95a38cd4ecf6c0bb63668782c3af9a931acbcd6364f86e6693347
+acvp/SLH-DSA-keyGen-FIPS205.json  75294  37e3005b8c9592ea602157e46eb7d9cd17d95455b9c5fc0c1a1a4726609c8592
+rfc10073.txt  661708  f3c1a1e2499eec60c54a6334281b3341307214c41938230a65dbb711dafb43c0
+composite-kem-24.txt  354351  939e0a61a6fd6564a56497cfb00c5062337d1b95db0535f4b1d6e3204288d0b3
+xwing-11.txt  61105  1353f61f0d706199d86b6802eab83cabbb5195b2d99fb35bca20f5e4f83db786
+kat exit 0

@@ -9,6 +9,7 @@ import { activateProgram, requestProgramApproval, saveDraft } from './programs.t
 import { sha256hex } from './receipts.ts'
 import { stopPreview } from './stop-preview.ts'
 import { makeKit } from './testkit.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 const DAY = 86_400_000
 
@@ -19,7 +20,7 @@ describe('what pausing changes', () => {
     const sign = (draft: Parameters<typeof saveDraft>[2]) => {
       const d = saveDraft(k.ctx, k.userId, draft)
       const req = requestProgramApproval(k.ctx, k.userId, d.programId, [])
-      confirmApproval(k.db, k.userId, req.approvalId, { method: 'passkey', docHash: sha256hex(req.draft.document) }, now)
+      approveWithPasskey(k.db, k.userId, req.approvalId, now)
       activateProgram(k.ctx, k.userId, d.programId, req.approvalId)
     }
     const payee = (id: string, name: string, handle: string) => k.db.run('INSERT INTO payees (id, user_id, name, handle, category, created_at, verified_at) VALUES (?, ?, ?, ?, ?, ?, ?)', id, k.userId, name, handle, 'utilities', now, now)

@@ -49,7 +49,9 @@
  *                 is never made a wallet signer, until a separate restoration (server/recovery.ts requestAuthority) has
  *                 waited out its delay, told every device, address and recovery contact, and not been cancelled.
  */
+import { PRODUCTION_WAIT_SEC } from './production-waits.ts'
 import { logAccess } from './records.ts'
+import { observeSession } from './risk/devices.ts' // R17 RISK hook (RR-7.2)
 import { createHash, randomBytes, scrypt, scryptSync, timingSafeEqual } from 'node:crypto'
 import {
   type AuthenticationResponseJSON, generateAuthenticationOptions, generateRegistrationOptions, type RegistrationResponseJSON,
@@ -60,19 +62,27 @@ import { ABSOLUTE_MS, capSessions, checkNewPassword, checkRetyped, dummyHash, em
 import { AppError, audit, bad, type Config, type Db, emit, j, layerDigest, LEGACY_LAYER, legacyLayerSalt, newId, parse, whenIst } from './core.ts'
 import { sha256hex } from './receipts.ts'
 import { notice } from './execute.ts'
+import { type Resting, restingOn, restingWords } from './authority-rests.ts'
 import { maskAddress, notifyChannels, redactSpent } from './delivery.ts'
-import { PROFILE_KEYS, saveProfile, validateProfile } from './household.ts'
+import { householdZone, PROFILE_KEYS, saveProfile, validateProfile } from './household.ts'
+import { durationWords } from './resume-words.ts'
+import { DEFAULT_ZONE, isZone, whenIn } from '../shared/zone.ts'
 import { homeMoneyExact } from '../shared/home-money.ts'
+import { householdHome } from './home-currency.ts'
+import type { Currency } from '../shared/currency.ts'
+import { fixedLimit } from './protective-table.ts'
+import { assertionOrigins, assertionRpIds, reauthRpId } from './origin-switch.ts'
 
-export interface RelyingParty { id: string; name: string; origins: string[] }
+/** `previous` (R17 G-DEPLOY): relying-party ids passkeys were made under before the public origin moved; accepted in an assertion only (server/origin-switch.ts). */
+export interface RelyingParty { id: string; name: string; origins: string[]; previous?: string[] }
 
 /**
  * WebAuthn needs a domain as relying-party id; an IP address is refused by browsers. Locally that is `localhost`. With a
  * public origin (QED_PUBLIC_ORIGIN, checked by loadConfig), that origin is the only one accepted and the id is the
  * configured one: a passkey made at one origin, or for another id, is refused (docs/PRODUCTION.md).
  */
-export function relyingParty(cfg: Pick<Config, 'apiPort'> & Partial<Pick<Config, 'publicOrigin' | 'rpId'>>, env: NodeJS.ProcessEnv = process.env): RelyingParty {
-  if (cfg.publicOrigin && cfg.rpId) return { id: cfg.rpId, name: 'QED', origins: [cfg.publicOrigin] }
+export function relyingParty(cfg: Pick<Config, 'apiPort'> & Partial<Pick<Config, 'publicOrigin' | 'rpId' | 'previousRpIds'>>, env: NodeJS.ProcessEnv = process.env): RelyingParty {
+  if (cfg.publicOrigin && cfg.rpId) return { id: cfg.rpId, name: 'QED', origins: [cfg.publicOrigin], ...(cfg.previousRpIds?.length ? { previous: [...cfg.previousRpIds] } : {}) }
   const id = env.QED_RP_ID ?? 'localhost'
   // The interface the API serves is the one origin. The development server's origin is accepted only when it is named
   // (QED_WEB_PORT): any page served from an accepted origin can obtain assertions that QED accepts.
@@ -83,13 +93,39 @@ export function relyingParty(cfg: Pick<Config, 'apiPort'> & Partial<Pick<Config,
 const CHALLENGE_TTL_MS = 5 * 60_000
 const seconds = (name: string, fallback: number): number => { const v = Number(process.env[name]); return Number.isFinite(v) && v > 0 ? v * 1000 : fallback }
 /** How long a recovery waits before a new passkey may be registered. Shorter only in a labelled test mode. */
-export const RECOVERY_DELAY_MS = seconds('QED_RECOVERY_DELAY_SEC', 72 * 3600_000)
+export const RECOVERY_DELAY_MS = seconds('QED_RECOVERY_DELAY_SEC', PRODUCTION_WAIT_SEC.recovery * 1000)
 /** How long a change that reduces protection waits (removing a passkey). */
-export const PROTECTION_DELAY_MS = seconds('QED_PROTECTION_DELAY_SEC', 72 * 3600_000)
+export const PROTECTION_DELAY_MS = seconds('QED_PROTECTION_DELAY_SEC', PRODUCTION_WAIT_SEC.protection * 1000)
 /** How long a passkey added to an account is limited (the cool-off). Shorter only in a labelled test mode. */
-export const COOL_OFF_MS = seconds('QED_COOL_OFF_SEC', 24 * 3600_000)
+export const COOL_OFF_MS = seconds('QED_COOL_OFF_SEC', PRODUCTION_WAIT_SEC.coolOff * 1000)
 /** The most a passkey in its cool-off may approve in one request: ₹10,000 (paise). A request of no stated size is not limited by it. */
 export const NEW_PASSKEY_LIMIT_PAISE = 1_000_000
+/**
+ * R17 DF-1: that limit is a rupee figure (D-064's family), so a household in another currency is held to it at the recorded
+ * rate, rounded DOWN, as the step-up and password-free thresholds are (home-currency.ts thresholdIn): never looser in value.
+ * The rupee household's is the constant itself.
+ */
+export function newPasskeyLimit(home: Currency): { paise: number; stated: boolean } {
+  // R17 review M2: a protective act never throws because a reference rate is missing. With none, the limit closes SAFE: 0, so a
+  // passkey in its first 24 hours approves nothing that has a stated size, and the words say why no limit can be stated.
+  // R17 EXCHANGE (ADR-5 A5): the figure is the protective table's row, fixed by its rule (server/protective-table.ts fixedLimit): never
+  // above what thresholdIn gave (a tenth tighter where the rate is synthetic; the Hong Kong dollar at its band's tighter edge).
+  try { const l = fixedLimit('new-passkey-limit', home); return { paise: Number(l.minor), stated: l.stated } } catch { return { paise: 0, stated: false } }
+}
+export const newPasskeyLimitIn = (home: Currency): number => newPasskeyLimit(home).paise
+/** The version of the rule recorded beside a signature made in a passkey's cool-off (approvals.ts signApproval): the limit then applied. */
+export const NEW_PASSKEY_LIMIT_RULE = 'protective-table-1'
+/** Recorded instead when the limit applied was the one a format-3 document carries (server/document-format3.ts). */
+export const DOCUMENT_LIMIT_RULE = 'document-format-3'
+/** What a new passkey may not approve, as a clause: with the limit, or, with no reference rate recorded, any payment of a stated size. */
+export const cannotApproveWords = (home: Currency): string => {
+  const l = newPasskeyLimit(home)
+  return l.stated ? `approve payments above ${homeMoneyExact(l.paise, home)}` : 'approve any payment of a stated size (no limit can be stated because no reference rate is recorded)'
+}
+export const newPasskeyLimitText = (home: Currency): string => {
+  const l = newPasskeyLimit(home)
+  return l.stated ? homeMoneyExact(l.paise, home) : 'No limit can be stated because no reference rate is recorded: a new passkey approves nothing of a stated size in its first 24 hours.'
+}
 export const TEST_DELAYS = RECOVERY_DELAY_MS < 72 * 3600_000 || PROTECTION_DELAY_MS < 72 * 3600_000 || COOL_OFF_MS < 24 * 3600_000
 /**
  * How long a recovery stays ready once its wait is over. Not finished by then, it lapses and is started again, so that
@@ -218,10 +254,16 @@ export function coolingOffUntil(db: Db, credentialId: string | null | undefined,
  * contact; new saved codes; adding or removing an address; changing the password. Adding a signer covers an on-chain
  * wallet's signers, thresholds, recovery keys and recoveries.
  */
-export const COOLING_OFF_WORDS = 'approve payments above ₹10,000, loosen a protection or add a signer'
-const coolOffError = (db: Db, credentialId: string, until: number, what: string): AppError => {
-  const c = db.get<{ name: string; created_at: number }>('SELECT name, created_at FROM webauthn_credentials WHERE id = ?', credentialId)
-  return new AppError(409, 'passkey_cooling_off', `${c?.name ?? 'This passkey'} was added to your account on ${whenIst(c?.created_at ?? until - COOL_OFF_MS)}. Until ${whenIst(until)} it cannot ${what}: a passkey added to an account waits ${Math.round(COOL_OFF_MS / 3600_000)} hours before it can ${COOLING_OFF_WORDS}. Confirm with one of your older passkeys instead, or wait. Any older passkey of yours can remove it now under Security and recovery.`)
+export const coolingOffWords = (home: Currency): string => `${cannotApproveWords(home)}, loosen a protection or add a signer`
+export const COOLING_OFF_WORDS = coolingOffWords('INR')
+/** `home`: the currency the limit is told in: the workspace's for an approval, else the person's own household's. */
+const coolOffError = (db: Db, credentialId: string, until: number, what: string, home?: Currency): AppError => {
+  const c = db.get<{ name: string; created_at: number; person_id: string }>('SELECT name, created_at, person_id FROM webauthn_credentials WHERE id = ?', credentialId)
+  home ??= c ? householdHome(db, c.person_id) : 'INR'
+  // R17 G-STEPUP: the times are told in the household's own zone, and the wait in hours, minutes or seconds (never "0 hours"), as resume-words.ts does
+  const z = c ? householdZone(db, c.person_id) : DEFAULT_ZONE
+  const at = (ms: number): string => whenIn(ms, isZone(z) ? z : DEFAULT_ZONE)
+  return new AppError(409, 'passkey_cooling_off', `${c?.name ?? 'This passkey'} was added to your account on ${at(c?.created_at ?? until - COOL_OFF_MS)}. Until ${at(until)} it cannot ${what}: a passkey added to an account waits ${durationWords(COOL_OFF_MS)} before it can ${coolingOffWords(home)}. Confirm with one of your older passkeys instead, or wait. Any older passkey of yours can remove it now under Security and recovery.`)
 }
 /**
  * Refuses an act a passkey in its cool-off may not do, when the session's fresh confirmation came from such a passkey. A
@@ -235,10 +277,32 @@ export function refuseCoolingOff(db: Db, s: Pick<Session, 'stepUpFresh' | 'confi
 }
 /** Passkeys that approve and are past their cool-off: the ones that may become a vault's signers. */
 export const settledCredentials = (db: Db, personId: string, now: number): Credential[] => approvingCredentials(db, personId).filter((c) => coolingOffUntil(db, c.id, now) === null)
-/** The same for a passkey that signs an approval: refused above NEW_PASSKEY_LIMIT_PAISE while it cools off. */
-export function refuseCoolingOffApproval(db: Db, credentialId: string, sizePaise: number | null, now: number): void {
+/**
+ * The same for a passkey that signs an approval: refused above the new-passkey limit while it cools off. `workspaceId` is the
+ * workspace the approval belongs to: its home currency, not the signer's, says what the size is counted in.
+ */
+export function refuseCoolingOffApproval(db: Db, credentialId: string, sizePaise: number | null, now: number, workspaceId: string, documentLimit: number | null = null): void {
   const until = coolingOffUntil(db, credentialId, now)
-  if (until !== null && sizePaise !== null && sizePaise > NEW_PASSKEY_LIMIT_PAISE) throw coolOffError(db, credentialId, until, `approve this request of ${homeMoneyExact(sizePaise)}`)
+  if (until === null || sizePaise === null) return
+  const home = householdHome(db, workspaceId)
+  // R17 EXCHANGE (ADR-5 A1, A5): a format-3 document carries the limit it was made under, and is judged by it (never above the table's)
+  if (sizePaise > (documentLimit ?? newPasskeyLimit(home).paise)) throw coolOffError(db, credentialId, until, `approve this request of ${homeMoneyExact(sizePaise, home)}`, home)
+}
+
+/**
+ * D-225 (R15): what rested on a passkey that can no longer approve, told at once: the history, an urgent notice listing each
+ * item (protective instructions first) with the one action, sign it again; and every confirmed address. `when`: 'suspended',
+ * 'removal-asked' (it will stop when the removal takes effect) or 'removed'.
+ */
+export function toldOfResting(db: Db, personId: string, credentialId: string, when: 'suspended' | 'removal-asked' | 'removed', now: number): Resting[] {
+  const items = restingOn(db, credentialId, now)
+  if (!items.length) return items
+  const head = when === 'removal-asked' ? 'What a passkey being removed signed will stop when its removal takes effect' : `What a passkey that was ${when === 'suspended' ? 'suspended' : 'removed'} signed has stopped`
+  const body = when === 'removal-asked' ? restingWords(items).replace('stop until', 'will stop, when the removal takes effect, until') : restingWords(items)
+  db.run('INSERT INTO security_events (person_id, ts, kind, detail_json) VALUES (?, ?, ?, ?)', personId, now, 'signatures-stopped', j({ when, credentialId, items: items.map((x) => ({ kind: x.kind, id: x.id, title: x.title, protective: x.protective })) }))
+  notice(db, personId, { level: 'action', kind: 'security-change', title: head, body, subject: 'signatures-stopped', dedupe: `signatures-stopped:${credentialId}:${when}` }, now)
+  notifyChannels(db, personId, { kind: 'signatures-stopped', title: head, body }, now)
+  return items
 }
 
 export function securityEvent(db: Db, personId: string, kind: string, detail: unknown, now: number): void {
@@ -255,7 +319,7 @@ export function securityEvent(db: Db, personId: string, kind: string, detail: un
   if (told && !partOfRecovery && !withDevice) {
     // a removal of a way back in says when it takes effect, so that it can be cancelled in time (8j (c), R14)
     const at = (detail as { effectiveAt?: unknown } | null)?.effectiveAt
-    const body = told[1].replace('{when}', typeof at === 'number' ? whenIst(at) : 'its delay ends')
+    const body = told[1].replace('{when}', typeof at === 'number' ? whenIst(at) : 'its delay ends').replace('{cannot}', told[1].includes('{cannot}') ? cannotApproveWords(householdHome(db, personId)) : '')
     notice(db, personId, { level: 'action', kind: 'security-change', title: told[0], body, subject: kind, dedupe: `security:${kind}:${now}` }, now)
     // And on every address the person has confirmed, outside QED (R12; NIST SP 800-63B-4 sections 4.2.3 and 4.6).
     notifyChannels(db, personId, { kind, title: told[0], body }, now)
@@ -266,7 +330,7 @@ const CANCELLED_WITH_CODE: [string, string] = ['A saved code was used to cancel 
 const IF_NOT_YOU = 'If this was not you, open Security and recovery now: suspend a passkey you do not recognise from another of yours, end sessions you do not recognise, and cancel a recovery you did not start.'
 /** The security events a person is told of at once, as an urgent notice: title, then what it means and what to do. */
 const SENSITIVE: Record<string, [string, string]> = {
-  'passkey-added': ['A passkey was added to your account', `A new passkey can now sign in for you. For its first 24 hours it cannot approve payments above ₹10,000, loosen a protection or add a signer, and one of your older passkeys can remove it at once under Security and recovery, with one of your saved recovery codes. ${IF_NOT_YOU}`],
+  'passkey-added': ['A passkey was added to your account', `A new passkey can now sign in for you. For its first 24 hours it cannot {cannot}, loosen a protection or add a signer, and one of your older passkeys can remove it at once under Security and recovery, with one of your saved recovery codes. ${IF_NOT_YOU}`],
   'first-passkey-added': ['A passkey was added to your account', `It is the account's first passkey: it now signs in and approves for you. If the account had no saved recovery codes, ten were made with it and shown once to the session that added it. ${IF_NOT_YOU}`],
   'passkey-removed-in-cool-off': ['A newly added passkey was removed from your account', `It was removed at once, during its first 24 hours, by one of your older passkeys, and can no longer sign in or sign for you. ${IF_NOT_YOU}`],
   'signin-locked': ['Wrong passwords were typed for your account', 'Five wrong passwords in a row were typed with your handle or your email address, so signing in with the password is locked for 15 minutes. Your passkeys still sign you in. If this was not you, someone knows your handle or address and is guessing your password: remove the password under Security and recovery, or change it to a long one you use nowhere else.'],
@@ -308,9 +372,9 @@ const SENSITIVE: Record<string, [string, string]> = {
   'paused-with-saved-code': ['QED was paused with one of your saved recovery codes', 'Someone typed your handle and a saved code on the sign-in page. Everything QED does on its own is paused, except protective selling that runs without asking (a protective instruction set to ask first still waits for your passkey before each sale); no money moved and no one was signed in. Resume it from the status control with a passkey. If this was not you, someone has one of your saved codes: under Security and recovery, make new ones with another unused code of yours, which stops the old ones working. With no unused code left, or with more than one passkey and none, new codes cannot be made at once: name a recovery contact, or recover the account.'],
   'pause-code-failures': ['Wrong saved codes were tried for your account', 'Three or more codes that do not match were typed with your handle on the sign-in page today, to pause QED. Nothing was paused by them. If this was not you, someone knows your handle; your saved codes are still safe unless you shared them.'],
   'paused-by-contact': ['Your recovery contact paused QED for you', 'Everything QED does on its own is paused, except protective selling that runs without asking (a protective instruction set to ask first still waits for your passkey before each sale); no money moved. Resume it from the status control with a passkey. If you did not ask them to, ask them why, and choose another recovery contact under Security and recovery if you need to.'],
-  'vault-recovery-started': ['A recovery of your on-chain wallet has started', `It can be completed only after its delay, and any signer can cancel it. ${IF_NOT_YOU}`],
-  'vault-recovery-refused': ['A recovery of your on-chain wallet was refused', `It was confirmed with a passkey other than the one it would add, so nothing was sent. ${IF_NOT_YOU}`],
-  'vault-signer-frozen': ['A suspended passkey was frozen on your on-chain wallet', 'From now its signature moves no money and changes nothing there; it can still stop things. It stays a signer until it is removed under Security.'],
+  'vault-recovery-started': ['A recovery of your blockchain wallet has started', `It can be completed only after its delay, and any signer can cancel it. ${IF_NOT_YOU}`],
+  'vault-recovery-refused': ['A recovery of your blockchain wallet was refused', `It was confirmed with a passkey other than the one it would add, so nothing was sent. ${IF_NOT_YOU}`],
+  'vault-signer-frozen': ['A suspended passkey was frozen on your blockchain wallet', 'From now its signature moves no money and changes nothing there; it can still stop things. It stays a signer until it is removed under Security.'],
   'policy-lowering-scheduled': ['A change that lowers your protections is scheduled', `It takes effect only when its delay ends, and you can cancel it before then. ${IF_NOT_YOU}`],
   'payee-added-in-password-session': ['A payee was added in a password session', `A password can be phished: check the payee before you pay it. ${IF_NOT_YOU}`],
   'payee-added-in-signin-session': ['A payee was added in a session that cannot approve', `It was added in a session opened with a passkey that signs in only (one a recovery added, or one added after a password reset): check the payee before you pay it. ${IF_NOT_YOU}`],
@@ -321,15 +385,15 @@ const SENSITIVE: Record<string, [string, string]> = {
   // removing a bill that is counted in what must stay in the bank frees that money (loosening.ts requestBillRemoval)
   'bill-removal-scheduled': ['Removing a bill that your bank reserve counts is scheduled', `The bill stays, and so does the money kept for it, until the delay ends; any of your passkeys can cancel it before then, under Safeguards. ${IF_NOT_YOU}`],
   'bill-removed': ['A bill that your bank reserve counted was removed', `No passkey of yours cancelled the removal while it waited. ${IF_NOT_YOU}`],
-  // a raise of the on-chain wallet's caps on earned authority (D-K1b; rail.ts announceCapsRaise, vault-watch.ts): told when
+  // a raise of the blockchain wallet's caps on earned authority (D-K1b; rail.ts announceCapsRaise, vault-watch.ts): told when
   // it is signed, and again when it comes into force
-  'vault-earned-caps-raise-scheduled': ['A raise of your on-chain wallet\'s caps on earned authority is scheduled', `It lets more of what clients pay count as authority for the agent, so it waits the account's delay before it counts. Signing a lower cap before then, under Vault, stops it. If someone is telling you to raise it so that a payment can go through, do not: that is how this kind of fraud works. ${IF_NOT_YOU}`],
-  'vault-earned-caps-raised': ['A raise of your on-chain wallet\'s caps on earned authority is now in force', `It waited the account's delay and no lower cap was signed meanwhile. The wallet's page shows the caps in force. ${IF_NOT_YOU}`],
+  'vault-earned-caps-raise-scheduled': ['A raise of your blockchain wallet\'s caps on earned authority is scheduled', `It lets more of what clients pay count as authority for the agent, so it waits the account's delay before it counts. Signing a lower cap before then, under Vault, stops it. If someone is telling you to raise it so that a payment can go through, do not: that is how this kind of fraud works. ${IF_NOT_YOU}`],
+  'vault-earned-caps-raised': ['A raise of your blockchain wallet\'s caps on earned authority is now in force', `It waited the account's delay and no lower cap was signed meanwhile. The wallet's page shows the caps in force. ${IF_NOT_YOU}`],
   'contact-loosening-scheduled': ['Someone you are a recovery contact for is loosening a protection', 'They asked QED to protect their money less: a lower floor, a smaller reserve, or less of a wait on payments to new payees. It takes effect only after a delay, and any of their passkeys can cancel it before then. If they did not tell you about it, call them on a number you already have.'],
 }
 
 /** A session opened by a passkey. The re-authentication time starts now, because the person has just verified. */
-export function openSession(db: Db, personId: string, meta: { ua: string; method: 'passkey' | 'password' | 'google'; credentialId: string | null; signinOnly?: boolean; ip?: string }, now: number): NewSession {
+export function openSession(db: Db, personId: string, meta: { ua: string; method: 'passkey' | 'password' | 'google' | 'example'; credentialId: string | null; signinOnly?: boolean; ip?: string }, now: number): NewSession {
   const token = randomBytes(32).toString('base64url'), csrf = randomBytes(24).toString('base64url')
   const expiresAt = now + ABSOLUTE_MS
   // A passkey that signs in only (R12) opens a session with no confirmation in it: it confirms nothing.
@@ -337,6 +401,7 @@ export function openSession(db: Db, personId: string, meta: { ua: string; method
   db.run('INSERT INTO sessions (id_hash, user_id, created_at, last_seen_at, expires_at, csrf, ua, stepup_at, auth_method, credential_id, workspace_id, stepup_method, stepup_credential_id) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
     sha256hex(token), personId, now, now, expiresAt, csrf, meta.ua.slice(0, 200), confirmed ? now : null, meta.method, meta.credentialId, personId, confirmed ? 'passkey' : null, confirmed ? meta.credentialId : null)
   capSessions(db, personId, now)
+  observeSession(db, sha256hex(token), now) // R17 RISK hook (RR-7.2)
   logAccess(db, personId, 'sign-in', { method: meta.method, ip: meta.ip ?? null, ua: meta.ua.slice(0, 200) }, now)
   return { token, csrf, userId: personId, expiresAt }
 }
@@ -353,7 +418,7 @@ export function validateHandle(handle: unknown, displayName?: unknown): { handle
 export async function beginSignup(db: Db, rp: RelyingParty, input: { handle: unknown; displayName?: unknown }, ip: string, now: number): Promise<{ challengeId: string; options: unknown }> {
   const c = validateHandle(input.handle, input.displayName)
   if (!rateLimit(db, `signup:${ip}`, 20, 3600_000, now)) throw new AppError(429, 'too_many', 'Too many new accounts from this address. Try again later.')
-  if (db.get('SELECT 1 FROM users WHERE handle = ?', c.handle)) throw new AppError(409, 'handle_taken', 'That handle is already in use.', { handle: 'That handle is already in use.' })
+  if (db.get('SELECT 1 FROM users WHERE LOWER(handle) = LOWER(?)', c.handle)) throw new AppError(409, 'handle_taken', 'That handle is already in use.', { handle: 'That handle is already in use.' })
   const personId = newId('usr', now)
   const options = await generateRegistrationOptions({
     rpName: rp.name, rpID: rp.id, userName: c.handle, userDisplayName: c.displayName, userID: utf8(personId),
@@ -370,7 +435,7 @@ export async function finishSignup(db: Db, rp: RelyingParty, input: { challengeI
   const personId = String(ch.context.personId), handle = String(ch.context.handle), displayName = String(ch.context.displayName)
   const info = v.registrationInfo
   return db.tx(() => {
-    if (db.get('SELECT 1 FROM users WHERE handle = ?', handle)) throw new AppError(409, 'handle_taken', 'That handle is already in use.', { handle: 'That handle is already in use.' })
+    if (db.get('SELECT 1 FROM users WHERE LOWER(handle) = LOWER(?)', handle)) throw new AppError(409, 'handle_taken', 'That handle is already in use.', { handle: 'That handle is already in use.' })
     db.run(`INSERT INTO users (id, handle, display_name, pw_hash, created_at, kind) VALUES (?, ?, ?, '!', ?, 'person')`, personId, handle, displayName, now)
     db.run(`INSERT INTO memberships (workspace_id, person_id, role, created_at, added_by) VALUES (?, ?, 'owner', ?, ?)`, personId, personId, now, personId)
     const cred = storeCredential(db, personId, info.credential, { deviceType: info.credentialDeviceType, backedUp: info.credentialBackedUp, aaguid: info.aaguid, name: nameOf(input.passkeyName, meta.ua) }, now)
@@ -396,11 +461,11 @@ export async function finishSignup(db: Db, rp: RelyingParty, input: { challengeI
 export async function signUpWithPassword(db: Db, input: { handle: unknown; password: unknown; displayName?: unknown }, meta: { ip: string; ua: string; replaces?: string }, now: number): Promise<{ session: NewSession; personId: string }> {
   const c = validateCredentials(input.handle, input.password, input.displayName)
   if (!rateLimit(db, `signup:${meta.ip}`, 20, 3600_000, now)) throw new AppError(429, 'too_many', 'Too many new accounts from this address. Try again later.')
-  if (db.get('SELECT 1 FROM users WHERE handle = ?', c.handle)) throw new AppError(409, 'handle_taken', 'That handle is already in use.', { handle: 'That handle is already in use.' })
+  if (db.get('SELECT 1 FROM users WHERE LOWER(handle) = LOWER(?)', c.handle)) throw new AppError(409, 'handle_taken', 'That handle is already in use.', { handle: 'That handle is already in use.' })
   const hash = await hashPassword(c.password)
   const personId = newId('usr', now)
   return db.tx(() => {
-    if (db.get('SELECT 1 FROM users WHERE handle = ?', c.handle)) throw new AppError(409, 'handle_taken', 'That handle is already in use.', { handle: 'That handle is already in use.' })
+    if (db.get('SELECT 1 FROM users WHERE LOWER(handle) = LOWER(?)', c.handle)) throw new AppError(409, 'handle_taken', 'That handle is already in use.', { handle: 'That handle is already in use.' })
     db.run(`INSERT INTO users (id, handle, display_name, pw_hash, created_at, kind) VALUES (?, ?, ?, ?, ?, 'person')`, personId, c.handle, c.displayName, hash, now)
     db.run(`INSERT INTO memberships (workspace_id, person_id, role, created_at, added_by) VALUES (?, ?, 'owner', ?, ?)`, personId, personId, now, personId)
     endPresented(db, meta.replaces, meta.ip, now)
@@ -419,8 +484,10 @@ export function nameOf(given: unknown, ua: string): string {
 
 // ---------------------------------------------------------------------------------------------- sign-in and re-authentication
 
-export async function beginLogin(db: Db, rp: RelyingParty, now: number): Promise<{ challengeId: string; options: unknown }> {
-  const options = await generateAuthenticationOptions({ rpID: rp.id, userVerification: 'required' })
+export async function beginLogin(db: Db, rp: RelyingParty, now: number, which?: unknown): Promise<{ challengeId: string; options: unknown }> {
+  // R17 G-DEPLOY: 'previous' asks the browser for a passkey made at the address QED had before its public origin moved (origin-switch.ts)
+  const rpID = which === 'previous' && rp.previous?.length ? rp.previous[0]! : rp.id
+  const options = await generateAuthenticationOptions({ rpID, userVerification: 'required' })
   return { challengeId: issueChallenge(db, 'login', null, options.challenge, {}, now), options }
 }
 
@@ -436,7 +503,7 @@ export async function verifyAssertion(db: Db, rp: RelyingParty, ch: ChallengeRow
   if (need === 'full' && cred.authority !== 'full') throw restrictedError()
   if (need === 'signin-only' && cred.authority === 'full') throw new AppError(409, 'authority_full', 'That passkey can already approve: nothing needs restoring.')
   const v = await verifyAuthenticationResponse({
-    response: r, expectedChallenge: ch.challenge, expectedOrigin: rp.origins, expectedRPID: rp.id, requireUserVerification: true,
+    response: r, expectedChallenge: ch.challenge, expectedOrigin: assertionOrigins(rp), expectedRPID: assertionRpIds(rp), requireUserVerification: true,
     credential: { id: cred.id, publicKey: new Uint8Array(cred.public_key) as Uint8Array<ArrayBuffer>, counter: cred.counter, transports: parse(cred.transports, []) },
   }).catch(() => null)
   if (!v?.verified) throw fail()
@@ -471,7 +538,7 @@ export async function beginReauth(db: Db, rp: RelyingParty, personId: string, pu
   if (!all.length) throw restrictedError()
   const creds = only ? all.filter((c) => only.includes(c.id)) : all
   if (!creds.length) throw new AppError(409, 'passkey_not_allowed', 'None of your passkeys may sign this.')
-  const options = await generateAuthenticationOptions({ rpID: rp.id, userVerification: 'required', ...(challenge ? { challenge: new Uint8Array(challenge) as Uint8Array<ArrayBuffer> } : {}), allowCredentials: creds.map((c) => ({ id: c.id, transports: parse<string[]>(c.transports, []) as never })) })
+  const options = await generateAuthenticationOptions({ rpID: reauthRpId(db, rp, creds, now), userVerification: 'required', ...(challenge ? { challenge: new Uint8Array(challenge) as Uint8Array<ArrayBuffer> } : {}), allowCredentials: creds.map((c) => ({ id: c.id, transports: parse<string[]>(c.transports, []) as never })) })
   return { challengeId: issueChallenge(db, purpose, personId, options.challenge, context, now), options }
 }
 
@@ -540,15 +607,22 @@ export async function finishAddPasskey(db: Db, rp: RelyingParty, s: Session, inp
     // made while the account had no device (with only the password, or Google) were made by whoever held that credential,
     // who would otherwise keep the tie-breaker for good.
     const earlier = unusedCodes(db, s.userId)
-    const makeCodes = before === 0 && !held
+    // D-224 (R15): the SECOND usable device brings a fresh set too, when the account has no unused code: it is the last
+    // moment codes can be made at once (afterwards, with two passkeys and none unused, regenerateRecoveryCodes refuses
+    // 'codes_none'). Only when the passkey that confirmed this could itself have made them at this instant (the account's one
+    // usable passkey, full authority, past its cool-off) and the new passkey is not a sign-in-only one; nobody's codes are
+    // replaced (none exist), and it is told on every channel ('recovery-codes-made', reason 'second-device').
+    const confirmer = s.stepUpFresh && s.confirmedBy ? db.get<Credential>(`SELECT * FROM webauthn_credentials WHERE id = ? AND person_id = ? AND removed_at IS NULL AND suspended_at IS NULL AND authority = 'full'`, s.confirmedBy, s.userId) : undefined
+    const second = before === 1 && earlier === 0 && !held && !!confirmer && coolingOffUntil(db, confirmer.id, now) === null && usableCredentials(db, s.userId)[0]?.id === confirmer.id
+    const makeCodes = (before === 0 && !held) || second
     const cred = storeCredential(db, s.userId, info.credential, { deviceType: info.credentialDeviceType, backedUp: info.credentialBackedUp, aaguid: info.aaguid, name: nameOf(input.passkeyName, ua), coolOffUntil, ...(held ? { authority: 'signin' as const, reason: 'after-password-reset' } : {}) }, now)
     securityEvent(db, s.userId, coolOffUntil ? 'passkey-added' : 'first-passkey-added', { passkey: cred.name, ...(coolOffUntil ? { coolOffUntil } : {}), ...(held ? { signinOnly: true } : {}) }, now)
     audit(db, now, s.userId, 'owner', 'passkey.add', cred.id, {})
     if (!makeCodes) return cred
     const recoveryCodes = makeRecoveryCodes(db, s.userId, now)
     armJustMade(db, s.userId, s.sessionHash, now)
-    securityEvent(db, s.userId, 'recovery-codes-made', { reason: 'first-device', ...(earlier ? { replacedEarlier: earlier } : {}) }, now)
-    audit(db, now, s.userId, 'owner', 'recovery-codes.make', s.userId, { reason: 'first-device', replacedEarlier: earlier })
+    securityEvent(db, s.userId, 'recovery-codes-made', { reason: second ? 'second-device' : 'first-device', ...(earlier ? { replacedEarlier: earlier } : {}) }, now)
+    audit(db, now, s.userId, 'owner', 'recovery-codes.make', s.userId, { reason: second ? 'second-device' : 'first-device', replacedEarlier: earlier })
     return { ...cred, recoveryCodes, ...(earlier ? { replacedEarlier: true } : {}) }
   })
 }
@@ -735,7 +809,7 @@ export function nominateContact(db: Db, s: Session, handle: unknown, now: number
   if (!s.stepUpFresh) throw stepUpNeeded()
   refuseCoolingOff(db, s, 'name a recovery contact', now)
   const h = typeof handle === 'string' ? handle.trim().toLowerCase().replace(/^@/, '') : ''
-  const c = db.get<{ id: string }>(`SELECT id FROM users WHERE handle = ? AND kind = 'person'`, h)
+  const c = db.get<{ id: string }>(`SELECT id FROM users WHERE LOWER(handle) = LOWER(?) AND kind = 'person'`, h)
   if (!c) throw bad('Check the highlighted field.', { handle: 'No person has that handle here.' })
   if (c.id === s.userId) throw bad('Check the highlighted field.', { handle: 'Your recovery contact must be someone else.' })
   const links = db.all<ContactLink>('SELECT * FROM recovery_contacts WHERE person_id = ? AND removed_at IS NULL', s.userId)
@@ -863,7 +937,7 @@ export async function startRecovery(db: Db, input: { handle: unknown; code: unkn
   // so a session of the account that can see the recovery listed cannot finish it (review H1). Every answer has one.
   const requestId = newId('rec', now), availableAt = now + RECOVERY_DELAY_MS, secret = randomBytes(18).toString('base64url')
   const reference = `${requestId}.${secret}`, answer = { requestId, availableAt, reference }
-  const person = db.get<{ id: string; pw_hash: string }>(`SELECT id, pw_hash FROM users WHERE handle = ? AND kind = 'person'`, handle)
+  const person = db.get<{ id: string; pw_hash: string }>(`SELECT id, pw_hash FROM users WHERE LOWER(handle) = LOWER(?) AND kind = 'person'`, handle)
   // A password typed is hashed on every path, against a stand-in where the account has none or does not exist, so that
   // the time taken does not say which (review L4); the route also answers no sooner than its floor (api.ts uniform).
   const typed = async (stored: string | undefined): Promise<boolean> => (password === '' ? false : verifyPassword(password, stored?.startsWith('scrypt$') ? stored : await dummyHash()))
@@ -972,6 +1046,42 @@ export function completeRecovery(db: Db, r: { id: string; person_id: string }, i
   return { session: openSession(db, r.person_id, { ua: meta.ua, method: 'passkey', credentialId: cred.id, signinOnly: true, ip: meta.ip }, now), recoveryCodes, authority: 'signin' }
 }
 
+/**
+ * D-266: a completed recovery adds a passkey that signs in only; it stops nothing the account's other passkeys signed, and those
+ * passkeys keep working. So after a recovery, and at each sign-in until it is answered, the person is asked in plain words whether
+ * the device they recovered from is lost or stolen, shown what rests on each passkey the account had before (restingOn), and
+ * offered its suspension there. "I still have it" is an answer. The answer is recorded in the history. Nothing is suspended for
+ * them: a suspension is theirs to confirm, with a saved code, as on Security (suspendPasskeyWithCode).
+ */
+export interface RecoveryPrompt {
+  requestId: string; completedAt: number
+  passkeys: { id: string; name: string; addedAt: number; lastUsedAt: number | null; resting: Resting[] }[]
+  codesLeft: number
+  /** Said when no saved code is left: a suspension needs one (the owner's question Q-110 is whether another way is offered). */
+  noCode: string | null
+}
+export const RECOVERY_NO_CODE = 'You have no saved code left, and suspending a passkey needs one. You can still ask to remove it: the removal waits the protection delay (and someone holding that device could cancel it), and what it signed stops when the removal takes effect. Or sign in with a passkey that has approval authority and make new codes.'
+export const RECOVERY_ANSWERS = ['lost', 'stolen', 'still-have'] as const
+export function recoveryPrompt(db: Db, personId: string, now: number): RecoveryPrompt | null {
+  const r = db.get<{ id: string; completed_at: number; credential_id: string | null }>('SELECT id, completed_at, credential_id FROM recovery_requests WHERE person_id = ? AND completed_at IS NOT NULL ORDER BY completed_at DESC NULLS LAST LIMIT 1', personId)
+  if (!r) return null
+  if (db.get(`SELECT 1 FROM security_events WHERE person_id = ? AND kind = 'recovery-device-answer' AND json_extract(detail_json, '$.requestId') = ?`, personId, r.id)) return null
+  const old = db.all<{ id: string; name: string; created_at: number; last_used_at: number | null }>('SELECT id, name, created_at, last_used_at FROM webauthn_credentials WHERE person_id = ? AND removed_at IS NULL AND suspended_at IS NULL AND created_at < ? AND id IS DISTINCT FROM ? ORDER BY created_at', personId, r.completed_at, r.credential_id)
+  if (!old.length) return null
+  const codesLeft = unusedCodes(db, personId)
+  return { requestId: r.id, completedAt: r.completed_at, passkeys: old.map((c) => ({ id: c.id, name: c.name, addedAt: c.created_at, lastUsedAt: c.last_used_at ?? null, resting: restingOn(db, c.id, now) })), codesLeft, noCode: codesLeft === 0 ? RECOVERY_NO_CODE : null }
+}
+/** The person's answer, recorded in the history once per recovery: lost, stolen, or "I still have it". */
+export function answerRecoveryPrompt(db: Db, s: Session, input: { requestId?: unknown; answer?: unknown }, now: number): { recorded: true; answer: string } {
+  const answer = RECOVERY_ANSWERS.find((a) => a === input.answer)
+  if (!answer) throw bad('Say whether the device is lost, stolen, or still with you.', { answer: 'One of lost, stolen or still-have.' })
+  const open = recoveryPrompt(db, s.userId, now)
+  if (!open || open.requestId !== input.requestId) throw new AppError(409, 'nothing_to_answer', 'There is no recovery waiting for this answer.')
+  securityEvent(db, s.userId, 'recovery-device-answer', { requestId: open.requestId, answer, passkeys: open.passkeys.map((p) => ({ id: p.id, name: p.name, resting: p.resting.length })) }, now)
+  audit(db, now, s.userId, 'owner', 'recovery.device-answer', open.requestId, { answer })
+  return { recorded: true, answer }
+}
+
 // ---------------------------------------------------------------------------------------------- suspension
 
 /**
@@ -980,7 +1090,8 @@ export function completeRecovery(db: Db, r: { id: string; person_id: string }, i
  * at least one usable passkey must remain. It also spends one of the person's saved codes (`spentCodeId`, matched by
  * suspendPasskeyWithCode): independent review of the R13 fixes, H2.
  */
-export function suspendPasskey(db: Db, s: Session & { credentialId?: string | null }, credentialId: string, now: number, spentCodeId?: string): void {
+export function suspendPasskey(db: Db, s: Session & { credentialId?: string | null }, credentialId: string, now: number, spentCodeId?: string): { resting: Resting[] } {
+  let resting: Resting[] = []
   if (!s.stepUpFresh) throw stepUpNeeded()
   const cred = db.get<Credential>('SELECT * FROM webauthn_credentials WHERE id = ? AND person_id = ? AND removed_at IS NULL AND suspended_at IS NULL', credentialId, s.userId)
   if (!cred) throw new AppError(404, 'not_found', 'That passkey was not found, or it is already suspended.')
@@ -1001,11 +1112,14 @@ export function suspendPasskey(db: Db, s: Session & { credentialId?: string | nu
     db.run(`UPDATE scheduled_changes SET cancelled_at = ?, cancelled_by = 'requester-suspended' WHERE requested_by = ? AND cancelled_at IS NULL AND applied_at IS NULL`, now, credentialId)
     securityEvent(db, s.userId, 'passkey-suspended', { passkey: cred.name }, now)
     audit(db, now, s.userId, 'owner', 'passkey.suspend', credentialId, {})
+    // D-225: what it signed stops now; listed for the person (the answer, the history, a notice, every address)
+    resting = toldOfResting(db, s.userId, credentialId, 'suspended', now)
   })
+  return { resting }
 }
 
 // Independent review of the R13 fixes, H2 (25 Nov 2026). One passkey could, at once, suspend every other passkey of its
-// person (they can then no longer sign in, and QED freezes them on every on-chain wallet), or make new saved codes (the
+// person (they can then no longer sign in, and QED freezes them on every blockchain wallet), or make new saved codes (the
 // owner's printed ones stop working). Someone holding only one of the person's devices could so lock the owner out and,
 // at an admin threshold of 1, remove the frozen passkeys after the delay. Both now need one of the person's unused saved
 // codes, which a device thief does not have: every suspension of another passkey, the at-once removal of one in its
@@ -1029,11 +1143,11 @@ function spendSavedCode(db: Db, personId: string, codeId: string, now: number): 
   }
 }
 /** suspendPasskey, with the saved code it needs (H2). */
-export async function suspendPasskeyWithCode(db: Db, s: Session & { credentialId?: string | null }, credentialId: string, code: unknown, now: number): Promise<void> {
+export async function suspendPasskeyWithCode(db: Db, s: Session & { credentialId?: string | null }, credentialId: string, code: unknown, now: number): Promise<{ resting: Resting[] }> {
   const usable = usableCredentials(db, s.userId)
   const target = usable.some((c) => c.id === credentialId) && s.credentialId !== credentialId && usable.length > 1
   const spent = s.stepUpFresh && target ? (await savedCodeFor(db, s.userId, code, 'suspend another of your passkeys')).id : undefined
-  suspendPasskey(db, s, credentialId, now, spent)
+  return suspendPasskey(db, s, credentialId, now, spent)
 }
 /** scheduleRemovePasskey, with the saved code that the at-once removal of a passkey in its cool-off needs (H2). */
 export async function removePasskeyWithCode(db: Db, s: Session & { credentialId?: string | null }, credentialId: string, code: unknown, now: number): Promise<ScheduledRemoval> {
@@ -1041,7 +1155,7 @@ export async function removePasskeyWithCode(db: Db, s: Session & { credentialId?
   const spent = typed && s.stepUpFresh ? (await savedCodeFor(db, s.userId, code, 'remove it at once')).id : undefined
   return scheduleRemovePasskey(db, s, credentialId, now, spent)
 }
-type ScheduledRemoval = { changeId: string | null; effectiveAt: number; removed?: true }
+type ScheduledRemoval = { changeId: string | null; effectiveAt: number; removed?: true; resting?: Resting[] }
 export const unusedCodes = (db: Db, personId: string): number =>
   db.get<{ n: number }>('SELECT COUNT(*) n FROM recovery_codes WHERE person_id = ? AND used_at IS NULL AND replaced_at IS NULL', personId)?.n ?? 0
 /** regenerateRecoveryCodes, with the saved code it needs while unused ones remain (H2). */
@@ -1075,7 +1189,8 @@ export function scheduleUnsuspend(db: Db, s: Session & { credentialId?: string |
  * passkey in its cool-off is removed at once instead when an older passkey with full authority asks (the cool-off's
  * remedy: RISK-068, Q-062); the person is told.
  */
-export function scheduleRemovePasskey(db: Db, s: Session & { credentialId?: string | null }, credentialId: string, now: number, spentCodeId?: string): { changeId: string | null; effectiveAt: number; removed?: true } {
+export function scheduleRemovePasskey(db: Db, s: Session & { credentialId?: string | null }, credentialId: string, now: number, spentCodeId?: string): { changeId: string | null; effectiveAt: number; removed?: true; resting?: Resting[] } {
+  let resting: Resting[] = []
   if (!s.stepUpFresh) throw new AppError(401, 'stepup_required', 'Confirm with one of your passkeys first.')
   const cred = db.get<Credential>('SELECT * FROM webauthn_credentials WHERE id = ? AND person_id = ? AND removed_at IS NULL', credentialId, s.userId)
   if (!cred) throw new AppError(404, 'not_found', 'That passkey was not found.')
@@ -1094,8 +1209,9 @@ export function scheduleRemovePasskey(db: Db, s: Session & { credentialId?: stri
       db.run(`UPDATE scheduled_changes SET cancelled_at = ?, cancelled_by = 'requester-removed' WHERE requested_by = ? AND cancelled_at IS NULL AND applied_at IS NULL`, now, credentialId)
       securityEvent(db, s.userId, 'passkey-removed-in-cool-off', { passkey: cred.name, addedAt: cred.created_at, by: by!.name }, now)
       audit(db, now, s.userId, 'owner', 'passkey.remove-in-cool-off', credentialId, { by: by!.id })
+      resting = toldOfResting(db, s.userId, credentialId, 'removed', now) // D-225
     })
-    return { changeId: null, effectiveAt: now, removed: true }
+    return { changeId: null, effectiveAt: now, removed: true, resting }
   }
   // Removing another passkey loosens the account's protection: a passkey in its own cool-off cannot ask for it.
   refuseCoolingOff(db, s, 'remove another passkey', now)
@@ -1104,8 +1220,9 @@ export function scheduleRemovePasskey(db: Db, s: Session & { credentialId?: stri
   db.tx(() => {
     db.run(`INSERT INTO scheduled_changes (id, person_id, kind, subject, detail_json, requested_at, requested_by, effective_at) VALUES (?, ?, 'remove-passkey', ?, ?, ?, ?, ?)`, changeId, s.userId, credentialId, j({ name: cred.name }), now, s.credentialId ?? null, effectiveAt)
     securityEvent(db, s.userId, 'passkey-removal-scheduled', { passkey: cred.name, effectiveAt }, now)
+    resting = toldOfResting(db, s.userId, credentialId, 'removal-asked', now) // D-225: what will stop when it applies
   })
-  return { changeId, effectiveAt }
+  return { changeId, effectiveAt, resting }
 }
 
 export function cancelScheduledChange(db: Db, s: Session, changeId: string, now: number): void {
@@ -1235,6 +1352,7 @@ export function applyDueChanges(db: Db, now: number): number {
         db.run(`UPDATE webauthn_credentials SET removed_at = ?, removed_reason = 'removed by the owner' WHERE id = ?`, now, c.subject)
         db.run('UPDATE sessions SET revoked_at = ? WHERE credential_id = ? AND revoked_at IS NULL', now, c.subject)
         securityEvent(db, c.person_id, 'passkey-removed', { credentialId: c.subject }, now)
+        toldOfResting(db, c.person_id, c.subject, 'removed', now) // D-225
       }
       if (c.kind === 'unsuspend-passkey') {
         db.run('UPDATE webauthn_credentials SET suspended_at = NULL, suspended_by = NULL WHERE id = ? AND removed_at IS NULL', c.subject)
@@ -1274,7 +1392,7 @@ export function applyDueChanges(db: Db, now: number): number {
         const after = Object.fromEntries(PROFILE_KEYS.filter((k) => raw && raw[k] !== undefined).map((k) => [k, raw![k]]))
         const valid = !!raw && Object.keys(after).length > 0 && Object.keys(after).length === Object.keys(raw).length && Object.keys(validateProfile(after)).length === 0 && !!db.get('SELECT 1 FROM users WHERE id = ?', c.subject)
         if (!valid) { db.run('UPDATE scheduled_changes SET cancelled_at = ?, cancelled_by = ? WHERE id = ?', now, 'no-longer-valid', c.id); return }
-        saveProfile(db, c.subject, after)
+        saveProfile(db, c.subject, after, { dueChange: true }) // R17 G-SETUP: the one writer of a changed home time zone
         for (const who of toldOfChange(db, c.subject, c.person_id)) securityEvent(db, who, 'profile-loosened', { workspaceId: c.subject, changeId: c.id, after }, now)
         audit(db, now, c.subject, 'system', 'profile.loosen', c.id, { after, askedBy: c.person_id })
       }
@@ -1310,7 +1428,7 @@ export function applyDueChanges(db: Db, now: number): number {
   }
   // R2: a set kept with a request for authority that is no longer waiting (stopped in any way, or gone with its account)
   // can never become usable; what was kept of it goes too
-  db.run(`DELETE FROM meta WHERE key LIKE 'pending-codes:%' AND substr(key, 15) NOT IN (SELECT id FROM scheduled_changes WHERE kind = 'restore-authority' AND cancelled_at IS NULL AND applied_at IS NULL)`)
+  db.run(`DELETE FROM meta WHERE LOWER(key) LIKE LOWER('pending-codes:%') AND substr(key, 15) NOT IN (SELECT id FROM scheduled_changes WHERE kind = 'restore-authority' AND cancelled_at IS NULL AND applied_at IS NULL)`)
   return applied
 }
 
@@ -1343,7 +1461,7 @@ function passwordAttempt(db: Db, s: Session, route: 'change' | 'remove', ip: str
 function endOtherSessions(db: Db, s: Session, now: number, opts: { weakOnly?: boolean } = {}): number {
   const only = opts.weakOnly ? ` AND ${WEAK_SESSION}` : ''
   const live = db.get<{ n: number }>(`SELECT COUNT(*) n FROM sessions s WHERE s.user_id = ? AND s.id_hash != ? AND s.revoked_at IS NULL AND s.expires_at >= ? AND s.last_seen_at >= ?${only}`, s.userId, s.sessionHash, now, now - IDLE_MS)?.n ?? 0
-  db.run(`UPDATE sessions SET revoked_at = ? WHERE id_hash IN (SELECT s.id_hash FROM sessions s WHERE s.user_id = ? AND s.id_hash != ? AND s.revoked_at IS NULL${only})`, now, s.userId, s.sessionHash)
+  db.run(`UPDATE sessions SET revoked_at = ? WHERE id_hash IN (SELECT s.id_hash FROM sessions s WHERE s.user_id = ? AND s.id_hash != ? AND s.revoked_at IS NOT DISTINCT FROM NULL${only})`, now, s.userId, s.sessionHash)
   return live
 }
 /**
@@ -1568,13 +1686,15 @@ export function securityView(db: Db, s: Session, now: number): unknown {
     sessions: db.all<{ id_hash: string; created_at: number; last_seen_at: number; ua: string | null; auth_method: string }>('SELECT id_hash, created_at, last_seen_at, ua, auth_method FROM sessions WHERE user_id = ? AND revoked_at IS NULL AND expires_at > ? ORDER BY last_seen_at DESC', s.userId, now)
       .map((x) => ({ id: x.id_hash.slice(0, 12), current: x.id_hash === s.sessionHash, createdAt: x.created_at, lastSeenAt: x.last_seen_at, device: x.ua, method: x.auth_method })),
     codesAgainUntil: justMadeUntil(db, s, now),
+    // D-266: after a recovery, until it is answered: is the device recovered from lost or stolen, and what rests on each old passkey
+    recoveryDevice: recoveryPrompt(db, s.userId, now),
     // R2: from when the codes made with a waiting request for approval authority will work (they replace every earlier one then)
     codesFrom: (pending.find((c) => c.kind === 'restore-authority' && db.get('SELECT 1 FROM meta WHERE key = ?', pendingKey(c.id as string)))?.effective_at as number | undefined) ?? null,
     recoveryCodesLeft: db.get<{ n: number }>('SELECT COUNT(*) n FROM recovery_codes WHERE person_id = ? AND used_at IS NULL AND replaced_at IS NULL', s.userId)?.n ?? 0,
     recoveries: db.all<Record<string, unknown>>('SELECT id, started_at, available_at, cancelled_at, completed_at, via, method FROM recovery_requests WHERE person_id = ? ORDER BY started_at DESC LIMIT 10', s.userId),
     scheduled: pending,
     events: db.all<{ ts: number; kind: string; detail_json: string }>('SELECT ts, kind, detail_json FROM security_events WHERE person_id = ? ORDER BY ts DESC LIMIT 50', s.userId).map((e) => ({ ts: e.ts, kind: e.kind, detail: parse(e.detail_json, {}) })),
-    delays: { recoveryMs: RECOVERY_DELAY_MS, protectionMs: PROTECTION_DELAY_MS, coolOffMs: COOL_OFF_MS, newPasskeyLimitPaise: NEW_PASSKEY_LIMIT_PAISE, testMode: TEST_DELAYS },
+    delays: { recoveryMs: RECOVERY_DELAY_MS, protectionMs: PROTECTION_DELAY_MS, coolOffMs: COOL_OFF_MS, newPasskeyLimitPaise: newPasskeyLimitIn(householdHome(db, s.userId)), newPasskeyLimitText: newPasskeyLimitText(householdHome(db, s.userId)), testMode: TEST_DELAYS },
     // which passkey gave this session its fresh confirmation, so the screen can say when it is one in its cool-off
     confirmedBy: s.stepUpFresh ? s.confirmedBy ?? null : null,
   }

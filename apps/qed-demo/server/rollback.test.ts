@@ -12,6 +12,8 @@ import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it } from 'vitest'
 import { APP_ROOT, openDb, SCHEMA_VERSION } from './core.ts'
 import { MigrationRefused } from './migration-copy.ts'
+import { sqliteOnly } from './pg-sql.fixtures.ts'
+const only = sqliteOnly('it opens a SQLite store file written by a newer build')
 
 const dirs: string[] = []
 afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }) })
@@ -29,7 +31,7 @@ function newerDatabase(): string {
   return path
 }
 
-describe('a database written by a newer build', () => {
+describe.skipIf(only.skip)('a database written by a newer build' + only.note, () => {
   it('is refused with the way back, and left byte for byte as it was', () => {
     const path = newerDatabase()
     const before = sha(path)

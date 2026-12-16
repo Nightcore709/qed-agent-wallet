@@ -8,9 +8,19 @@
  * incident cannot be written: it is held in this process, shown from there, and written, with its own times, as soon as
  * a write succeeds again (probeStorage).
  */
-import { type Db, j, newId, parse } from './core.ts'
+import { AppError, type Db, j, newId, parse } from './core.ts'
 
-export type IncidentSource = 'engine' | 'wallet-service' | 'readiness' | 'reconciliation' | 'api'
+/**
+ * R17 G-START (O-26): what a person is told when what they asked, or what QED does for them, meets a fault on QED's side that only its
+ * operator can fix (the register refused a write: its cut-over not recorded, or a movement it cannot place). What happened, what was
+ * kept, what they can do now; never a command, a file or an internal code. The operator's detail goes to the log and an incident.
+ * R17 G-WORDS: an incident row alerts no one today, so the words say only what is true: the fault is recorded (the log and the incident).
+ */
+export const OPERATOR_FAULT_WORDS = 'QED could not save this because of a fault on its side, not anything you did. Nothing was saved. QED has recorded the fault. Please try again later.'
+/** An error that is QED's own fault, never the person's: the register's refusals say so (server/movements.ts RegisterRefusal, KeyConflict). */
+export const isOperatorFault = (e: unknown): boolean => e instanceof AppError && (e as { operatorFault?: unknown }).operatorFault === true
+
+export type IncidentSource = 'engine' | 'wallet-service' | 'readiness' | 'reconciliation' | 'api' | 'backup' | 'disk'
 export interface Affected { missedRuns?: number; missedTicks?: number; differences?: number; failedRequests?: number }
 export interface IncidentEvent { ts: number; event: string; detail: string | null }
 export interface IncidentView { id: string; key: string; source: IncidentSource; title: string; openedAt: number; resolvedAt: number | null; resolution: string | null; affected: Affected; events: IncidentEvent[]; held: boolean }
@@ -101,7 +111,7 @@ export function flushHeld(db: Db): void {
 export function probeStorage(db: Db): unknown {
   try {
     db.tx(() => {
-      db.run(`INSERT OR REPLACE INTO meta (key, value) VALUES ('storage.probe', hex(zeroblob(32768)))`)
+      db.run(`INSERT INTO meta (key, value) VALUES ('storage.probe', hex(zeroblob(32768))) ON CONFLICT (key) DO UPDATE SET value = excluded.value`)
       db.run(`DELETE FROM meta WHERE key = 'storage.probe'`)
     })
     return null
@@ -117,7 +127,7 @@ const rowView = (db: Db, r: { id: string; key: string; source: string; title: st
 export function incidentsView(db: Db, history = 5): { open: IncidentView[]; recent: IncidentView[] } {
   type Row = Parameters<typeof rowView>[1]
   const open = db.all<Row>('SELECT * FROM incidents WHERE resolved_at IS NULL ORDER BY opened_at DESC').map((r) => rowView(db, r))
-  const recent = db.all<Row>('SELECT * FROM incidents WHERE resolved_at IS NOT NULL ORDER BY resolved_at DESC LIMIT ?', history).map((r) => rowView(db, r))
+  const recent = db.all<Row>('SELECT * FROM incidents WHERE resolved_at IS NOT NULL ORDER BY resolved_at DESC NULLS LAST LIMIT ?', history).map((r) => rowView(db, r))
   for (const o of held.get(db) ?? []) {
     const v = open.find((x) => x.key === o.key)
     if (o.op === 'open' && !v) open.unshift({ id: `held:${o.key}`, key: o.key, source: o.source, title: o.title, openedAt: o.ts, resolvedAt: null, resolution: null, affected: o.affected ?? {}, events: [{ ts: o.ts, event: 'opened', detail: o.detail }], held: true })

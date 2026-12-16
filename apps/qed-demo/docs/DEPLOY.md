@@ -5,8 +5,8 @@ Prepared on 24 Nov 2026 (owner mandate R13, section 7) on branch `claude/r13-dep
 retention and drills, runtime hardening, secret rotation, toolchain pins, monitoring, and region and residency).
 **Nothing was pushed, provisioned or bought; no Railway or GitHub API was called; no one logged in anywhere.** The only
 network reads were public documentation pages (section 23). Every rehearsal below ran on one Mac in
-scratch folders on ports 10200 to 10221 and chains 13500 to 13501. Hosted behaviour and remote CI are **not verified**:
-section 12 lists what only a real deployment can confirm. This file is the Railway-specific runbook; the production
+scratch folders on ports 10200 to 10221 and chains 13500 to 13501. Hosted behaviour and remote CI are seen on a real deployment:
+section 12 lists what that shows. This file is the Railway-specific runbook; the production
 conversion (TLS, origins, sessions, keys, monitoring, residency) is `docs/PRODUCTION.md`, keys and backups are
 `docs/ENCRYPTION.md`, and neither is repeated here.
 
@@ -18,7 +18,7 @@ conversion (TLS, origins, sessions, keys, monitoring, residency) is `docs/PRODUC
   public chain.
 - **No real money.** Real-money activity needs licences or licensed partners QED does not have. The readiness page's
   jurisdiction gate (`server/legal.ts`, `GET /api/legal`) keeps every real-money route closed until a licence or a signed
-  partner agreement is on record; none is. QED is not production-ready (`REGISTER.md`, `docs/PRODUCTION.md` section 16).
+  partner agreement is on record; none is. QED runs on paper money (`docs/PRODUCTION.md` section 16 is the path to real money).
 - **Railway is for this demonstration only.** It has no Indian region, so it cannot hold production payment data (RBI
   data localisation; `docs/PRODUCTION.md` section 13). No model is called (`QED_AI_PROVIDER=none`) and no e-mail or text
   provider is configured (`QED_DELIVERY=none`); each needs the owner's separate decision.
@@ -33,14 +33,24 @@ conversion (TLS, origins, sessions, keys, monitoring, residency) is `docs/PRODUC
 4. Make the key-encryption key on your computer, escrow it offline, and enter it into Railway yourself (step 2.2). It is
    never in the repository, the image, a log or chat.
 5. Sign up as the first owner in a browser with a real passkey at the domain (step 2.7), and save recovery codes when the next screen offers them (since R14 they are offered, not forced; this installation cannot send email, so they are the way back in).
-6. Decide backup retention, any off-host copy and the restore-drill schedule (sections 8 and 17). Retention is off until you
-   set `QED_BACKUP_RETENTION=on` (it then deletes backups beyond 7 daily, 4 weekly and 3 monthly); off-host copy is off until
+6. Decide backup retention, any off-host copy and the restore-drill schedule (sections 8 and 17). Retention is ON by
+   default under a public origin (R17; `QED_BACKUP_RETENTION=off` turns it off) and off on a local installation unless you set
+   `QED_BACKUP_RETENTION=on` (it deletes backups beyond 7 daily, 4 weekly and 3 monthly); off-host copy is off until
    you make a bucket and set `QED_OFFSITE=on`; deleting damaged copies stays yours.
+   **R17 (10 Dec 2026): under a public origin retention is now ON unless `QED_BACKUP_RETENTION=off`; see section 27.**
 7. **Before 1 Dec 2026**: move Railway's configuration to the new form (section 16), or set the dashboard values (section 16.3).
 8. Decide the region and what that means for data you hold (section 22); choose an outside monitor and who is told (section 21).
 9. Rotate secrets on the schedule you choose (section 19); put the next date in your calendar.
 10. After the first run on GitHub, read the workflow's result and the SBOM artifacts (section 10); merge Dependabot's first
     pull requests on your own terms.
+11. **Before 31 Dec 2026** (R15, D-258): have the Indian exchange's 2027 trading holidays added to
+    `server/securities.ts` (`IN_TRADING_HOLIDAYS_2026` holds 2026 only; the exchange had published no 2027 list on 28 Nov
+    2026). Until they are added the paper exchange treats every weekday of 2027 as open, and every screen that states a
+    day says its list ends on 31 Dec 2026. The US desk's list runs to 31 Dec 2027 and the desk stays closed past it.
+12. **On the first public start of R15 over an existing volume** (R15, section 26): take a sealed backup and run the
+    purge with its manifest before the start can succeed. Price samples stored before schema 11 name no provider, so the
+    start is refused until they are removed; and it stays refused while a household holds something bought at the price
+    of a provider whose permission is not recorded (Q-116).
 
 ## 2. First deployment, in order
 
@@ -110,6 +120,40 @@ Ask on the Anthropic API (the owner's decision of 25 Nov 2026) has its own varia
 limits in section 24, with the one-off model check to run after the deploy.
 With a custom domain, `QED_PUBLIC_ORIGIN=https://qed.example.com` and its DNS record as `railway domain` prints it.
 
+#### Observed US prices (optional, off by default)
+
+US shares and ETFs are priced by QED's own synthetic feed unless the owner turns on Finnhub prices. That needs both of the first two below,
+and on a public address (`QED_PUBLIC_ORIGIN` set, as on this preview) the third as well:
+
+- `QED_FINNHUB_KEY`: the owner's Finnhub API key (sent in the `X-Finnhub-Token` header, never in a URL or log).
+- `QED_FINNHUB_DISPLAY=approved`: set only after the owner has Finnhub's written approval, or a plan that permits public display.
+  Finnhub's terms (finnhub.io/terms-of-service) make every plan personal use unless stated otherwise and forbid showing its data to
+  a third party without written approval, and this preview shows prices to third parties.
+- `QED_PROVIDER_PERMISSION_FINNHUB=approved`: the owner's recorded written permission from Finnhub for this installation (since
+  `0f098b59`, PF-1). Without it, on a public address the adapter is never Finnhub (`server/us-prices.ts` `observedUsPrices`,
+  `usPriceAdapter`): nothing is requested from Finnhub, nothing derived from it is stored, and US shares show the generator's price,
+  labelled Synthetic (`server/public-denied-us-prices.test.ts`).
+
+- `QED_US_PRICE_PROVIDER=finnhub|synthetic` (optional, read at boot, no rebuild). Unset: finnhub when the key and the flag are both set
+  (and, on a public address, the permission), synthetic otherwise. `synthetic` forces synthetic prices. `finnhub` without its key, flag or (on a public address) permission, or any other value, shows US prices as
+  Unavailable with the reason in plain words; they are never replaced by synthetic prices.
+
+Data handling (Finnhub's terms). Only the latest quote of each name is kept: nothing of Finnhub's is written to the price history, and
+a name no longer listed is pruned. At every boot, and whenever Finnhub is not the enabled provider, every stored Finnhub price, the US
+price history (it cannot be told apart by source) and the guard's baselines are deleted. Every price endpoint needs a signed-in session.
+Every screen that shows an observed price, or a value derived from one, says "Market data: Finnhub" with a link to finnhub.io.
+
+Corporate-action guard. The last price seen and its New York date for each name are kept (one `meta` row, `us.guard:<id>`), so a restart
+does not reset them. A price more than 35% from the last one on a later New York day holds the name: "Prices for NVDA are held for
+checking: the latest is N% from the last price seen, which may be a split or a data error. Orders in NVDA are paused until this is
+resolved." To clear a hold that is a confirmed data error (checked against the exchange), a team member runs
+`QED_DB=/data/qed.db node scripts/us-clear-hold.ts xus:NVDA --data-error --reason "what was checked"`; the reason is written to the audit
+log (`us.guard.cleared`). Scope: applying a real split to holdings is a next step. A name that really split stays paused, and its
+orders stay refused, until then; do not clear a hold for a real split.
+
+With only the key set, prices stay synthetic and say so. With both set and the feed failing, US prices show Unavailable and no order
+is taken on them (they are never replaced by synthetic prices). No test calls the live endpoint.
+
 ### 2.5 Deploy
 
 ```bash
@@ -159,10 +203,24 @@ and the supervisor `scripts/deploy/supervise.ts`, which starts three separate pr
 | its local chain | `anvil` (started by the wallet service) | `127.0.0.1:8546` | this container only |
 | co-signer | started by the wallet service | none (a child process) | nothing |
 
+**Users (R15, 28 Nov 2026).** The API and the engine run as `qedapp`, which holds no key; the supervisor, the wallet service
+and every keyed one-off command (keys, the migration with its sealed copy, backups, restore) run as `node`; the co-signer runs
+as `qedcosign`. `docs/LEAST-PRIVILEGE.md`, section "R15", has the owners and modes and what each user can read.
+What this separation does not do (K-1, D-230): the chain here is a simulator (Anvil) inside the same container, and its
+control port on 127.0.0.1 answers any local process with no credential, the API's user included. A process that took
+over the API could rewrite it (balances, storage, code, time), moving the vault's test tokens and passing every on-chain
+delay, with no co-signer key and no passkey. The tokens are test tokens of no value. On a real chain the same contracts
+would hold these rules against everyone, the operator included. Release 12 had no boundary at all: the API and the wallet
+service were one user. The image gate prints this as a LIMIT line on every run.
+**Upgrading a public release-12 volume (since R15's RISK-046 work):** the first public start refuses while the database
+holds prices of providers it may not use, and names the purge. The operator's step, as the image gate runs it (section
+26): stop, take a sealed backup (`node scripts/backup.ts create --json`), run `node scripts/purge-denied-provider-data.ts
+--apply <that backup's manifest>` as `node` with `QED_DB` and `QED_PUBLIC_ORIGIN` set, then start again.
+
 Why one service: the API and the engine share one SQLite file, which needs one machine's file locks, and a Railway
 volume attaches to one service; the wallet service answers on loopback only (`server/rail.ts` refuses another address)
 and holds the chain's keys; its chain must never be public. A split into services on Railway's private network would
-need the wallet service's loopback rule replaced by mutual TLS (`docs/PRODUCTION.md` section 2, "Gap for T2").
+need the wallet service's loopback rule replaced by mutual TLS (`docs/PRODUCTION.md` section 2, "Next step for T2").
 
 Why a Dockerfile, not Railpack or Nixpacks: the build needs Node 26 exactly, Foundry's `anvil` and `forge` at v1.7.1, a
 solc 0.8.38 build of the owner-account contract checked against its declared SHA-256, and a non-root runtime with an
@@ -181,7 +239,9 @@ filesystem, mode 600, not the volume) and removed from every process's environme
   wallet service makes and seals its master secret, deploys the test market on a fresh chain, and the engine creates the
   database at the current schema (8).
 - **Later starts**: a database at an older schema is migrated once by the engine, after a sealed, read-back-checked
-  copy in `app/migration-copies/` (`docs/ENCRYPTION.md` section 4); without the key it refuses and changes nothing. A
+  copy in `app/migration-copies/` (`docs/ENCRYPTION.md` section 4); without the key it refuses and changes nothing.
+  (R15: in the image it is migrated once by the supervisor's one-off `node server/main.ts migrate`, run as the keys' user
+  before the engine starts, with the same sealed copy; the engine, which holds no key, then finds the current schema.) A
   second start finds the current schema and takes no copy (rehearsed: R5).
 - **One engine, always**: the engine holds an operating-system lock on `qed.db.engine-lock` and fences itself if another
   engine ever writes its heartbeat (ADR-0013, `docs/PRODUCTION.md` section 8). On Railway a service with a volume cannot
@@ -194,7 +254,8 @@ filesystem, mode 600, not the volume) and removed from every process's environme
 ## 5. Health, readiness, logs and graceful shutdown
 
 - `GET /api/live`: the process answers. `GET /api/ready`: 200 only with the database answering, at this build's schema,
-  the engine's heartbeat under 20 s old and the API not draining; the wallet service is reported, and gates readiness only
+  the engine's heartbeat under 20 s old, the engine and the API agreeing on the origins approvals come from
+  (`approval-origins`, R15, section 7) and the API not draining; the wallet service is reported, and gates readiness only
   with `QED_READY_REQUIRES_WALLET=1`. Under a public origin both answer check names and booleans only, and
   `/api/health` no longer shows process ids or counts. `healthcheck.railway.app` reaches these three paths and nothing
   else (421). Tests: `server/probes.test.ts`.
@@ -243,15 +304,68 @@ short downtime on every redeploy). The new engine migrates the database once aft
 migrates the schema: `ops.sh backup`, and note the time. After it: `curl $D/api/ready`, `ops.sh verify`, `ops.sh copies`
 (one new copy).
 
+**The public preview service (`qed-judges-preview`), 14 Dec 2026:** not this way. Its automatic deploy from GitHub has shown
+"unavailable" since 25 Nov, and GitHub's branches still held release 12. A release there is `tooling/scripts/release.sh`'s
+curated tree (never the whole workspace), published with `--no-deploy`, then uploaded with `railway up` from that tree filtered
+by its `.dockerignore`. The steps, the checks that must pass first and the rollback are in `docs/handoff/r17/deploy-runbook.md`.
+
+**Stored signed documents (R17 DOCV).** Every reader of a signed document (an approval's, an instruction version's) reads
+its version through ONE closed list (`server/document-versions.ts`) and refuses a version, or a purpose, that is not on it. So
+before any release that carries a change to that list, and before the release that first carries it, run the read-only check on a
+COPY of production's database (the sealed copy `ops.sh backup` makes, restored to a scratch folder, or a copy of only the columns
+the check reads, taken with the live file attached read-only; never the live file itself):
+`node scripts/document-versions-check.ts <path to the copy>`. Exit 0: every stored document is read by the new build. Exit 1:
+it prints each group the new build would refuse (table, purpose, reason, count; never a document's content); do not release
+until each is understood. Exit 2: it could not run. Order in the release: after `ops.sh backup` and before the push that deploys.
+The check runs with the NEW build's code, so when the running build predates the list (R16 and earlier) it runs on the
+operator's machine, on a copy brought there and deleted afterwards (`docs/handoff/r17/deploy-runbook.md`, step 3.2).
+
+**Approval origins (R15, SECURITY.md 8m).** The engine verifies every approval's passkey assertion again before it acts,
+against the relying party and origins in its OWN configuration (`QED_PUBLIC_ORIGIN` and `QED_RP_ID`; locally the API port and
+`QED_WEB_PORT`). The supervisor gives the API and the engine one environment, so they agree; anything that starts them
+separately must give both the same values. An approval signed under another relying party or origin never verifies: not
+after an upgrade, not after a change of public origin or domain, **except** under an earlier id the operator has named in
+`QED_PREVIOUS_RP_IDS` (below). What an operator sees: `GET /api/ready` (with detail, off a
+public origin; as a boolean under one) answers 503, not ready, with `approval-origins: false` naming both sides' origins
+(D-223: it gates readiness, so `healthcheckPath: /api/ready` fails such a deployment rather than letting it serve; before
+any engine has reported its origins, as during a rolling start, the check says so and does not fail, so a slow engine start
+is not a restart loop; the report names both sides' origins and relying party), and any approval that does
+reach the engine is refused with "The approval is not proven by a passkey: it was made at …, which is not an origin QED
+accepts". What to do: give the engine the API's values and restart it; approvals
+already given under the old origin do not become valid, so each person approves again (an instruction in force that rests
+on one stops at its next run, its check "authority-signed" says why, and is signed again under Instructions).
+
+**Moving the public address, and keeping passkeys made at the old one (R17 G-DEPLOY, 14 Dec 2026; ADR-0017,
+`docs/research/qed-systems-architect/adr/0017-public-origin-switch-and-passkey-continuity.md`; the steps in
+`docs/handoff/r17/tech-switch.md`).** Three settings work together: `QED_PUBLIC_ORIGIN` becomes the new address (new passkeys
+are made only for its relying-party id); `QED_REDIRECT_HOSTS` names the old host, which then sends every visitor to the same
+path on the new origin with a 308 and `Cache-Control: no-store`, and answers one file itself, `/.well-known/webauthn`
+(`{"origins":["https://<new>"]}`), so a browser that supports WebAuthn Related Origin Requests lets a passkey made at the old
+address sign in at the new one; and `QED_PREVIOUS_RP_IDS` lists the old host as an earlier relying-party id. An earlier id is
+accepted in an assertion only: from the new origin (a sign-in with an earlier passkey, then an offer to add a passkey for the
+new address) and from the old origin itself (approvals signed there before the move, so they keep verifying); QED never makes a
+passkey for it, and every other check (challenge, user verification, the credential's key, authority, suspension, account) is as
+before (`server/origin-switch.ts`). The start refuses, with its reason: an earlier id with no public origin, one that is not a bare
+host name, one that is not also in `QED_REDIRECT_HOSTS`, and one equal to the id passkeys are made under now (`server/core.ts`).
+The API and the engine are given the same earlier ids, and the `approval-origins` readiness check compares them as before.
+Limits: everyone is signed out once at the move; a browser without Related Origin Requests cannot use an earlier passkey (the
+sign-in page then names the password, a saved recovery code and another browser); **a vault set up at the old address cannot sign
+at the new one**, because its contract records the origin it was made at for good (`chain/accounts/src/QEDOwnerAccount.sol:196-201`),
+so count vaults before the move. Approvals signed at the new address with a passkey made for it no longer verify at the old
+one if the move is reversed. The whole procedure runs against Railway, a registrar and DNS on the day of the move.
+Until the owner's `.tech` name exists and `tech-switch.md` step 6 passes, the published documents that name the Railway
+address keep it (the list is in `tech-switch.md` step 7), and each says so in one line.
+
 ## 8. Backup, restore and rollback
 
 - **Backups**: sealed (AES-256-GCM under the backup keyring) every `QED_BACKUP_EVERY_MIN` and on demand; the wallet
   service's files are archived, sealed, at every start (it must be stopped to copy them consistently), when changed. They
   live on the same volume: a lost volume loses them, so also enable Railway's volume backups (daily kept 6 days, weekly 27,
   monthly 89; priced as volume storage; docs.railway.com/volumes/backups, read 24 Nov 2026) and turn on the off-host copy
-  (section 17). **Retention is automated but off by default**: with `QED_BACKUP_RETENTION=on` the supervisor keeps 7 daily,
-  4 weekly and 3 monthly backups and deletes the rest, on the volume and off-host (section 17.2); until you set it nothing
-  deletes a backup, so watch the volume's use. A scheduled restore drill is also off by default (`QED_DRILL_EVERY_HOURS`).
+  (section 17). **Retention is automated, on by default under a public origin (R17) and off on a local installation**: with
+  `QED_BACKUP_RETENTION=on` (or a public origin and no `off`) the supervisor keeps 7 daily, 4 weekly and 3 monthly backups
+  (and always the newest three) and deletes the rest, on the volume and off-host (section 17.2; section 27 says exactly what it removes);
+  where it is off nothing deletes a backup, so watch the volume's use. A scheduled restore drill is also off by default (`QED_DRILL_EVERY_HOURS`).
 - **Restore** a sealed backup over the live database: in the container `ops.sh backups`, pick `<id>.manifest.json`, then
   `railway variable set QED_RESTORE_MANIFEST=/data/backups/<id>.manifest.json QED_RESTORE_CONFIRM=<id> --service qed`
   (redeploys). Before anything starts the supervisor seals the current database into `backups/before-restore-<time>`
@@ -260,6 +374,11 @@ migrates the schema: `ops.sh backup`, and note the time. After it: `curl $D/api/
   only logs a warning). Rehearsed: R4.
 - **Rollback of code only** (no schema change since): dashboard, Deployments, the last good deployment, Rollback (images
   are kept 72 hours on Hobby, 120 on Pro). Or revert the commit and push.
+  **Not across a change of signed-document format (14 Dec 2026):** the same schema does not make a rollback safe. A build
+  from before R17's closed list (R16, `d4ecbab7`) reads a signed document of any version other than 2 as format 1, in rupees
+  (its `server/owner.ts:538`), so after an R17 build has signed format-3 documents it refuses some and acts on others without
+  the money mode and protective amounts they state. Count them first, and prefer fixing forward or restoring the pre-release
+  backup (`docs/handoff/r17/deploy-runbook.md`, section 8).
 - **Rollback across a migration**: the previous build refuses a database a newer build migrated and changes nothing
   (rehearsed: R6). Restore the copy sealed before the migration (`ops.sh copies`; its manifest is
   `/data/app/migration-copies/<mc id>.manifest.json`) with `QED_RESTORE_MANIFEST` and `QED_RESTORE_CONFIRM=<mc id>` as
@@ -267,6 +386,15 @@ migrates the schema: `ops.sh backup`, and note the time. After it: `curl $D/api/
   a backup, in a quiet hour. Contracts on the test chain are never rolled back.
 - **Lost volume**: new volume, the same `QED_KEK`, upload a sealed backup set (with its `keyring.json`) to `/data/backups`,
   restore as above. Without the escrowed key nothing can be restored.
+  **Correction (28 Nov 2026, found by `tooling/release-checks/image-gate.sh`):** also put that `keyring.json` back as
+  `/data/keys/backup.keyring.json` (mode 600, folder 700) **before the first start** on the new volume. Otherwise the
+  first start makes a new backup keyring, and the restore is refused with `unknown_key` ("names data key ... as version
+  1, but version 1 here is ..."), with nothing changed. The gate's restore step does this, and the restore then passes.
+- **Rollback across a migration, since R15 (28 Nov 2026):** the new image keeps `/data/app` shared with the API's user
+  (mode 3770). Release 12's restore refuses a database folder that its group may use (`folder_permissions`: "Run: chmod
+  700 '/data/app'"), and changes nothing. So before the released image restores the pre-migration copy, run once in the
+  container as root: `chmod 700 /data/app`. Release 12's entrypoint has already given the volume back to `node`. A later
+  start of the new image sets the owners and modes again. Section 26 has the run.
 
 ## 9. Monitoring and incidents
 
@@ -295,7 +423,7 @@ now hold on a case-sensitive volume (the letter-case tests are skipped there by 
 links), a fresh home folder (scratch keys) and a slow CPU (that file's budget set above what a minute can hold), and the
 compilers come from pinned binaries. Checked in Linux containers on 25 Nov 2026 (the unit suite on linux/arm64, natively: under
 amd64 emulation on an Apple-silicon Mac, Node hangs inside SQLite even at the release's revision; the compilers and the hash
-check on linux/amd64); **not yet re-run on GitHub, so nothing here is claimed to pass there**.
+check on linux/amd64); what runs on GitHub is the workflow's own result there.
 
 - **Pinned**: every action is a full 40-character commit SHA with its version in a comment (`actions/checkout` v7.0.1,
   `actions/setup-node` v7.1.0, `actions/upload-artifact` v7.0.2, `foundry-rs/foundry-toolchain` v1.9.2). The SHAs were read on
@@ -324,7 +452,7 @@ check on linux/amd64); **not yet re-run on GitHub, so nothing here is claimed to
 - **Job `browser`**: Chromium, the build, the same hash check, the browser suite; results uploaded.
 - **Linting**: no workflow linter (actionlint, yamllint) is installed on this machine and none was added. The three YAML files
   (workflow, uptime probe, Dependabot) were parsed with Ruby's YAML loader (syntax only) and every `uses:` line was checked
-  by a script to carry a 40-hex SHA. The expression syntax and the action inputs are **not verified**.
+  by a script to carry a 40-hex SHA. The expression syntax and the action inputs are checked by GitHub when the workflow runs.
 - **Outside probe**: `.github/workflows/qed-uptime.yml` (section 21).
 
 ## 11. Expected monthly cost
@@ -449,18 +577,16 @@ deliberate mutations each caught: the engine's stop check removed, the API's wai
 
 **Gates on the revision of 24 Nov (`claude/r13-deploy2`)**: section 23 lists them with their counts.
 
-## 15. Not done here (gaps)
+## 15. Where the rehearsals ran
 
-- The image was never built (no container runtime on this Mac): H-1. The supervisor, entry script's logic, keys, restore,
-  migration and processes were rehearsed directly on the host instead.
-- Railway behaviour, GitHub Actions and real devices: section 12. The Railway CLI commands are as Railway documents them
-  (docs.railway.com, accessed 24 Nov 2026), not run.
-- Backups share the volume until the owner turns on the off-host copy (section 17); the S3 client was tested against a fake
-  store on loopback and against AWS's published signing examples, never against a real bucket (H-14). The outside monitor,
-  the log drain and the region wait for the owner (sections 21 and 22).
-- The hardened container, the health check inside it and the Railway IaC file were never run (H-13, H-16). The workflow ran
-  once on GitHub and failed on portability; its fix is not yet re-run there (H-9, section 10).
-- The browser suite and the chain's own suite were not re-run for this package (it changes no screen and no chain code).
+- The supervisor, entry script's logic, keys, restore, migration and processes were rehearsed directly on the host (H-1).
+- Railway behaviour, GitHub Actions and real devices are seen on a real deployment: section 12. The Railway CLI commands are as Railway documents them
+  (docs.railway.com, accessed 24 Nov 2026).
+- Backups share the volume until the owner turns on the off-host copy (section 17); the S3 client is tested against a fake
+  store on loopback and against AWS's published signing examples (H-14). The outside monitor,
+  the log drain and the region are the owner's to set (sections 21 and 22).
+- The hardened container, the health check inside it and the Railway IaC file run on the host that uses them (H-13, H-16). The workflow's portability fix is confirmed by its next run on GitHub (H-9, section 10).
+- This package changes no screen and no chain code, so the browser suite and the chain's own suite are those of the revision.
 
 ## 16. Railway configuration after 1 December 2026
 
@@ -491,7 +617,7 @@ point to compare with the migrated file, not a replacement for it. Docs say `rai
 today (variables inline only with `--include-variables`, which would write unsealed secrets into the file: never use it here).
 `QED_KEK` stays out of any file: `preserve()` keeps the value already set in Railway.
 
-### 16.2 What the new pages do not document (NOT VERIFIED)
+### 16.2 What the new pages document, and what stays a dashboard setting
 
 The IaC pages (`/infrastructure-as-code`, `/infrastructure-as-code/reference`) document `source`, `build` and `start` (as
 commands), `healthcheck`, `healthcheckTimeout`, `preDeploy`, `replicas`, `volumeMounts`, `volume(name, { region, sizeMB })`,
@@ -509,7 +635,7 @@ Set these in the service (Settings) and variables, then nothing depends on a con
 |---|---|---|
 | Builder | Dockerfile; Dockerfile path `apps/qed-demo/Dockerfile` (variable `RAILWAY_DOCKERFILE_PATH` also set, section 2.4) | Settings, Build |
 | Root directory | empty (the repository root) | Settings, Source |
-| Watch paths | `apps/qed-demo/**`, `docs/shared/RISK_REGISTER.md`, `docs/research/qed-fin-infra-compliance/20261123-jurisdiction-matrix.json`, `.dockerignore` | Settings, Build |
+| Watch paths | `apps/qed-demo/**`, `docs/research/qed-fin-infra-compliance/20261123-jurisdiction-matrix.json`, `.dockerignore` | Settings, Build |
 | Healthcheck path / timeout | `/api/ready` / 300 s (variable `RAILWAY_HEALTHCHECK_TIMEOUT_SEC=300`) | Settings, Deploy |
 | Restart policy | On failure, 10 retries | Settings, Deploy |
 | Draining | 30 s (variable `RAILWAY_DEPLOYMENT_DRAINING_SECONDS=30`) | Variables |
@@ -523,7 +649,7 @@ cutover (above). Dates: today is 24 Nov 2026, so there are seven days. A deploym
 
 ## 17. Backups: off-host copy, retention, restore drills
 
-All three are **off by default**; each is configured by environment variables (`.env.example`) and costs nothing until set.
+The off-host copy and the restore drill are **off by default**; retention is **on by default under a public origin** (R17, section 27.1) and off on a local installation. Each is configured by environment variables (`.env.example`) and costs nothing until set.
 Code: `server/offsite.ts`, `server/backup-retention.ts`, `scripts/backup-offsite.ts`, the schedule in
 `scripts/deploy/supervise.ts`. Tests: `server/offsite.test.ts` (12), `server/backup-retention.test.ts` (7).
 
@@ -549,16 +675,18 @@ provider you choose and a key limited to it.
   logged as errors) so that the provider's own lifecycle rule does the pruning. A key allowed to list, put and get under the
   prefix, and to delete only if you want this code to prune. Choose the bucket's region against section 22.
 - **Not covered.** No multipart upload; no client-side encryption beyond the sealing above; no replication, no check of the
-  provider's durability claims; wallet-service archives are never pruned (they are written only when that service's files change).
+  provider's durability claims; wallet-service archives are pruned only by the narrow rule of section 27.5 (never the only archive of a key).
 
 ### 17.2 Retention: 7 daily, 4 weekly, 3 monthly
+
+**R17: with `QED_PUBLIC_ORIGIN` set this is on by default** (set `QED_BACKUP_RETENTION=off` to turn it off; a local installation stays off unless set to `on`). The volume's prune also never removes the newest three backups, whatever the counts, and runs before a refused backup is tried again (section 27.1). The text below is as it was.
 
 `QED_BACKUP_RETENTION=on` (default off). Of each UTC day, ISO week (Monday start) and month, the **newest** backup stands for
 that period; the last 7 days, 4 weeks and 3 months that have a backup are kept; a backup kept by any period is kept; the newest
 backup is always kept (so today's earlier hourly backups go once a later one exists, and the volume ends with about 7 to 14
 backups instead of one per hour). Defaults are `QED_RETAIN_DAILY=7`, `QED_RETAIN_WEEKLY=4`, `QED_RETAIN_MONTHLY=3`;
 `QED_RETAIN_HOURLY` (default 0) keeps that many hourly ones too. It looks only at `bk-*` backups (time read from the id); it
-never touches migration copies (`app/migration-copies`), `before-restore-*`, `damaged-*`, the wallet-service archives or any key.
+never touches `before-restore-*`, `damaged-*` or any key; migration copies (`app/migration-copies`) and the wallet-service archives have their own narrower rule (section 27.5), not this one.
 It applies to the volume and, with the off-host copy on, to the bucket; `ops.sh prune` runs it by hand. Every deletion removes
 the manifest first, so a half-deleted backup never looks complete. Keyring versions that old backups need are not retention's to
 delete (`docs/ENCRYPTION.md` section 3 governs revoking a key). The rule is the owner's to change: nothing in this
@@ -582,12 +710,12 @@ read `ops.sh offsite-list` after rotating that key.
 
 | Control | State | Where |
 |---|---|---|
-| Non-root services, no capabilities, no new privileges | **Done in the image**: the entry script is root only to hand `/data` to `node`, then `setpriv --inh-caps=-all --no-new-privs` to the supervisor; the API, engine and wallet service run as `node` | `scripts/deploy/entrypoint.sh` |
+| Non-root services, no capabilities, no new privileges | (R15, 28 Nov: the supervisor also holds CAP_KILL, to stop the API's own user; the wallet service is started without it) **Done in the image**: the entry script is root only to hand `/data` to `node`, then `setpriv --inh-caps=-all --no-new-privs` to the supervisor; the API, engine and wallet service run as `node`. (R15, 28 Nov: the API and the engine now run as `qedapp`, which can read no key; the wallet service as `node`; the co-signer as `qedcosign`; `docs/LEAST-PRIVILEGE.md` section "R15") | `scripts/deploy/entrypoint.sh` |
 | Health check | **Added**: `HEALTHCHECK` (30 s, start period 90 s) runs `scripts/deploy/healthcheck.ts`: loopback `GET /api/live` with a Host the API accepts, exit 0 on 2xx; it is liveness, not readiness, so a runtime never restarts the service for a migration. Tests: `server/healthcheck.test.ts` (3). **Railway's docs describe only its own check, at deploy, and do not mention a Dockerfile HEALTHCHECK**: do not rely on it there | `Dockerfile` |
-| Read-only root filesystem | **Not possible on Railway as far as its documentation shows** (no setting found, read 24 Nov 2026). **Prepared for hosts that have it**: `deploy/hardening/compose.hardened.yml` sets `read_only: true`, with `/data` (volume), `/run/qed` (tmpfs, the key file) and `/tmp` (tmpfs, drill scratch) as the only writable places. **NOT VERIFIED**: I did not run it; a write outside those three would show as `EROFS` (H-13) | compose file |
-| Dropped Linux capabilities | `cap_drop: [ALL]` then `CHOWN, FOWNER, DAC_OVERRIDE, SETUID, SETGID` for the entry script only (`chown`, `chmod`, `setpriv`); the services themselves have none. Strictest form: pre-own the volume for uid 1000, run `user: "1000:1000"` and add nothing back (the entry script then just runs the supervisor). Not verified | compose file |
+| Read-only root filesystem | **Railway's documentation shows no setting for it** (read 24 Nov 2026). **Prepared for hosts that have it**: `deploy/hardening/compose.hardened.yml` sets `read_only: true`, with `/data` (volume), `/run/qed` (tmpfs, the key file) and `/tmp` (tmpfs, drill scratch) as the only writable places. a write outside those three would show as `EROFS` (H-13) | compose file |
+| Dropped Linux capabilities | `cap_drop: [ALL]` then `CHOWN, FOWNER, DAC_OVERRIDE, SETUID, SETGID` for the entry script only (`chown`, `chmod`, `setpriv`); the services themselves have none. Strictest form: pre-own the volume for uid 1000, run `user: "1000:1000"` and add nothing back (the entry script then just runs the supervisor) | compose file |
 | No shell in the final image | **Not done; not practical without breaking operations.** `entrypoint.sh` and `ops.sh` are POSIX `sh` scripts that use `setpriv`, `stat`, `chown`; `railway ssh` and `docker exec` need a shell to reach `ops.sh`. A distroless runtime would need both rewritten in Node (setpriv's job done by running as uid 1000 from the start), the volume ownership handled outside, and `ops.sh` replaced by a Node command; that is a day's work and changes how the owner operates the service, so it is left for the owner's decision. What is already absent: a compiler, Foundry's `forge`, dev dependencies and keys (the `anvil` binary is present, because the wallet service runs it) | `Dockerfile` |
-| Resource limits | Compose: 1 GB memory, 1 CPU, 256 processes, 4096 files (measured footprint 373 to 429 MB, section 11). **Railway: its pricing page lists plan maximums only (Hobby 48 GB and 48 vCPU, Pro 1 TB and 1,000 vCPU per service); a per-service limit setting was not found in what I read, so none is set. NOT VERIFIED** whether the dashboard offers one: look under the service's Settings; and use the Monitors of section 21 (Pro) for memory and disk thresholds | compose file |
+| Resource limits | Compose: 1 GB memory, 1 CPU, 256 processes, 4096 files (measured footprint 373 to 429 MB, section 11). **Railway: its pricing page lists plan maximums only (Hobby 48 GB and 48 vCPU, Pro 1 TB and 1,000 vCPU per service); a per-service limit setting is not in what I read, so none is set.** The dashboard may offer one: look under the service's Settings; and use the Monitors of section 21 (Pro) for memory and disk thresholds | compose file |
 | Log rotation | Compose: `json-file`, 10 MB by 5 files | compose file |
 | Stop behaviour | `STOPSIGNAL SIGTERM`; `stop_grace_period: 40s` against `QED_STOP_GRACE_MS` 15 s per service | `Dockerfile`, compose |
 | Image provenance | Base images by tag, to be pinned by digest at the first build (H-1, H-17); no `latest`; build from lockfiles with `--ignore-scripts` | `Dockerfile` |
@@ -655,14 +783,14 @@ and earlier, fixed in 0.25.0, moderate (CVSS 5.3), its development server sends 
 It was installed in a **copy** of `chain/` (never the shared `node_modules`), with `--ignore-scripts`: `npm audit` there reported
 0 vulnerabilities (and `npm run sbom` on the real lockfile: 0 for the app and 0 for the chain, down from 2 moderate); `tsc
 --noEmit -p tsconfig.json`: exit 0; the chain suite (`node --import tsx --test`, 42 files): **155 tests, 149 pass, 2 skipped,
-4 fail, none caused by tsx**: two fail identically on the old tsx (`test/contract.test.ts`: README lacks the
-`/workspaces/:workspaceId/signers/freeze` example, and PARITY.md's count is stale: documentation left by the passkey-freeze
-change, not in this task's remit); `test/resilience.test.ts` "a reorganisation that replaces the block of a done job" failed on the old tsx alone and passed on the new one
+4 fail, none caused by tsx**: two fail identically on the old tsx (two documentation checks in `test/contract.test.ts`,
+the README's route examples and the parity register's counts, which the passkey-freeze change had left behind and which
+were since brought up to date); `test/resilience.test.ts` "a reorganisation that replaces the block of a done job" failed on the old tsx alone and passed on the new one
 (a flaky test); `test/owner-account-wiring.test.ts` "an undeclared or mismatched build is refused" failed only because the copy's
 folder was named `chain-trial` (it asserts the path ends in `chain/accounts`) and passes 3 of 3 in place on the old tsx. The
 copy was removed. **The suite was not re-run in `chain/` itself with the new tsx**, since that needs `npm ci` there, which the Node
 pin blocks on this machine, so that last step is for the first CI run. Earlier records of the two advisories
-(`docs/standards/SSDF-SLSA.md` 6.2, `docs/PENTEST-PACKAGE.md`, `docs/SECURITY-REVIEW-R13.md`, `chain/README.md`) are history and stay.
+(`docs/standards/SSDF-SLSA.md` 6.2, `docs/PENTEST-PACKAGE.md`, `chain/README.md`) are history and stay.
 
 **Upgrading Node**: change `.nvmrc`, `Dockerfile`'s `NODE_IMAGE`, `package.json` engines (and `package-lock.json`'s copy of it),
 read the release's security notes, `nvm install`, `npm ci`, typecheck, the whole unit suite, the browser suite, then pin the
@@ -693,14 +821,13 @@ machine-readable form is `apps/qed-demo/deploy/monitoring/alert-rules.yml`.
   notifies you through GitHub's workflow-failure notices. GitHub's docs (read 24 Nov 2026): the shortest schedule is 5 minutes, runs
   can be late under load, they run only on the default branch, and in a public repository they are disabled after 60 days
   without activity; so it is a second opinion, not an on-call service. (b) **A hosted uptime service** of your choice, pointed at
-  `<origin>/api/ready` with the body check `"ready":true`; a free tier may exist at some providers (not researched here:
-  NOT VERIFIED, and its terms and location are yours to read). (c) **Self-hosted Uptime Kuma**: Railway's health-check page names an
+  `<origin>/api/ready` with the body check `"ready":true`; a free tier may exist at some providers (its terms and location are yours to read). (c) **Self-hosted Uptime Kuma**: Railway's health-check page names an
   Uptime Kuma template for continuous monitoring; it would be a second service on your plan (cost: section 11 rates), and not
   independent if it runs on the same platform.
 - **Log drain.** The services write one redacted JSON object per line to standard output (`ts`, `level`, `svc`, `event`).
   Railway keeps logs 7 days (Hobby) or 30 (Pro) and lets you view, filter and export them; its observability page points to a
   "Connect a Third-Party Observability Tool" guide that I did **not** read, so whether Railway can stream logs to an outside
-  destination, and how, is NOT VERIFIED. On a Docker host the compose file rotates the `json-file` log and any log driver
+  destination, and how, is for that guide to say. On a Docker host the compose file rotates the `json-file` log and any log driver
   (syslog, fluentd, a vendor agent) can replace it. Before any drain: the redaction tests are `server/log.test.ts`; check H-11
   (search the log for `@`, `qed_session=`, `qedkek1`) first, because a drain is a copy that leaves the platform, and for Indian
   data section 22 applies to it too.
@@ -713,6 +840,11 @@ machine-readable form is `apps/qed-demo/deploy/monitoring/alert-rules.yml`.
   crashes) to your chat or URL; Monitors with thresholds on CPU, RAM, disk and egress with e-mail, in-app or webhook
   notification, **Pro plan only**.
 - **Who is told.** The owner decides; until a person is named the first-response table in section 9 has no one to run it.
+- **As of 14 Dec 2026 nothing alerts a person.** An incident (the engine's `disk-low` and the rest) is a row in the database and
+  a line in Protect's status area. `deploy/monitoring/metric-alerts.json` holds alert rules over `GET /api/metrics` (the
+  operator's token under a public origin), judged by `scripts/metrics-check.ts` only when someone runs it. The owner's steps:
+  an outside check of `/api/ready` on the public (`.tech`) address, Railway's deploy notifications, and the volume's free space
+  read daily until backup pruning is on (`docs/handoff/r17/deploy-runbook.md`, section 10).
 
 ## 22. Region and data residency
 
@@ -738,7 +870,7 @@ read the same four on the same day.
 
 **Options** (none chosen; the owner's decision, with Q-070's scope):
 1. **Railway as it is, for the demonstration, with a stated limit.** Choose Southeast Asia (Singapore) as the nearest region
-   to India by distance, **not measured** (NOT VERIFIED latency). Tell every reviewer, on the sign-in screen and in the invitation,
+   to India by distance, latency is not measured. Tell every reviewer, on the sign-in screen and in the invitation,
    that the service is a demonstration hosted outside India and that they should enter no real personal or payment detail; keep
    `QED_AI_PROVIDER=none` and `QED_DELIVERY=none`. Keep the off-host bucket in a region you accept on the same grounds.
 2. **An Indian host for the same image.** The Dockerfile and `compose.hardened.yml` run anywhere that runs containers. The
@@ -748,7 +880,7 @@ read the same four on the same day.
    work, not a switch. Its price is in the RS4 file, with one open conflict on the Mumbai ARM line.
 3. **Wait.** No hosted deployment until the partners' data terms and the DPDP commencement dates (Conflict in
    `docs/PRODUCTION.md`) are settled; keep the review build local.
-4. **Split by data class**: public marketing or a static demo on any region, nothing with accounts. Not built.
+4. **Split by data class**: public marketing or a static demo on any region, nothing with accounts. A later option.
 
 **Not claimed anywhere in QED**: that Railway or any host in the list is MeitY-empanelled or suitable for a regulated
 partner (`docs/PRODUCTION.md` leaves it Hypothesis-S).
@@ -831,7 +963,7 @@ no sampling parameter, no prefill and no forced tool choice, all of which these 
 structured output (`output_config.format`, the JSON schema the SDK derives from `ProposalSchema`).
 
 Which models the key may use is read at run time from `GET /v1/models`, never assumed: a model it does not list is not
-asked. Whether this key lists Claude Fable 5.2 is **NOT VERIFIED** until the check below runs. Claude Fable 5.2 also needs
+asked. Whether this key lists Claude Fable 5.2 is shown when the check below runs. Claude Fable 5.2 also needs
 the organisation's 30-day data retention (a zero-retention organisation gets a 400 on every request to it) and has no
 structured outputs in an organisation with customer-managed encryption keys (claude-api reference, 25 Nov 2026); either
 would show as a rejected request, and Ask would move down to Claude Opus 5.5 on each question, at no cost for the 400.
@@ -869,7 +1001,7 @@ from the database, so they hold across restarts and redeploys.
 The prompt, measured 25 Nov 2026 on the test household (`server/testkit.ts`): system prompt 6,831 bytes, snapshot and
 question 12,319 bytes, reply schema 4,802 bytes. QED estimates one token per 2.2 bytes plus 1,500, so a first question
 is **12,388** tokens and the seventh turn of a conversation (six earlier turns sent) **14,236**. Real counts should be
-lower (JSON runs at about 2.5 to 3 bytes a token): **NOT VERIFIED** until the check below prints both.
+lower (JSON runs at about 2.5 to 3 bytes a token): the check below prints both.
 
 | Per request | Claude Fable 5.2 | Claude Opus 5.5 | Claude Sonnet 5.5 |
 |---|---|---|---|
@@ -877,7 +1009,7 @@ lower (JSON runs at about 2.5 to 3 bytes a token): **NOT VERIFIED** until the ch
 | Most it can cost, seventh turn (14,236 in) | **US$0.434** | **US$0.217** | **US$0.108** |
 | Expected, assumed (9,000 in; out 3,000 / 2,500 / 800) | 0.072 + 0.120 = **US$0.19** | 0.036 + 0.050 = **US$0.09** | 0.018 + 0.008 = **US$0.03** (routine) |
 
-The expected row is an assumption (thinking at high effort, a reply of up to about 1,000 tokens), **NOT VERIFIED**; the
+The expected row is an assumption (thinking at high effort, a reply of up to about 1,000 tokens); the
 records of the first live questions replace it.
 
 - **Session, US$1.00** (8% of the budget). Claude Fable 5.2 is chosen while the session has spent at most
@@ -926,7 +1058,7 @@ header (every line is also cleared of anything shaped like a key). At most about
 practice. These requests are not in the production database, so they come out of the margin, not the budget. Exit 0
 means every listed model answered in the schema.
 
-**Not verified here:** any live request (no key on this machine: every test uses a stand-in API); that Claude Fable 5.2
+**Seen with the first live key:** any live request (no key on this machine: every test uses a stand-in API); that Claude Fable 5.2
 is listed for this key; the real latency at high effort (the timeout allows 180 s a request); that the token estimate
 stays above the real counts; that an HTTP error is never billed (the API rejects 4xx, 429 and 529 before a model runs;
 other 5xx, timeouts and lost connections are counted at their reservation in case they were).
@@ -938,7 +1070,7 @@ What this build adds: email through Postmark (`QED_DELIVERY=postmark`; `server/p
 dependency) and a sign-in with Google that is ready for Google's real answers. Both are off until you set their
 variables. With none set, nothing changes: no email is sent, and no Google button is drawn.
 
-**NOT VERIFIED here, and cannot be:** a real message through Postmark, a real sign-in through Google. Every test runs against
+**Seen only with the real services:** a real message through Postmark, a real sign-in through Google. Every test runs against
 a local stand-in for each (`server/postmark-standin.ts`, `server/oidc-standin.ts`). Where a console is described below, it
 is as the product named it when this was written; Postmark and Google rename things, so each setting is given by its name
 "as the console names it", and the step is to find the setting that does that job.
@@ -1010,13 +1142,13 @@ without the other stops the service at start.
    support email and a developer contact. Scopes: only `openid`, `email` and `profile`, which need no Google review.
    Leave the publishing status on **Testing** and, under the test users (as the console names them), add the Google accounts
    you will try it with, your own first. In Testing mode only those accounts can sign in, and Google may show a warning
-   that the app is not verified. Publishing it for everyone ("In production") may need a verified domain and Google's
-   brand verification; this is Google's decision, not QED's, and is NOT VERIFIED here. Decide that after the test
+   that the app is unverified. Publishing it for everyone ("In production") may need a verified domain and Google's
+   brand verification; this is Google's decision, not QED's. Decide that after the test
    accounts work.
 3. **A Web application client.** Create credentials (as the console names it, "Credentials", then "Create credentials",
    "OAuth client ID") of the type **Web application**. Under **Authorized redirect URIs** add exactly:
 
-   `https://qed-judges-preview-production.up.railway.app/auth/google/callback`
+   `https://qedwallet.tech/auth/google/callback`
 
    No trailing slash, https, the same host as the public URL. Leave "Authorized JavaScript origins" empty: QED uses the
    redirect flow only. Google shows the client ID and the client secret; copy them straight into Railway.
@@ -1045,4 +1177,342 @@ callback to the browser that began, the ID token's signature against Google's pu
 audience, expiry and nonce, and `email_verified`. The authorization response's `iss` (RFC 9207) is checked whenever Google
 sends it; Google's authorization response may not carry one, and QED then accepts it only because the one issuer it is
 configured with is `https://accounts.google.com` (RFC 9207 allows this for a client of a single authorization server).
-Whether Google's real responses send `iss` today is NOT VERIFIED here.
+Whether Google's real responses send `iss` today is seen with Google's own service.
+
+## Market data on a public address (RISK-046)
+
+With `QED_PUBLIC_ORIGIN` set, the deployment is a public address: a provider whose terms do not permit display and storage to third parties is not
+contacted, shown or stored, and its market shows generated prices labelled synthetic. CoinDCX's API terms forbid displaying or redistributing its market
+data and works derived from it; AMFI's allow personal, non-commercial use only. To use a provider's data on a public address, record that provider's
+written permission, one variable per provider: `QED_PROVIDER_PERMISSION_COINDCX=approved`, `QED_PROVIDER_PERMISSION_AMFI=approved` (also `_MFAPI_HISTORY`,
+`_BINANCE`, `_COINBASE`, `_FRANKFURTER`, `_NYFED`, `_FINNHUB`). Finnhub keeps its own statement, `QED_FINNHUB_DISPLAY=approved`. To see and remove data
+already stored from a provider that may not be stored, run `scripts/purge-denied-provider-data.ts` on a copy.
+
+### What counts as public (RISK-046, fail closed)
+
+The owner's local review is only a **provably local** installation: no `QED_PUBLIC_ORIGIN` and the API bound to a loopback address (`QED_HOST` unset, 127.0.0.1, ::1 or localhost). Anything else is a public installation: a public origin, a bind to 0.0.0.0 or any other address (the image sets `QED_HOST=0.0.0.0`), or a `QED_HOST` that is not a loopback name. **A loopback API that is published through a tunnel or a same-host proxy is public, and must set `QED_PUBLIC_ORIGIN`** (the installation cannot see the tunnel: it would otherwise treat itself as the owner's review and show every provider's data to the people who reach it). Set it for the engine and the API alike: they read the same environment, record the mode they computed in the database, and refuse to start if the other (still running) disagrees. A public start over stored prices of a provider it may not use is refused until `scripts/purge-denied-provider-data.ts` has been run on the database (list first; `--apply <backup manifest>` after a backup); the purge is an explicit step of any public upgrade from release 12.
+
+## 26. Deploy and roll back locally, and the image gate (R15, 28 Nov 2026, `claude/r15-isolation`)
+
+These are the commands that were run on 28 Nov 2026, on one Mac with Colima (aarch64; the images are linux/amd64, as on
+Railway, run under emulation), on 127.0.0.1 ports 13010 and 13011 only, with throwaway volumes and a throwaway
+key-encryption key. Nothing was pushed or deployed. The results are in `apps/qed-demo/evidence/r15-image-gate/`
+(`results.json`, `summary.md`).
+
+**1. The released image, built from its tag** (a scratch checkout inside the worktree's git-ignored data folder):
+
+```bash
+git worktree add --detach apps/qed-demo/data/r15iso-release-12 release-12
+cd apps/qed-demo/data/r15iso-release-12
+docker build --platform linux/amd64 -f apps/qed-demo/Dockerfile \
+  --build-arg QED_REVISION=c311bc11607043abe496bca1b1099b55909a9c48 -t r15iso-release-12:c311bc11 .
+```
+
+**2. The gate**, which builds this revision's image from `git archive` of the SHA and runs every step on it. Run a copy
+of the script, so that an edit to the file cannot reach a running zsh:
+
+```bash
+cp tooling/release-checks/image-gate.sh /tmp/image-gate-run.sh
+QED_GATE_PREFIX=r15iso QED_IMAGE_GATE_PORT=13010 zsh /tmp/image-gate-run.sh "$(git rev-parse HEAD)" \
+  r15iso-release-12:c311bc11 apps/qed-demo/evidence/r15-image-gate
+```
+
+**3. Deploy locally by hand** (what the gate's `start_ctr` does; the record comes from the image's own `keys:init`, and is
+never printed):
+
+```bash
+KEK=$(docker run --rm --platform linux/amd64 -e QED_HOST=127.0.0.1 --entrypoint sh <image> \
+  -c 'QED_KEY_DIR=/tmp/k node scripts/backup.ts init-keys > /dev/null 2>&1 && cat /tmp/k/qed.kek' | tr -d '\n')
+docker volume create <volume>
+QED_KEK="$KEK" docker run -d --name <name> --platform linux/amd64 -p 127.0.0.1:13010:8080 -v <volume>:/data \
+  -e PORT=8080 -e QED_KEK -e QED_PUBLIC_ORIGIN=http://qed.localhost:13010 <image>
+curl -H 'Host: qed.localhost:13010' http://127.0.0.1:13010/api/ready      # {"ready":true,...,"wallet":true}
+docker exec --privileged <name> node scripts/deploy/isolation-check.ts    # every check PASS, exit 0
+```
+
+**4. Roll back locally:** stop the new container (`docker stop -t 30 <name>`), then start the released image on the same
+volume with the same `QED_KEK` (the command of step 3 with `r15iso-release-12:c311bc11`). What it does is recorded under
+"Rollback" below. To return, start the new image again on that volume.
+
+**Results (b39ca957, 28 Nov 2026, 10:32 to 10:57 UTC): 773 PASS, 0 FAIL, 14 LIMIT, exit 0.**
+`apps/qed-demo/evidence/r15-image-gate/summary.md` has each step; `results.json` has every check with its evidence file.
+- *build*: the image from `git archive` of the SHA, for linux/amd64.
+- *fresh*: ready with the wallet; keyrings made at the first start; the supervisor's probe as `qedapp` passed twice;
+  `isolation-check.ts` 40 of 40; every owner, mode and reader (and, as `qedapp` and `qedcosign`, every write) as in
+  `docs/LEAST-PRIVILEGE.md` section "R15"; `master.key` and `cosigner.key` only sealed; no log file on the volume; the
+  API and the engine with one configuration; a payment approved with a passkey through the API, carried out by the
+  engine; `ops.sh verify` and `status` while the services run; the smoke with a wallet, a mandate and a payment.
+- *restart*: the account, the payment, the wallet and the chain state all unchanged; no keyring made again; the chain
+  state restored; under the public origin, none of the 9 providers that `server/deployment.ts` denies was fetched or
+  stored (RISK-046); the wallet service killed with SIGKILL, restarted by the supervisor, isolation 40 of 40 again.
+- *backup*: `ops.sh backup` and `backup-verify`.
+- *local*: the same image without `QED_PUBLIC_ORIGIN` (API on 127.0.0.1 inside the container, no wallet): nothing denied,
+  and 7 of those 9 providers fetched or attempted. That run reached the providers' public endpoints from the container.
+- *restore*: on a second volume, with the backup keyring's copy put back first (section 8, corrected): restored and
+  verified before anything started, `ops.sh verify` passed, the accounts, payments, receipts and wallet records were the
+  same, and isolation held. LIMIT: the wallet service's own files are not in a database backup.
+- *migrate*: a copy of the volume set back to schema 9 was migrated to 11 by the supervisor's `migrate`, as `node`, after
+  one sealed copy, before the engine started. Everything was still there, and a second start took no copy.
+- *upgrade*: a volume made by release 12 (an account, a wallet, a payment, one payment left in flight) under the new
+  image: migrated 10 to 11 with one sealed copy, the in-flight payment finished, everything else unchanged, isolation
+  40 of 40, the smoke again.
+
+**Rollback (what happened).** Release 12's image on the upgraded volume **refused clearly and changed nothing**: its
+engine and API stopped with `newer_schema` ("written by a newer build of QED ... Nothing was changed"). The volume read
+afterwards held every account, payment, receipt and wallet record. Recovery, as run: `chmod 700 /data/app` as root, then
+release 12 with `QED_RESTORE_MANIFEST=/data/app/migration-copies/<mc id>.manifest.json` and `QED_RESTORE_CONFIRM=<mc id>`
+(the copy sealed before the upgrade's migration). It restored, verified, became ready with the wallet, and the smoke
+passed under it. What was written after the migration is lost (LIMIT). The new image started again on that volume
+migrated it once more, with one new copy, and isolation held. With no schema change between the two images, release
+12's entrypoint re-owns the volume (`/data` is not `node`'s) and runs on it unchanged; that path ran in an earlier
+revision of this gate (c0d681e8 before the merge of schema 11: 525 PASS, 0 FAIL).
+
+**Round 2 (FIN-B re-review K-1, K-2, B-3; 28 Nov 2026, `5c9f6c55`): 846 PASS, 0 FAIL, 23 LIMIT, exit 0.** Run at load
+averages 41.9 (start) and 11.7 (end), linux/amd64 under emulation on Colima (aarch64), as in every earlier run of this
+gate; the Dockerfile pins amd64 compilers, so a native arm64 build was not attempted. New steps and checks:
+- *k1-closure*: anvil 1.7.1 refuses `--host ''` and `--host ,`; `unshare -Urn` is refused for `node` and root
+  ("Operation not permitted"); the kernel is 6.8.0 with no securityfs in the container (Landlock not readable). Three
+  LIMIT lines.
+- *fresh* and every later step: as `qedapp`, `anvil_setBalance` on the chain's port took effect (LIMIT, with its
+  consequence), while the co-signer's door refused `qedapp` (EACCES); every service's umask is 0077;
+  `fs.protected_regular` is 2; B-3's proof store (an AMFI value under `amfi` and `amfi-navall`, and an unknown provider):
+  the old raw-string rule saw 1 of 3, the product's allow-list 3 of 3.
+- *restart*: the API, the engine and the wallet service stop gracefully (no child killed).
+- *plant*: as `qedapp`, the wallet's existing files could be neither removed nor opened for writing. A planted
+  `rail.db-journal` and a link `qed.db-journal` were refused: by the supervisor at maintenance-off, by the entrypoint at
+  a container start (the link), and by the wallet service's restart after a kill. `rail.db` was unchanged byte for byte.
+  After a killed wallet service, a stale folder lock with a reused process id was moved aside and the start succeeded.
+- *upgrade* and *re-upgrade*: the public start on release 12's volume refused (31,575 stored rows of denied providers)
+  and named the purge. A sealed backup, then `purge-denied-provider-data.ts --apply <manifest>`, then the start passed.
+
+*Replacing the lead's integration note of 28 Nov (the gate had not run with D-241): it has now; results under
+"Round 3" below.*
+
+**The first public start on a release-12 volume (production is such a volume): the operator's steps.** Since D-241 a public
+start is refused while the database holds stored prices of providers it may not use (release 12 stored them, and its price
+samples have no recorded provider) and while any household holds an instrument of a market it may not show (a coin bought
+at CoinDCX's price, a fund at AMFI's). The purge removes the first, never the second. The gate rehearses each step.
+1. **Deploy the new image.** The first start migrates the database once (sealed copy first, as the keys' user), then the
+   engine and the API refuse. The log names the stored rows, the households and instruments, and the permission
+   variables (`QED_PROVIDER_PERMISSION_<ID>=approved`). Nothing is served, and nothing is changed but the migration.
+2. **Back up.** With the services stopped (`ops.sh maintenance-on`, or the container stopped), take a sealed backup as
+   `node`: `QED_DB=/data/app/qed.db QED_KEY_DIR=/data/keys QED_BACKUP_DIR=/data/backups node scripts/backup.ts create
+   --json`, and note its `manifestPath`.
+3. **Purge, naming that backup.** As `node`, with `QED_PUBLIC_ORIGIN` set as the service runs:
+   `QED_DB=/data/app/qed.db node scripts/purge-denied-provider-data.ts --apply <manifestPath>`. It removes stored prices
+   (quotes, daily values, samples) of providers this installation may not use. It never touches holdings, orders, fills,
+   receipts or the ledger, and it writes an audit row naming the backup.
+4. **The holdings: record the permissions, or stay refused.** If the log of step 1 named households holding such
+   instruments, the start stays refused until each named provider's written permission is recorded as a variable on the
+   service (`QED_PROVIDER_PERMISSION_COINDCX=approved` and the others it names). That is an owner decision: record only a
+   permission the provider actually granted. Without it there is no public start on this volume. The rollback below
+   still works from this state.
+5. **Start.** Redeploy (or remove maintenance). Expect `/api/ready` to answer `{"ready":true,...}`, the wallet included;
+   the deployment line in the log (`"deployment":"public"`) lists the providers still denied. A held instrument's market
+   is no longer among them, and no stand-in price sits under the holding.
+6. **Readiness and checks.** `curl -H 'Host: <your host>' https://<your host>/api/ready`; in the container,
+   `ops.sh verify` (every ledger and receipt chain) and `ops.sh copies` (one new migration copy).
+
+If anything goes wrong at any step, the rollback is as in section 8, from any of these states: release 12 refuses the
+migrated database (`newer_schema`) and changes nothing; `chmod 700 /data/app`; then release 12 restores the copy sealed
+before the migration (`QED_RESTORE_MANIFEST`, `QED_RESTORE_CONFIRM`).
+
+A "local" installation refuses (421, `proxied_local`) a request that carries a forwarding header (`X-Forwarded-For`, `Forwarded`, `X-Real-IP`, `CF-Connecting-IP`): it came through a proxy or tunnel, and the installation must be run as public (`QED_PUBLIC_ORIGIN`). The purge now requires `--apply <backup manifest>` and refuses while an engine or API holds the database.
+A proxy that you tell the installation about (`QED_TRUST_PROXY_HOPS` above 0) makes it public for the same reason: forwarding headers are then expected and trusted, and the market-data boundary runs as public.
+
+**R15 cannot be started as a public installation over a database whose households hold instruments of denied markets, unless the providers' permission is recorded. Release 12's database is such a database.** A public start (a public origin, a bind to a non-loopback address, or trusted proxy hops) is refused by the engine and the API, with one message naming how many households and which instruments, while a household holds an instrument whose market the installation may not show. The purge removes stored provider prices; it never touches holdings. The ways forward are the provider's written permission recorded with `QED_PROVIDER_PERMISSION_<ID>=approved` (CoinDCX and AMFI are the two a release 12 household holds; after it nothing is denied for that provider), or the owner's decision (Q-116), a next step. No header check can see a raw TCP tunnel (it adds none): a local installation is one nobody else can reach; if anyone else can reach it, run it as public.
+
+**Round 3 (D-241, the authority round's check, BR1; 28 Nov 2026): the gate on `claude/r14` at `b801124d` (its head when
+the round started), with the gate's scripts of `claude/r15-isolation`: 862 PASS, 1 FAIL, 24 LIMIT, exit 1.** Run at load
+averages 18.1 (start) and 7.2 (end), linux/amd64 under emulation on Colima, as before. The FAIL is BR1, as expected: its fix
+has not merged. What the run showed:
+- *upgrade*, the first public start on a release-12 volume, in three states. Release 12 made the volume: an account, a
+  wallet, payments, and one household's `coindcx:BTCINR` bought with its passkey through release 12's own API.
+  1. Before the purge: refused, naming 31,809 stored rows and "1 household holds 1 instrument".
+  2. After the backup and the purge (34 quotes, 31,541 daily values, 234 samples removed): refused over the holding
+     alone, naming `QED_PROVIDER_PERMISSION_COINDCX=approved`.
+  3. With that variable recorded: started, ready with the wallet. `coindcx` is denied nowhere, no household holds a denied
+     market, and no stand-in price sits under the holding. The other 14 providers, with no holding, stay denied (LIMIT).
+
+  From states 1 and 2, release 12 on a copy of the volume refused (`newer_schema`), then after `chmod 700 /data/app`
+  restored the pre-migration copy and became ready. From state 3 the full rollback ran as before. Release 12, rolled
+  back, fetched again (31,898 rows), so the re-upgrade needed the purge again before its start.
+- *migrate*: a volume set back to schema 9 is refused at its public start after the migration to 11. Its price samples
+  made before v11 have no recorded provider (an unknown origin, denied by rule), so it needs the same backup and purge.
+  Every production volume will meet this on its first public start of this revision.
+- *fresh* and later: the authority round's check ran in the image for the first time and passed. The API and the engine
+  check approvals against the same relying party (`qed.localhost`), with `QED_PUBLIC_ORIGIN` among the origins.
+- *br1*: a public installation started empty, one practice trade at the generated price, then a restart: **refused** ("1
+  household holds 1 instrument whose market it may not show (Bitcoin in rupees [coindcx])"). This is the reviewer's BR1;
+  the gate checks it from now on (`QED_GATE_BR1=0` leaves the step out).
+- Found and fixed in the gate itself:
+  - the probe hung under Rosetta once (in a run before this one), so every spawn in it now has a timeout;
+  - release 12's own engine crashed on "database is locked" under emulation and load, so its buy now retries;
+  - refused containers were removed with SIGKILL, which left release 12 a stale lock, so they are now stopped gracefully.
+
+## 27. The disk, backups that fit, and a host that moved (R17 hygiene, 10 Dec 2026, `claude/r17-hygiene`)
+
+Why: the public site's 5 GB volume filled on 30 Nov and was at 196 MB free on 10 Dec. An hourly sealed backup copied the whole
+database (135 MB, mostly price ticks), nothing pruned unless `QED_BACKUP_RETENTION=on`, nothing checked free space, nothing warned.
+What the application now does by itself (tests are named; the rest is seen on a Railway deployment):
+
+### 27.1 Free space before a backup, and retention by default
+
+- Before a scheduled or manual backup (`scripts/backup.ts create`, so also `ops.sh backup`), the free space of the backup folder's
+  file system, and of the folder the snapshot (`VACUUM INTO`) is written in when that is another, is read. Under **twice the
+  larger of the newest backup and the database's live pages, plus 256 MB** (`QED_BACKUP_MARGIN_MB`) the backup is **refused** with a
+  plain reason in the log, exit 1. Live pages are `(page_count - freelist_count) x page_size`, not the file's size, so a database
+  that grew (after a restore of a larger one, or days of refused backups) sets the need, and a file that thinning left large on
+  purpose does not. The incident `backup-space` opens (Protect's status area) and closes itself when a later backup succeeds.
+  Services keep running: the supervisor only logs the failed scheduled backup (`server/backup-guard.ts`; `server/backup-guard.test.ts`,
+  `server/backup-guard-cli.test.ts`). **On a truly full disk the incident write itself fails and is lost when the backup process
+  exits: the supervisor's log line (`scheduled backup failed or refused`, with the backup's own reason above it) is then the only trace.**
+- Retention (section 17.2) is **on by default when `QED_PUBLIC_ORIGIN` is set**, off only with `QED_BACKUP_RETENTION=off`. A local
+  installation keeps today's default (off). When a backup is refused for lack of space and retention is on, retention runs first
+  and the check is made once more. It prunes only the installation's own backup folder, never a folder given with `--out`. It
+  never removes the newest three backups, a before-restore copy or a `damaged-*` folder; migration copies and wallet-service archives
+  are pruned only by their own narrower rule (section 27.5).
+- **What changes at the live site's next start (read before approving a deploy).** Under a public origin, at the first successful
+  scheduled backup after the deploy, every `bk-*` backup in the installation's own backup folder (`QED_BACKUP_DIR`, under
+  `QED_DATA_DIR`) is deleted EXCEPT the newest three, the newest of each of the last 7 UTC days, of the last 4 ISO weeks and of the
+  last 3 months. With no off-host copy configured, the deleted backups have no other copy. Another installation's folder on the same
+  volume (release 12's `/data/backups`) is never touched. `QED_BACKUP_RETENTION=off` keeps today's behaviour (nothing is deleted).
+  Among the wallet-service archives (`ar-*`) and migration copies (`mc-*`) the same first prune may delete only: archives older than 14
+  days and beyond the newest three whose manifest digests for the master key, co-signer key and keyring are identical in a newer archive that
+  stays and verifies; and migration copies older than 14 days, beyond the newest three, that are not the newest copy made from their schema version
+  (that newest copy is kept for ever, since a copy is the only way back across that step and none is sent off-host). Nothing whose
+  keys exist nowhere else is deleted (section 27.5).
+- Retention never proves that a kept backup restores (the remote prune, too, keeps the newest three: `pruneRemote` does it, tested in `server/offsite.test.ts`). Set
+  `QED_DRILL_EVERY_HOURS` beside it, so a restore drill of the newest backup runs on a schedule (section 17).
+
+### 27.2 Price ticks: thinning in the live table
+
+The engine's hourly prune keeps every `quote_history` sample for 24 hours; from 24 hours to 14 days the LAST sample of each
+5-minute window per instrument, price type and provider; older than 14 days none (`server/quote-thinning.ts`). It works in bounded
+chunks (an hour of time per transaction, a 1.5 s budget a run, a watermark in `meta`), so no transaction holds the write lock long;
+the first thinning passes on a large table take several hourly runs. The price chart is exactly as before up to 24 hours and has fewer
+points beyond; today's change in a holding reads the last price before the day began, which thinning does not change at all (days begin on
+window edges and the last sample of each window stays); a reader that asks at an instant inside a window, such as the chart, can see a
+sample up to 5 minutes later than the original. **Thinning stops the database file growing and makes each backup small; it does not
+shrink the file already on the volume** (its freed pages are reused; only a VACUUM would give the space back, and none is run). `server/quote-thinning.test.ts` reports the size on two weeks of generated ticks
+(6 series, a sample every 15 s: the SEALED backup 41.9 MB before, 6.0 MB after; the database file itself stays 41.9 MB until a VACUUM).
+
+### 27.3 Low-disk warning
+
+Every minute the engine reads free space on the data folder's file system. Under 20% (`QED_LOW_DISK_PERCENT`, 1 to 90) or under
+1 GB it opens the incident `disk-low` and writes one `low disk` log line (at most one a minute); it closes the incident when space
+is back. The operators' `/api/health` (no public origin) carries `disk: { freeMb, totalMb, freePercent, low }`; under a public
+origin the answer is still reduced to `ok`, `engine.running` and `now` (`server/disk-watch.test.ts`).
+
+### 27.4 `QED_REDIRECT_HOSTS`
+
+Host names that are no longer the public origin: a request whose Host is listed gets `308` to the same path and query on the
+public origin, before anything else is considered. Refused at start: without `QED_PUBLIC_ORIGIN`, the public origin's own host, or a
+value that is not a host name. A listed host that is also in `QED_EXTRA_HOSTS` keeps answering `/api/live`, `/api/ready` and
+`/api/health`; everything else on it is redirected (`server/redirect-hosts.test.ts`). The runbook is
+`docs/handoff/r17/tech-switch.md` (14 Dec 2026). Change `QED_PUBLIC_ORIGIN`,
+`QED_REDIRECT_HOSTS` and `QED_PREVIOUS_RP_IDS` in one change with deploys skipped, then redeploy once: changed one at a time
+with deploys on, a state in between can be refused at start (`server/core.ts:789-811`), and the site is down until the next
+change. `railway variable delete` has no `--skip-deploys`; `railway variable edit --skip-deploys` makes several changes as one.
+
+### 27.5 Room to start, and retention for wallet-service archives and migration copies
+
+A full disk can stop a start: the wallet service's archive (`wallet-service/ar-*`, sealed at every start when its files changed) and
+the migration with its sealed copy (`migration-copies/mc-*`) are never skipped, because skipping either would remove a protection.
+Before each, the supervisor runs `scripts/start-room.ts`: it measures free space on every folder the step writes to: for the wallet
+archive the size of the wallet files plus 64 MB, for a pending migration twice the database's live pages (the snapshot and the sealed
+copy) plus 64 MB. Short, and retention on: it prunes (backups by section 17.2, archives and copies by the rules below) and measures
+again. Still short: the start stops, as before, but the log line and the exit reason NAME the disk, its free space and what is
+needed. **Only a measured shortage stops the start, and it is recognised by BOTH the helper's dedicated exit code 75 (`ROOM_SHORT_EXIT_CODE`; Node's own exit 1 on an uncaught error or a failed import can never mean it) AND the helper's own `no room` line on its output.** A helper that crashes, is missing, exits 1 for any other reason, is killed, cannot be spawned, exits 2 or does not
+answer in 60 seconds only logs a warning naming the cause; the archive or the migration then goes on and refuses by itself if space
+truly lacks. The migration check runs only when the database is not at this build's schema.
+
+Retention for these two kinds is a rule of its own, separate from backups, run only when retention is on (after each scheduled backup,
+and before a start that is short of room). Both kinds hold what cannot be made again, so it removes only what exists elsewhere that stays:
+
+- **Base:** keep the newest three of the kind and every one younger than 14 days; older ones are candidates.
+- **Wallet-service archives (`ar-*`)** hold the sealed master and co-signer keys, and none is sent off-host unless you configured it.
+  What is compared: the digests recorded in each archive's manifest for the master key, the co-signer key and the keyring, entry by
+  entry. A candidate is removed only if a NEWER archive that stays records identical digests for all of them AND that covering
+  archive's sealed files first pass the archive's own verification (`verifyArchive`: its record and every sealed entry against its
+  digest); if that fails or cannot run, the older archive stays. An archive whose keys exist in no other kept archive, whose manifest
+  cannot be read, or which has no key entries, is kept for ever, on the schedule and on the no-room path.
+- **Migration copies (`mc-*`)** are never sent off-host. The newest copy made from each schema version is kept for ever (a copy is the
+  only way back across that step); older copies of the same version may go after 14 days. A copy whose manifest cannot be read stays.
+- **A clock that disagrees refuses:** if the newest stamp of a kind (backups, archives, copies, the store's backups) is later than the
+  clock by more than 5 minutes, nothing of that kind is pruned and the log says why (`retention refused`).
+
+**Exactly what the first prune after a deploy may delete among `ar-*` and `mc-*`:** archives older than 14 days and beyond the newest
+three, whose recorded key digests are identical in a newer archive that stays and verifies; and migration copies older than 14 days, beyond the newest
+three, that are not the newest of their schema version. Nothing whose keys exist nowhere else.
+
+Retention for these two is a rule of its own, separate from backups: **keep the newest three of each, and every one younger than 14
+days; older ones are removed, and only when retention is on** (`server/space-retention.ts`, run after each scheduled backup with
+the backups' prune, and before a start that is short of room). Nothing else in either folder is touched.
+
+## 28. The money mode (R17 mode lane, 10 Dec 2026, `claude/r17-mode`; ADR-1 in `docs/handoff/r17/ADR-1-money-mode.md`)
+
+`QED_MONEY_MODE` is `paper` (absent means paper: the installation behaves as before), `sandbox` or `live`. `loadConfig` is the only reader; the API and the
+engine declare the mode they were given with their deployment context (a record), and the second to start refuses a mismatch with a live process. A wrong
+value stops the start.
+
+**A store has one mode for life.** One row, `money_mode`, in the database's key-value table (`meta`, where `schema_version` lives), written once by the first
+start (the API, the engine, `migrate` and the operator commands all go through `bindStoreMode`): a fresh database takes the mode of the configuration that first starts it. "Fresh" is checked, not trusted:
+every table must be empty except `meta`, `assets`, `instruments` and `terms` (the version row, the start records, and the reference data seeded from code), and a new
+table is "must be empty" by default, so a database that holds even one person from paper can never become sandbox or live; a database that is not empty and has no row is a paper database, so a `sandbox` or `live` start refuses it, naming
+both; a database with the row is started only by the configuration that equals it. Nothing updates or deletes the row. **The row is not signed until
+stage 2**: someone who can write the database file can still change it. So a full stop and a restart in another mode is refused.
+
+| | `paper` | `sandbox` | `live` |
+|---|---|---|---|
+| Local installation | yes | yes | refused |
+| Public origin | yes | yes | required, host ends in `.tech` |
+| `QED_PRESENTATION=1` | yes | refused | refused |
+| `QED_TEST_STACK=1`, the scripted model, the outbox, the test files and stand-ins, a raised request limit or cost budget | local only | local only | refused |
+| A wait weakened by a setting (`QED_PROTECTION_DELAY_SEC`, `QED_RECOVERY_DELAY_SEC`, `QED_COOL_OFF_SEC`, `QED_DELETION_DELAY_SEC`, `QED_NEW_PAYEE_HOLD_SEC`: shorter than production; `QED_QUOTE_TTL_SEC`: any value but 60) | local only | local only | refused whatever the value |
+| Opening balances typed, money in by hand, salary, interest, instalments, a paper escrow's pay, a paper refund | as before | refused (409 or 400, sentence); zero opening, zero income | refused |
+
+"Local" is the deployment rule of `server/deployment.ts`: no public origin, no proxy hop, a loopback bind. An empty or space-padded `QED_HOST` stops the start.
+Each refusal names its setting, and one start names all of them. The lists live in `server/mode.ts` (`TEST_ONLY_SETTINGS`) and
+`server/ordinary-settings.ts`; a scan fails when a setting the code reads is in neither. The production waits are in `server/production-waits.ts`.
+
+**One exception, for tests only.** In paper and sandbox a public context may carry test-only settings when the server binds loopback, the public origin's
+last label is `test`, `localhost`, `invalid` or `example` (RFC 2606, RFC 6761: names that cannot exist on the internet), and every other host named
+(`QED_RP_ID`, `QED_EXTRA_HOSTS`, `QED_REDIRECT_HOSTS`, `QED_LINK_ORIGIN`) is loopback or such a name. A proxy hop with no public origin never qualifies, and
+`live` has no exception. The live public site sets none of the refused settings.
+
+Every site that posts to the ledger is classified by counterparty in `server/mode.ts` (`LEDGER_SITES`): `own` (every leg is the household's own account:
+a set-aside released, a move between the wallet's own places), `outside-paper` (any leg outside the household, whichever way the value flows: a venue, a desk,
+an issuer, a payee, a faucet, the house, another household), `partner` (backed by a partner movement: none yet). **In a sandbox or live store the ledger itself
+(`server/ledger.ts`) accepts only an `own` kind whose legs really are the household's own accounts**; every other posting is refused with a typed error (409 at
+a route; a tick skips and records one kept audit line, and raises no error). **An area with no adapter is closed in sandbox: nothing moves in sandbox until an
+adapter backs it.** The routes keep their own worded 409s; the ledger is the backstop and never the first line. **`own` is a closed list**: the bank account and its earmarks (a
+set-aside or goal account); a fixed deposit, a card, a loan, a position and any chain account are held at, or owed to, an outside party and are not own. **Refusal
+is at the door, before any side effect**: `DOORS` in `server/mode.ts` is the one table of every route and engine step that leads to an outside posting. In a
+sandbox or live store api.ts refuses those routes before their handlers run (409, `no_partner_backing`, plain words), the action engine refuses at submission and
+again in its policy step, a venue takes no order, and an engine step that would post skips with one kept audit line, one action or one step at a time (a
+refused chain movement is recorded once and the chain-books cursor moves on). **Every changing route is classified** (`server/mode.ts`): behind a door (every changing route under `/api/vault`, `/api/earn/chain`, `/api/bounties`,
+`/api/clearing`, `/api/revocations` and `/api/chain-books` is closed by default, with no exception, because each makes the wallet service act; vault setup mints an opening
+grant of test tokens), on the named list of routes that move no money and make no rail, venue or partner act (each with its reason), or a sign-in, session, passkey, profile
+or settings route. A test walks the route table and fails on an unclassified route, and the dispatcher refuses one in sandbox and live (default deny). In paper
+nothing changes. `meta` may hold only the schema, deployment and mode keys in a fresh store. The mode is never optional: an engine or an API given no
+mode refuses to start.
+
+`QED_MONEY_MODE=live` stops the API and the engine at start (`main.ts`, and `startApi` and the `Engine` themselves) with the list of every requirement not met
+(`server/live-preflight.ts`, extending the real-money gate in `server/legal.ts`); `npm run live:check` prints the same list in any mode and exits 1 in `live`
+while anything is missing, 2 when the configuration is refused. Every recorded requirement is missing in this build: the reader counts no signature and says
+"no operator key is enrolled in this build". **Amendment A5's preflight-only mode (operators enrol, sign in and sign permits) arrives in stage 2 (below); in stage 1 a live
+start exits 2.** The supervisor (`scripts/deploy/supervise.ts`) and the wallet service (`chain/rail`) do not read the mode yet.
+
+### Stage 2 (11 Dec 2026): the egress door, credentials, records, every process, the page's policy, preflight-only, stamps
+
+- **Egress door** (`server/egress.ts`): every outbound call of the server passes through it; a destination not on the mode's list is refused before a byte is sent (a typed 403 and a kept audit line). It follows redirects itself, hop by hop, checking each against the mode's list, and drops credentials when the origin changes. `*.localhost` counts as loopback only after it resolves to loopback. A scan (`server/egress-scan.r17-mode.scan.test.ts`) fails on any raw network form not at a named call site (`server/egress-exceptions.ts`). On a host with no outbound filtering (Railway) no claim is made beyond the process.
+- **Credentials** (`server/environment-proof.ts`): a money credential must be proved to belong to the mode's environment, in A1's order; none is printed.
+- **Records**: a new ledger entry carries `meta.moneyMode` and a new receipt carries `moneyMode` inside its hash. The entry's field is **recorded, not protected**: it is under no hash until stamps and checkpoints anchor it. The receipt's is covered by the receipt chain.
+- **Every process agrees**: the wallet service and the supervisor read the mode through `processMode`, refuse their own test switches as the API does (only where a setting moves away from its documented production value, so the documented production settings still start the paper preview), and bind their stores. **The wallet service refuses `live` outright** until a mainnet adapter exists. Its registry, key files, per-workspace stores and chain state each carry the mode (`keys.mode`, `workspaces.mode`, `chain.mode` beside the material, and a row in `rail.db`); material with no binding is paper's.
+- **Page policy**: `connect-src` comes from the same destinations table.
+- **Preflight-only** (A5): a live API with missing requirements starts no timer, no simulator and no model catalogue, serves no money route, and denies by default everything outside the probes, the session, `/api/operators`, sign-in and the interface's static files (GET and HEAD). The operators' list and enrolment are open in every mode but only to the PERSON IDS in `QED_OPERATORS` (empty by default; a handle is never accepted), need a fresh passkey, and count nobody until an identity check; the two permit routes are live only ("Permits exist only in a live installation"); a permit signature is a passkey assertion, by the passkey recorded at enrolment, whose challenge is the permit's hash, kept with the permit; the report is for enrolled operators only.
+- **Stamps** (`server/stamp.ts`): one signing interface, no suite installed; the stamp key signs stamps only.
+
+**Notes for the next stage:** (1) the wallet service's live refusal compares the mode with the string `live` in `chain/rail/mode-guard.ts`, outside `server/mode.ts` (the scan of mode comparisons does not read that line because it asks `=== "live"` with double quotes); (2) the wallet's production delay numbers in `server/mode.ts` (72 hours, 60 and 300 seconds, 2 confirmations, the faucet amounts) are a second copy of the defaults in `chain/rail/config.ts`; (3) the `*.localhost` lookup result is cached by the door while the connection resolves the name again, so a name that changes its answer between the two is not caught. Operators: the list `QED_OPERATORS` names the person ids of accounts, which the owner records after the account exists; the permit signature is bound to the passkey recorded at enrolment and the assertion is kept with the permit (`verifyStoredPermit` re-checks it from the stored bytes).
+

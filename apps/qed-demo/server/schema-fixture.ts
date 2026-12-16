@@ -75,7 +75,7 @@ export const V7_TABLES: readonly string[] = ['contact_points', 'one_time_tokens'
  * What schema v8 added (R12, server/core.ts): the time a fund purchase's money reached the fund house (task comparison
  * gap 17); a payee's name check (gap 4); for the paper escrow (gap 16, R13 section 2) two columns on earn_milestones with an
  * index and a trigger, and four tables of its own (their indexes and triggers go with them); and (R13, part d) the
- * on-chain wallet's books: chain_books, chain_movements, chain_recon (their indexes and triggers go with them); (part e) the
+ * blockchain wallet's books: chain_books, chain_movements, chain_recon (their indexes and triggers go with them); (part e) the
  * incident log, incident_events before incidents because it refers to it; and Grow's ideas (ideas, idea_events), which
  * schema.sql makes at every open.
  */
@@ -119,8 +119,28 @@ export const V10_COLUMNS: readonly [string, string][] = [['users', 'email'], ['u
 export const V10_INDEXES: readonly string[] = ['users_email_key']
 export const V10_TABLES: readonly string[] = ['email_logins', 'federated_identities', 'oauth_states']
 
+/** What schema v11 added (R15 Spending, part (c); server/core.ts): the spending history table, made by schema.sql, with its index. */
+export const V11_TABLES: readonly string[] = ['spending_history']
+export const V11_INDEXES: readonly string[] = ['spending_history_user']
+/** Columns schema v11 added to a table that existed (R15 US, part (b)): who published each sampled price. */
+export const V11_COLUMNS: readonly [string, string][] = [['quote_history', 'provider']]
+
+/** Take what schema v11 added out of a closed database file this build made, and set the version to 10: the shape production has today. */
+export function toSchemaV10(path: string): void {
+  const raw = new DatabaseSync(path)
+  try {
+    raw.exec('BEGIN IMMEDIATE')
+    for (const i of V11_INDEXES) raw.exec(`DROP INDEX IF EXISTS ${i}`)
+    for (const t of V11_TABLES) raw.exec(`DROP TABLE IF EXISTS ${t}`)
+    for (const [t, c] of V11_COLUMNS) raw.exec(`ALTER TABLE ${t} DROP COLUMN ${c}`)
+    raw.exec(`UPDATE meta SET value = '10' WHERE key = 'schema_version'`)
+    raw.exec('COMMIT')
+  } catch (e) { if (raw.isTransaction) raw.exec('ROLLBACK'); throw e } finally { raw.close() }
+}
+
 /** Take what schema v10 added out of a closed database file this build made, and set the version to 9: the shape production has after the watchlist's release. */
 export function toSchemaV9(path: string): void {
+  toSchemaV10(path)
   const raw = new DatabaseSync(path)
   try {
     raw.exec('BEGIN IMMEDIATE')

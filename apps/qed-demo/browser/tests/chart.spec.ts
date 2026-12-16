@@ -6,6 +6,7 @@
 import { expect, test } from '../support/test.ts'
 import { addAuthenticator } from '../support/passkey.ts'
 import { extraPort, startExtraStack } from '../support/stack.ts'
+import { fillHousehold } from '../support/household.ts' // R17 G-SETUP: every set-up field, typed
 
 const PORT = Number(process.env.QED_CHART_PORT ?? extraPort(10))
 let s: Awaited<ReturnType<typeof startExtraStack>>
@@ -24,12 +25,14 @@ test('the price chart states its question, answers it with exact values, gives a
   await page.getByLabel('Name to sign with').fill('Chart Reader')
   await page.getByRole('button', { name: 'Create account with a passkey' }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
-  await page.getByRole('button', { name: 'Open the household' }).click()
+  await fillHousehold(page); await page.getByRole('button', { name: 'Open the household' }).click()
   await expect(page.getByRole('button', { name: 'Open the household' })).toHaveCount(0)
   // enough synthetic values for a line
   await expect.poll(() => s.query<{ n: number }>('SELECT COUNT(*) n FROM quotes')[0]!.n, { timeout: 30_000 }).toBeGreaterThan(20)
 
-  await page.goto(`${s.base}/holdings`)
+  await page.goto(`${s.base}/holdings?tab=trade`)
+  // since R17 the chart sits in Trade's "Price history" fold, drawn once the fold is opened (src/screens/Holdings.tsx)
+  await page.locator('details.gr-fold > summary', { hasText: 'Price history' }).click()
   const fig = page.locator('figure#chart')
   // a fund: its synthetic NAV history covers the whole period from the start
   // (screens load as their own chunks since R11, so wait for the chart's choices before reading them)

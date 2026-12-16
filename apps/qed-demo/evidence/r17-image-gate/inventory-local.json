@@ -1,0 +1,106 @@
+{
+ "at": "2026-12-10T02:50:36.151Z",
+ "schema": "11",
+ "users": [],
+ "actions": [],
+ "receipts": 0,
+ "credentials": 0,
+ "quotesByProvider": {
+  "amfi": 9,
+  "binance": 9,
+  "coinbase": 3,
+  "coindcx": 9,
+  "frankfurter": 2,
+  "nyfed": 2,
+  "synthetic-markets": 41
+ },
+ "dailyBySource": {
+  "amfi-navall": 2,
+  "frankfurter": 560,
+  "mfapi-history": 30995,
+  "nyfed": 60,
+  "synthetic-markets": 3309
+ },
+ "providerStatus": [
+  {
+   "provider": "amfi",
+   "state": "live",
+   "messages": 2,
+   "last_ok": 1796870970390,
+   "last_error_at": null
+  },
+  {
+   "provider": "binance",
+   "state": "live",
+   "messages": 23829,
+   "last_ok": 1796871033593,
+   "last_error_at": null
+  },
+  {
+   "provider": "coinbase",
+   "state": "live",
+   "messages": 1886,
+   "last_ok": 1796871033595,
+   "last_error_at": null
+  },
+  {
+   "provider": "coindcx",
+   "state": "live",
+   "messages": 126,
+   "last_ok": 1796871035151,
+   "last_error_at": null
+  },
+  {
+   "provider": "frankfurter",
+   "state": "live",
+   "messages": 560,
+   "last_ok": 1796870967214,
+   "last_error_at": null
+  },
+  {
+   "provider": "nyfed",
+   "state": "live",
+   "messages": 60,
+   "last_ok": 1796870967265,
+   "last_error_at": null
+  },
+  {
+   "provider": "synthetic-markets",
+   "state": "live",
+   "messages": 24,
+   "last_ok": 1796871035771,
+   "last_error_at": null
+  }
+ ],
+ "holdings": [],
+ "standIns": {},
+ "chainBooks": [],
+ "boundary": {
+  "public": false,
+  "denied": [],
+  "stored": {
+   "total": 0,
+   "rows": []
+  },
+  "heldDenied": {
+   "households": 0,
+   "instruments": [],
+   "mixed": []
+  }
+ },
+ "migrationCopies": [],
+ "backups": [],
+ "secrets": {
+  "master.key": {
+   "plaintext": false,
+   "sealed": false
+  },
+  "cosigner.key": {
+   "plaintext": false,
+   "sealed": false
+  }
+ },
+ "wallet": {},
+ "walletError": "ENOENT: no such file or directory, open '/data/app/rail.token'",
+ "chainError": "ENOENT: no such file or directory, open '/data/app/rail/anvil.endpoint.json'"
+}

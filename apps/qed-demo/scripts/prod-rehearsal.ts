@@ -35,6 +35,7 @@ import { hostname, tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium } from '@playwright/test'
 import { SoftAuthenticator } from '../server/softauthn.ts'
+import { migrateFirst } from './lib/migrate-first.ts' // R17 G-START (O-26): migrate to completion before the engine and the API
 
 const APP = join(import.meta.dirname, '..')
 const arg = (name: string): string | undefined => { const i = process.argv.indexOf(`--${name}`); return i > 0 ? process.argv[i + 1] : undefined }
@@ -136,6 +137,7 @@ async function healthy(ms: number): Promise<boolean> {
 let failed = false
 const browserInfo: Record<string, unknown> = {}
 try {
+  migrateFirst(APP, env)
   const engine = start('engine', 'engine')
   await sleep(900) // the engine creates the database first
   start('api', 'api')
@@ -229,7 +231,10 @@ try {
       !!c && c.secure && c.httpOnly && c.sameSite === 'Strict' && c.path === '/' && c.domain === HOSTNAME && !/domain=/i.test(raw) && /;\s*Secure/.test(raw) && !scriptSees.includes('qed_session'))
 
     const csrf = await page.evaluate(async (token) => {
-      const post = async (headers: Record<string, string>) => { const r = await fetch('/api/household', { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body: '{}' }); return { status: r.status, code: ((await r.json().catch(() => ({}))) as { error?: { code?: string } }).error?.code ?? null } }
+      const d = await (await fetch('/api/household/defaults?currency=INR', { headers: { 'x-qed-client': 'web' } })).json() as { opening: Record<string, number>; profile: Record<string, number> }
+      // R17 G-SETUP: set-up takes no default; the accepted request states every field (the example's figures)
+      const body = JSON.stringify({ opening: d.opening, profile: { income: d.profile.income, spending: d.profile.spending, line: d.profile.line, personalLoanEmi: d.profile.personalLoanEmi, homeLoanEmi: d.profile.homeLoanEmi, homeCurrency: 'INR' } })
+      const post = async (headers: Record<string, string>) => { const r = await fetch('/api/household', { method: 'POST', headers: { 'content-type': 'application/json', ...headers }, body }); return { status: r.status, code: ((await r.json().catch(() => ({}))) as { error?: { code?: string } }).error?.code ?? null } }
       return { none: await post({}), wrong: await post({ 'x-qed-csrf': `${token}x` }), right: await post({ 'x-qed-csrf': token }) }
     }, up.csrf)
     check('B4', 'CSRF', 'ASVS 5.0 3.5.1 (anti-forgery token), 3.3.2 (SameSite)', 'a change sent by the page without the session\'s token, or with a wrong one, is refused (403 csrf); with it, accepted', `none ${csrf.none.status} ${csrf.none.code}; wrong ${csrf.wrong.status} ${csrf.wrong.code}; right ${csrf.right.status}`, csrf.none.status === 403 && csrf.wrong.status === 403 && csrf.right.status === 200)

@@ -34,12 +34,16 @@ export type Channel = 'email' | 'sms'
  * tokenId: the one-time token whose link or code the message carries (one_time_tokens.id); secrets: that link and that
  * code exactly as they appear in the body, taken out of the kept text when the token stops working.
  */
-export interface Message { channel: Channel; to: string; personId: string | null; purpose: string; subject: string; body: string; tokenId?: string; secrets?: string[] }
+export interface Message { channel: Channel; to: string; personId: string | null; purpose: string; subject: string; body: string; tokenId?: string; secrets?: string[]
+  /** R17 (ADR-3): QED's own reference for this send, carried to a provider that can be asked by it (Postmark: Metadata). The mail queue sets none. */
+  reference?: string }
 
 /** What an adapter throws. `retry`: the failure may pass (a timeout, a rate limit, Postmark's own error), so the message is tried again. */
 export class DeliveryError extends Error {
   readonly retry: boolean
-  constructor(message: string, retry: boolean) { super(message); this.name = 'DeliveryError'; this.retry = retry }
+  /** R17 (ADR-3): the provider may have acted (its answer was not the documented one), so the message must not be sent again blindly. */
+  readonly maybeSent: boolean
+  constructor(message: string, retry: boolean, maybeSent = false) { super(message); this.name = 'DeliveryError'; this.retry = retry; this.maybeSent = maybeSent }
 }
 
 export interface DeliveryAdapter {
@@ -59,7 +63,7 @@ export const OUTBOX: DeliveryAdapter = {
 /** What a real provider needs before it may be configured: the exact external dependency, for the owner to decide. */
 export const PROVIDER_DEPENDENCY: Record<Channel, string> = {
   email: 'An email provider account (for example Postmark or Amazon SES) with a verified sending domain (SPF, DKIM and DMARC records), an API credential kept outside source control, and the owner\'s approval for its cost and for sending account addresses and security messages to that provider.',
-  sms: 'A text-message provider account (for example Twilio, or MSG91 for India), sender ID and message templates registered on TRAI\'s DLT platform for messages to Indian numbers, an API credential kept outside source control, and the owner\'s approval for its cost and for sending phone numbers and security messages to that provider.',
+  sms: 'A text-message provider account (for example MSG91 for India), sender ID and message templates registered on TRAI\'s DLT platform for messages to Indian numbers, an API credential kept outside source control, and the owner\'s approval for its cost and for sending phone numbers and security messages to that provider.',
 }
 
 /** The provider adapter, prepared and not configured: it refuses, naming what it needs. No code in this build sends. */

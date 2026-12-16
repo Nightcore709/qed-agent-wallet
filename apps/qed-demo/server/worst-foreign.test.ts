@@ -6,15 +6,16 @@
 import { describe, expect, it } from 'vitest'
 import { confirmApproval } from './approvals.ts'
 import { convertApproved, prepareConversion } from './fx.ts'
-import { FOREIGN_HAIRCUT_BPS, foreignHeldWorst } from './foreign-worst.ts'
+import { FOREIGN_HAIRCUTS_BPS, foreignHeldWorst } from './foreign-worst.ts'
 import { balance } from './ledger.ts'
 import { makeKit } from './testkit.ts'
 import { worstCase } from './valuation.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 const T1 = Date.parse('2026-11-25T05:00:00Z')
 const buy = (k: ReturnType<typeof makeKit>, c: string, amount: string) => {
   const q = prepareConversion(k.ctx, k.userId, { sell: 'INR', buy: c, amount, fixed: 'buy' })
-  confirmApproval(k.db, k.userId, q.approvalId, { method: 'passkey', docHash: q.docHash }, k.clock.now())
+  approveWithPasskey(k.db, k.userId, q.approvalId, k.clock.now())
   convertApproved(k.ctx, k.userId, q.approvalId)
 }
 
@@ -34,12 +35,12 @@ describe('the worst case with money in other currencies', () => {
     const w = worstCase(k.db, k.market, k.userId, k.clock.now())
     // USD 1,000.00 at the recorded FBIL rate 93.3558 is 93,355.80 rupees; the haircut keeps (10000 - haircut)/10000 of it
     const atReference = 9_335_580n
-    const counted = (atReference * BigInt(10_000 - FOREIGN_HAIRCUT_BPS)) / 10_000n
+    const counted = (atReference * BigInt(10_000 - FOREIGN_HAIRCUTS_BPS.USD!)) / 10_000n // the dollar's measured haircut, 12% (R17 G-RATES)
     expect(w.foreign).toBe(Number(counted))
     expect(w.gHat).toBe(before.gHat - bankDrop + Number(counted))
     const part = w.parts.find((p) => p.label === 'Money held in other currencies')!
     expect(part.amount).toBe(Number(counted))
-    expect(part.note).toMatch(new RegExp(`${FOREIGN_HAIRCUT_BPS / 100}%`))
+    expect(part.note).toMatch(new RegExp(`${FOREIGN_HAIRCUTS_BPS.USD! / 100}% for US dollars`))
     expect(part.note).toMatch(/reference rate/)
     // the whole point of a haircut: counting it leaves the household worse off than the rupees it paid
     expect(Number(counted)).toBeLessThan(9_335_580)

@@ -11,6 +11,8 @@
  */
 
 export type Level = 'info' | 'warn' | 'error'
+import { visible } from '../chain/log-safe.ts'
+export { visible }
 type Env = Record<string, string | undefined>
 
 const RULES: [RegExp, string | ((m: string) => string)][] = [
@@ -46,6 +48,10 @@ export function redact(text: string): string {
 const SECRET_FIELD = /pass(word|phrase)?$|secret|token|cookie|csrf|kek|private|mnemonic|recovery|contactcode|authorization|signature|^body$|^headers?$|^query$/i
 
 function cleanField(key: string, v: unknown): unknown {
+  const c = cleanFieldRaw(key, v)
+  return typeof c === 'string' ? visible(c) : c
+}
+function cleanFieldRaw(key: string, v: unknown): unknown {
   if (SECRET_FIELD.test(key)) return '[redacted]'
   if (v === null || typeof v === 'number' || typeof v === 'boolean') return v
   if (typeof v === 'string') return redact(v)
@@ -57,9 +63,9 @@ function cleanField(key: string, v: unknown): unknown {
 export function formatLine(svc: string, level: Level, event: string, fields: Record<string, unknown> = {}, env: Env = process.env, now = new Date()): string {
   const clean: Record<string, unknown> = {}
   for (const [k, v] of Object.entries(fields)) if (v !== undefined) clean[k] = cleanField(k, v)
-  if (env.QED_LOG_FORMAT === 'json') return JSON.stringify({ ts: now.toISOString(), level, svc, event: redact(event), ...clean })
+  if (env.QED_LOG_FORMAT === 'json') return JSON.stringify({ ts: now.toISOString(), level, svc, event: visible(redact(event)), ...clean })
   const tail = Object.entries(clean).map(([k, v]) => `${k}=${typeof v === 'string' ? v : JSON.stringify(v)}`).join(' ')
-  return `[${svc}] ${redact(event)}${tail ? ` ${tail}` : ''}`
+  return `[${svc}] ${visible(redact(event))}${tail ? ` ${tail}` : ''}`
 }
 
 /** Write one operational line: info to standard output, warnings and errors to standard error. */
@@ -67,4 +73,14 @@ export function log(svc: string, level: Level, event: string, fields: Record<str
   const line = formatLine(svc, level, event, fields, env)
   if (level === 'info') process.stdout.write(`${line}\n`)
   else process.stderr.write(`${line}\n`)
+}
+
+/**
+ * What the supervisor writes for one line a child printed (ASVS 5.0 V16.4.1): a line that is already one of our JSON lines (it has an svc field) is parsed and
+ * written again, never passed on as it came; any other line is redacted and wrapped. Every path ends in `visible`, so a child cannot forge a line.
+ */
+export function relayLine(svc: string, level: Level, line: string, env: Env = process.env): string {
+  if (line.startsWith('{')) { try { const o = JSON.parse(line) as unknown; if (o && typeof o === 'object' && typeof (o as Record<string, unknown>).svc === 'string') return visible(JSON.stringify(o)) } catch { /* not JSON */ } }
+  if (env.QED_LOG_FORMAT === 'json') return visible(JSON.stringify({ ts: new Date().toISOString(), level, svc, event: 'output', msg: redact(line) }))
+  return visible(line.startsWith('[') ? redact(line) : `[${svc}] ${redact(line)}`)
 }

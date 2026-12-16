@@ -1,0 +1,6 @@
+OK bk-20261214T001634Z-e9c102 backup, key version 1: 2531328 bytes, snapshot 2026-12-14T00:16:34.760Z (checked in 13.6 ms)
+OK archive ar-20261214T001409Z-5f31b8: 7 of 7 entries decrypt to their recorded contents (key version 1)
+OK archive ar-20261214T001601Z-a57b95: 7 of 7 entries decrypt to their recorded contents (key version 1)
+OK archive ar-20261214T001622Z-2b762e: 7 of 7 entries decrypt to their recorded contents (key version 1)
+OK keyring copy /data/backups/keyring.json: covers every key version used here (1)
+4 of 4 sealed sets verified in /data/backups, /data/backups/wallet-service

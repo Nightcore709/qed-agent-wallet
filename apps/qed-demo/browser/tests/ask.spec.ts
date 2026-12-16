@@ -8,6 +8,7 @@ import { expect, type Page, test } from '../support/test.ts'
 import { addAuthenticator } from '../support/passkey.ts'
 import { query } from '../support/stack.ts'
 import { fromAmountText } from '../../shared/amount-text.ts'
+import { fillHousehold } from '../support/household.ts' // R17 G-SETUP: every set-up field, typed
 
 const unique = (p: string) => `${p}${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`
 async function newOwner(page: Page): Promise<string> {
@@ -19,7 +20,7 @@ async function newOwner(page: Page): Promise<string> {
   await page.getByLabel('Name to sign with').fill(`Owner ${handle}`)
   await page.getByRole('button', { name: 'Create account with a passkey' }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
-  await page.getByRole('button', { name: 'Open the household' }).click()
+  await fillHousehold(page); await page.getByRole('button', { name: 'Open the household' }).click()
   await expect(page.getByRole('button', { name: 'Open the household' })).toHaveCount(0)
   return handle
 }
@@ -30,6 +31,9 @@ test('a conversation: two things asked become two drafts at once, a correction r
   const handle = await newOwner(page)
   const [person] = query<{ id: string }>('SELECT id FROM users WHERE handle = ?', handle)
   await page.goto('/ask')
+  // what is sent, and to which model, is one press away (closed until opened)
+  await expect(page.getByText(/Payees are sent only as anonymous labels/)).toBeHidden()
+  await page.getByText('What is sent, and to which model', { exact: true }).click()
   await expect(page.getByText('Answered by a scripted test double, not a model.')).toBeVisible()
   // the screen says what is sent with a question, and that payees go only as anonymous labels (N-005)
   await expect(page.getByText(/Payees are sent only as anonymous labels, never their names or addresses/)).toBeVisible()
@@ -42,11 +46,14 @@ test('a conversation: two things asked become two drafts at once, a correction r
   await expect(turns).toHaveCount(1)
   const t1 = turns.nth(0)
   await expect(t1.getByText('Written by a scripted test double, not a model')).toBeVisible()
-  // the made-up figure is flagged; the owner's own ₹2,000 is not
-  const flagged = t1.getByRole('alert').filter({ hasText: 'Not found in your records' }).or(t1.locator('.note').filter({ hasText: 'Not found in your records' }))
-  await expect(flagged).toContainText('₹7,77,777')
-  await expect(flagged).not.toContainText('₹2,000')
+  // the made-up figure is taken out of the reply and said so (R15: removed, not merely flagged); the owner's own ₹2,000 is not
+  const flagged = t1.getByRole('alert').filter({ hasText: 'QED took out or flagged part of this reply' }).or(t1.locator('.note').filter({ hasText: 'QED took out or flagged part of this reply' }))
+  await expect(flagged).toContainText('1 not found and taken out')
+  await expect(t1.locator('.ak-answer')).toContainText('[QED removed a sentence it could not support: ₹7,77,777 is not in your records')
+  await expect(t1.locator('.ak-answer')).toContainText('₹2,000')
   // the records it rests on, with the values the ledger holds
+  // the records a reply rests on are one press away (closed until opened)
+  await t1.getByText(/^Rests on \d+ records?/).click()
   const bankShown = await t1.locator('dt', { hasText: 'Bank balance' }).locator('xpath=following-sibling::dd[1]').innerText()
   const [bank] = query<{ s: string }>(`SELECT amount_sum(p.amount_text) s FROM postings p JOIN accounts a ON a.id = p.account_id WHERE a.user_id = ? AND a.code = 'bank'`, person!.id)
   expect(BigInt(rupees(bankShown))).toBe(fromAmountText(bank!.s, 'the bank balance'))

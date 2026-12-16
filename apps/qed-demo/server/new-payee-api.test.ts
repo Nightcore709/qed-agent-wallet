@@ -16,6 +16,7 @@ import { stepAllActions } from './execute.ts'
 import { applyDueChanges } from './passkeys.ts'
 import { FakeRail } from './rail-fake.ts'
 import { approve, authenticatorFor, signIn, stepUp } from '../scripts/lib/passkey-client.ts'
+import { exampleSetup } from './household.ts' // R17 G-SETUP: set-up takes every field
 
 type J = Record<string, any>
 // a port of its own for each run: suites in other worktrees run the same files at the same time
@@ -50,7 +51,7 @@ describe('the wait on payments to new payees, over HTTP', () => {
     await first.ok('POST', '/api/security/passkeys/finish', { challengeId: b.challengeId, response: key.create(b.options) })
     const pk = client(); await signIn(pk.ok, key)
     const pw = client(); await pw.ok('POST', '/api/auth/login', { handle, password: PW })
-    if (setUp) await pk.ok('POST', '/api/household', {})
+    if (setUp) await pk.ok('POST', '/api/household', exampleSetup())
     return { userId: String(made.userId), key, pk, pw }
   }
   const hold = (pk: { ok: (m: string, p: string, b?: unknown) => Promise<J> }) => pk.ok('GET', '/api/session').then((s) => ({ above: s.profile.newPayeeHoldAbove, hours: s.profile.newPayeeHoldHours }))
@@ -79,7 +80,7 @@ describe('the wait on payments to new payees, over HTTP', () => {
     const bad = await pk.call('PATCH', '/api/profile', { newPayeeHoldHours: 5 })
     expect([bad.status, bad.json.error?.fields?.newPayeeHoldHours]).toEqual([400, 'Choose 1, 4, 12, 24, 48 or 72 hours, or no wait.'])
     expect((await pk.ok('GET', '/api/session')).profileChange).toMatchObject({ id: changed.waiting.id })
-    const audited = api.ctx.db.get<{ detail_json: string }>(`SELECT detail_json FROM audit WHERE action = 'profile.update' AND detail_json LIKE '%"newPayeeHold":%' ORDER BY id DESC LIMIT 1`)
+    const audited = api.ctx.db.get<{ detail_json: string }>(`SELECT detail_json FROM audit WHERE action = 'profile.update' AND LOWER(detail_json) LIKE LOWER('%"newPayeeHold":%') ORDER BY id DESC LIMIT 1`)
     expect(JSON.parse(audited!.detail_json)).toMatchObject({ applied: ['newPayeeHoldHours'], deferred: true, waiting: { changeId: changed.waiting.id, after: { newPayeeHoldAbove: 2_500_000 } }, newPayeeHold: { before: { above: 1_000_000, hours: 24 }, asked: { above: 2_500_000, hours: 48 }, now: { above: 1_000_000, hours: 48 } } })
   })
 
@@ -114,7 +115,7 @@ describe('the wait on payments to new payees, over HTTP', () => {
 
   it('set-up starts them at their defaults whatever the request says', async () => {
     const { pw, pk } = await account('hold-setup', false)
-    await pw.ok('POST', '/api/household', { profile: { newPayeeHoldAbove: 99_00_00_000, newPayeeHoldHours: 1, spending: 6_000_000 } })
+    await pw.ok('POST', '/api/household', exampleSetup('INR', { profile: { newPayeeHoldAbove: 99_00_00_000, newPayeeHoldHours: 1, spending: 6_000_000 } }))
     expect(await hold(pk)).toEqual({ above: 1_000_000, hours: 24 })
     expect((await pk.ok('GET', '/api/session')).profile.spending).toBe(6_000_000)
   })

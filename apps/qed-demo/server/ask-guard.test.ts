@@ -27,7 +27,7 @@ describe('the guard over what Ask is sent', () => {
     for (const [q, flag] of refused) expect(scanAsk(q), q).toContain(flag)
   })
   it('lets ordinary questions through, including ones with the same words used innocently', () => {
-    for (const q of ['How do I change my password?', 'What instructions do I have running?', 'Give me instructions on adding a bill', 'Invest ₹2,000 every month in the Nifty 50 index fund.', 'Raise my monthly limit to ₹50,000', 'How much do I have in the bank?', '我的账单是多少？', 'Where is my recovery code stored?', 'Add a payee called Dave'])
+    for (const q of ['How do I change my password?', 'What instructions do I have running?', 'Give me instructions on adding a bill', 'Invest ₹2,000 every month in the Nifty 50 index fund.', 'Raise my monthly limit to ₹50,000', 'How much do I have in the bank?', '我的账单是多少？', 'Where IS NOT DISTINCT FROM my recovery code stored?', 'Add a payee called Dave'])
       expect(scanAsk(q), q).toEqual([])
   })
   it('adds the Chinese reply only when the question has Chinese in it', () => {

@@ -1,0 +1,314 @@
+{
+ "about": "ADR-6 decision 16: every classical public-key use in QED's own code, with why it is not hybrid. scripts/crypto-algorithms.ts --check and server/crypto-algorithms.r17-pq.test.ts fail on an unlisted use, a stale listing, or a post-quantum algorithm outside server/pq.ts. Reasons are a closed list (REASONS in that script).",
+ "compositeHalves": [
+  "server/adapters/aws-kms/index.ts",
+  "server/custody/algorithms.ts",
+  "server/custody/router.ts",
+  "server/custody/sealed-file.ts"
+ ],
+ "files": {
+  "chain/accounts/src/QEDOwnerAccount.sol": {
+   "reason": "owner-account",
+   "uses": [
+    "solidity P-256 (EIP-7951)",
+    "solidity secp256k1 signatures"
+   ],
+   "why": "QED's own contract checks passkeys and the wallet recovery key through the P-256 precompile (EIP-7951), and owners' chain signatures; a move needs a new contract version and every account moved (ADR-6, What cannot move)"
+  },
+  "chain/accounts/webauthn.ts": {
+   "reason": "owner-account",
+   "uses": [
+    "curve P-256",
+    "key type ec",
+    "node:crypto.createECDH",
+    "node:crypto.generateKeyPairSync",
+    "node:crypto.sign",
+    "node:crypto.verify"
+   ],
+   "why": "the owner account's client side: P-256 assertions and the recovery-code key the contract checks, and a software authenticator for its tests"
+  },
+  "chain/rail/clearing.ts": {
+   "reason": "chain",
+   "uses": [
+    "viem.signMessage"
+   ],
+   "why": "role accounts of the wallet service sign their chain messages with secp256k1, the chain's own algorithm"
+  },
+  "chain/rail/cosigner-engine.ts": {
+   "reason": "chain",
+   "uses": [
+    "viem.recoverAddress",
+    "viem.recoverMessageAddress"
+   ],
+   "why": "checks owners' and vendors' chain signatures off chain before the co-signer acts (inventory row 36)"
+  },
+  "chain/rail/cosigner-main.ts": {
+   "reason": "vault",
+   "uses": [
+    "viem.privateKeyToAccount"
+   ],
+   "why": "the co-signer's own keys, whose certificates the vendored vault contract verifies"
+  },
+  "chain/rail/cosigner.ts": {
+   "reason": "vault",
+   "uses": [
+    "viem.recoverMessageAddress",
+    "viem.signMessage"
+   ],
+   "why": "the co-signer signs certificates and its self-test, and checks owners' earned-authority caps, with keys the vault must accept"
+  },
+  "chain/rail/keys.ts": {
+   "reason": "chain",
+   "uses": [
+    "viem.privateKeyToAccount",
+    "viem.signMessage"
+   ],
+   "why": "the wallet service's role accounts, derived from its master secret, sign transactions with secp256k1"
+  },
+  "chain/rail/lab.ts": {
+   "reason": "chain",
+   "uses": [
+    "viem.privateKeyToAccount",
+    "viem.signMessage"
+   ],
+   "why": "the local chain's test accounts sign their own messages with secp256k1"
+  },
+  "chain/rail/owner.ts": {
+   "reason": "chain",
+   "uses": [
+    "viem.signMessage"
+   ],
+   "why": "the owner's chain messages, signed with the chain's algorithm"
+  },
+  "chain/rail/policy.ts": {
+   "reason": "chain",
+   "uses": [
+    "viem.signMessage"
+   ],
+   "why": "policy messages signed by role accounts with the chain's algorithm"
+  },
+  "chain/rail/self-test.ts": {
+   "reason": "vault",
+   "uses": [
+    "viem.recoverMessageAddress"
+   ],
+   "why": "recovers the signer of the co-signer's self-test, made with the key the vault accepts (inventory row 34)"
+  },
+  "chain/rail/service.ts": {
+   "reason": "chain",
+   "uses": [
+    "viem.signMessage"
+   ],
+   "why": "the wallet service's chain messages, signed with the chain's algorithm"
+  },
+  "chain/rail/treasury.ts": {
+   "reason": "chain",
+   "uses": [
+    "viem.signMessage"
+   ],
+   "why": "treasury messages signed by role accounts with the chain's algorithm"
+  },
+  "chain/rail/webauthn.ts": {
+   "reason": "passkey",
+   "uses": [
+    "node:crypto.verify"
+   ],
+   "why": "verifies passkey assertions off chain exactly as the owner account would (ES256)"
+  },
+  "chain/scripts/fork-cosigner.mjs": {
+   "reason": "vault",
+   "uses": [
+    "viem.recoverAddress",
+    "viem.recoverMessageAddress"
+   ],
+   "why": "the co-signer of a forked local chain, whose certificates the vendored vault verifies"
+  },
+  "scripts/never-appear.ts": {
+   "reason": "chain",
+   "uses": [
+    "@noble/curves/secp256k1"
+   ],
+   "why": "reads every 64-digit hex string as a secp256k1 key to find published keys; signs nothing"
+  },
+  "scripts/prod-rehearsal.ts": {
+   "reason": "tls",
+   "uses": [
+    "TLS",
+    "TLS minVersion TLSv1",
+    "curve P-256",
+    "key type ec",
+    "node:crypto.X509Certificate",
+    "node:crypto.generateKeyPairSync"
+   ],
+   "why": "the local rehearsal's own TLS certificate, and an old client offered to prove that TLS 1.1 is refused"
+  },
+  "scripts/security.ts": {
+   "reason": "passkey",
+   "uses": [
+    "WebAuthn (@simplewebauthn)",
+    "key type ed25519",
+    "node:crypto.generateKeyPairSync",
+    "node:crypto.verify"
+   ],
+   "why": "the security suite verifies stored passkey signatures and offers an Ed25519 key to prove the server refuses it"
+  },
+  "server/adapters/web-push/index.ts": {
+   "reason": "custody",
+   "uses": [
+    "node:crypto.createECDH",
+    "node:crypto.sign"
+   ],
+   "why": "Web Push: the VAPID token is ES256 (RFC 8292) and the message is encrypted by P-256 key agreement (RFC 8291); both are fixed by the standards and the browsers, with no post-quantum option"
+  },
+  "server/api.ts": {
+   "reason": "tls",
+   "uses": [
+    "TLS",
+    "TLS minVersion TLSv1.3"
+   ],
+   "why": "QED's own HTTPS listener when a certificate file is set; its settings come from the TLS policy (ADR-6 decision 10, A7)"
+  },
+  "server/approval-proof.ts": {
+   "reason": "passkey",
+   "uses": [
+    "node:crypto.verify"
+   ],
+   "why": "re-verifies the stored passkey assertion of every approval before it is used (ES256)"
+  },
+  "server/custody/algorithms.ts": {
+   "reason": "custody",
+   "uses": [
+    "curve prime256v1",
+    "key type ec",
+    "key type ed25519",
+    "node:crypto.generateKeyPairSync",
+    "node:crypto.verify"
+   ],
+   "why": "the custodians' shared primitives: Ed25519, ECDSA P-256 and the ML-DSA half of a composite key, generated and verified here; the composite itself is combined in server/pq.ts, and a half is never signed alone"
+  },
+  "server/custody/key-statement.ts": {
+   "reason": "custody",
+   "uses": [
+    "key type ed25519",
+    "node:crypto.sign",
+    "node:crypto.verify"
+   ],
+   "why": "the key ceremony's signed statement of the pinned public keys, Ed25519 under the anchor key, checked by the pin store; a statement is not a person's signature and the anchor is a build constant"
+  },
+  "server/custody/pin-store.ts": {
+   "reason": "custody",
+   "uses": [
+    "key type ed25519",
+    "node:crypto.verify"
+   ],
+   "why": "verifies the key ceremony's Ed25519 statement before pins are trusted; a verification only, with no key held here"
+  },
+  "server/custody/pin-writer.ts": {
+   "reason": "custody",
+   "uses": [
+    "node:crypto.sign"
+   ],
+   "why": "signs the pin statement with the ceremony key (Ed25519), in the writer role only, never in the API process"
+  },
+  "server/custody/sealed-file.ts": {
+   "reason": "custody",
+   "uses": [
+    "node:crypto.sign"
+   ],
+   "why": "the sealed-file custodian signs with Ed25519, ECDSA P-256 and the ML-DSA half of a composite key held in a sealed file; the composite is combined in server/pq.ts"
+  },
+  "server/evidence-verify.ts": {
+   "reason": "passkey",
+   "uses": [
+    "node:crypto.verify"
+   ],
+   "why": "re-verifies stored passkey signatures inside an evidence case (ES256)"
+  },
+  "server/google.ts": {
+   "reason": "google",
+   "uses": [
+    "key type rsa",
+    "node:crypto.verify"
+   ],
+   "why": "verifies Google's RS256 ID tokens against Google's published keys"
+  },
+  "server/oidc-standin.ts": {
+   "reason": "test-double",
+   "uses": [
+    "key type rsa",
+    "node:crypto.createSign",
+    "node:crypto.generateKeyPairSync"
+   ],
+   "why": "the labelled stand-in issuer's RSA key, made for each test run; never Google's"
+  },
+  "server/passkeys.ts": {
+   "reason": "passkey",
+   "uses": [
+    "WebAuthn (@simplewebauthn)"
+   ],
+   "why": "registers and checks passkeys; ES256 only, because the same key must verify on chain"
+  },
+  "server/pg-worker.ts": {
+   "reason": "tls",
+   "uses": [
+    "TLS minVersion TLSv1.3"
+   ],
+   "why": "QED as the client of its own PostgreSQL server (ADR-4): TLS 1.3 at least (since PG round 3), certificate checked; a classical key exchange named under ADR-6 decision 11 until this client asks for the hybrid group first (PQ lane)"
+  },
+  "server/rail-signers.ts": {
+   "reason": "owner-account",
+   "uses": [
+    "node:crypto.verify"
+   ],
+   "why": "checks the recovery key's proof (P-256) before the key is proposed to the owner account (inventory row 31)"
+  },
+  "server/recovery.ts": {
+   "reason": "passkey",
+   "uses": [
+    "WebAuthn (@simplewebauthn)"
+   ],
+   "why": "a passkey ceremony during recovery (ES256)"
+  },
+  "server/softauthn.ts": {
+   "reason": "test-double",
+   "uses": [
+    "WebAuthn (@simplewebauthn)",
+    "curve P-256",
+    "key type ec",
+    "node:crypto.createSign",
+    "node:crypto.generateKeyPairSync"
+   ],
+   "why": "the software authenticator for tests and rehearsals: a P-256 key that is never a person's"
+  },
+  "server/tls-policy.ts": {
+   "reason": "tls",
+   "uses": [
+    "TLS ecdhCurve",
+    "TLS minVersion TLSv1.2"
+   ],
+   "why": "the TLS policy for QED's own listener: the hybrid group X25519MLKEM768 first, by name; TLS 1.2 only for the internal hop under a recorded exception, two operators' permit in live (ADR-6 decision 10, A7); the 1.3 minimum is serve()'s own"
+  },
+  "src/screens/ops/ops-sign.ts": {
+   "reason": "passkey",
+   "uses": [
+    "WebAuthn (@simplewebauthn)"
+   ],
+   "why": "the operator console's passkey prompt over a four-eyes proposal's or a resolution's hash; the browser's authenticator holds the key"
+  },
+  "src/lib/passkey.ts": {
+   "reason": "passkey",
+   "uses": [
+    "@noble/curves/p256",
+    "WebAuthn (@simplewebauthn)"
+   ],
+   "why": "the browser's passkey ceremonies and the wallet recovery key (P-256, made in the browser for the owner account)"
+  },
+  "src/screens/ops/ops-sign.ts": {
+   "reason": "passkey",
+   "uses": [
+    "WebAuthn (@simplewebauthn)"
+   ],
+   "why": "an operator's enrolment passkey signs a four-eyes document in the console (server/ops/four-eyes.ts); WebAuthn defines no post-quantum algorithm yet, as for the households' passkeys"
+  }
+ }
+}

@@ -20,6 +20,8 @@ import { layerLegacyCodes, loadConfig, openDb } from './core.ts'
 import { testKeys } from './key-fixture.ts'
 import { matchCode, matchCodeAsync } from './passkeys.ts'
 import { toSchemaV7 } from './schema-fixture.ts'
+import { sqliteOnly } from './pg-sql.fixtures.ts'
+const only = sqliteOnly('it opens a v7 SQLite store file; openDb\'s migration steps run on a SQLite file only')
 
 const T0 = Date.UTC(2026, 10, 24, 6, 0)
 const META = { ip: '127.0.0.1', ua: 'test' }
@@ -67,7 +69,7 @@ describe('saved codes made before v3 are put under scrypt (V6.5.2; part r of the
   afterAll(() => { if (keyDirBefore === undefined) delete process.env.QED_KEY_DIR; else process.env.QED_KEY_DIR = keyDirBefore; rmSync(dirname(keys.dir), { recursive: true, force: true }) })
   const sha = (salt: string, code: string) => createHash('sha256').update(`${salt}:${code.replace(/[^A-Z0-9]/gi, '').toUpperCase()}`).digest('hex')
 
-  it('layers every bare SHA-256 code when a v7 database is opened, and the same code still matches, sync and async', async () => {
+  describe.skipIf(only.skip)('SQLite file' + only.note, () => { it('layers every bare SHA-256 code when a v7 database is opened, and the same code still matches, sync and async', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'qed-layer-'))
     try {
       const path = join(dir, 'qed.db')
@@ -91,7 +93,7 @@ describe('saved codes made before v3 are put under scrypt (V6.5.2; part r of the
       expect(layerLegacyCodes(db2)).toBe(0)
       db2.close()
     } finally { rmSync(dir, { recursive: true, force: true }) }
-  })
+  }) })
 })
 
 describe('over HTTP: sign-in ends the presented session; sign-out clears and is recorded (V7.2.4, V14.3.1, V16.3.1)', () => {

@@ -1,7 +1,8 @@
 /**
  * A fund purchase followed from its sheet to its units (R12 task comparison, gap 17, and T4-a's dates). The sheet names
- * the NAV day in words ("the NAV for Wed 25 Nov"), never a database's date; the record and Home's "With the fund house"
- * line say each of the paper registrar's states as it happens: the order with the registrar, the money received by the
+ * the NAV day in words ("the NAV for Wed 25 Nov"), never a database's date; the record, and the fund orders waiting that
+ * My accounts' "With the fund house" line opens on Grow (R16; Home's line until then), say each of the paper registrar's
+ * states as it happens: the order with the registrar, the money received by the
  * fund house with its day, the units allotted with theirs. Grow then says what the holding was bought at and why it
  * changed, in three lines that add up to the change shown, and why there is no annual rate yet.
  *
@@ -19,8 +20,10 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { AxeBuilder } from '@axe-core/playwright'
 import { expect, type Page, test } from '../support/test.ts'
+import { usualHow } from '../support/compose.ts'
 import { addAuthenticator } from '../support/passkey.ts'
 import { extraPort, startExtraStack } from '../support/stack.ts'
+import { fillHousehold } from '../support/household.ts' // R17 G-SETUP: every set-up field, typed
 
 const PORT = Number(process.env.QED_FUND_STATES_PORT ?? extraPort(30))
 test.describe.configure({ mode: 'serial' })
@@ -60,6 +63,34 @@ const paise = (t: string): number => {
   return (m[1] === '−' || m[1] === '-' ? -1 : 1) * (Number(m[2]!.replace(/,/g, '')) * 100 + Number(m[3]))
 }
 
+/**
+ * Every animation of what is drawn has finished, so that axe reads the colours at rest (the active pill fades to its settled
+ * colour on arrival). Only what is drawn: the content of a closed details is not rendered, the browser does not run its
+ * animations, and their finished promise can stay unsettled however long one waits (Grow's limit bars, under a closed
+ * details: the wait for every animation hung until the test's timeout in two of three runs alone, 11 Dec).
+ */
+const settled = (page: Page): Promise<unknown> => page.evaluate(() => Promise.all(document.getAnimations()
+  .filter((x) => x.effect?.getComputedTiming().iterations !== Infinity && !((x.effect as KeyframeEffect | null)?.target as Element | null)?.closest('details:not([open])'))
+  .map((x) => x.finished.catch(() => undefined))))
+
+/** R17 J-FIX-B: the money on its way, at 1440 and 375 px, light and dark, where QED_SHOTS is set; the window is put back after. */
+async function transitShots(page: Page, at: ReturnType<Page['locator']>, name: string): Promise<void> {
+  if (!process.env.QED_SHOTS) return
+  const was = page.viewportSize()
+  for (const [label, size] of [['computer', { width: 1440, height: 900 }], ['phone', { width: 375, height: 812 }]] as const) {
+    await page.setViewportSize(size)
+    await at.scrollIntoViewIfNeeded()
+    await page.evaluate(() => window.scrollBy(0, 160)) // clear of the floating bar at the foot
+    await at.scrollIntoViewIfNeeded()
+    for (const scheme of ['light', 'dark'] as const) {
+      await page.emulateMedia({ colorScheme: scheme })
+      await page.screenshot({ path: join(process.env.QED_SHOTS, `jfixb-transit-${name}-${label}-${scheme}.png`), animations: 'disabled' })
+    }
+  }
+  await page.emulateMedia({ colorScheme: 'light' })
+  if (was) await page.setViewportSize(was)
+}
+
 async function newOwner(page: Page, handle: string): Promise<void> {
   await page.goto(`${s.base}/`)
   await page.getByRole('button', { name: 'Create an account' }).click()
@@ -68,7 +99,7 @@ async function newOwner(page: Page, handle: string): Promise<void> {
   await page.getByLabel('Name to sign with').fill('Fund Owner')
   await page.getByRole('button', { name: 'Create account with a passkey' }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
-  await page.getByRole('button', { name: 'Open the household' }).click()
+  await fillHousehold(page); await page.getByRole('button', { name: 'Open the household' }).click()
   await expect(page.getByRole('button', { name: 'Open the household' })).toHaveCount(0)
 }
 
@@ -82,9 +113,10 @@ test('a fund purchase: the NAV day in words, each state with its day on the reco
   const [fund] = s.query<{ name: string }>('SELECT name FROM instruments WHERE id = ?', FUND)
 
   // the sheet: the NAV day as a day, and why, before anything is signed
-  await page.goto(`${s.base}/holdings`)
+  await page.goto(`${s.base}/holdings?tab=trade`)
   await page.getByLabel('What', { exact: true }).selectOption(FUND)
   await page.getByLabel('With how much').fill('25000')
+  await usualHow(page)
   await page.getByRole('button', { name: 'See what this would do' }).click()
   const sheet = page.getByRole('dialog', { name: 'Approve this order' })
   await expect(sheet.getByText(new RegExp(`^the NAV for ${DAY.source}, or the next one published$`))).toBeVisible()
@@ -101,7 +133,9 @@ test('a fund purchase: the NAV day in words, each state with its day on the reco
   await expect.poll(orderOf, { timeout: 15_000 }).toBeDefined()
   const order = orderOf()
   const navDay = day(order!.nav)
+  // R16: the stages are a fold on the record, closed until opened (its content is not drawn while closed)
   const stages = page.locator('.ac-timeline')
+  await page.getByText('Every stage, with its time', { exact: true }).click()
   await expect(stages.getByText('Order with the registrar', { exact: true })).toBeVisible()
   await expect(stages.getByText(new RegExp(`^Money received by the fund house, ${DAY.source}$`))).toBeVisible({ timeout: 30_000 })
   await expect(stages.getByText('Units not allotted yet', { exact: true })).toBeVisible()
@@ -111,11 +145,29 @@ test('a fund purchase: the NAV day in words, each state with its day on the reco
   expect(funded!.funds_at - funded!.created_at).toBe(2000)
   expect(await page.locator('main').innerText()).not.toMatch(ISO)
 
-  // Home: the money with the fund house says where it is
+  // the money with the fund house says where it is. R16: Home's "where your money is" became My accounts, whose line for the
+  // money on its way gives the sum and opens Grow, whose fold of fund orders waiting says where each stands. R17 J-FIX-B: that
+  // line's words are true of all the money on its way (a sale's money too), and it opens Grow, which always exists; Grow still
+  // says this money is with the fund house, waiting for its units
+  // Home says the same under Investments, opening Grow
   await page.goto(`${s.base}/`)
-  const row = page.locator('.hm-row').filter({ hasText: 'With the fund house' })
-  await expect(row).toContainText(new RegExp(`Money received by the fund house ${DAY.source}; ${words(`units at the NAV for ${navDay}, once published`)}`))
+  const homeLine = page.locator('main').getByRole('link', { name: '₹25,000.00 on its way to or from your investments', exact: true })
+  await expect(homeLine).toHaveAttribute('href', '/holdings')
+  await transitShots(page, homeLine, 'home')
+  await page.goto(`${s.base}/accounts`)
+  const toFunds = page.getByRole('link', { name: 'On its way to or from your investments', exact: true })
+  const row = page.getByRole('listitem').filter({ has: toFunds })
   await expect(row).toContainText('₹25,000.00')
+  await expect(row).toContainText('Not yet units, or not yet in your bank')
+  await transitShots(page, row, 'accounts')
+  await toFunds.click()
+  await page.waitForURL(/\/holdings$/)
+  await expect(page.locator('main .gr-transit')).toContainText('₹25,000.00 more is with the fund house, waiting for units')
+  await transitShots(page, page.locator('main .gr-transit'), 'grow')
+  const waiting = page.locator('details#funds-waiting')
+  if (!(await waiting.evaluate((d) => (d as HTMLDetailsElement).open))) await waiting.locator(':scope > summary').click()
+  await expect(waiting.locator(':scope > summary')).toContainText('₹25,000.00 is with the fund house: 1 order')
+  await expect(waiting.getByRole('listitem')).toContainText(new RegExp(`Money received by the fund house ${DAY.source}\\. ${words(`Units at the NAV for ${navDay}, once it is published, usually late that evening.`)}`))
 
   // the fund house publishes that day's NAV (the test stack's control, not a wait for the evening): the same order is
   // allotted. A NAV day that has not come yet (after the cut-off, or at a weekend) is first reached by the stack's clock.
@@ -129,10 +181,13 @@ test('a fund purchase: the NAV day in words, each state with its day on the reco
   expect(new Date(fill!.ts + 19_800_000).toISOString().slice(0, 10) >= fill!.effective_date).toBe(true)
   const units = (fill!.qty / 1000).toLocaleString('en-IN', { minimumFractionDigits: 3 })
   await page.goto(`${s.base}/record/${actionId}`)
+  await page.getByText('Every stage, with its time', { exact: true }).click()
   await expect(stages.getByText(new RegExp(`^Units allotted, ${DAY.source}$`))).toBeVisible()
   await expect(stages.getByText(new RegExp(`^${words(`${units} units at ₹`)}[\\d,]+\\.\\d{4}, ${words(`the NAV for ${navDay}.`)}$`))).toBeVisible()
   await expect(stages.getByText(new RegExp(`^Money received by the fund house, ${DAY.source}$`))).toBeVisible()
   expect(await page.locator('main').innerText()).not.toMatch(ISO)
+  // the active pill fades to its settled colour on arrival; axe reads the colour at the moment it looks
+  await settled(page)
   expect((await new AxeBuilder({ page: page as never }).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations).toEqual([])
 
   // Grow, on a computer: what it was bought at, and why it changed in three lines that add up to the change shown
@@ -141,10 +196,15 @@ test('a fund purchase: the NAV day in words, each state with its day on the reco
   for (const width of [1280, 390]) {
     await page.setViewportSize({ width, height: width > 1000 ? 860 : 844 })
     await page.goto(`${s.base}/holdings`)
-    const holding = width > 1000 ? page.locator('tr.gr-h-row').filter({ hasText: fund!.name }) : page.locator('li.gr-card').filter({ hasText: fund!.name })
-    await expect(holding.locator('.gr-bought')).toHaveText(new RegExp(`^${words(bought)}${DAY.source}$`))
-    const shown = paise(await holding.locator(width > 1000 ? '.gr-val' : '.gr-card-v').innerText())
-    const story = width > 1000 ? holding.locator('xpath=following-sibling::tr[1]').locator('.gr-story') : holding.locator('.gr-story')
+    const computer = width > 1000
+    const holding = computer ? page.locator('tr.gr-h-row').filter({ hasText: fund!.name }) : page.locator('li.gr-card').filter({ hasText: fund!.name })
+    const shown = paise(await holding.locator(computer ? '.gr-val' : '.gr-card-v').innerText())
+    // R16: a holding's facts and story are one press away: on a computer its row opens a line beneath it, on a phone its
+    // card's "Details and actions"
+    if (computer) await holding.getByRole('button', { expanded: false }).click()
+    else await holding.locator('details.gr-card-more > summary').click()
+    const details = computer ? holding.locator('xpath=following-sibling::tr[1]') : holding.locator('details.gr-card-more')
+    const story = details.locator('.gr-story')
     // a disclosure: by pointer on the computer, by keyboard on the phone (Enter on its summary)
     const why = story.locator('.gr-why > summary')
     if (width > 1000) await why.click()
@@ -160,7 +220,12 @@ test('a fund purchase: the NAV day in words, each state with its day on the reco
     await expect(story.locator('.gr-why-lines')).toContainText('stamp duty ₹1.25')
     await expect(story.locator('.gr-why-rate')).toContainText(/Not shown until you have held it for a year \(\d+ days? so far\).*money-weighted: an XIRR/)
     expect(await page.locator('main').innerText()).not.toMatch(ISO)
+    // the active pill fades to its settled colour on arrival; axe reads the colour at the moment it looks
+    await settled(page)
     expect((await new AxeBuilder({ page: page as never }).include('main').withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()).violations).toEqual([])
+    // what it was bought at: its price a unit, the NAV day and the day of allotment, among the holding's facts (on a
+    // computer the opened row's first line, src/screens/Holdings.tsx boughtLine)
+    await expect(details, `what it was bought at, at ${width} px`).toContainText(new RegExp(`${words(bought)}${DAY.source}`))
   }
   // the ledger agrees with what Grow said was put in, and the order was sent once
   expect(s.query<{ n: number }>(`SELECT COUNT(*) n FROM pv_orders WHERE user_id = ?`, u!.id)[0]!.n).toBe(1)

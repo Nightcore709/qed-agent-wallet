@@ -19,6 +19,8 @@ import { testKeys } from './key-fixture.ts'
 import { seedRegistry } from './registry.ts'
 import { makeRecoveryCodes, signUpWithPassword, startRecovery } from './passkeys.ts'
 import { toSchemaV9, V10_COLUMNS, V10_TABLES, V9_TABLES } from './schema-fixture.ts'
+import { sqliteOnly } from './pg-sql.fixtures.ts'
+const only = sqliteOnly('it migrates a v9 SQLite store file; openDb\'s migration steps run on a SQLite file only')
 
 const folders: string[] = []
 const tempFolder = (prefix: string): string => { const d = mkdtempSync(join(tmpdir(), prefix)); folders.push(d); return d }
@@ -54,9 +56,9 @@ async function v9Database(): Promise<{ path: string; meera: string; codes: strin
   return { path, meera: m.personId, codes, session: m.session.token }
 }
 
-describe('schema v10 (a): account access, on a v9 database', () => {
+describe.skipIf(only.skip)('schema v10 (a): account access, on a v9 database' + only.note, () => {
   it('a v9 database has none of what the step adds, keeps its watchlist, and says it is at 9', async () => {
-    expect(SCHEMA_VERSION).toBe('10')
+    expect(SCHEMA_VERSION).toBe('11')
     const { path } = await v9Database()
     const raw = new DatabaseSync(path, { readOnly: true })
     try {
@@ -115,7 +117,7 @@ describe('schema v10 (a): account access, on a v9 database', () => {
     try {
       const cols = (d: typeof created, t: string) => d.all<{ name: string; type: string; notnull: number; dflt_value: string | null }>(`PRAGMA table_info(${t})`).map((c) => `${c.name} ${c.type} ${c.notnull} ${c.dflt_value}`).sort()
       for (const t of ['users', ...V10_TABLES]) expect(cols(migrated, t)).toEqual(cols(created, t))
-      const idx = (d: typeof created) => d.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'index' AND name NOT LIKE 'sqlite_%' ORDER BY name`).map((i) => i.name)
+      const idx = (d: typeof created) => d.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'index' AND LOWER(name) NOT LIKE LOWER('sqlite_%') ORDER BY name`).map((i) => i.name)
       expect(idx(migrated)).toEqual(idx(created))
     } finally { created.close(); migrated.close() }
   }, 30_000)

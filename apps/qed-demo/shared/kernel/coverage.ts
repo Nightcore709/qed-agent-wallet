@@ -26,9 +26,9 @@
 import { sha256 } from '../sha256.ts'
 import { modelBound, type ModelResult } from './coverageModel.ts'
 
-export const CHECKER_VERSION = 'r12-goa-ts-2.0' // 2.0: R13 (protection established or refused: real at the horizon, dated charges, faces, exact rounding)
+export const CHECKER_VERSION = 'r12-goa-ts-2.1' // 2.1: R15 (a supplied calendar short of the period is refused, FA-01; a yearly tax needs a charge in every tax year ending inside the horizon, FA-03). 2.0: R13 (protection established or refused: real at the horizon, dated charges, faces, exact rounding)
 /** The Python checker these results are compared with (experiments/r11-portfolio/qpi/guarantee/checker.py). */
-export const REFERENCE_VERSION = 'r11-goa-2.0'
+export const REFERENCE_VERSION = 'r11-goa-2.1'
 
 export const MINOR_DIGITS: Readonly<Record<string, number>> = { INR: 2, USD: 2, EUR: 2, GBP: 2, JPY: 0 }
 export const LEVELS = ['by_construction', 'contractual', 'model_bound'] as const
@@ -207,6 +207,20 @@ export function money(minor: number, ccy: string): string {
   return `${sign}${ccy} ${q.toLocaleString('en-US')}${d ? `.${String(r).padStart(d, '0')}` : ''}`
 }
 const pct2 = (x: number): string => `${(x * 100).toFixed(2)}%`
+/**
+ * R15-FA-29: the two figures of a refusal that was decided strictly (num / den is above `rate`, exactly), as percentages with the fewest decimals, never fewer than
+ * two, at which they read differently: a loss of 5.004% against a 5% maximum read "5.00% of value, above the 5.00% threshold", and now reads "5.004% ... 5.000%".
+ * Words only. The decision is atMostTimes, made before this is called, and where two decimals tell the figures apart the text is what pct2 has always printed. Past
+ * two decimals the digits are exact (integer arithmetic on the share and on the rate as written, rounded half up), so figures that differ come to read differently.
+ */
+function pctApart(num: number, den: number, rate: number): [string, string] {
+  const a = pct2(num / den), b = pct2(rate)
+  if (a !== b) return [a, b]
+  const { n, d } = decimal(rate)
+  const at = (p: bigint, q: bigint, dp: number): string => { const s = ((200n * p * 10n ** BigInt(dp) + q) / (2n * q)).toString().padStart(dp + 1, '0'); return `${s.slice(0, -dp)}.${s.slice(-dp)}%` }
+  for (let dp = 3; dp <= 60; dp++) { const x = at(BigInt(num), BigInt(den), dp), y = at(n, d, dp); if (x !== y) return [x, y] }
+  return [a, b]
+}
 
 // ------------------------------------------------------------------------------------------------ exact decimals
 /**
@@ -313,13 +327,33 @@ function calendarField(p: Problems, c: Calendar | null): void {
  * R + 1 calendar days, and reaching the first business day up to R. So cash counts from maturity + R + lag (R + 1) and
  * must be in place by due - R - lead (R + 1); with R = 4 and a lead of 1, due - 9, as section 5.1 says.
  *
- * A calendar is used only when it covers the whole period the request can touch, from as_of to as_of + horizon + 60
- * days; otherwise every date uses the buffer. (This port first used a calendar wherever it covered the walk; the
- * all-or-nothing rule is the Python checker's, found by probing it, and is no less safe.)
+ * The calendar rule (R15-FA-01; the same rule, word for word, is in the Python checker's _calendar_short):
+ *   - a request that supplies a calendar is answered by that calendar only, and only when it covers the whole period the
+ *     request can touch, from as_of to the horizon + 60 days (the last cash date a walk can reach); a supplied calendar
+ *     that does not cover it is REFUSED (CALENDAR_SHORT, "the calendar supplied does not cover the period"). A checker
+ *     never substitutes an assumption for evidence it was given, and never certifies beyond its inputs;
+ *   - a request that supplies no calendar keeps the documented fallback, the R-day buffer below, and every certificate
+ *     then says that it assumed it.
+ * Until R15 a calendar short of the period was silently replaced by the buffer, so a longer horizon could drop a calendar
+ * showing a 14-day holiday run and certify on a 4-day assumption what that calendar refuted.
+ *
+ * The monotonicity laws this rule keeps (property tests in coverage.test.ts and coverage.r15-review.test.ts): with the
+ * holdings and the calendar fixed, (1) lengthening the horizon never turns an ABSTAIN into a certificate merely by the
+ * calendar ceasing to cover the period: it becomes CALENDAR_SHORT, also an ABSTAIN; (2) adding requirements (a higher
+ * floor or obligation, an extra or larger charge, a later maturity, a longer lag, a longer non-business run, or a longer
+ * reserve horizon without a calendar) never turns an ABSTAIN into a certificate; (3) widening a calendar's coverage
+ * changes an answer only from CALENDAR_SHORT to the calendar's own answer. Not a law, and should not be: a later
+ * principal horizon can let a zero mature inside it and so turn an ABSTAIN into a certificate (the review's observation).
  */
 interface Timing { date: number; rule: string }
+/** Whether a supplied calendar covers the period from `from` to `to`; null when none is supplied. */
+function calendarShort(cal: Calendar | null, from: number, to: number): Reason | null {
+  if (!cal || (dayNum(cal.covers_from) <= from && dayNum(cal.covers_to) >= to)) return null
+  return { code: 'CALENDAR_SHORT', detail: `the calendar supplied does not cover the period: ${cal.name} covers ${cal.covers_from} to ${cal.covers_to}, and this request needs ${isoOf(from)} to ${isoOf(to)} (as_of to 60 days past the horizon); no assumption is put in its place` }
+}
+const CALENDAR_REMEDY = 'supply a calendar that covers the whole period (as_of to 60 days past the horizon), or supply none and accept the stated non-business-run assumption'
 function walker(cal: Calendar | null, from: number, to: number) {
-  if (!cal || dayNum(cal.covers_from) > from || dayNum(cal.covers_to) < to) return null
+  if (!cal || calendarShort(cal, from, to)) return null
   const holidays = new Set(cal.holidays.map(dayNum)), weekend = new Set(cal.weekend ?? [5, 6])
   const biz = (n: number): boolean => !weekend.has(weekday(n)) && !holidays.has(n)
   return {
@@ -332,7 +366,7 @@ type Walker = ReturnType<typeof walker>
 function cashAvailable(maturity: number, lag: number, run: number, w: Walker): Timing {
   if (w) return { date: w.forward(maturity, lag), rule: `calendar ${w.name}: the first business day on or after maturity, then ${lag} business day${lag === 1 ? '' : 's'}` }
   const days = run + lag * (run + 1)
-  return { date: maturity + days, rule: `no calendar covers the period: maturity + ${days} days (${run}-day non-business run, ${lag} business-day lag)` }
+  return { date: maturity + days, rule: `no calendar supplied, so assumed: maturity + ${days} days (${run}-day non-business run, ${lag} business-day lag)` }
 }
 /** The latest maturity of a zero with no payment lag whose cash counts by `dl`: the business day on or before it with a
  *  calendar; `dl` less the non-business run without one. A bill bought now can count by `dl` only if this is after
@@ -341,7 +375,32 @@ function latestMaturity(dl: number, run: number, w: Walker): number { return w ?
 function fundingDeadline(due: number, lead: number, run: number, w: Walker): Timing {
   if (w) return { date: w.back(due, lead), rule: `calendar ${w.name}: the business day on or before the due date, then ${lead} business day${lead === 1 ? '' : 's'} earlier` }
   const days = run + lead * (run + 1)
-  return { date: due - days, rule: `no calendar covers the period: due - ${days} days (${run}-day non-business run, ${lead} business-day lead)` }
+  return { date: due - days, rule: `no calendar supplied, so assumed: due - ${days} days (${run}-day non-business run, ${lead} business-day lead)` }
+}
+
+// ------------------------------------------------------------------------------------------------ yearly tax (R15-FA-03)
+/** `iso` moved by `k` whole years; 29 February becomes 28 February in a year that has none. */
+function addYears(iso: string, k: number): string {
+  const [y, m, d] = iso.split('-').map(Number) as [number, number, number]
+  const yy = y + k, leap = (yy % 4 === 0 && yy % 100 !== 0) || yy % 400 === 0
+  return `${String(yy).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(m === 2 && d === 29 && !leap ? 28 : d).padStart(2, '0')}`
+}
+/**
+ * The tax years a yearly tax is charged for, taken as whole years counted from as_of (the request names no tax year of
+ * its own): the k-th runs from as_of + (k - 1) years (exclusive) to as_of + k years (inclusive). Only those that end on
+ * or before the horizon: each of those must have a charge listed inside it. The same rule is in the Python checker.
+ */
+export function taxYears(asOf: string, horizon: string): { from: string; to: string }[] {
+  const out: { from: string; to: string }[] = []
+  for (let k = 1; k <= 100; k++) { const to = addYears(asOf, k); if (to > horizon) break; out.push({ from: addYears(asOf, k - 1), to }) }
+  return out
+}
+/** What a yearly after-tax certificate assumed about tax, as the request's assumption with its amounts, never as a fact. */
+function yearlyTaxAssumed(r: { as_of: string; horizon: string; fees: { due: string; amount_minor: number }[] }, ccy: string): string {
+  const years = taxYears(r.as_of, r.horizon)
+  const per = years.map((y) => { const t = r.fees.filter((f) => f.due > y.from && f.due <= y.to).reduce((s, f) => s + f.amount_minor, 0); return `${money(t, ccy)} for the year to ${y.to}` })
+  const listed = r.fees.map((f) => `${money(f.amount_minor, ccy)} on ${f.due}`).join(', ')
+  return `the request asserts that the yearly tax on the floor's accretion is no more than the charges it lists (${listed})${per.length ? `, taken by tax year counted from ${r.as_of}: ${per.join('; ')}` : ''}. These amounts are the request's assumption, not a fact this checker established: it does not know the tax law, and if more tax is charged the promise can fail`
 }
 
 // ------------------------------------------------------------------------------------------------ the outcome
@@ -519,6 +578,8 @@ function checkReserve(r: FullReserve, hash: string): Outcome {
     dues.push({ id: o.id, due, fundBy: fb.date, amount, rule: fb.rule })
   })
   if (p.list.length) return abstain(property, hash, p.list, { remedies: remediesFor(p.list) })
+  const short = calendarShort(r.calendar, today, end + 60)
+  if (short) return abstain(property, hash, [short], { remedies: [CALENDAR_REMEDY] })
 
   const byId = new Map(r.instruments.map((i) => [i.id, i]))
   r.positions.forEach((q, k) => {
@@ -661,7 +722,7 @@ function checkReserve(r: FullReserve, hash: string): Outcome {
       'positions come from the custody record, not from user entry, and no lot is listed twice',
       'obligation amounts and dates are as listed (upper bounds used where amounts are uncertain)',
       w ? `cash timing follows the calendar ${w.name}, which the request states covers ${r.calendar!.covers_from} to ${r.calendar!.covers_to}`
-        : `with no calendar: no run of non-business days is longer than ${run} day${run === 1 ? '' : 's'}, and each payment leaves ${lead} business day${lead === 1 ? '' : 's'} before it is due${run < 4 || lead < 1 ? ' (shorter than the 4-day run and 1-day lead section 5.1 assumes: the request asserts it, for example for a payment system that runs every day)' : ''}`,
+        : `no calendar was supplied, so this assumes that no run of non-business days is longer than ${run} day${run === 1 ? '' : 's'}, and each payment leaves ${lead} business day${lead === 1 ? '' : 's'} before it is due${run < 4 || lead < 1 ? ' (shorter than the 4-day run and 1-day lead section 5.1 assumes: the request asserts it, for example for a payment system that runs every day)' : ''}`,
       'no reinvestment income is counted; surplus cash earns nothing in this check',
       ...(pending ? [`the ${pending === 1 ? 'purchase fills' : `${pending} purchases fill`} at or below the limit price before the first deadline; until then nothing is protected`] : []),
     ],
@@ -751,6 +812,8 @@ function checkPrincipal(r: FullPrincipal, hash: string): Outcome {
   if (p.list.length) return abstain(property, hash, p.list)
 
   const ccy = r.currency, today = dayNum(r.as_of), horizon = dayNum(r.horizon), run = r.max_nonbusiness_run_days
+  const short = calendarShort(r.calendar, today, horizon + 60)
+  if (short) return abstain(property, hash, [short], { remedies: [CALENDAR_REMEDY], evidence: { floor_face_minor: 0, need_minor: r.principal_minor + r.fees.reduce((s, f) => s + f.amount_minor, 0) } })
   const w = walker(r.calendar, today, horizon + 60)
   const byId = new Map(r.instruments.map((i) => [i.id, i]))
   const charged = r.fees.reduce((s, f) => s + f.amount_minor, 0)
@@ -793,6 +856,7 @@ function checkPrincipal(r: FullPrincipal, hash: string): Outcome {
     else if (r.tax_timing === 'yearly') {
       if (real) add('TAX_UNBOUNDED', 'a yearly tax on an indexed floor\'s accretion depends on inflation not yet known, so no amount set aside now can be shown to be enough')
       else if (!r.fees.length) add('TAX_NOT_LISTED', 'a yearly tax on the accretion falls due before the floor pays; each payment must be listed with its date and amount among the charges')
+      else for (const y of taxYears(r.as_of, r.horizon)) if (!r.fees.some((f) => f.due > y.from && f.due <= y.to)) add('TAX_PERIOD_NOT_LISTED', `a yearly tax is declared, and no charge is listed for the tax year ${y.from} to ${y.to}, which ends inside the horizon: every such year needs its payment listed (R15-FA-03)`)
     } else {
       if (!real && lines.some((l) => l.cost === null)) add('TAX_BASIS_UNKNOWN', 'the floor already held has no recorded cost, so the tax on its accretion cannot be bounded')
       if (r.max_tax_rate !== null) for (const l of lines) l.tax = real ? ceilTimes(r.max_tax_rate, l.face) : l.cost === null ? 0 : ceilTimes(r.max_tax_rate, Math.max(0, l.face - l.cost))
@@ -823,7 +887,7 @@ function checkPrincipal(r: FullPrincipal, hash: string): Outcome {
   const foreign = r.risky.filter((h) => h.currency !== ccy)
   if (!reasons.length && foreign.length) add('RISKY_SLEEVE_CURRENCY', `${foreign.map((h) => `${h.id} is held in ${h.currency}`).join('; ')}; the budget is in ${ccy}, so whether the sleeve fits beside the floor cannot be checked without an exchange rate`)
   else if (!reasons.length && risky > maxRisky) add('RISKY_SLEEVE_TOO_LARGE', `the risky sleeve holds ${money(risky, ccy)}; after paying for the floor only ${money(maxRisky, ccy)} remains`)
-  const taxText = r.tax_basis === 'before_tax' ? 'before tax' : r.tax_timing === 'yearly' ? 'after tax, with each yearly tax payment listed among the charges' : `after tax charged when the floor pays (at most ${String(r.max_tax_rate)} of ${real ? 'its whole indexed payout, whatever inflation turns out' : 'its accretion'}: ${money(tax, ccy)} reserved)`
+  const taxText = r.tax_basis === 'before_tax' ? 'before tax' : r.tax_timing === 'yearly' ? 'after tax, assuming the yearly tax is no more than the charges listed (an assumption of the request: see the assumptions)' : `after tax charged when the floor pays (at most ${String(r.max_tax_rate)} of ${real ? 'its whole indexed payout, whatever inflation turns out' : 'its accretion'}: ${money(tax, ccy)} reserved)`
 
   if (reasons.length) {
     const all = union([reasons, ...excluded])
@@ -882,10 +946,10 @@ function checkPrincipal(r: FullPrincipal, hash: string): Outcome {
       'the risky sleeve has limited liability: it can fall to zero but not below',
       `no withdrawals before the horizon, and the charges listed are every charge to the account before it, on the dates listed (${r.fees.length ? money(charged, ccy) : 'none'})`,
       ...(real ? [`the promise is in ${String(idx!.index)} terms, not the household's own prices; it is owed on ${r.horizon} and paid after the payment lag`] : []),
-      ...(r.tax_basis === 'after_tax' && r.tax_timing === 'yearly' ? ['every yearly tax payment on the floor\'s accretion is among the charges listed'] : []),
+      ...(r.tax_basis === 'after_tax' && r.tax_timing === 'yearly' ? [yearlyTaxAssumed(r, ccy)] : []),
       ...(r.tax_basis === 'after_tax' && r.tax_timing === 'on_payout' ? [`the tax on the floor is charged only when it pays, and comes to at most ${String(r.max_tax_rate)} of its gain (the payout less its cost), the tax authority's rounding included`] : []),
       ...(real ? ['the issuer pays the face times the index ratio for the horizon; its rounding of that payment to a whole minor unit is not allowed for'] : []),
-      ...(!real ? [w ? `cash timing follows the calendar ${w.name}` : `with no calendar: no run of non-business days is longer than ${run} day${run === 1 ? '' : 's'}${run < 4 ? ' (shorter than the 4 days section 5.1 assumes: the request asserts it)' : ''}`] : []),
+      ...(!real ? [w ? `cash timing follows the calendar ${w.name}` : `no calendar was supplied, so this assumes that no run of non-business days is longer than ${run} day${run === 1 ? '' : 's'}${run < 4 ? ' (shorter than the 4 days section 5.1 assumes: the request asserts it)' : ''}`] : []),
       ...(pending ? [`the ${pending === 1 ? 'purchase fills' : `${pending} purchases fill`} at or below the limit price; until then nothing is protected`] : []),
     ],
     liquidity: `The floor is locked until ${r.horizon}; at most ${money(maxRisky, ccy)} can go to the risky sleeve. The upside of that sleeve is not guaranteed: it can be worth nothing.`,
@@ -987,7 +1051,8 @@ function checkCVaR(r: FullCVaR, hash: string): Outcome {
       evidence: { worst_case_loss_minor: worst, total_minor: total, distribution_free: true },
     })
   }
-  const reasons: Reason[] = [{ code: 'GUARANTEE_NOT_POSSIBLE_AT_THIS_EXPOSURE', detail: `the largest possible loss is ${unbounded.length ? 'unbounded' : `${pct2(worst / total)} of value`}, above the ${pct2(r.threshold)} threshold; below that only a model can bound the CVaR, and a model bound is not a guarantee` }]
+  const [lossPct, maxPct] = unbounded.length ? ['', pct2(r.threshold)] : pctApart(worst, total, r.threshold) // R15-FA-29: enough decimals that the two never read alike
+  const reasons: Reason[] = [{ code: 'GUARANTEE_NOT_POSSIBLE_AT_THIS_EXPOSURE', detail: `the largest possible loss is ${unbounded.length ? 'unbounded' : `${lossPct} of value`}, above the ${maxPct} threshold; below that only a model can bound the CVaR, and a model bound is not a guarantee` }]
   const remedies = unbounded.length
     ? [`remove leverage and written options from ${unbounded.join(', ')}`]
     : [`to make it hold by construction, move at least ${money(moveFor(worst, r.threshold, total), ccy)} from loss-bearing holdings into ${ccy} sovereign zero-coupon instruments maturing after ${r.as_of} and by ${r.horizon_end}, valued at or below their face`]

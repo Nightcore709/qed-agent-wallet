@@ -65,7 +65,7 @@ describe('amounts in API responses: the number where exact, the text always', ()
   it('a holding gives its quantity in atoms as text beside the number', async () => {
     const k = makeKit()
     k.btc(6_600_000)
-    createAction(k.ctx, { userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-crypto', economicId: 'buy-1', params: { instrumentId: 'coindcx:BTCINR', side: 'buy', type: 'market', amount: '1000000', maxSlippageBps: 100, purpose: 'manual' }, approvalId: k.approveOwner('action:buy-1') })
+    k.ownerAction({ userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-crypto', economicId: 'buy-1', params: { instrumentId: 'coindcx:BTCINR', side: 'buy', type: 'market', amount: '1000000', maxSlippageBps: 100, purpose: 'manual' } })
     await settle(k)
     const h = holdings(k.db, k.market, k.userId, k.clock.now()).find((x) => x.instrumentId === 'coindcx:BTCINR')!
     expect(h.qtyAtoms).toBeGreaterThan(0)

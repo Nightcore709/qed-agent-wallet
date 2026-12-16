@@ -9,6 +9,7 @@ import { acknowledge, checkPrefs, DEFAULT_PREFS, inQuiet, nextAt, notifyTick, no
 import { securityEvent } from './passkeys.ts'
 import { makeKit } from './testkit.ts'
 import { noticesView } from './views.ts'
+import { zonedInstant } from '../shared/zone.ts'
 
 const at = (date: string, hm: string) => istInstant(date, hm)
 const NIGHT = { quietFrom: '22:00', quietTo: '07:00', digestAt: '08:00', escalateMin: 30 }
@@ -178,5 +179,40 @@ describe('the tick', () => {
     expect(esc.title).toBe('Not acknowledged for 30 minutes: Your password was changed')
     acknowledge(k.db, k.userId, String(esc.id), t0 + 32 * 60_000, OK)
     expect(noticesView(k.db, k.userId, t0 + 33 * 60_000)).toEqual([])
+  })
+})
+
+describe("R17 DELTA-G D-03: quiet hours and the digest run on the household's own zone", () => {
+  const NY = 'America/New_York'
+  const atNY = (date: string, hm: string) => zonedInstant(date, hm, NY)
+  it('a New York household is quiet from 22:00 to 07:00 New York time, and its digest comes at 08:00 New York time', () => {
+    expect(inQuiet(atNY('2026-11-23', '23:00'), NIGHT, NY)).toBe(true)
+    expect(inQuiet(atNY('2026-11-23', '12:00'), NIGHT, NY)).toBe(false) // 22:30 in India: India's night, New York's noon
+    expect(nextAt(atNY('2026-11-23', '09:00'), '08:00', NY)).toBe(atNY('2026-11-24', '08:00'))
+    expect(surfaceAt('warning', atNY('2026-11-23', '23:00'), NIGHT, NY)).toBe(atNY('2026-11-24', '07:00'))
+    expect(surfaceAt('info', atNY('2026-11-23', '09:00'), NIGHT, NY)).toBe(atNY('2026-11-24', '08:00'))
+  })
+  it('the next time of day is on the next calendar day, also across the 25-hour day summer time ends', () => {
+    // New York leaves summer time on Sunday 1 Nov 2026: 24 hours after 00:30 it is still 1 Nov
+    expect(nextAt(atNY('2026-11-01', '00:30'), '00:10', NY)).toBe(atNY('2026-11-02', '00:10'))
+  })
+  it("the tick plans a New York household's notices on New York's clock, and new quiet hours re-plan them on it", () => {
+    const k = makeKit({ start: atNY('2026-11-23', '23:10'), profile: { timeZone: NY } })
+    const now = k.clock.now()
+    setPrefs(k.db, k.userId, NIGHT, now)
+    notice(k.db, k.userId, { level: 'warning', kind: 'runs-missed', title: 'Two runs were missed', body: 'b' }, now)
+    notice(k.db, k.userId, { level: 'info', kind: 'program-expired', title: 'An instruction ended', body: 'b' }, now)
+    expect(notifyTick(k.db, now).planned).toBe(2)
+    const plan = () => k.db.all<{ title: string; surface_at: number }>('SELECT n.title, d.surface_at FROM notice_delivery d JOIN notices n ON n.id = d.notice_id ORDER BY n.title')
+    expect(plan()).toEqual([{ title: 'An instruction ended', surface_at: atNY('2026-11-24', '08:00') }, { title: 'Two runs were missed', surface_at: atNY('2026-11-24', '07:00') }])
+    setPrefs(k.db, k.userId, { ...NIGHT, quietTo: '06:00' }, now)
+    expect(plan()[1]).toEqual({ title: 'Two runs were missed', surface_at: atNY('2026-11-24', '06:00') })
+  })
+  it("before the engine plans a notice, the page works out when it surfaces on New York's clock too", () => {
+    const k = makeKit({ start: atNY('2026-11-23', '23:10'), profile: { timeZone: NY } })
+    const now = k.clock.now()
+    setPrefs(k.db, k.userId, NIGHT, now)
+    notice(k.db, k.userId, { level: 'warning', kind: 'runs-missed', title: 'Two runs were missed', body: 'b' }, now)
+    expect(notifyView(k.db, k.userId, now).held).toMatchObject([{ title: 'Two runs were missed', surfaceAt: atNY('2026-11-24', '07:00') }])
   })
 })

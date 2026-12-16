@@ -12,15 +12,19 @@
  *   5. the service is asked again with the payment's reference, and the receipt it returns is kept.
  * Neither a model nor a quote's own words can widen the mandate. Test doubles and paper money throughout.
  */
+import { egressFetch } from './egress.ts'
 import { PAUSE_REASON, pausedFor } from './dispute-pause.ts'
 import { AppError, audit, bad, type Db, j, newId, parse } from './core.ts'
+import { approvalDocumentFormat, readApprovalDocument, tryReadApprovalDocument } from './document-versions.ts'
 import { consumeApproval, createApproval, getApproval } from './approvals.ts'
+import { cancelUnsentForAuthority } from './outbox.ts'
 import { type Mandate, activeMandate, mandateHistory, mandateVerdict, monthSpent } from './commerce-mandate.ts'
 import { NETWORK, PRODUCTS, type SimService, simServices, type X402Quote } from './commerce-sim.ts'
 import { createAction, getAction, stepAction } from './execute.ts'
 import { homeMoneyMinor } from '../shared/home-money.ts'
 import { canonical, sha256 } from '../shared/sha256.ts'
 import { type ActionRow, type Ctx, type PaymentParams, TERMINAL_ACTION } from './types.ts'
+import { mandateAuthorityProof } from './approval-proof.ts'
 
 export const MAX_PER_PURCHASE = 1_000_000
 export const MAX_PER_MONTH = 5_000_000
@@ -59,12 +63,13 @@ export function prepareMandate(ctx: Ctx, userId: string, raw: unknown): { approv
   const now = ctx.clock.now()
   const t = parseMandate(raw)
   const names = (simServices()?.services ?? []).filter((s) => t.services.includes(s.id)).map((s) => `${s.name} (${s.payTo})`)
+  const economicId = newId('cmd', now)
   const doc = canonical({
-    v: 1, kind: 'commerce-mandate', terms: t, economicId: newId('cmd', now),
+    v: 1, kind: 'commerce-mandate', terms: t, economicId,
     what: `Let QED buy from ${names.join(' and ')}, up to ${homeMoneyMinor(t.perPurchase)} for one purchase and ${homeMoneyMinor(t.perMonth)} in a calendar month, for ${t.days} days`,
     note: 'Signing lets QED buy only from the services named, only within these limits, and only on the paper rail: no real money moves, and the services are simulated test doubles. Every purchase is checked against this mandate again when it is paid. You can revoke it at any time, and a new mandate replaces this one.',
   })
-  const a = createApproval(ctx.db, userId, { purpose: 'commerce-mandate', subject: `commerce-mandate:${(JSON.parse(doc) as { economicId: string }).economicId}`, document: doc, requiresStepUp: false, sizePaise: t.perMonth }, now)
+  const a = createApproval(ctx.db, userId, { purpose: 'commerce-mandate', subject: `commerce-mandate:${economicId}`, document: doc, requiresStepUp: false, sizePaise: t.perMonth }, now)
   return { approvalId: a.id, document: a.document, docHash: a.doc_hash, expiresAt: a.expires_at, requiresStepUp: false, terms: t }
 }
 
@@ -73,7 +78,7 @@ export function activateMandate(ctx: Ctx, userId: string, approvalId: string): M
   const now = ctx.clock.now()
   const a = getApproval(ctx.db, userId, approvalId)
   if (!a || a.purpose !== 'commerce-mandate') throw new AppError(404, 'not_found', 'That approval was not found.')
-  const doc = parse<{ terms?: MandateTerms; economicId?: string }>(a.document, {})
+  const doc = readApprovalDocument<{ terms?: MandateTerms; economicId?: string }>(a).doc // R17 DOCV: integrity, purpose, version
   if (!doc.terms || !doc.economicId) throw new AppError(500, 'approval_corrupt', 'The stored document is not a commerce mandate. Nothing was done.')
   // the document is read again through the same checks: a changed row cannot carry a limit the checks would refuse
   const t = parseMandate(doc.terms)
@@ -92,9 +97,14 @@ export function activateMandate(ctx: Ctx, userId: string, approvalId: string): M
 /** Revoking a mandate only ever narrows what QED may do, so it needs no passkey. */
 export function revokeMandate(ctx: Ctx, userId: string): { revoked: boolean } {
   const now = ctx.clock.now()
-  const r = ctx.db.run(`UPDATE commerce_mandates SET state = 'revoked', ended_at = ? WHERE user_id = ? AND state = 'active'`, now, userId)
-  if (r.changes) audit(ctx.db, now, userId, 'owner', 'commerce.revoke', userId, {})
-  return { revoked: r.changes > 0 }
+  return ctx.db.tx(() => {
+    const active = ctx.db.all<{ id: string }>("SELECT id FROM commerce_mandates WHERE user_id = ? AND state = 'active'", userId)
+    const r = ctx.db.run(`UPDATE commerce_mandates SET state = 'revoked', ended_at = ? WHERE user_id = ? AND state = 'active'`, now, userId)
+    if (r.changes) audit(ctx.db, now, userId, 'owner', 'commerce.revoke', userId, {})
+    // R17 ADAPTERS: the calls this authority had queued and not sent are cancelled, each with its ledger entry reversed (server/outbox.ts)
+    for (const m of active) cancelUnsentForAuthority(ctx.db, m.id, now)
+    return { revoked: r.changes > 0 }
+  })
 }
 
 // ------------------------------------------------------------------------------------------------ quotes
@@ -106,7 +116,7 @@ async function askForQuote(s: SimService, sku: string): Promise<{ quote: QuoteVi
   const resource = `${s.url}/resource/${sku}`
   const none = (error: string, raw: unknown = null): { quote: QuoteView; raw: unknown } => ({ quote: { serviceId: s.id, serviceName: s.name, ok: false, error, amount: null, payTo: null, quoteId: null, expiresAt: null, allowed: false, resource, network: null }, raw })
   let res: Response
-  try { res = await fetch(resource, { signal: AbortSignal.timeout(FETCH_MS), redirect: 'error' }) } catch (e) { return none(`The service did not answer: ${e instanceof Error ? e.message : 'no reply'}.`) }
+  try { res = await egressFetch('commerce', resource, { signal: AbortSignal.timeout(FETCH_MS), redirect: 'error' }) } catch (e) { return none(`The service did not answer: ${e instanceof Error ? e.message : 'no reply'}.`) }
   if (res.status !== 402) return none(`The service answered ${res.status}, not 402 with a quote.`)
   let q: X402Quote
   try { q = await res.json() as X402Quote } catch { return none('The service sent a quote that could not be read.') }
@@ -140,11 +150,18 @@ const viewOf = (r: Record<string, unknown>): PurchaseView => {
 export const purchaseView = (db: Db, userId: string, id: string): PurchaseView | null => { const r = db.get<Record<string, unknown>>('SELECT * FROM commerce_purchases WHERE id = ? AND user_id = ?', id, userId); return r ? viewOf(r) : null }
 export const listPurchases = (db: Db, userId: string, limit = 40): PurchaseView[] => db.all<Record<string, unknown>>('SELECT * FROM commerce_purchases WHERE user_id = ? ORDER BY created_at DESC, rowid DESC LIMIT ?', userId, limit).map(viewOf)
 
-export function commerceState(ctx: Ctx, userId: string): { mandate: Mandate | null; history: Mandate[]; spentThisMonth: number; services: { id: string; name: string; payTo: string }[]; products: typeof PRODUCTS; purchases: PurchaseView[]; simulated: true; note: string } {
+export function commerceState(ctx: Ctx, userId: string): { mandate: Mandate | null; stopped: { reason: string; terms: MandateTerms | null } | null; history: Mandate[]; spentThisMonth: number; services: { id: string; name: string; payTo: string }[]; products: typeof PRODUCTS; purchases: PurchaseView[]; simulated: true; note: string } {
   const now = ctx.clock.now()
   const m = activeMandate(ctx.db, userId, now)
+  // R3A-5 (d): a mandate whose signature no longer counts (D-225) says so here, with the same terms to sign again in one step
+  const proof = m ? mandateAuthorityProof(ctx.db, userId, m) : null
+  // terms to sign again are offered only from a document this build reads (review m4): none for an unknown version, purpose or a changed row
+  const kept = m && proof && !proof.ok ? getApproval(ctx.db, userId, m.approvalId) : undefined
+  const keptRead = kept ? tryReadApprovalDocument<{ terms?: MandateTerms }>(kept) : null
+  const terms = keptRead && !('problem' in keptRead) ? keptRead.doc.terms ?? null : null
   return {
-    mandate: m, history: mandateHistory(ctx.db, userId), spentThisMonth: monthSpent(ctx.db, userId, now),
+    mandate: m, stopped: proof && !proof.ok ? { reason: proof.detail.replace(/^The approval is not proven by a passkey: /, '').replace(/\. Nothing is done on it.*$/, ''), terms } : null,
+    history: mandateHistory(ctx.db, userId), spentThisMonth: monthSpent(ctx.db, userId, now),
     services: (simServices()?.services ?? []).map((s) => ({ id: s.id, name: s.name, payTo: s.payTo })), products: PRODUCTS, purchases: listPurchases(ctx.db, userId), simulated: true,
     note: 'Both services are simulated test doubles started by this QED stack, and every payment is on the paper rail: no real money moves. Their quotes follow the shape of the x402 pattern (HTTP 402); no compatibility with an x402 client or facilitator is claimed or tested.',
   }
@@ -163,18 +180,21 @@ const keyedId = (userId: string, key: string): string => `cpu_k${sha256(`${userI
  * (and refuses if the mandate does not name it). The purchase is kept whatever happens, with the quotes compared, the checks
  * made and, when it is refused, the reason in the words the owner reads.
  */
-export async function purchase(ctx: Ctx, userId: string, raw: { sku?: unknown; serviceId?: unknown; idempotencyKey?: unknown }, opts: { waitMs?: number; pump?: () => Promise<void> } = {}): Promise<PurchaseView> {
+export async function purchase(ctx: Ctx, userId: string, raw: { sku?: unknown; serviceId?: unknown; idempotencyKey?: unknown; expectedAmount?: unknown }, opts: { waitMs?: number; pump?: () => Promise<void> } = {}): Promise<PurchaseView> {
   const sku = typeof raw.sku === 'string' ? raw.sku : ''
   const wanted = typeof raw.serviceId === 'string' && raw.serviceId ? raw.serviceId : null
   const key = idempotencyKey(raw.idempotencyKey)
+  const expected = typeof raw.expectedAmount === 'number' && Number.isSafeInteger(raw.expectedAmount) && raw.expectedAmount > 0 ? raw.expectedAmount : null
+  if (raw.expectedAmount !== undefined && expected === null) throw bad('The approved price is a whole number of paise above zero.', { expectedAmount: 'The approved price is a whole number above zero.' })
   // A request that carries a key is made once: the purchase's id comes from the key, so a second request with it (a double
   // click, a retry after a dropped connection) finds the first and returns it, whatever state it has reached.
   const id = key ? keyedId(userId, key) : newId('cpu', ctx.clock.now())
   const earlier = (): PurchaseView | null => {
     if (key) {
-      const row = ctx.db.get<{ sku: string; service_id: string | null }>('SELECT sku, service_id FROM commerce_purchases WHERE id = ? AND user_id = ?', id, userId)
+      const row = ctx.db.get<{ sku: string; service_id: string | null; amount: number | null; state: string }>('SELECT sku, service_id, amount, state FROM commerce_purchases WHERE id = ? AND user_id = ?', id, userId)
       if (!row) return null
-      if (row.sku !== sku) throw new AppError(409, 'idempotency_conflict', 'That request key was used for a different purchase. Start again from the page.')
+      // R17 CUSTODY round 2: a key names the whole request (product, the service when one was named, the price when one was approved), not the product alone
+      if (row.sku !== sku || (wanted !== null && row.service_id !== wanted) || (expected !== null && row.amount !== expected && row.state !== 'refused')) throw new AppError(409, 'idempotency_conflict', 'That request key was used for a different purchase. Start again from the page.')
       return purchaseView(ctx.db, userId, id)
     }
     // No key: a purchase of the same product from the same service that is still being paid for is that one, not another.
@@ -195,6 +215,12 @@ export async function purchase(ctx: Ctx, userId: string, raw: { sku?: unknown; s
   }
   if (!pick) { keep('refused', 'No service was named, or the one named is not one QED knows.'); audit(ctx.db, now, userId, 'qed', 'commerce.refused', id, { sku, reason: 'no such service' }); return purchaseView(ctx.db, userId, id)! }
   if (!pick.ok) { keep('refused', `${pick.serviceName} gave no usable quote: ${pick.error}`, { serviceId: pick.serviceId, serviceName: pick.serviceName }); audit(ctx.db, now, userId, 'qed', 'commerce.refused', id, { sku, serviceId: pick.serviceId, reason: pick.error }); return purchaseView(ctx.db, userId, id)! }
+  // R17 CUSTODY round 2: a price approved in advance is the price paid. The service is asked again for a fresh quote above; if that is not the approved price, nothing is paid.
+  if (expected !== null && pick.amount !== expected) {
+    const why = `The price is now ${homeMoneyMinor(pick.amount!)}, not the ${homeMoneyMinor(expected)} that was approved. Nothing was paid.`
+    keep('refused', why, { serviceId: pick.serviceId, serviceName: pick.serviceName, amount: pick.amount }); audit(ctx.db, now, userId, 'qed', 'commerce.refused', id, { sku, serviceId: pick.serviceId, amount: pick.amount, expected, reason: 'price changed' })
+    return purchaseView(ctx.db, userId, id)!
+  }
   const known = simServices()?.services.find((s) => s.id === pick.serviceId)?.payTo ?? null
   const v = mandateVerdict(ctx.db, userId, { serviceId: pick.serviceId, amount: pick.amount!, quotedPayTo: pick.payTo!, knownPayTo: known }, now)
   if (!v.ok) {
@@ -269,7 +295,7 @@ async function deliverOnce(ctx: Ctx, userId: string, id: string, act: ActionRow)
   if (!quote.ok || quote.amount !== amount || quote.payTo !== svc.payTo) return end('undelivered', `Paid on the paper rail (${act.id}), but the service's quote is now ${quote.ok ? `${homeMoneyMinor(quote.amount!)}, not the ${homeMoneyMinor(amount)} paid` : 'unusable'}. Nothing is recovered automatically: raise it as a dispute from the payment's record.`)
   const header = Buffer.from(JSON.stringify({ x402Version: 1, scheme: 'exact', network: NETWORK, quoteId: quote.quoteId, paymentRef: act.id, amount, payTo: svc.payTo })).toString('base64')
   try {
-    const res = await fetch(quote.resource, { headers: { 'x-payment': header }, signal: AbortSignal.timeout(FETCH_MS), redirect: 'error' })
+    const res = await egressFetch('commerce', quote.resource, { headers: { 'x-payment': header }, signal: AbortSignal.timeout(FETCH_MS), redirect: 'error' })
     if (res.status !== 200) return end('undelivered', `Paid on the paper rail (${act.id}), but the service answered ${res.status}, not the goods. Nothing is recovered automatically: raise it as a dispute from the payment's record.`)
     const goods = await res.json() as { title?: string; content?: string }
     const settle = res.headers.get('x-payment-response')

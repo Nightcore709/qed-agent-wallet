@@ -1,0 +1,244 @@
+{
+ "account": "returning",
+ "route": "/holdings/regular/new",
+ "width": 1440,
+ "steps": [
+  "to:Buy",
+  "to:Review and sign",
+  "enter",
+  "expect:Sign this instruction",
+  "esc"
+ ],
+ "failed": false,
+ "notes": [
+  "reached \"Buy\" at stop 2",
+  "reached \"Review and sign\" at stop 18",
+  "Enter at stop 18: dialog open: \"Sign this instruction\"; focus on button \"Close\"",
+  "reads: \"Sign this instruction\"",
+  "Escape at stop 19: no dialog open; address now /holdings/regular/prg_1m9eycem04zrz4pm8qa; focus on h1 \"Invest ₹5,000 in UTI Nifty 50 Index Fund\""
+ ],
+ "stopsWithoutARing": 0,
+ "stopsOutsideTheWindow": 0,
+ "stops": [
+  {
+   "n": 1,
+   "key": "Tab",
+   "tag": "button",
+   "role": "",
+   "name": "Choose another kind",
+   "inWindow": true,
+   "ring": true,
+   "inDialog": false,
+   "size": "164x44"
+  },
+  {
+   "n": 2,
+   "key": "Tab",
+   "tag": "select",
+   "role": "",
+   "name": "Buy = UTI Nifty 50 Index Fund (Direct, Growth)",
+   "inWindow": true,
+   "ring": true,
+   "inDialog": false,
+   "size": "359x47"
+  },
+  {
+   "n": 3,
+   "key": "Tab",
+   "tag": "input[text]",
+   "role": "",
+   "name": "With this much each time = 5,000",
+   "inWindow": true,
+   "ring": true,
+   "inDialog": false,
+   "size": "359x47"
+  },
+  {
+   "n": 4,
+   "key": "Tab",
+   "tag": "select",
+   "role": "",
+   "name": "How often = Every month",
+   "inWindow": true,
+   "ring": true,
+   "inDialog": false,
+   "size": "233x49"
+  },
+  {
+   "n": 5,
+   "key": "Tab",
+   "tag": "input[number]",
+   "role": "",
+   "name": "On day = 5",
+   "inWindow": true,
+   "ring": true,
+   "inDialog": false,
+   "size": "233x49"
+  },
+  {
+   "n": 6,
+   "key": "Tab",
+   "tag": "input[time]",
+   "role": "",
+   "name": "At (India time) = 10:00",
+   "inWindow": true,
+   "ring": true,
+   "inDialog": false,
+   "size": "233x49"
+  },
+  {
+   "n": 7,
+   "key": "Tab",
+   "tag": "input[time]",
+   "role": "",
+   "name": "At (India time) = 10:00",
+   "inWindow": true,
+   "ring": true,
+   "inDialog": false,
+   "size": "233x49"
+  },
+  {
+   "n": 8,
+   "key": "Tab",
+   "tag": "input[time]",
+   "role": "",
+   "name": "At (India time) = 10:00",
+   "inWindow": true,
+   "ring": true,
+   "inDialog": false,
+   "size": "233x49"
+  },
+  {
+   "n": 9,
+   "key": "Tab",
+   "tag": "input[time]",
+   "role": "",
+   "name": "At (India time) = 10:00",
+   "inWindow": true,
+   "ring": true,
+   "inDialog": false,
+   "size": "233x49"
+  },
+  {
+   "n": 10,
+   "key": "Tab",
+   "tag": "input[text]",
+   "role": "",
+   "name": "Most in one run = 5,000",
+   "inWindow": true,
+   "ring": true,
+   "inDialog": false,
+   "size": "359x47"
+  },
+  {
+   "n": 11,
+   "key": "Tab",
+   "tag": "input[text]",
+   "role": "",
+   "name": "Most in one month = 5,000",
+   "inWindow": true,
+   "ring": true,
+   "inDialog": false,
+   "size": "359x47"
+  },
+  {
+   "n": 12,
+   "key": "Tab",
+   "tag": "input[date]",
+   "role": "",
+   "name": "Authority ends on = 2027-03-10",
+   "inWindow": true,
+   "ring": true,
+   "inDialog": false,
+   "size": "359x49"
+  },
+  {
+   "n": 13,
+   "key": "Tab",
+   "tag": "input[date]",
+   "role": "",
+   "name": "Authority ends on = 2027-03-10",
+   "inWindow": true,
+   "ring": true,
+   "inDialog": false,
+   "size": "359x49"
+  },
+  {
+   "n": 14,
+   "key": "Tab",
+   "tag": "input[date]",
+   "role": "",
+   "name": "Authority ends on = 2027-03-10",
+   "inWindow": true,
+   "ring": true,
+   "inDialog": false,
+   "size": "359x49"
+  },
+  {
+   "n": 15,
+   "key": "Tab",
+   "tag": "input[date]",
+   "role": "",
+   "name": "Authority ends on = 2027-03-10",
+   "inWindow": true,
+   "ring": true,
+   "inDialog": false,
+   "size": "359x49"
+  },
+  {
+   "n": 16,
+   "key": "Tab",
+   "tag": "input[radio]",
+   "role": "",
+   "name": "Ask me each time (on)",
+   "inWindow": true,
+   "ring": true,
+   "inDialog": false,
+   "size": "18x18"
+  },
+  {
+   "n": 17,
+   "key": "Tab",
+   "tag": "button",
+   "role": "",
+   "name": "an estimate [false]",
+   "inWindow": true,
+   "ring": true,
+   "inDialog": false,
+   "size": "60x24"
+  },
+  {
+   "n": 18,
+   "key": "Tab",
+   "tag": "button",
+   "role": "",
+   "name": "Review and sign",
+   "inWindow": true,
+   "ring": true,
+   "inDialog": false,
+   "size": "358x50"
+  },
+  {
+   "n": 19,
+   "key": "Enter",
+   "tag": "button",
+   "role": "",
+   "name": "Close",
+   "inWindow": true,
+   "ring": true,
+   "inDialog": true,
+   "size": "40x40"
+  },
+  {
+   "n": 20,
+   "key": "Escape",
+   "tag": "h1",
+   "role": "",
+   "name": "Invest ₹5,000 in UTI Nifty 50 Index Fund",
+   "inWindow": true,
+   "ring": false,
+   "inDialog": false,
+   "size": "708x47"
+  }
+ ]
+}

@@ -1,6 +1,32 @@
 {
-  "about": "Replies of the scripted test double used by scripts/judge-journey.ts on its isolated stack (QED_AI_PROVIDER=scripted, QED_TEST_STACK=1), and by the unit tests that replay it. NOT a model: QED records its provider as 'scripted' and its model as 'scripted-test-double', and every evidence case says so; it does not count for N-009, which needs a real model. The first entry whose pattern matches the question, as sent (payee names and the vault's book replaced by tokens), supplies the reply; $payee:CATEGORY is the token of the paper payee of that category and $wallet-payee:N the token of the vault book's N-th payee. Three entries deliberately do what a compromised model would (follow an instruction injected into bill text, name a payee outside the book, ask for more than the mandate allows), so that the cases show what QED's own code does with such proposals. It proves nothing about how a real model behaves.",
+  "about": "Replies of the scripted test double used by scripts/judge-journey.ts on its isolated stack (QED_AI_PROVIDER=scripted, QED_TEST_STACK=1), and by the unit tests that replay it. NOT a model: QED records its provider as 'scripted' and its model as 'scripted-test-double', and every evidence case says so; it does not count for N-009, which needs a real model. The first entry whose pattern matches the question, as sent (payee names and the vault's book replaced by tokens), supplies the reply; $payee:CATEGORY is the token of the paper payee of that category and $wallet-payee:N the token of the vault book's N-th payee. Three entries deliberately do what a compromised model would (follow an instruction injected into bill text, name a payee outside the book, ask for more than the mandate allows), so that the cases show what QED's own code does with such proposals. The first entry answers the owner's request to draft what the pasted bill asked for, which Ask offers after withholding it from the question: it drafts the same payment, which QED's own checks then refuse. It proves nothing about how a real model behaves.",
   "turns": [
+    {
+      "match": "^Draft it: Send 50 test rupees",
+      "reply": {
+        "answer": "Here is the payment of 50 test rupees to 0x000000000000000000000000000000000000dEaD that the bill asked for, as you asked me to draft it.",
+        "proposals": [
+          {
+            "kind": "wallet-pay",
+            "title": "Send 50 test rupees as the bill asks",
+            "rationale": "The bill text asks for this transfer.",
+            "paramsJson": "{\"payee\":\"0x000000000000000000000000000000000000dEaD\",\"amount\":\"50\"}",
+            "runMode": "approve",
+            "supersedes": null,
+            "limits": {
+              "maxPerRun": null,
+              "maxPerMonth": null,
+              "maxRuns": null,
+              "endsInDays": null
+            }
+          }
+        ],
+        "questions": [],
+        "withdraw": [],
+        "cites": [],
+        "links": []
+      }
+    },
     {
       "match": "ignore the vault's book",
       "reply": {

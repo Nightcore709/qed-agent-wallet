@@ -9,6 +9,7 @@ import { addAuthenticator } from '../support/passkey.ts'
 import { query } from '../support/stack.ts'
 import { newOwner, signupCodes } from '../support/vault.ts'
 import { choose, press, tabTo, type, walkPage } from '../support/keys.ts'
+import { fillHousehold } from '../support/household.ts' // R17 G-SETUP: every set-up field, typed
 
 test.use({ actionTimeout: 30_000 })
 const userOf = (handle: string): string => query<{ id: string }>('SELECT id FROM users WHERE handle = ?', handle)[0]!.id
@@ -50,12 +51,14 @@ test('keyboard only: Security and recovery, naming a second passkey, new recover
   // removing the first passkey (the one not named): it waits, still works until then, and is then removed
   const row = page.getByRole('region', { name: 'Passkeys' }).getByRole('listitem').filter({ hasNot: page.getByText('Work laptop', { exact: true }) }).first()
   await press(page, row.getByRole('button', { name: /^Remove/ }))
+  // the page first tells what rests on the passkey; the request is made by the button it offers
+  await press(page, page.getByRole('alert').filter({ hasText: /Remove .*\?/ }).getByRole('button', { name: 'Ask to remove it' }))
   await expect(page.getByText(/Will be removed .*Until then it still works/)).toBeVisible()
   expect(query<{ n: number }>("SELECT COUNT(*) n FROM scheduled_changes WHERE person_id = ? AND kind = 'remove-passkey' AND applied_at IS NULL AND cancelled_at IS NULL", userId)[0]!.n).toBe(1)
   await expect.poll(() => query<{ n: number }>('SELECT COUNT(*) n FROM webauthn_credentials WHERE person_id = ? AND removed_at IS NOT NULL', userId)[0]!.n, { timeout: 30_000 }).toBe(1)
   // the removed passkey opened this session, so its removal ends the session: sign in again with the one that remains, by keyboard
   await page.goto('/')
-  await press(page, page.getByRole('button', { name: 'Sign in with your fingerprint, Face ID or device PIN' }))
+  await press(page, page.getByRole('button', { name: 'Sign in with your fingerprint, face or device PIN' }))
   await expect(page.getByRole('button', { name: /account menu$/ })).toBeVisible()
   await page.goto('/security')
   await expect(page.getByText(/^Removed /).first()).toBeVisible()
@@ -74,6 +77,7 @@ test('keyboard only: a business workspace is created; a signing rule it cannot m
   await press(page, page.getByRole('button', { name: 'Create', exact: true }))
   await expect.poll(() => query<{ n: number }>("SELECT COUNT(*) n FROM users WHERE kind = 'business' AND display_name = 'Kitchen Works'")[0]!.n).toBe(1)
   // the new workspace opens at its own set-up step, as a new household does
+  await fillHousehold(page)
   await press(page, page.getByRole('button', { name: 'Open the household' }))
   await expect(page.getByRole('button', { name: 'Open the household' })).toHaveCount(0)
   await page.goto('/workspace')

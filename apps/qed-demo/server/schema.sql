@@ -253,6 +253,177 @@ CREATE TABLE IF NOT EXISTS outbound_messages (
 CREATE INDEX IF NOT EXISTS outbound_messages_created ON outbound_messages(created_at);
 CREATE INDEX IF NOT EXISTS outbound_messages_token ON outbound_messages(token_id);
 
+-- R17 ADAPTERS (ADR-3 section 3 and amendments A1, A2; reviews of rounds 1 to 3). A call that moves money, or reaches an outside rail, broker, card
+-- processor or identity provider, is never made inside a request: the flow writes ONE row here, in the same transaction as its ledger entry and its
+-- register row (server/outbox.ts writeOutbox), and the worker (its own process, server/outbox-worker.ts) makes the call with the row's idempotency key
+-- after re-proving the row against the authority that allows it. `in_doubt` is settled by asking the provider (or by the next statement), never by sending again.
+-- Written in the shared subset of SQL (no trigger, no STRICT, no partial index): what a trigger would hold is held by the writer's compare-and-swap
+-- (server/outbox-worker.ts move, whose legal moves are server/outbox-states.ts), by the unique keys below, and by the worker's re-proof of every row before
+-- every call, which checks the request's hash, the key, the mode, the authority (an approval spent by THIS row, or a protective actor's standing, or one
+-- execution of a standing authority) and the append-only `outbox_log`.
+CREATE TABLE IF NOT EXISTS outbox (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,                -- the household the call is for
+  port TEXT NOT NULL,                   -- server/ports: 'payments', 'broker', ...
+  provider TEXT NOT NULL,               -- the adapter's id
+  operation TEXT NOT NULL,              -- the port's method
+  idempotency_key TEXT NOT NULL,        -- QED's own reference for this one intended change
+  request_json TEXT NOT NULL,           -- the request in QED's words: money as {instrument, exponent, minor}, a person only as a reference ('party:...'); never a credential
+  request_hash TEXT NOT NULL,           -- sha256 of the canonical form of (port, provider, operation, key, household, mode, request)
+  authority TEXT NOT NULL,              -- 'approval' (a one-off passkey approval, spent by this row) | 'protective' (a reduction by an approver) | 'standing' (one execution of a standing authority)
+  direction TEXT NOT NULL,              -- 'protective' (can only reduce what can move) | 'raising'
+  lane TEXT NOT NULL,                   -- 'protective' rows go ahead of the queue, in their own lane | 'normal'
+  object_ref TEXT,                      -- the provider's object this call acts on (a card, a mandate, a payment), where it names one: the lane never lets the opposite kind block it
+  approval_id TEXT,                     -- the owner's passkey approval that authorises it ('approval'); one approval, one row
+  actor_id TEXT,                        -- the person who wrote a protective row (an approver of the household)
+  authority_id TEXT,                    -- the standing authority one execution of which this row spends
+  execution_id TEXT,                    -- that execution's own id: unique with the authority
+  authority_kind TEXT,                  -- which reader reads that authority (outbox-authorities.ts)
+  sale_flag INTEGER NOT NULL DEFAULT 0, -- for a placing call a port records (broker.placeOrder): 1 when QED placed it as a PROTECTIVE sale. A later cancel reads THIS, never its own request
+  payee_key TEXT,                       -- the payee or service the execution is for, for the authority's own terms
+  economic_id TEXT,                     -- the action's economic id, when the approval is an action's
+  ledger_entry_id TEXT,                 -- the household entry written in the same transaction (ADR-2 decision 1)
+  register_id TEXT,                     -- the movement-register row written in the same transaction
+  written_mode TEXT NOT NULL,           -- 'paper' | 'sandbox' | 'live': a recorded fact of the row (ADR-1 decision 7)
+  state TEXT NOT NULL CHECK (state IN ('pending', 'sending', 'accepted', 'in_doubt', 'failed', 'refused', 'operator', 'settled', 'cancelled', 'returned')),
+  provider_ref TEXT,                    -- the provider's own id for what it did, once it answered
+  outcome_json TEXT,                    -- the provider's answer in QED's words (the port's schema fields only)
+  error TEXT,                           -- a fixed reading of why it failed or was refused; never the provider's text
+  attempts INTEGER NOT NULL DEFAULT 0,  -- calls begun (a connect failure before any request byte was written is `not sent` and does not count)
+  not_sent INTEGER NOT NULL DEFAULT 0,  -- tries that failed before any request byte was written: the only kind that is tried again without asking first
+  next_attempt_at INTEGER NOT NULL,
+  claimed_by TEXT NOT NULL DEFAULT '',  -- the worker instance that holds the row ('' none)
+  claimed_at INTEGER NOT NULL DEFAULT 0,
+  in_doubt_since INTEGER,
+  settled_by TEXT,                      -- 'lookup' | 'statement' | 'operator': how an in-doubt row was settled
+  created_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL,
+  UNIQUE (provider, idempotency_key),
+  UNIQUE (approval_id),                 -- ONE approval authorises ONE call (NULL for the other authorities)
+  UNIQUE (authority_id, execution_id),  -- ONE execution of a standing authority pays once
+  UNIQUE (ledger_entry_id),             -- one entry, one call
+  UNIQUE (provider, provider_ref)       -- the provider's reference is the provider's own: two calls cannot share one
+) STRICT;
+CREATE INDEX IF NOT EXISTS outbox_due ON outbox(state, lane, next_attempt_at);
+CREATE INDEX IF NOT EXISTS outbox_user ON outbox(user_id, created_at);
+CREATE INDEX IF NOT EXISTS outbox_object ON outbox(provider, object_ref);
+-- O-24 (the lead's decision of 10 Dec): these 5 triggers and 3 STRICT tables are DELIBERATE protective constructs that grow the ratchet baseline by exactly 5 raise and 3
+-- strict-table; the PostgreSQL generator converts them. They are the second layer: the first is the code (outbox-states.ts, moveRow, the UNIQUE keys, the re-proof).
+CREATE TRIGGER IF NOT EXISTS outbox_immutable BEFORE UPDATE OF id, user_id, port, provider, operation, idempotency_key, request_json, request_hash, authority, direction, lane, object_ref, approval_id, actor_id, authority_id, execution_id, authority_kind, payee_key, sale_flag, economic_id, ledger_entry_id, register_id, written_mode, created_at ON outbox
+BEGIN SELECT RAISE(ABORT, 'An outbox row states what was approved: those columns never change.'); END;
+-- Only the legal moves between states (outbox-states.ts holds the same table): a call is made from `sending`; what is accepted, settled, returned, failed, refused,
+-- cancelled or with an operator never becomes pending again.
+CREATE TRIGGER IF NOT EXISTS outbox_legal_state BEFORE UPDATE OF state ON outbox
+WHEN NEW.state <> OLD.state AND NOT (
+     (OLD.state = 'pending'  AND NEW.state IN ('sending', 'cancelled'))
+  OR (OLD.state = 'sending'  AND NEW.state IN ('accepted', 'failed', 'pending', 'in_doubt', 'refused', 'operator'))
+  OR (OLD.state = 'in_doubt' AND NEW.state IN ('settled', 'operator', 'pending', 'returned'))
+  OR (OLD.state = 'operator' AND NEW.state IN ('settled', 'failed', 'returned')))
+BEGIN SELECT RAISE(ABORT, 'Illegal outbox move: not a legal move between states.'); END;
+CREATE TRIGGER IF NOT EXISTS outbox_no_delete BEFORE DELETE ON outbox
+BEGIN SELECT RAISE(ABORT, 'Outbox rows are kept for good: each records a call.'); END;
+-- The append-only log of every state change and every question asked of a provider. Written by the worker's own writes (one per move), in the move's transaction.
+CREATE TABLE IF NOT EXISTS outbox_log (
+  id TEXT PRIMARY KEY,
+  seq INTEGER NOT NULL,                 -- the order, per row
+  outbox_id TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  from_state TEXT,
+  to_state TEXT NOT NULL,
+  claimed_by TEXT,
+  detail TEXT,
+  UNIQUE (outbox_id, seq)
+) STRICT;
+CREATE TRIGGER IF NOT EXISTS outbox_log_no_update BEFORE UPDATE ON outbox_log BEGIN SELECT RAISE(ABORT, 'The outbox log only grows: append-only.'); END;
+CREATE TRIGGER IF NOT EXISTS outbox_log_no_delete BEFORE DELETE ON outbox_log BEGIN SELECT RAISE(ABORT, 'The outbox log only grows: append-only.'); END;
+-- The credentials of enrolled operators (the OPS lane's enrolment writes them; nothing here does): a passkey's public key, so that a resolution's assertion is verified
+-- INSIDE server/outbox-resolution.ts and the operator is taken from the verified credential, never from the caller.
+CREATE TABLE IF NOT EXISTS operator_credentials (
+  credential_id TEXT PRIMARY KEY,
+  person_id TEXT NOT NULL,
+  public_key BLOB NOT NULL,             -- the COSE key, as webauthn_credentials stores it
+  enrolled_at INTEGER NOT NULL,
+  revoked_at INTEGER NOT NULL DEFAULT 0
+);
+-- An operator row is resolved by two operators (four eyes): one proposes with a reason and evidence, another approves with a passkey assertion (server/outbox-resolution.ts).
+CREATE TABLE IF NOT EXISTS outbox_resolutions (
+  id TEXT PRIMARY KEY,
+  outbox_id TEXT NOT NULL,
+  to_state TEXT NOT NULL CHECK (to_state IN ('settled', 'failed', 'returned')),
+  reason TEXT NOT NULL,
+  evidence_json TEXT NOT NULL,          -- references only (a statement line, a provider reference): no personal data
+  proposed_by TEXT NOT NULL,            -- the person of the VERIFIED credential that proposed it
+  proposed_credential TEXT NOT NULL,
+  proposed_at INTEGER NOT NULL,
+  resolution_hash TEXT NOT NULL,        -- what the approver's assertion is over
+  approved_by TEXT,
+  approved_at INTEGER,
+  approval_ref TEXT,                    -- the approving credential
+  withdrawn_at INTEGER NOT NULL DEFAULT 0 -- the proposer took it back
+);
+CREATE INDEX IF NOT EXISTS outbox_resolutions_row ON outbox_resolutions(outbox_id);
+-- The records a call names instead of carrying: a person's name, address, account or the like lives HERE, sealed, deletable, and an outbox row (which is kept
+-- for good) holds only 'party:<id>'. The worker resolves it at send time and never logs it; deleting the record leaves the row readable and unsendable.
+CREATE TABLE IF NOT EXISTS party_records (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  kind TEXT NOT NULL,
+  sealed TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  deleted_at INTEGER
+);
+CREATE INDEX IF NOT EXISTS party_records_user ON party_records(user_id);
+-- Standing authorities (a signed instruction, a mandate, an agent's budget): each period's meter, and each execution once.
+CREATE TABLE IF NOT EXISTS authority_meter (
+  authority_id TEXT NOT NULL,
+  period TEXT NOT NULL,                 -- the period key the authority's own terms define ('2026-12', 'all')
+  uses INTEGER NOT NULL,
+  minor INTEGER NOT NULL,               -- the amount used in the period, in minor units (a cap is far below 2^63; a larger amount is refused)
+  instrument TEXT NOT NULL,
+  PRIMARY KEY (authority_id, period)
+);
+-- Each execution of a standing authority, once: the row that spent it and what it debited from the meter.
+CREATE TABLE IF NOT EXISTS authority_executions (
+  authority_id TEXT NOT NULL,
+  execution_id TEXT NOT NULL,
+  outbox_id TEXT NOT NULL,
+  period TEXT NOT NULL,
+  minor TEXT NOT NULL,
+  instrument TEXT NOT NULL,
+  at INTEGER NOT NULL,
+  PRIMARY KEY (authority_id, execution_id)
+);
+
+-- R17 BANKING (round 5). The meter of PAID provider calls (a Setu data session is charged per fetch): one row per key and India day, incremented BEFORE the call by one guarded
+-- statement (server/fetch-meter.ts), so two workers cannot both take the last one and a restart cannot reset it. Nothing else writes it.
+CREATE TABLE IF NOT EXISTS provider_fetches (
+  key TEXT NOT NULL,                    -- '<provider>:<consent id>'
+  day TEXT NOT NULL,                    -- the India day, YYYY-MM-DD
+  n INTEGER NOT NULL CHECK (n >= 0),    -- calls counted that day
+  PRIMARY KEY (key, day)
+) STRICT;
+
+
+-- Every webhook a provider sent to /hooks/<provider> that passed its signature check (server/hooks.ts). The event is a HINT: the object is
+-- fetched again from the provider before anything is posted. `object_ref` is the provider's id of the object; the household is
+-- recorded only when QED created that object itself; an event naming an object QED did not create is kept with no household and is ignored.
+-- Only the fields the provider's verifier allows are kept (no recipient, no personal data).
+CREATE TABLE IF NOT EXISTS webhook_events (
+  id TEXT PRIMARY KEY,
+  provider TEXT NOT NULL,
+  event_id TEXT NOT NULL,               -- the provider's id for the event, or one derived from its content when it gives none
+  received_at INTEGER NOT NULL,
+  event_time INTEGER,
+  kind TEXT NOT NULL,
+  object_ref TEXT,
+  user_id TEXT,                         -- NULL: no household (the object is not one QED created)
+  outcome TEXT NOT NULL CHECK (outcome IN ('hint', 'ignored-unknown-object')),
+  hint_json TEXT NOT NULL,
+  received_mode TEXT NOT NULL,
+  UNIQUE (provider, event_id)
+) STRICT;
+CREATE INDEX IF NOT EXISTS webhook_events_user ON webhook_events(user_id, received_at);
+
 -- Changes that reduce protection wait out a delay, during which any of the person's other passkeys can cancel them.
 CREATE TABLE IF NOT EXISTS scheduled_changes (
   id TEXT PRIMARY KEY,
@@ -350,7 +521,8 @@ CREATE TABLE IF NOT EXISTS quote_history (
   price_type TEXT NOT NULL,
   price TEXT NOT NULL,
   source_ts INTEGER,
-  recv_ts INTEGER NOT NULL
+  recv_ts INTEGER NOT NULL,
+  provider TEXT                 -- who published the sample (R15, v11 part (b)); NULL on a sample made before: its origin is unknown, and a public installation does not show it
 ) STRICT;
 CREATE INDEX IF NOT EXISTS quote_history_i ON quote_history(instrument_id, price_type, recv_ts);
 
@@ -860,6 +1032,8 @@ CREATE TABLE IF NOT EXISTS pv_fills (
   note TEXT
 ) STRICT;
 CREATE INDEX IF NOT EXISTS pv_fills_order ON pv_fills(order_id);
+-- R17 ENGINE: reconciliation reads one household's fills (and venueHolding one household's fills of one instrument) on every visit
+CREATE INDEX IF NOT EXISTS pv_fills_user ON pv_fills(user_id, instrument_id);
 
 CREATE TABLE IF NOT EXISTS pv_payments (
   id TEXT PRIMARY KEY,
@@ -877,6 +1051,8 @@ CREATE TABLE IF NOT EXISTS pv_payments (
   meta_json TEXT NOT NULL DEFAULT '{}'
 ) STRICT;
 CREATE INDEX IF NOT EXISTS pv_payments_state ON pv_payments(state);
+-- R17 ENGINE: reconciliation reads one household's rail payments on every visit
+CREATE INDEX IF NOT EXISTS pv_payments_user ON pv_payments(user_id);
 
 -- ---------------------------------------------------------------- evidence
 CREATE TABLE IF NOT EXISTS receipts (
@@ -1166,6 +1342,56 @@ CREATE TABLE IF NOT EXISTS notices (
   UNIQUE (user_id, dedupe)
 ) STRICT;
 CREATE INDEX IF NOT EXISTS notices_user ON notices(user_id, resolved_at, ts);
+
+-- R17 ENGINE (server/engine-sweeps.ts): the engine's household sweeps. The paper bank's tick and reconciliation visit a
+-- household only when something they read for it has changed since their last visit, or when its next due time has come.
+-- `changes` is bumped by the triggers below, in the writer's own transaction (the API's or the engine's), on every table
+-- those two steps read for a household; each sweep keeps the value it last saw. The engine makes a household's row at its
+-- first visit (the triggers only count, so a person's data never makes a row here by itself, and a database's first
+-- non-empty table stays the one that holds it); a household with no row, or a sweep with no value seen, is due. The row is
+-- in the database, so a restarted engine carries on from it.
+CREATE TABLE IF NOT EXISTS engine_households (
+  user_id TEXT PRIMARY KEY,
+  changes INTEGER NOT NULL DEFAULT 0,  -- bumped by the triggers below
+  bank_seen INTEGER,                   -- `changes` when the paper bank's last visit ended (NULL: never visited)
+  bank_due_at INTEGER,                 -- the next instant one of its paper-bank events can fall due by time alone
+  recon_seen INTEGER,                  -- `changes` when reconciliation's last visit began (NULL: never visited)
+  recon_at INTEGER                     -- when reconciliation last visited it (a full visit is due again after a stated time)
+);  -- not STRICT, alone in this file: the R17 database ratchet counts STRICT as a SQLite-only construct (server/db-ratchet-scan.ts)
+CREATE TRIGGER IF NOT EXISTS eh_users_profile AFTER UPDATE OF profile_json, created_at ON users BEGIN UPDATE engine_households SET changes = changes + 1 WHERE user_id = NEW.id; END;
+CREATE TRIGGER IF NOT EXISTS eh_entries_ins AFTER INSERT ON entries BEGIN UPDATE engine_households SET changes = changes + 1 WHERE user_id = NEW.user_id; END;
+CREATE TRIGGER IF NOT EXISTS eh_postings_ins AFTER INSERT ON postings BEGIN UPDATE engine_households SET changes = changes + 1 WHERE user_id = (SELECT user_id FROM entries WHERE id = NEW.entry_id); END;
+CREATE TRIGGER IF NOT EXISTS eh_accounts_ins AFTER INSERT ON accounts BEGIN UPDATE engine_households SET changes = changes + 1 WHERE user_id = NEW.user_id; END;
+CREATE TRIGGER IF NOT EXISTS eh_accounts_upd AFTER UPDATE ON accounts BEGIN UPDATE engine_households SET changes = changes + 1 WHERE user_id IN (OLD.user_id, NEW.user_id); END;
+CREATE TRIGGER IF NOT EXISTS eh_balances_ins AFTER INSERT ON balances BEGIN UPDATE engine_households SET changes = changes + 1 WHERE user_id = (SELECT user_id FROM accounts WHERE id = NEW.account_id); END;
+CREATE TRIGGER IF NOT EXISTS eh_balances_upd AFTER UPDATE ON balances BEGIN UPDATE engine_households SET changes = changes + 1 WHERE user_id IN ((SELECT user_id FROM accounts WHERE id = NEW.account_id), (SELECT user_id FROM accounts WHERE id = OLD.account_id)); END;
+CREATE TRIGGER IF NOT EXISTS eh_balances_del AFTER DELETE ON balances BEGIN UPDATE engine_households SET changes = changes + 1 WHERE user_id = (SELECT user_id FROM accounts WHERE id = OLD.account_id); END;
+CREATE TRIGGER IF NOT EXISTS eh_holds_ins AFTER INSERT ON holds BEGIN UPDATE engine_households SET changes = changes + 1 WHERE user_id = NEW.user_id; END;
+CREATE TRIGGER IF NOT EXISTS eh_holds_upd AFTER UPDATE ON holds BEGIN UPDATE engine_households SET changes = changes + 1 WHERE user_id IN (OLD.user_id, NEW.user_id); END;
+CREATE TRIGGER IF NOT EXISTS eh_holds_del AFTER DELETE ON holds BEGIN UPDATE engine_households SET changes = changes + 1 WHERE user_id = OLD.user_id; END;
+CREATE TRIGGER IF NOT EXISTS eh_lots_ins AFTER INSERT ON lots BEGIN UPDATE engine_households SET changes = changes + 1 WHERE user_id = NEW.user_id; END;
+CREATE TRIGGER IF NOT EXISTS eh_lots_upd AFTER UPDATE ON lots BEGIN UPDATE engine_households SET changes = changes + 1 WHERE user_id IN (OLD.user_id, NEW.user_id); END;
+CREATE TRIGGER IF NOT EXISTS eh_lots_del AFTER DELETE ON lots BEGIN UPDATE engine_households SET changes = changes + 1 WHERE user_id = OLD.user_id; END;
+CREATE TRIGGER IF NOT EXISTS eh_actions_ins AFTER INSERT ON actions BEGIN UPDATE engine_households SET changes = changes + 1 WHERE user_id = NEW.user_id; END;
+CREATE TRIGGER IF NOT EXISTS eh_actions_upd AFTER UPDATE OF user_id, state, economic_id, params_json ON actions BEGIN UPDATE engine_households SET changes = changes + 1 WHERE user_id IN (OLD.user_id, NEW.user_id); END;
+CREATE TRIGGER IF NOT EXISTS eh_actions_del AFTER DELETE ON actions BEGIN UPDATE engine_households SET changes = changes + 1 WHERE user_id = OLD.user_id; END;
+CREATE TRIGGER IF NOT EXISTS eh_pv_orders_ins AFTER INSERT ON pv_orders BEGIN UPDATE engine_households SET changes = changes + 1 WHERE user_id = NEW.user_id; END;
+CREATE TRIGGER IF NOT EXISTS eh_pv_orders_upd AFTER UPDATE ON pv_orders BEGIN UPDATE engine_households SET changes = changes + 1 WHERE user_id IN (OLD.user_id, NEW.user_id); END;
+CREATE TRIGGER IF NOT EXISTS eh_pv_orders_del AFTER DELETE ON pv_orders BEGIN UPDATE engine_households SET changes = changes + 1 WHERE user_id = OLD.user_id; END;
+CREATE TRIGGER IF NOT EXISTS eh_pv_fills_ins AFTER INSERT ON pv_fills BEGIN UPDATE engine_households SET changes = changes + 1 WHERE user_id = NEW.user_id; END;
+CREATE TRIGGER IF NOT EXISTS eh_pv_fills_upd AFTER UPDATE ON pv_fills BEGIN UPDATE engine_households SET changes = changes + 1 WHERE user_id IN (OLD.user_id, NEW.user_id); END;
+CREATE TRIGGER IF NOT EXISTS eh_pv_fills_del AFTER DELETE ON pv_fills BEGIN UPDATE engine_households SET changes = changes + 1 WHERE user_id = OLD.user_id; END;
+CREATE TRIGGER IF NOT EXISTS eh_pv_payments_ins AFTER INSERT ON pv_payments BEGIN UPDATE engine_households SET changes = changes + 1 WHERE user_id = NEW.user_id; END;
+CREATE TRIGGER IF NOT EXISTS eh_pv_payments_upd AFTER UPDATE ON pv_payments BEGIN UPDATE engine_households SET changes = changes + 1 WHERE user_id IN (OLD.user_id, NEW.user_id); END;
+CREATE TRIGGER IF NOT EXISTS eh_pv_payments_del AFTER DELETE ON pv_payments BEGIN UPDATE engine_households SET changes = changes + 1 WHERE user_id = OLD.user_id; END;
+CREATE TRIGGER IF NOT EXISTS eh_notices_ins AFTER INSERT ON notices BEGIN UPDATE engine_households SET changes = changes + 1 WHERE user_id = NEW.user_id; END;
+CREATE TRIGGER IF NOT EXISTS eh_notices_upd AFTER UPDATE OF user_id, kind, subject, dedupe, resolved_at ON notices BEGIN UPDATE engine_households SET changes = changes + 1 WHERE user_id IN (OLD.user_id, NEW.user_id); END;
+CREATE TRIGGER IF NOT EXISTS eh_notices_del AFTER DELETE ON notices BEGIN UPDATE engine_households SET changes = changes + 1 WHERE user_id = OLD.user_id; END;
+CREATE TRIGGER IF NOT EXISTS eh_runs_ins AFTER INSERT ON runs BEGIN UPDATE engine_households SET changes = changes + 1 WHERE user_id = NEW.user_id; END;
+CREATE TRIGGER IF NOT EXISTS eh_runs_upd AFTER UPDATE OF user_id, state ON runs BEGIN UPDATE engine_households SET changes = changes + 1 WHERE user_id IN (OLD.user_id, NEW.user_id); END;
+CREATE TRIGGER IF NOT EXISTS eh_receipts_ins AFTER INSERT ON receipts BEGIN UPDATE engine_households SET changes = changes + 1 WHERE user_id = NEW.user_id; END;
+CREATE TRIGGER IF NOT EXISTS eh_chain_books_ins AFTER INSERT ON chain_books BEGIN UPDATE engine_households SET changes = changes + 1 WHERE user_id = NEW.user_id; END;
+CREATE TRIGGER IF NOT EXISTS eh_chain_books_upd AFTER UPDATE OF user_id, compare_json ON chain_books BEGIN UPDATE engine_households SET changes = changes + 1 WHERE user_id IN (OLD.user_id, NEW.user_id); END;
 
 -- How each notice reaches its person (server/notify.ts; R10-006): its urgency, when it is surfaced as new (a warning
 -- raised in the owner's quiet hours waits for them to end; info waits for the daily digest), when it was acknowledged
@@ -1639,3 +1865,311 @@ CREATE TABLE IF NOT EXISTS watchlist_items (
   added_recv_ts INTEGER,
   PRIMARY KEY (user_id, instrument_id)
 ) STRICT;
+
+-- v11 (c), R15 Spending: dated history from OUTSIDE QED's own execution. Read only by the spending comparison, its list and
+-- the forecast, through the same classification as ledger entries; never posted to the ledger, so no balance, limit, planner
+-- or receipt reads it. Amounts are minor units of `currency`, as positive magnitudes: the kind says the direction. A loan
+-- instalment carries its principal and interest when known (both or neither); a foreign-currency purchase carries its original
+-- currency and amount and the dated rate with the date the rate is for. source: 'example' (practice history generated when a
+-- paper household is opened with the example figures) or 'import' (earlier transactions an owner supplied).
+CREATE TABLE IF NOT EXISTS spending_history (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL REFERENCES users(id),
+  at INTEGER NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('card-purchase', 'card-repayment', 'payment', 'refund', 'own-transfer', 'loan-instalment', 'fee', 'foreign-purchase', 'income')),
+  amount_text TEXT NOT NULL,
+  currency TEXT NOT NULL,
+  label TEXT NOT NULL,
+  payee TEXT,
+  account TEXT NOT NULL,
+  to_account TEXT,
+  principal_text TEXT,
+  interest_text TEXT,
+  original_currency TEXT,
+  original_text TEXT,
+  rate_text TEXT,
+  rate_date TEXT,
+  source TEXT NOT NULL CHECK (source IN ('example', 'import')),
+  reference TEXT NOT NULL,
+  created_at INTEGER NOT NULL,
+  UNIQUE (user_id, source, reference)
+) STRICT;
+CREATE INDEX IF NOT EXISTS spending_history_user ON spending_history(user_id, at);
+
+-- ================================================================ R17 RISK (RR-7.1 to RR-7.7, RR-7.11, RR-7.12, RR-7.16)
+-- server/risk/ and server/cases/. Every table here is ADDITIVE (CREATE IF NOT EXISTS): nothing earlier changes.
+--
+-- risk_devices: the browser a person signs in from, bound to the passkey that opened the session (or, for a session without a passkey, to the browser's
+-- own user-agent hash). first_seen_at is the session's start; had_others says whether the person already had another device then, because a person's
+-- FIRST device is the baseline and is never "new". Only a hash of the user-agent is kept, never the user-agent string.
+CREATE TABLE IF NOT EXISTS risk_devices (
+  id TEXT PRIMARY KEY,
+  person_id TEXT NOT NULL,
+  binding TEXT NOT NULL,                -- 'cred:<credential id>' or 'ua:<sha256 of the user-agent>'
+  credential_id TEXT,
+  ua_hash TEXT NOT NULL,
+  first_seen_at INTEGER NOT NULL,
+  last_seen_at INTEGER NOT NULL,
+  had_others INTEGER NOT NULL CHECK (had_others IN (0, 1)),
+  tz_json TEXT NOT NULL DEFAULT '[]',   -- time zones the browser reported (at most 8); a place the browser says, never one QED works out
+  notified_at INTEGER,
+  UNIQUE (person_id, binding)
+) STRICT;
+CREATE INDEX IF NOT EXISTS risk_devices_person ON risk_devices(person_id, first_seen_at);
+
+-- risk_assessments: one row for each payment decision a rule looked at: what fired and what the outcome was. Append-only; an outcome is never silent.
+CREATE TABLE IF NOT EXISTS risk_assessments (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  subject_kind TEXT NOT NULL,           -- 'payment'
+  subject_id TEXT NOT NULL,             -- the action's id
+  table_version TEXT NOT NULL,
+  table_sha256 TEXT NOT NULL,
+  currency TEXT NOT NULL,
+  outcome TEXT NOT NULL CHECK (outcome IN ('allow', 'step_up', 'operator', 'refuse')),
+  fired_json TEXT NOT NULL,             -- the rules that fired, by id
+  facts_json TEXT NOT NULL,             -- the counts and sums the rules read
+  created_at INTEGER NOT NULL,
+  UNIQUE (subject_kind, subject_id, outcome)
+) STRICT;
+CREATE INDEX IF NOT EXISTS risk_assessments_user ON risk_assessments(user_id, created_at);
+CREATE TRIGGER IF NOT EXISTS risk_assessments_no_update BEFORE UPDATE ON risk_assessments BEGIN SELECT RAISE(ABORT, 'risk assessments: append-only'); END;
+CREATE TRIGGER IF NOT EXISTS risk_assessments_no_delete BEFORE DELETE ON risk_assessments WHEN NOT EXISTS (SELECT 1 FROM meta WHERE key = 'risk_purge_open') BEGIN SELECT RAISE(ABORT, 'risk assessments: append-only'); END;
+
+-- risk_not_me: "this was not me", said by the person about one transaction. It stops what QED does on its own (the same stop as POST /api/stop) and opens a
+-- fraud-claim case; it never says a suspicious-activity case exists.
+CREATE TABLE IF NOT EXISTS risk_not_me (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  subject_kind TEXT NOT NULL,
+  subject_id TEXT NOT NULL,
+  said_at INTEGER NOT NULL,
+  case_id TEXT,
+  UNIQUE (user_id, subject_kind, subject_id)
+) STRICT;
+
+-- cases: a case a rule or a person opened. kind 'suspicion' is a suspicious-activity case: the household is NEVER told it exists (no tipping off), and the
+-- table is 'secret' in server/records.ts, so it is in no export. kind 'fraud-claim' is the person's own "this was not me".
+CREATE TABLE IF NOT EXISTS cases (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('suspicion', 'fraud-claim')),
+  state TEXT NOT NULL CHECK (state IN ('open', 'closed')),
+  detected_at INTEGER NOT NULL,         -- the detection date: it starts each market's clock
+  market TEXT NOT NULL,                 -- 'IN' | 'US' | 'UK' | 'EU': the clock that applies (server/risk/clocks.ts)
+  rule_ids_json TEXT NOT NULL,
+  subject_kind TEXT NOT NULL,
+  subject_id TEXT NOT NULL,
+  opened_by TEXT NOT NULL,              -- 'rule' | 'person' | an operator's person id
+  closed_at INTEGER,
+  closed_by_json TEXT,                  -- the two operators who closed it (four eyes)
+  export_path TEXT,                     -- the held export file, once written
+  export_head TEXT,                     -- the chain head the export carried
+  UNIQUE (user_id, kind, subject_kind, subject_id)
+) STRICT;
+CREATE INDEX IF NOT EXISTS cases_state ON cases(state, detected_at);
+CREATE TRIGGER IF NOT EXISTS cases_no_delete BEFORE DELETE ON cases WHEN NOT EXISTS (SELECT 1 FROM meta WHERE key = 'risk_purge_open') BEGIN SELECT RAISE(ABORT, 'cases are kept: they are records for five years'); END;
+CREATE TRIGGER IF NOT EXISTS cases_fixed BEFORE UPDATE OF id, user_id, kind, detected_at, market, rule_ids_json, subject_kind, subject_id, opened_by ON cases BEGIN SELECT RAISE(ABORT, 'what a case was opened on never changes'); END;
+CREATE TRIGGER IF NOT EXISTS cases_no_reopen BEFORE UPDATE OF state ON cases WHEN OLD.state = 'closed' AND NEW.state <> 'closed' BEGIN SELECT RAISE(ABORT, 'a closed case stays closed: open a new one that points to it'); END;
+
+-- case_evidence: the evidence bundle, one hash-chained row after another. hash = sha256 over the canonical form of (case, seq, ts, kind, ref, summary, prev).
+CREATE TABLE IF NOT EXISTS case_evidence (
+  case_id TEXT NOT NULL REFERENCES cases(id),
+  seq INTEGER NOT NULL,
+  ts INTEGER NOT NULL,
+  kind TEXT NOT NULL,                   -- 'assessment' | 'payment' | 'device' | 'note' | 'debit-hold' | 'export'
+  ref TEXT NOT NULL,                    -- the id of what is pointed to: references only, never a name or an address
+  summary_json TEXT NOT NULL,
+  prev_hash TEXT NOT NULL,
+  hash TEXT NOT NULL,
+  PRIMARY KEY (case_id, seq)
+) STRICT;
+CREATE TRIGGER IF NOT EXISTS case_evidence_no_update BEFORE UPDATE ON case_evidence BEGIN SELECT RAISE(ABORT, 'case evidence: append-only'); END;
+CREATE TRIGGER IF NOT EXISTS case_evidence_no_delete BEFORE DELETE ON case_evidence WHEN NOT EXISTS (SELECT 1 FROM meta WHERE key = 'risk_purge_open') BEGIN SELECT RAISE(ABORT, 'case evidence: append-only'); END;
+
+-- debit_holds: a hold on OUTWARD movement of one household. Credits still land; a protective sale, the floor and the emergency stop are never held.
+-- A hold is a recorded state of the household (ADR-2: a hold is a ledger state, not a flag): its row says who placed it and why, and it ends only by a
+-- row written under four eyes. The wording the household reads is one fixed sentence whatever the reason (server/cases/debit-hold.ts).
+CREATE TABLE IF NOT EXISTS debit_holds (
+  id TEXT PRIMARY KEY,
+  user_id TEXT NOT NULL,
+  placed_at INTEGER NOT NULL,
+  placed_by TEXT NOT NULL,              -- 'rule' | 'partner' | an operator's person id
+  source TEXT NOT NULL CHECK (source IN ('rule', 'partner', 'operator')),
+  reason_code TEXT NOT NULL,            -- a code, never a sentence the household reads
+  case_id TEXT,
+  partner_ref TEXT,
+  released_at INTEGER,
+  released_by_json TEXT,                -- the two distinct operators and the hash they approved
+  CHECK ((released_at IS NULL) = (released_by_json IS NULL))
+) STRICT;
+CREATE INDEX IF NOT EXISTS debit_holds_user ON debit_holds(user_id, released_at);
+CREATE UNIQUE INDEX IF NOT EXISTS debit_holds_one_active ON debit_holds(user_id) WHERE released_at IS NULL;
+CREATE TRIGGER IF NOT EXISTS debit_holds_fixed BEFORE UPDATE OF id, user_id, placed_at, placed_by, source, reason_code, case_id, partner_ref ON debit_holds BEGIN SELECT RAISE(ABORT, 'what a debit hold says never changes'); END;
+CREATE TRIGGER IF NOT EXISTS debit_holds_no_unrelease BEFORE UPDATE OF released_at ON debit_holds WHEN OLD.released_at > 0 BEGIN SELECT RAISE(ABORT, 'a released hold stays released: place a new one'); END;
+CREATE TRIGGER IF NOT EXISTS debit_holds_no_delete BEFORE DELETE ON debit_holds WHEN NOT EXISTS (SELECT 1 FROM meta WHERE key = 'risk_purge_open') BEGIN SELECT RAISE(ABORT, 'debit holds are kept five years'); END;
+
+-- consents: a consent tied to a purpose and the exact notice version it was given for (RR-7.7). One row per giving and per withdrawal, append-only; the
+-- state now is the newest row of a (person, purpose). No consent is pre-ticked: a row is written only by an act of the person.
+CREATE TABLE IF NOT EXISTS consents (
+  id TEXT PRIMARY KEY,
+  person_id TEXT NOT NULL,
+  purpose TEXT NOT NULL,
+  notice_version TEXT NOT NULL,
+  notice_sha256 TEXT NOT NULL,
+  action TEXT NOT NULL CHECK (action IN ('given', 'withdrawn')),
+  at INTEGER NOT NULL,
+  steps INTEGER NOT NULL               -- how many acts it took (giving and withdrawing must take the same number or fewer)
+) STRICT;
+CREATE INDEX IF NOT EXISTS consents_person ON consents(person_id, purpose, at);
+CREATE TRIGGER IF NOT EXISTS consents_no_update BEFORE UPDATE ON consents BEGIN SELECT RAISE(ABORT, 'consent records: append-only'); END;
+-- (no delete trigger: server/records.ts removes a person's consent rows in an approved purge after the retention period, as it does their other kept records)
+
+-- breach_register: every incident or breach noticed, with its detection time and the deadlines each market's clock gives it (server/risk/clocks.ts).
+-- An incident is recorded once; a notice sent is a later row of risk_clock_events, so nothing is rewritten.
+CREATE TABLE IF NOT EXISTS breach_register (
+  id TEXT PRIMARY KEY,
+  detected_at INTEGER NOT NULL,
+  kind TEXT NOT NULL,
+  markets_json TEXT NOT NULL,
+  affected_count INTEGER NOT NULL DEFAULT 0,
+  summary TEXT NOT NULL,
+  drill INTEGER NOT NULL DEFAULT 0 CHECK (drill IN (0, 1)),
+  recorded_by TEXT NOT NULL
+) STRICT;
+CREATE TABLE IF NOT EXISTS risk_clock_events (
+  id TEXT PRIMARY KEY,
+  incident_id TEXT NOT NULL REFERENCES breach_register(id),
+  clock_id TEXT NOT NULL,
+  event TEXT NOT NULL CHECK (event IN ('notified', 'not-required', 'extended')),
+  at INTEGER NOT NULL,
+  by TEXT NOT NULL,
+  note TEXT NOT NULL DEFAULT ''
+) STRICT;
+CREATE TRIGGER IF NOT EXISTS breach_register_no_update BEFORE UPDATE ON breach_register BEGIN SELECT RAISE(ABORT, 'the breach register: append-only'); END;
+CREATE TRIGGER IF NOT EXISTS breach_register_no_delete BEFORE DELETE ON breach_register BEGIN SELECT RAISE(ABORT, 'the breach register: append-only'); END;
+CREATE TRIGGER IF NOT EXISTS risk_clock_events_no_update BEFORE UPDATE ON risk_clock_events BEGIN SELECT RAISE(ABORT, 'clock events: append-only'); END;
+CREATE TRIGGER IF NOT EXISTS risk_clock_events_no_delete BEFORE DELETE ON risk_clock_events BEGIN SELECT RAISE(ABORT, 'clock events: append-only'); END;
+
+-- legal_holds: a person's records are not purged while a hold stands (RR-7.6). One row per placing and one per release would hide the history, so a row is
+-- placed once and released once (released_at); a second hold is a second row. Placing needs no four eyes (it keeps records, moves nothing); releasing does not
+-- delete: the row stays.
+CREATE TABLE IF NOT EXISTS legal_holds (
+  id TEXT PRIMARY KEY,
+  person_id TEXT NOT NULL,
+  reason_code TEXT NOT NULL,            -- a code: 'court-order', 'regulator-request', 'case', 'partner-request'
+  placed_by TEXT NOT NULL,
+  placed_at INTEGER NOT NULL,
+  released_at INTEGER,
+  released_by TEXT
+) STRICT;
+CREATE INDEX IF NOT EXISTS legal_holds_person ON legal_holds(person_id, released_at);
+CREATE TRIGGER IF NOT EXISTS legal_holds_fixed BEFORE UPDATE OF id, person_id, reason_code, placed_by, placed_at ON legal_holds BEGIN SELECT RAISE(ABORT, 'what a legal hold says never changes'); END;
+CREATE TRIGGER IF NOT EXISTS legal_holds_no_delete BEFORE DELETE ON legal_holds WHEN NOT EXISTS (SELECT 1 FROM meta WHERE key = 'risk_purge_open') BEGIN SELECT RAISE(ABORT, 'legal holds are kept'); END;
+
+-- channel_consents (RR-7.7, from docs/legal/messages.md section 4.4 on claude/r17-drafts): APPEND-ONLY: giving again adds a row and never erases a withdrawal; the state now is the newest row of a person, channel and stream; the words shown by version and hash, the act that gave
+-- it, and the moment it was withdrawn. The record stays after withdrawal as proof. `destination` is the number or address as it was given.
+CREATE TABLE IF NOT EXISTS channel_consents (
+  id TEXT PRIMARY KEY,
+  person_id TEXT NOT NULL,
+  channel TEXT NOT NULL CHECK (channel IN ('sms', 'email', 'push')),
+  stream TEXT NOT NULL CHECK (stream IN ('service', 'marketing')),
+  text_version TEXT NOT NULL,
+  text_hash TEXT NOT NULL,
+  given_at INTEGER NOT NULL,
+  method TEXT NOT NULL CHECK (method IN ('checkbox', 'reply-start', 'browser-permission')),
+  device TEXT,
+  ip TEXT,
+  destination TEXT,
+  withdrawn_at INTEGER,
+  withdraw_method TEXT CHECK (withdraw_method IN ('reply-stop', 'settings', 'link', 'support')),
+  last_checked_at INTEGER
+) STRICT;
+CREATE INDEX IF NOT EXISTS channel_consents_person ON channel_consents(person_id, channel, stream, given_at);
+
+-- esign_consents (RR-1.19, docs/legal/electronic-consent.md): the US agreement to receive papers on screen, with what was shown and who signed it.
+CREATE TABLE IF NOT EXISTS esign_consents (
+  id TEXT PRIMARY KEY,
+  person_id TEXT NOT NULL,
+  text_version TEXT NOT NULL,
+  text_hash TEXT NOT NULL,
+  sample_hash TEXT NOT NULL,
+  choice TEXT NOT NULL CHECK (choice IN ('agreed', 'paper')),
+  at INTEGER NOT NULL,
+  device TEXT,
+  passkey_signature_id TEXT,
+  email TEXT,
+  phone TEXT,
+  withdrawn_at INTEGER,
+  withdraw_method TEXT
+) STRICT;
+CREATE INDEX IF NOT EXISTS esign_consents_person ON esign_consents(person_id, at);
+-- ---------------------------------------------------------------- R17 OPS: the operator console (server/ops/; docs/handoff/r17/ops-console.md)
+-- Its audit log is the existing `audit` table (append-only by its triggers): rows with actor 'ops' and no household id, hash-chained
+-- (server/ops/audit-chain.ts). These tables use no SQLite-only construct (no STRICT, RAISE or INTEGER PRIMARY KEY: server/db-ratchet/).
+-- Identity checks QED keeps a fingerprint of (server/ops/identity.ts): an operator's (RR-8.2; the newest decides), a household's first one
+-- ('onboarding', recorded by the identity flow), and the new one an operator-assisted recovery needs ('recovery', O-5). No name, birth
+-- date or document is kept: `subject` is a keyed fingerprint of the verified name and birth date, enough to tell two people apart.
+CREATE TABLE IF NOT EXISTS ops_identity (
+  id TEXT PRIMARY KEY,
+  person_id TEXT NOT NULL,
+  purpose TEXT NOT NULL CHECK (purpose IN ('operator', 'onboarding', 'recovery')),
+  provider TEXT NOT NULL,
+  check_ref TEXT NOT NULL,
+  state TEXT NOT NULL,
+  tier TEXT NOT NULL,
+  subject TEXT,
+  decided_at INTEGER NOT NULL,
+  recorded_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ops_identity_person ON ops_identity(person_id, recorded_at);
+-- Console roles granted under four eyes (admin comes from the owner's configuration only: QED_OPS_ADMINS).
+CREATE TABLE IF NOT EXISTS ops_roles (
+  id TEXT PRIMARY KEY,
+  person_id TEXT NOT NULL,
+  role TEXT NOT NULL CHECK (role IN ('support', 'finance', 'compliance')),
+  designation TEXT CHECK (designation IS NULL OR designation IN ('principal-officer', 'designated-director')),
+  appointment TEXT,
+  granted_at INTEGER NOT NULL,
+  granted_by TEXT NOT NULL,
+  removed_at INTEGER,
+  removed_by TEXT
+);
+CREATE INDEX IF NOT EXISTS ops_roles_person ON ops_roles(person_id, removed_at);
+-- Four-eyes proposals (server/ops/four-eyes.ts). What an action is about is `target` ('household:<id>', 'operator:<person id>', ...), never a
+-- user_id column, so no household's export or access log shows a proposal (no tipping off). The body and both passkey assertions are
+-- kept and verified again on every read.
+CREATE TABLE IF NOT EXISTS ops_proposals (
+  id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL,
+  target TEXT NOT NULL,
+  body TEXT NOT NULL,                   -- the canonical JSON both operators signed the hash of (an operator's record, not a household's approval document)
+  doc_hash TEXT NOT NULL,
+  proposer_id TEXT NOT NULL,
+  proposer_assertion TEXT NOT NULL,
+  approver_id TEXT,
+  approver_assertion TEXT,
+  state TEXT NOT NULL CHECK (state IN ('open', 'applied', 'refused', 'withdrawn', 'expired')),
+  outcome TEXT,
+  created_at INTEGER NOT NULL,
+  expires_at INTEGER NOT NULL,
+  decided_at INTEGER,
+  decided_by TEXT
+);
+CREATE INDEX IF NOT EXISTS ops_proposals_state ON ops_proposals(state, created_at);
+-- Operator-assisted recovery cases (O-5; server/ops/recovery.ts), switched off until the owner turns it on. The person asks from today's
+-- recovery link and keeps the finishing key in their browser (only its hash is here); a new identity check must match the one on record;
+-- two operators approve; then today's recovery starts. No link, code or key is ever shown to an operator.
+CREATE TABLE IF NOT EXISTS ops_recoveries (
+  id TEXT PRIMARY KEY,
+  person_id TEXT NOT NULL,
+  secret_hash TEXT NOT NULL,
+  state TEXT NOT NULL CHECK (state IN ('asked', 'checked', 'opened', 'refused', 'lapsed')),
+  check_ref TEXT,
+  why TEXT,
+  request_id TEXT,
+  proposal_id TEXT,
+  asked_at INTEGER NOT NULL,
+  updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ops_recoveries_person ON ops_recoveries(person_id, asked_at);

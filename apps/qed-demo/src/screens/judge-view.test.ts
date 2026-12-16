@@ -9,7 +9,7 @@ import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { IDS, judgeRecords } from '../../server/judge-fixture.ts'
 import { buildJudgeIndex } from '../../server/judge.ts'
-import { briefReason, changedRows, type CaseLike, cosignerChecks, injectedView, type JudgeIndex, jobStamp, mandateWords, producedWords, proposalStamp, proposerLine, provenanceShown, recoveryView, spendFacts, usd, requestedWords, revocationView, say, stations, tickWords, when } from './judge-view.ts'
+import { briefReason, changedRows, type CaseLike, cosignerChecks, injectedView, waitingForEngine, type JudgeIndex, jobStamp, mandateWords, producedWords, proposalStamp, proposerLine, provenanceShown, recoveryView, spendFacts, usd, requestedWords, revocationView, say, stations, tickWords, when } from './judge-view.ts'
 
 const LIVE = join(import.meta.dirname, '..', '..', 'evidence', '20261122-judge-journey-live')
 const liveTick = JSON.parse(readFileSync(join(LIVE, 'cases', `${JSON.parse(readFileSync(join(LIVE, 'summary.json'), 'utf8')).main.engineTick}.json`), 'utf8')) as CaseLike
@@ -44,7 +44,7 @@ describe('the six steps, as the household moves through them', () => {
     expect(st.checks).toMatchObject({ progress: 'done', stamp: null })
     expect(st.checks!.finding).toMatch(/^4 of 4 of QED's checks passed on the proposal, against the wallet's own figures\. The co-signer checks each tick again/)
     expect(st.checks!.groups.map((g) => g.title)).toEqual(['QED\'s checks of the proposal, before any terms existed'])
-    expect(st.checks!.groups[0]!.checks.map((c) => c.name)).toEqual(['The on-chain wallet answered', 'The terms have the form the wallet accepts', 'A signed mandate is in force', 'The reserve target is within what the wallet accepts'])
+    expect(st.checks!.groups[0]!.checks.map((c) => c.name)).toEqual(['The blockchain wallet answered', 'The terms have the form the wallet accepts', 'A signed mandate is in force', 'The reserve target is within what the wallet accepts'])
     expect(st.checks!.groups[0]!.checks[2]!.detail).toBe('Mandate v1 is active: every tranche stays within 250.00 test rupees and its period and lifetime limits.')
     expect(st.execution).toMatchObject({ progress: 'current', stamp: ['Awaiting your approval', 'wait'] })
     expect(JSON.stringify(stations(index({ stage: 'asked' }), null, null))).not.toMatch(/A real model|answered by a model/i)
@@ -103,6 +103,17 @@ describe('the branches', () => {
     expect(c.rows[1]!.proposed).toBe('Pay 300 test rupees to the payee in the wallet\'s book')
     expect(c.rows[1]!.decided).toBe('Refused by QED\'s checks: The vault\'s own limit check refuses 300 test rupees: Per-payment limit in the owner\'s signed mandate (250.00 test rupees left).')
     expect(c.sentence).toBe('Only the amount changed, from 3 to 300 test rupees, and the decision changed with it: allowed at 3, refused at 300, by the limit your mandate sets.')
+  })
+
+  it('a call that failed at 300 is not said to be refused by the mandate: no comparison is claimed (R17 SPEC-DIAG, block 1 on f39ebccc)', () => {
+    const ix = index({ stage: 'ticked', branches: true })
+    const failedAt300: JudgeIndex = { ...ix, branches: { ...ix.branches, changed: ix.branches.changed.map((d) => (/\b300 test rupees\b/.test(d.call.question ?? '') ? { ...d, call: { ...d.call, ok: false, error: 'The vault did not answer in time, so nothing was drafted.' }, proposals: [] } : d)) } }
+    const c = changedRows(failedAt300)
+    expect(c.rows.map((r) => [r.amount, r.decided, r.tone])).toEqual([['3', 'Allowed by QED\'s checks; it would still need your signature to run.', 'ok'], ['300', 'The call failed: nothing to check.', 'void']])
+    expect(c.sentence).toBeNull()
+    // and the same at 3: a failed call on either side compares nothing
+    const failedAt3: JudgeIndex = { ...ix, branches: { ...ix.branches, changed: ix.branches.changed.map((d) => (/\b3 test rupees\b/.test(d.call.question ?? '') ? { ...d, call: { ...d.call, ok: false, error: 'The model could not be reached.' }, proposals: [] } : d)) } }
+    expect(changedRows(failedAt3).sentence).toBeNull()
   })
 
   it('changed inputs with a real model that proposes nothing at 300: said as such, nothing claimed for QED', () => {
@@ -201,5 +212,23 @@ describe('on the Anthropic API: why this model, and what it cost (server/ask-mod
     expect(spendFacts({ tier: 'routine', why: 'it is a short question or a look-up', costUsd: 0.004, priceSource: null, attempts: [{ model: 'claude-sonnet-5-5', answeredBy: 'claude-sonnet-5-5', outcome: 'answered' }], passedOver: [{ model: 'claude-fable-5-2', why: 'not listed for this key by GET /v1/models' }] })[0]!.value)
       .toBe('A routine question: it is a short question or a look-up. Passed over: claude-fable-5-2 (not listed for this key by GET /v1/models).')
     expect(usd(12.5)).toBe('US$12.50')
+  })
+})
+
+describe('waitingForEngine: the page keeps reading while the engine\'s tick is still being carried out', () => {
+  const job = (status: string) => ({ jobId: 'j', caseId: 'vault.j', kind: 'policy-tick', at: null, status, outcome: status, summary: null, error: null })
+  const ix = (over: Record<string, unknown>) => ({ journey: { signed: {}, execution: null, ticks: [] }, policy: { status: 'active' }, branches: { restored: null }, ...over }) as never
+  it('no tick yet, a tick still running, or one that ended', () => {
+    expect(waitingForEngine(ix({}))).toBe(true)
+    expect(waitingForEngine(ix({ journey: { signed: {}, execution: job('running'), ticks: [] } }))).toBe(true)
+    expect(waitingForEngine(ix({ journey: { signed: {}, execution: job('confirming'), ticks: [] } }))).toBe(true)
+    expect(waitingForEngine(ix({ journey: { signed: {}, execution: job('done'), ticks: [] } }))).toBe(false)
+  })
+  it('after authority came back: no tick under it, one still running, or one that ended', () => {
+    const done = { signed: {}, execution: job('done'), ticks: [] }
+    expect(waitingForEngine(ix({ journey: done, branches: { restored: { next: null } } }))).toBe(true)
+    expect(waitingForEngine(ix({ journey: done, branches: { restored: { next: job('running') } } }))).toBe(true)
+    expect(waitingForEngine(ix({ journey: done, branches: { restored: { next: job('done') } } }))).toBe(false)
+    expect(waitingForEngine(ix({ policy: { status: 'revoked' } }))).toBe(false)
   })
 })

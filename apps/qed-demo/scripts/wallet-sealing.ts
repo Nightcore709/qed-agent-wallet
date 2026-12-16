@@ -9,6 +9,8 @@
  *                                                                      its escrow); makes the wallet-secret keyring if
  *                                                                      missing and its copy beside the secrets. Exit 3: no
  *                                                                      key-encryption key, so start without sealing.
+ *   node scripts/wallet-sealing.ts kek                                 whether a key-encryption key exists (exit 0), none (3),
+ *                                                                      or one that cannot be read (1); changes nothing
  *   node scripts/wallet-sealing.ts seal [--rail-dir <dir>]             seal the plaintext ones now (the wallet service does
  *                                                                      this itself at start when QED_RAIL_SEAL=1)
  *   node scripts/wallet-sealing.ts unseal --confirm [--rail-dir <dir>] the rollback: each plaintext file back, byte for
@@ -22,7 +24,7 @@
  * a key or a secret.
  */
 import { createHash } from 'node:crypto'
-import { constants, copyFileSync, existsSync, readFileSync } from 'node:fs'
+import { constants, copyFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs'
 import { connect } from 'node:net'
 import { join, resolve } from 'node:path'
 import { parseArgs } from 'node:util'
@@ -72,6 +74,13 @@ if (cmd === 'status') {
     console.log(`${f}: ${s.state}${s.keyVersion !== null ? ` (wallet-secret key version ${s.keyVersion})` : ''}${fp ? `; ${fp}` : ''}`)
   }
   console.log(`keyring copy beside them: ${existsSync(join(railDir, KEYRING_COPY)) ? 'present' : 'none'}`)
+} else if (cmd === 'kek') {
+  // R15 (review F-5): whether a key-encryption key exists, read and changed nothing. Exit 0: it does; 3: none; 1: it is there
+  // but cannot be read (scripts/review-build.sh then starts nothing, as with a key that exists)
+  try { kekProvider().load(); console.log('A key-encryption key exists.') } catch (e) {
+    if (e instanceof KeyError && e.code === 'key_missing') fail(`No key-encryption key (${keyPaths().kekFile ?? 'QED_KEK'}).`, 3)
+    fail(`A key-encryption key is configured but could not be read: ${(e as Error).message}`, 1)
+  }
 } else if (cmd === 'prepare') {
   try { kekProvider().load() } catch (e) {
     if (e instanceof KeyError && e.code === 'key_missing') fail(`No key-encryption key (${keyPaths().kekFile ?? 'QED_KEK'}): the wallet service's secrets stay in plaintext. To seal them: npm run keys:init, escrow the key (docs/ENCRYPTION.md section 4), then start again.`, 3)
@@ -84,6 +93,9 @@ if (cmd === 'status') {
   }
   const r = initKeys({ purposes: ['wallet-secret'] }) // the key-encryption key exists, so only a missing keyring is made
   const k = r.keyrings[0]!
+  // a first start: the wallet service has not made its folder yet, and the copy's partial file needs one to be written in
+  // (28 Nov 2026: prepare failed with ENOENT on an empty data folder and the service then started unsealed)
+  mkdirSync(railDir, { recursive: true, mode: 0o700 })
   keepKeyringCopy(walletRing(railDir), railDir) // never over a copy holding keys this keyring lacks
   Keyring.load(join(railDir, KEYRING_COPY), kekProvider().load(), 'wallet-secret') // the copy opens
   console.log(`wallet-secret keyring ${k.created ? 'made' : 'present'} (version ${k.version}, check ${k.check}); its copy is beside the secrets in ${railDir}`)

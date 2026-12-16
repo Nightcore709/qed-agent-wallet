@@ -23,6 +23,8 @@ import { statement } from './statement.ts'
 import type { Ctx } from './types.ts'
 import { passbook } from './views.ts'
 import { periodOf } from '../shared/period.ts'
+import { sqliteOnly } from './pg-sql.fixtures.ts'
+const only = sqliteOnly('it migrates a v7 SQLite store file; openDb\'s migration steps run on a SQLite file only')
 
 const folders: string[] = []
 const tempFolder = (prefix: string): string => { const d = mkdtempSync(join(tmpdir(), prefix)); folders.push(d); return d }
@@ -67,7 +69,7 @@ function rows(path: string): string {
 }
 
 describe('R13 migration: a v7 household\'s rupee data keeps its meaning', () => {
-  it('on a v7 fixture, balances, statements, the passbook and every row are identical after the migration; nothing is written for the new settings', () => {
+  describe.skipIf(only.skip)('SQLite file' + only.note, () => { it('on a v7 fixture, balances, statements, the passbook and every row are identical after the migration; nothing is written for the new settings', () => {
     const path = join(tempFolder('qed-r13-v7-'), 'qed.db')
     household(path)
     const read = (): string => { const db = openDb(path); try { return snapshot(db) } finally { db.close() } }
@@ -95,5 +97,5 @@ describe('R13 migration: a v7 household\'s rupee data keeps its meaning', () => 
       expect(view.total.minor).toBe(view.balances[0]!.minor) // rupees alone: the total is the rupee balance, and no rate is used
     } finally { db.close() }
     expect(rows(path)).toBe(v7Rows) // reading it, and the money view, wrote nothing to the books or the profile
-  })
+  }) })
 })

@@ -15,6 +15,7 @@ import { AxeBuilder } from '@axe-core/playwright'
 import { expect, type Page, test } from '../support/test.ts'
 import { addAuthenticator } from '../support/passkey.ts'
 import { extraPort, startExtraStack } from '../support/stack.ts'
+import { fillHousehold } from '../support/household.ts' // R17 G-SETUP: every set-up field, typed
 
 const PORT = Number(process.env.QED_CHECKS_PORT ?? extraPort(78))
 const OUT = process.env.QED_CHECKS_OUT ?? ''
@@ -44,11 +45,12 @@ test('the new panels pass axe, overflow and glass-contrast checks at four widths
   await page.getByLabel('Name to sign with').fill('Meera Iyer')
   await page.getByRole('button', { name: 'Create account with a passkey' }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
-  await page.getByRole('button', { name: 'Open the household' }).click()
+  await fillHousehold(page); await page.getByRole('button', { name: 'Open the household' }).click()
   await expect(page.getByRole('button', { name: 'Open the household' })).toHaveCount(0)
 
   // ---- the household: yen and dinars held, a payee in the United States, and a look-alike waiting for its confirmation
-  await page.goto(`${s.base}/save`)
+  await page.goto(`${s.base}/accounts`) // R15 final: the balances by currency and the paper FX desk are on My accounts, not Save
+  await page.getByRole('button', { name: 'Change money between currencies' }).click() // R16: the desk opens from this button on My accounts
   const desk = page.locator('section.fx-desk')
   for (const [code, amount] of [['JPY', '50000'], ['BHD', '25.500']] as const) {
     await desk.getByLabel('Into').selectOption(code)
@@ -58,11 +60,17 @@ test('the new panels pass axe, overflow and glass-contrast checks at four widths
     await approveSheet(page, 'Approve this conversion', 'Approve and convert')
   }
   await page.goto(`${s.base}/pay`)
+  await page.getByRole('button', { name: 'Abroad', exact: true }).click() // R16: Pay has one flow; "In India" and "Abroad" are its two ways
   const ab = page.locator('section#abroad')
   const addPayee = async (fields: [string, string][], name: string) => {
-    await ab.getByRole('button', { name: 'Add a payee abroad' }).click()
+    // in Pay's flow the form stands open while no payee abroad exists; after that a button opens it (src/screens/Abroad.tsx PayAbroad, inline)
     const form = ab.getByRole('form', { name: 'Add a payee abroad' })
+    const opener = ab.getByRole('button', { name: 'Add a payee abroad' })
+    await expect(form.or(opener)).toBeVisible()
+    if (!(await form.isVisible())) await opener.click()
     await form.getByLabel('Payee\'s name').fill(name)
+    await form.getByLabel('Country').selectOption({ label: 'United States' }) // I-MINOR: the form starts empty
+    await form.getByLabel('Currency they receive').selectOption('USD')
     for (const [label, value] of fields) await form.getByLabel(label).fill(value)
     await form.getByRole('button', { name: 'Add this payee abroad' }).click()
     return form
@@ -84,6 +92,7 @@ test('the new panels pass axe, overflow and glass-contrast checks at four widths
         await page.goto(`${s.base}${route}`)
         await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
         if (route === '/pay') {
+          await page.getByRole('button', { name: 'Abroad', exact: true }).click() // R16: the payees abroad are Pay's second way
           const f = await addPayee([['Routing number', '021000021'], ['Account number', '123456788']], 'Anita Rao')
           await expect(f.getByText('This payee looks like one you already have', { exact: true })).toBeVisible()
         }

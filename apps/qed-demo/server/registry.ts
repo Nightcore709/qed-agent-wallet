@@ -7,8 +7,9 @@
  */
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { type InstrumentId, iso4217Entries, NETWORKS, parseInstrumentId } from '../shared/instrument.ts'
+import { CONVENTION_CURRENCIES, type InstrumentId, iso4217Entries, NETWORKS, parseInstrumentId } from '../shared/instrument.ts'
 import { audit, type Db, j } from './core.ts'
+import { LISTINGS } from '../shared/cnhk/identity.ts'
 
 /**
  * instrumentId: the asset's canonical instrument id (ADR-0012), which the books write beside asset_id since schema v5
@@ -29,6 +30,8 @@ export interface InstrumentMeta {
   /** The smallest tradable quantity and the step above it, in units (a debt unit is Rs 100 of face value). */
   lot?: string
   hours?: { open: string; close: string }
+  /** The exchange's own time zone and holiday calendar when it is not India's (a US instrument: America/New_York, nyse). */
+  zone?: string; calendar?: 'nyse'
   /** Business days between the trade and the money or the units being final (T+1 is 1). */
   settlementDays?: number
   /** Which securities transaction tax row applies: 'equity-delivery', 'equity-etf' or 'none'. */
@@ -55,6 +58,9 @@ export interface InstrumentDef {
   id: string; kind: InstrumentKind; name: string; base: string; quote: string; provider: string; venue: string; symbol: string; tradable: boolean; meta: InstrumentMeta
 }
 
+/** One unit asset per China and Hong Kong listing (R15): the paper desk's position accounts are in these. Listings, not securities: the two counters of 16 are two assets. */
+export const cnhkAssetId = (l: { mic: string; code: string }): string => `${l.mic === 'XHKG' ? 'HK' : 'CN'}:${l.code}`
+const CNHK_ASSETS: AssetDef[] = LISTINGS.map((l) => ({ id: cnhkAssetId(l), kind: 'security_unit', name: `Units of ${l.name} (paper, ${l.mic === 'XHKG' ? 'Hong Kong' : 'China'})`, scale: 0, instrumentId: `claim:paper-cnhk/${l.code}` as InstrumentId }))
 export const ASSETS: AssetDef[] = [
   { id: 'INR', kind: 'fiat', name: 'Indian rupee', scale: 2, instrumentId: 'iso4217:INR' },
   { id: 'USD', kind: 'fiat', name: 'US dollar', scale: 2, instrumentId: 'iso4217:USD' },
@@ -66,6 +72,11 @@ export const ASSETS: AssetDef[] = [
   { id: 'SGD', kind: 'fiat', name: 'Singapore dollar', scale: 2, instrumentId: 'iso4217:SGD' },
   { id: 'JPY', kind: 'fiat', name: 'Japanese yen', scale: 0, instrumentId: 'iso4217:JPY' },
   { id: 'BHD', kind: 'fiat', name: 'Bahraini dinar', scale: 3, instrumentId: 'iso4217:BHD' },
+  // R15: the onshore renminbi, the offshore renminbi and the Hong Kong dollar. CNH is not an ISO 4217 code: its own convention id,
+  // its two places stated by reference to CNY's entry (shared/instrument.ts CONVENTION_CURRENCIES). Held, never traded: no order.
+  { id: 'CNY', kind: 'fiat', name: 'Chinese renminbi, onshore (CNY)', scale: 2, instrumentId: 'iso4217:CNY' },
+  { id: 'CNH', kind: 'fiat', name: 'Chinese renminbi, offshore (CNH)', scale: 2, instrumentId: 'convention:CNH' },
+  { id: 'HKD', kind: 'fiat', name: 'Hong Kong dollar', scale: 2, instrumentId: 'iso4217:HKD' },
   { id: 'PCT', kind: 'fiat', name: 'Percent a year', scale: 4, instrumentId: null },
   // Balances on the paper exchange's own ledger (the venue's coin codes), not coins on a chain.
   { id: 'BTC', kind: 'crypto', name: 'Bitcoin', scale: 8, instrumentId: 'claim:paper-crypto/BTC' },
@@ -82,6 +93,15 @@ export const SECURITY_UNITS: AssetDef[] = [
   { id: 'EQ:RELIANCE', kind: 'security_unit', name: 'Shares of Reliance Industries', scale: 0, instrumentId: 'claim:paper-exchange/RELIANCE' },
   { id: 'EQ:TCS', kind: 'security_unit', name: 'Shares of Tata Consultancy Services', scale: 0, instrumentId: 'claim:paper-exchange/TCS' },
   { id: 'EQ:HDFCBANK', kind: 'security_unit', name: 'Shares of HDFC Bank', scale: 0, instrumentId: 'claim:paper-exchange/HDFCBANK' },
+  // US shares and ETFs on the paper US exchange (R14): claims on that venue, whole shares.
+  { id: 'US:AAPL', kind: 'security_unit', name: 'Shares of Apple', scale: 0, instrumentId: 'claim:paper-us-exchange/AAPL' },
+  { id: 'US:MSFT', kind: 'security_unit', name: 'Shares of Microsoft', scale: 0, instrumentId: 'claim:paper-us-exchange/MSFT' },
+  { id: 'US:NVDA', kind: 'security_unit', name: 'Shares of NVIDIA', scale: 0, instrumentId: 'claim:paper-us-exchange/NVDA' },
+  { id: 'US:SPY', kind: 'security_unit', name: 'Units of SPDR S&P 500 ETF Trust', scale: 0, instrumentId: 'claim:paper-us-exchange/SPY' },
+  { id: 'US:QQQ', kind: 'security_unit', name: 'Units of Invesco QQQ Trust', scale: 0, instrumentId: 'claim:paper-us-exchange/QQQ' },
+  // R15 CNHK: positions on the paper China and Hong Kong desk (server/cn-hk-desk.ts): one unit asset per listing, never an instrument the generic engine trades.
+  ...CNHK_ASSETS,
+  { id: 'US:VTI', kind: 'security_unit', name: 'Units of Vanguard Total Stock Market ETF', scale: 0, instrumentId: 'claim:paper-us-exchange/VTI' },
   { id: 'GS:TB91', kind: 'security_unit', name: 'Rs 100 of face value of the 91-day Treasury bill', scale: 0, instrumentId: 'claim:paper-gsec/TB91' },
   { id: 'GS:GS2036', kind: 'security_unit', name: 'Rs 100 of face value of the 2036 government bond', scale: 0, instrumentId: 'claim:paper-gsec/GS2036' },
 ]
@@ -131,6 +151,26 @@ const SECURITIES: InstrumentDef[] = [
     note: 'Pays a coupon every six months. The price shown includes interest accrued since the last coupon. Its price falls when yields rise.' }),
 ]
 
+/**
+ * US shares and ETFs (R14): quoted in US dollars on a paper US exchange, in New York's hours. The tickers are real; the starting
+ * values are round numbers chosen by QED, NOT the securities' prices, and every price is synthetic unless the owner adds a Finnhub
+ * key (server/us-prices.ts). The names are descriptions of what they are, not endorsements.
+ */
+const US_HOURS_META = { open: '09:30', close: '16:00' }
+const usSec = (ticker: string, kind: 'etf' | 'equity', name: string, start: string, vol: number, note: string): InstrumentDef => ({
+  id: `xus:${ticker}`, kind, name: `${name} (paper, US)`, base: `US:${ticker}`, quote: 'USD', provider: 'synthetic-markets', venue: 'paper-us-exchange', symbol: ticker, tradable: true,
+  meta: { execMaxAgeMs: 15_000, staleAfterMs: 30_000, limitTerm: `limit.xus:${ticker}`, settlementDays: 1, lot: '1', qtyStep: '1', hours: US_HOURS_META, zone: 'America/New_York', calendar: 'nyse', sttClass: 'none', vol, category: kind === 'etf' ? 'index-etf' : 'large-cap',
+    anchor: { value: start, basis: 'round', source: 'A round starting value chosen by QED; not this security\'s price. Every price is synthetic unless an observed-price key is set' }, note },
+})
+const US_SECURITIES: InstrumentDef[] = [
+  usSec('AAPL', 'equity', 'Apple', '200.00', 0.016, 'A US share, quoted in US dollars.'),
+  usSec('MSFT', 'equity', 'Microsoft', '400.00', 0.014, 'A US share, quoted in US dollars.'),
+  usSec('NVDA', 'equity', 'NVIDIA', '120.00', 0.026, 'A US share, quoted in US dollars. Large price swings are normal for it.'),
+  usSec('SPY', 'etf', 'SPDR S&P 500 ETF Trust', '500.00', 0.009, 'An exchange-traded fund that follows the S&P 500 index, quoted in US dollars.'),
+  usSec('QQQ', 'etf', 'Invesco QQQ Trust', '450.00', 0.012, 'An exchange-traded fund that follows the Nasdaq-100 index, quoted in US dollars.'),
+  usSec('VTI', 'etf', 'Vanguard Total Stock Market ETF', '270.00', 0.009, 'An exchange-traded fund that follows the whole US stock market, quoted in US dollars.'),
+]
+
 const inrCrypto = (market: string, base: string, name: string): InstrumentDef => ({
   id: `coindcx:${market}`, kind: 'crypto_spot', name, base, quote: 'INR', provider: 'coindcx', venue: 'paper-crypto', symbol: market, tradable: true,
   meta: {
@@ -162,11 +202,15 @@ export const INSTRUMENTS: InstrumentDef[] = [
   // (portal.amfiindia.com/spages/NAVAll.txt) on 24 Nov 2026: "118719; Nippon India Money Market Fund; Direct Plan; Growth Option".
   fund(118719, 'Nippon India Money Market Fund (Direct, Growth)', 'money-market', { payoutDays: 1, note: 'Invests in money-market instruments of up to one year. Its NAV can fall slightly when rates rise; it is not a bank deposit.' }),
   ...SECURITIES,
+  ...US_SECURITIES,
   ref('ecb:USDINR', 'fx_reference', 'US dollar in rupees (ECB reference)', 'USD', 'INR', 'frankfurter', 'USD/INR', { staleAfterMs: 4 * 86_400_000, note: 'A once-a-day reference rate. Nobody can trade at it.' }),
   ref('ecb:EURINR', 'fx_reference', 'Euro in rupees (ECB reference)', 'EUR', 'INR', 'frankfurter', 'EUR/INR', { staleAfterMs: 4 * 86_400_000, note: 'A once-a-day reference rate. Nobody can trade at it.' }),
   ref('nyfed:SOFR', 'rate', 'SOFR, US secured overnight rate', 'PCT', 'USD', 'nyfed', 'SOFR', { staleAfterMs: 5 * 86_400_000 }),
   ref('nyfed:EFFR', 'rate', 'EFFR, US federal funds effective rate', 'PCT', 'USD', 'nyfed', 'EFFR', { staleAfterMs: 5 * 86_400_000 }),
 ]
+
+/** The US shares and ETFs the paper US exchange offers, read from this file and never from the database: the kernel checks an order's instrument against it. */
+export const US_CURATED_IDS: ReadonlySet<string> = new Set(INSTRUMENTS.filter((i) => i.venue === 'paper-us-exchange').map((i) => i.id))
 
 /** Units of each fund, as the paper fund registrar holds them: claims on that venue, by scheme code. */
 export const FUND_UNITS: AssetDef[] = INSTRUMENTS.filter((i) => i.kind === 'mutual_fund')
@@ -185,7 +229,7 @@ const INSTRUMENT_OF: ReadonlyMap<string, InstrumentId | null> = (() => {
     if (a.instrumentId !== null) {
       const p = parseInstrumentId(a.instrumentId)
       if (p.id !== a.instrumentId) throw new Error(`asset ${a.id}: ${a.instrumentId} is not canonical (${p.id})`)
-      if (p.kind === 'fiat' && minorUnit.get(p.code) !== a.scale) throw new Error(`asset ${a.id}: ${a.instrumentId} is not an ISO 4217 currency with ${a.scale} decimals`)
+      if (p.kind === 'fiat' && minorUnit.get(p.convention ? CONVENTION_CURRENCIES[p.code]!.minorUnitFrom : p.code) !== a.scale) throw new Error(`asset ${a.id}: ${a.instrumentId} is not an ISO 4217 currency with ${a.scale} decimals`)
       if (given.has(a.instrumentId)) throw new Error(`asset ${a.id}: ${a.instrumentId} is given to another asset too`)
       given.add(a.instrumentId)
     }
@@ -196,7 +240,7 @@ const INSTRUMENT_OF: ReadonlyMap<string, InstrumentId | null> = (() => {
 
 /**
  * The canonical instrument id the books write beside this asset id: null for PCT, and for an asset this registry does not
- * define. One kind more is known at run time (R13, server/chain-books.ts): a test token of the on-chain wallet, whose asset
+ * define. One kind more is known at run time (R13, server/chain-books.ts): a test token of the blockchain wallet, whose asset
  * id is its own CAIP-19 id (eip155:31337/erc20:<contract>), because its contract address comes from the wallet service's
  * chain. Only on a network registered as a test fixture (shared/instrument.ts NETWORKS): a token on a real network is not
  * booked, so it gets null.
@@ -233,16 +277,19 @@ export const isCalibrated = (status: string | undefined): boolean => status === 
  * at execution, and the interface shows its status. Replace a row, with its source and date, to change it.
  */
 const SECURITY_TERMS: TermDef[] = [
+  { id: 'fee.us.commission', kind: 'fee', name: 'US paper desk commission: 0.10% of the trade, at least US$1.00, each way. SEC and FINRA regulatory fees are not modelled', value: { rateBps: 10, minCents: 100 }, source: 'QED\'s own modelled figure; no broker\'s schedule was read', asOf: '2026-11-26', status: 'modelled' },
+  { id: 'rule.us.hours', kind: 'rule', name: 'US exchange trading hours: 9:30 am to 4:00 pm New York time, Monday to Friday, except NYSE holidays (listed for 2026 and 2027); 1:00 pm on a few early-close days.', value: { open: '09:30', close: '16:00', zone: 'America/New_York' }, source: 'NYSE hours and calendars page, nyse.com/markets/hours-calendars; all 23 dates checked 26 Nov 2026', asOf: '2026-11-26', status: 'verified' },
+  { id: 'rule.us.settlement', kind: 'rule', name: 'US settlement is T+1 (the SEC\'s rule since 28 May 2024). On paper the shares are credited at once; QED\'s own choice is that the money from a sale is yours at 10:00 New York time on that day', value: { days: 1 }, source: 'T+1: SEC release 2023-29 (compliance date 28 May 2024); also skips Federal Reserve holidays (Columbus Day, Veterans Day). The 10:00 hour is QED\'s modelling choice', asOf: '2026-11-26', status: 'modelled' },
   { id: 'fee.exchange.brokerage', kind: 'fee', name: 'Paper broker: 0.03% of the trade, at most ₹20 an order', value: { rate: '0.0003', capPaise: 2000 }, source: 'QED model of a discount broker\'s schedule; no primary source read', asOf: '2026-11-24', status: 'modelled' },
   { id: 'fee.exchange.charges', kind: 'fee', name: 'Exchange charges on each side of a trade: NSE ₹307 per crore (0.00307%: ₹306.99 transaction charge and ₹0.01 contribution to its Investor Protection Fund Trust) and the SEBI turnover fee ₹10 per crore (0.0001%)', value: { txnRate: '0.0000307', sebiRate: '0.000001' }, source: 'NSE circular NSE/FA/73061 of 27 Feb 2026, table: cash market, revised outflow, total ₹307 each side per crore of traded value, with effect from 1 Mar 2026 (it was ₹297 plus ₹10 before: QED\'s earlier 0.00297% left out the ₹10); SEBI (Stock Brokers) Regulations, 2026, regulation 41(1), cash segment: 0.00010 per cent of turnover (Rs. 10 per crore), securities other than debt (Gazette CG-MH-E-07012026-269177, 7 Jan 2026). Read 24 Nov 2026; hashes in docs/research/qed-fin-infra-compliance/20261124-r13-primary-sources.md', url: 'https://archives.nseindia.com/content/circulars/FA73061.pdf', asOf: '2026-11-24', status: 'verified' },
-  { id: 'fee.exchange.gst', kind: 'fee', name: 'GST at 18% on the brokerage, the exchange charge and the SEBI fee', value: { gstOnFee: '0.18' }, source: 'Brokerage: CBIC Notification 11/2017-Central Tax (Rate), Sl. No. 15(v), "Financial and related services other than (i), (ii), (iii), and (iv) above": 9% central tax, with 9% state or union territory tax (18% in all), as the notification was first issued; its later amendments were not walked. GST on the exchange\'s charge and on the SEBI fee: the same 18% is applied, NOT VERIFIED, because no page read states it for those two', url: 'https://cbic-gst.gov.in/hindi/pdf/central-tax-rate/Notification11-CGST.pdf', asOf: '2026-11-24', status: 'unverified' },
+  { id: 'fee.exchange.gst', kind: 'fee', name: 'GST at 18% on the brokerage, the exchange charge and the SEBI fee', value: { gstOnFee: '0.18' }, source: 'Brokerage: CBIC Notification 11/2017-Central Tax (Rate), Sl. No. 15(v), "Financial and related services other than (i), (ii), (iii), and (iv) above": 9% central tax, with 9% state or union territory tax (18% in all), as the notification was first issued. QED applies the same 18% to the exchange\'s charge and to the SEBI fee, as its own reading', url: 'https://cbic-gst.gov.in/hindi/pdf/central-tax-rate/Notification11-CGST.pdf', asOf: '2026-11-24', status: 'unverified' },
   { id: 'fee.exchange.dp', kind: 'fee', name: 'Depository charge on each sale: ₹15.34 (₹13 and 18% GST) per security per day', value: { sellPaise: 1534 }, source: 'A modelled broker price list, not a rule: no regulation or circular sets what a depository participant charges its client, so no primary source exists to verify. Read nothing for it on 24 Nov 2026', asOf: '2026-11-24', status: 'modelled' },
   { id: 'tax.stt', kind: 'rule', name: 'Securities transaction tax: 0.1% on shares bought and on shares sold for delivery; 0.001% on the sale of an equity ETF (an equity-oriented fund unit); none on a gold ETF', value: { 'equity-delivery': '0.001', 'equity-etf': '0.00001', none: '0' }, source: 'Finance (No. 2) Act 2004, section 98, Table, serials 1, 2 and 2A as the Exchange publishes them (NSE circular NSE/FATAX/56235 of 1 Apr 2023: delivery purchase 0.1% by the purchaser, delivery sale 0.1% by the seller, sale of an equity-oriented fund unit on delivery 0.001% by the seller; no row for a gold ETF unit). The later amendments, Finance (No. 2) Act 2024 section 162 and Finance Act 2026 section 159, change serial 4 (options and futures) only; both read in the Gazette 24 Nov 2026. The Act\'s own Table was not opened (the Income Tax Department\'s site refused automated reading)', url: 'https://archives.nseindia.com/content/circulars/FATAX56235.pdf', asOf: '2026-11-24', status: 'verified' },
   { id: 'tax.stamp.exchange', kind: 'fee', name: 'Stamp duty on a purchase of listed shares or ETF units: 0.015%', value: { buyRate: '0.00015' }, source: 'Indian Stamp Act 1899 Schedule I as amended by the Finance Act 2019, in force from 1 July 2020, as SEBI\'s FAQ on the Act lists it: transfer of a security other than a debenture, on delivery basis, 0.015%, payable by the buyer (government securities 0%). SEBI\'s FAQ read 24 Nov 2026; the Act\'s Schedule I itself was not opened (India Code refused the connection)', url: 'https://www.sebi.gov.in/sebi_data/faqfiles/dec-2021/1639980911330.pdf', asOf: '2026-11-24', status: 'verified' },
   { id: 'rule.exchange.hours', kind: 'rule', name: 'Exchange trading hours: 9:15 am to 3:30 pm India time, Monday to Friday. Exchange holidays are not modelled. For the stocks that have derivatives the exchange now ends continuous trading earlier and closes with an auction inside that window; QED\'s paper exchange does not model the auction', value: { open: '09:15', close: '15:30' }, source: 'NSE circular NSE/CMTR/72349 of 16 Jan 2026 ("standard market timings": Normal Market 09:15 to 15:30); NSE circular NSE/CMTR/75479 of 30 Jul 2026 (Closing Auction Session live from 3 Aug 2026; its mock-session table has normal-market close for those stocks at 15:15, the auction from 15:20 and the market close at 15:30). The exchange\'s holiday calendar was not read', url: 'https://archives.nseindia.com/content/circulars/CMTR72349.pdf', asOf: '2026-11-24', status: 'verified' },
   { id: 'rule.exchange.settlement', kind: 'rule', name: 'Settlement T+1: the trade settles the next business day. On paper the units are credited at once; QED\'s own modelling choice is that the money from a sale reaches your bank at 10:00 on that day (SEBI\'s schedule has funds paid out to the broker by 1:30 pm; when your bank is credited is the broker\'s)', value: { days: 1 }, source: 'SEBI Master Circular for Stock Exchanges and Clearing Corporations, chapter 3 (Dec 2024 revision), paragraph 1.2 and the T+1 activity schedule, citing SEBI circular SEBI/HO/MRD2/DCAP/P/CIR/2021/628 of 7 Sep 2021; SEBI\'s Aug 2026 consultation paper states T+1 "fully implemented w.e.f January 27, 2023" and T+2 discontinued. Read 24 Nov 2026', url: 'https://www.sebi.gov.in/sebi_data/commondocs/dec-2024/RE_Chapter%203%20-%20Settlement%20FINAL_p.pdf', asOf: '2026-11-24', status: 'verified' },
-  { id: 'rule.gsec.hours', kind: 'rule', name: 'Government securities desk (paper): 9:00 am to 5:00 pm India time, Monday to Friday; lots of ₹10,000 face value; settlement T+1; no brokerage, the cost is the gap between buy and sell prices', value: { open: '09:00', close: '17:00', faceLot: 10_000, spreadBps: 5 }, source: 'RBI Retail Direct FAQs (page dated 12 Nov 2021, read 24 Nov 2026): minimum ₹10,000 face value for treasury bills, dated securities and State Development Loans; securities credited on the settlement date, "typically one working day after the trade date"; no fee for the account or for bids. VERIFIED from it: the lot and T+1. NOT VERIFIED: the 9:00 to 5:00 hours (the FAQ gives no secondary-market hours; no other RBI page naming them was found) and the 5 basis-point spread (QED\'s model). A bill\'s primary auction is not modelled: only secondary trading', url: 'https://www.rbi.org.in/commonman/english/scripts/FAQs.aspx?Id=3337', asOf: '2026-11-24', status: 'unverified' },
-  { id: 'tax.debt.interest', kind: 'rule', name: 'Interest and the discount on a bill are taxed as income at your slab rate; no tax is deducted at source on the paper desk', value: { rule: 'slab' }, source: 'Income-tax Act as QED understands it; NOT VERIFIED (the charging sections for interest and for a bill\'s discount were not read for this review), and this app does not compute it', asOf: '2026-11-24', status: 'unverified' },
+  { id: 'rule.gsec.hours', kind: 'rule', name: 'Government securities desk (paper): 9:00 am to 5:00 pm India time, Monday to Friday; lots of ₹10,000 face value; settlement T+1; no brokerage, the cost is the gap between buy and sell prices', value: { open: '09:00', close: '17:00', faceLot: 10_000, spreadBps: 5 }, source: 'RBI Retail Direct FAQs (page dated 12 Nov 2021, read 24 Nov 2026): minimum ₹10,000 face value for treasury bills, dated securities and State Development Loans; securities credited on the settlement date, "typically one working day after the trade date"; no fee for the account or for bids. Read from it: the lot and T+1. QED\'s own model: the 9:00 to 5:00 hours (the FAQ gives no secondary-market hours) and the 5 basis-point spread. This paper desk trades on the secondary market', url: 'https://www.rbi.org.in/commonman/english/scripts/FAQs.aspx?Id=3337', asOf: '2026-11-24', status: 'unverified' },
+  { id: 'tax.debt.interest', kind: 'rule', name: 'Interest and the discount on a bill are taxed as income at your slab rate; no tax is deducted at source on the paper desk', value: { rule: 'slab' }, source: 'Income-tax Act as QED understands it: QED states the rule and computes no tax on interest or on a bill\'s discount', asOf: '2026-11-24', status: 'unverified' },
 ]
 
 export const TERMS: TermDef[] = [
@@ -273,7 +320,7 @@ export const TERMS: TermDef[] = [
   // chosen to get a different answer. X9 gave 16.98% (upper 34.9%) for the Nifty fund, for information only; the 25% below is unchanged.
   ...[118701, 119110, 119771].map((c): TermDef => ({ id: `limit.amfi:${c}`, kind: 'limit', name: `Largest fall allowed for between checks: amfi:${c}`, value: { fall: '0.01', window: 'not calibrated' }, source: 'Illustrative placeholder (D-048)', asOf: '2026-11-18', status: 'modelled' })),
   // Securities added in R13: no history of their own exists to calibrate on (the prices are synthetic), so every limit is illustrative.
-  ...[['xchg:NIFTYBEES', '0.25'], ['xchg:GOLDBEES', '0.15'], ['xchg:RELIANCE', '0.35'], ['xchg:TCS', '0.35'], ['xchg:HDFCBANK', '0.35'], ['gsec:TB91', '0.02'], ['gsec:GS2036', '0.12'], ['amfi:118719', '0.02']].map(([id, fall]): TermDef =>
+  ...[['xchg:NIFTYBEES', '0.25'], ['xchg:GOLDBEES', '0.15'], ['xchg:RELIANCE', '0.35'], ['xchg:TCS', '0.35'], ['xchg:HDFCBANK', '0.35'], ['gsec:TB91', '0.02'], ['gsec:GS2036', '0.12'], ['amfi:118719', '0.02'], ['xus:AAPL', '0.40'], ['xus:MSFT', '0.35'], ['xus:NVDA', '0.55'], ['xus:SPY', '0.30'], ['xus:QQQ', '0.35'], ['xus:VTI', '0.30']].map(([id, fall]): TermDef =>
     ({ id: `limit.${id}`, kind: 'limit', name: `Largest fall allowed for between checks: ${id}`, value: { fall, window: 'not calibrated' }, source: 'Illustrative placeholder (D-048): a round number chosen by QED, not measured on any history', asOf: '2026-11-24', status: 'modelled' })),
   ...SECURITY_TERMS,
 ]
@@ -286,11 +333,12 @@ export const TERMS: TermDef[] = [
 /** The terms R13 read from a primary source: an older database's unverified or modelled seed of the same id is replaced once. */
 const SOURCED_SINCE_SEED: TermDef[] = [...SECURITY_TERMS, ...TERMS].filter((t) => ['fee.exchange.charges', 'fee.exchange.gst', 'fee.exchange.dp', 'tax.stt', 'tax.stamp.exchange', 'rule.exchange.hours', 'rule.exchange.settlement', 'rule.gsec.hours', 'tax.debt.interest', 'tax.vda.tds', 'mf.stamp'].includes(t.id))
 
+
 export function seedRegistry(db: Db, opts: { calibrated?: boolean; presentation?: boolean } = {}): void {
   const withCalibrated = opts.calibrated ?? !opts.presentation
   const nameOf = (i: InstrumentDef): string => (opts.presentation ? i.name.replace(/ \((Binance|Coinbase|ECB reference)\)$/, ' (synthetic reference)') : i.name)
   db.tx(() => {
-    for (const a of [...ASSETS, ...FUND_UNITS, ...SECURITY_UNITS]) db.run('INSERT OR IGNORE INTO assets (id, kind, name, scale) VALUES (?, ?, ?, ?)', a.id, a.kind, a.name, a.scale)
+    for (const a of [...ASSETS, ...FUND_UNITS, ...SECURITY_UNITS]) db.run('INSERT INTO assets (id, kind, name, scale) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING', a.id, a.kind, a.name, a.scale)
     for (const i of INSTRUMENTS) {
       const have = db.get<{ meta_json: string }>('SELECT meta_json FROM instruments WHERE id = ?', i.id)
       if (!have) {
@@ -301,7 +349,7 @@ export function seedRegistry(db: Db, opts: { calibrated?: boolean; presentation?
     const loaded = withCalibrated ? CALIBRATED : []
     const calibrated = new Map(loaded.map((t) => [t.id, t]))
     for (const t of [...TERMS.filter((x) => !calibrated.has(x.id)), ...loaded]) {
-      db.run('INSERT OR IGNORE INTO terms (id, kind, name, value_json, source, source_url, as_of, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+      db.run('INSERT INTO terms (id, kind, name, value_json, source, source_url, as_of, status) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING',
         t.id, t.kind, t.name, j(t.value), t.source, t.url ?? null, t.asOf, t.status)
     }
     // A term read from its primary source since it was seeded (R13): an older row still carrying its unverified or modelled

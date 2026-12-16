@@ -22,9 +22,12 @@
  * (or by Google, server/google.ts) looks and prepares. It approves nothing and is never authority over the wallet.
  */
 import { createHmac, randomBytes, scrypt, timingSafeEqual } from 'node:crypto'
+import { readFileSync } from 'node:fs'
 import { AppError, audit, bad, type Db, newId } from './core.ts'
 import { logAccess } from './records.ts'
 import { sha256hex } from './receipts.ts'
+import { NOT_HOUSE } from './owners.ts'
+import { observeSession } from './risk/devices.ts' // R17 RISK hook (RR-7.2)
 
 const N = 2 ** 17, R = 8, P = 1, KEYLEN = 32
 /**
@@ -83,6 +86,11 @@ const COMMON = new Set(['password123', 'password1234', '1234567890', 'qwertyuiop
 // The words most guessing lists start from. A password that is one of them with digits or symbols added, or that
 // holds them alone, is refused (the review of D-094 found "password12" and "qwerty1234" accepted).
 const COMMON_WORDS = ['password', 'passw0rd', 'qwerty', 'qwertz', 'azerty', 'asdfgh', 'zxcvbn', 'iloveyou', 'letmein', 'welcome', 'admin', 'monkey', 'dragon', 'football', 'baseball', 'sunshine', 'princess', 'trustno1', 'abc123', 'master', 'shadow', 'superman', 'whatever', 'qazwsx', 'india', 'cricket']
+/**
+ * The most common passwords of ten characters or more (server/common-passwords.txt: NCSC's 100,000 most used, from SecLists, MIT;
+ * ASVS 5.0 V6.2.4). Read once, here; checked only when a password is SET (sign-up, change, reset), never when one is typed to sign in.
+ */
+export const COMMON_LIST: ReadonlySet<string> = new Set(readFileSync(new URL('./common-passwords.txt', import.meta.url), 'utf8').split('\n').filter((l) => l !== '' && !l.startsWith('#')))
 /** Too easy to guess: a common password, a common word dressed with digits and symbols, one repeated character, or a run. */
 export function guessable(pw: string): boolean {
   const p = pw.toLowerCase()
@@ -122,11 +130,15 @@ export function contextual(pw: string, own: string[] = []): boolean {
  * must not contain whole (the handle; the name before the @ of the address the account is opened with); `own`: the words
  * it must not be built from (those, and the person's name). One rule for every way a password is set.
  */
-export function passwordProblem(pw: string, inside: string[], own: string[]): string | null {
+export function passwordProblem(raw: string, inside: string[], own: string[]): string | null {
+  // ONE form for every rule: the one that is stored (derive() hashes the NFKC form), so full-width digits and letters, ligatures and other
+  // compatibility forms cannot get round the length, the common-password list, the guessable rules or the context words (R17 round 3).
+  const pw = raw.normalize('NFKC')
+  const fold = (w: string): string => w.normalize('NFKC').toLowerCase()
   if (pw.length < 10) return 'Use at least 10 characters.'
   if (pw.length > 200) return 'Use at most 200 characters.'
-  if (guessable(pw) || inside.some((w) => w.length >= 3 && pw.toLowerCase().includes(w.toLowerCase()))) return 'That password is too easy to guess.'
-  if (contextual(pw, own)) return 'That password is made from the name of this service or your own name or handle. Choose one that is not.'
+  if (guessable(pw) || COMMON_LIST.has(fold(pw)) || inside.some((w) => w.length >= 3 && fold(pw).includes(fold(w)))) return 'That password is too easy to guess.'
+  if (contextual(pw, own.map((w) => w.normalize('NFKC')))) return 'That password is made from the name of this service or your own name or handle. Choose one that is not.'
   return null
 }
 /**
@@ -216,7 +228,7 @@ export const work = { emailDerivations: 0 }
 function installSalt(db: Db): Buffer {
   const have = db.get<{ value: string }>(`SELECT value FROM meta WHERE key = 'email_login_salt'`)?.value
   if (have) return Buffer.from(have, 'hex')
-  db.run(`INSERT OR IGNORE INTO meta (key, value) VALUES ('email_login_salt', ?)`, randomBytes(32).toString('hex'))
+  db.run(`INSERT INTO meta (key, value) VALUES ('email_login_salt', ?) ON CONFLICT DO NOTHING`, randomBytes(32).toString('hex'))
   return Buffer.from(db.get<{ value: string }>(`SELECT value FROM meta WHERE key = 'email_login_salt'`)!.value, 'hex')
 }
 /**
@@ -251,6 +263,7 @@ function openPasswordSession(db: Db, userId: string, meta: { ip: string; ua: str
   db.tx(() => {
     db.run('INSERT INTO sessions (id_hash, user_id, created_at, last_seen_at, expires_at, csrf, ua, stepup_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', sha256hex(token), userId, now, now, expiresAt, csrf, meta.ua.slice(0, 200), now)
     capSessions(db, userId, now)
+    observeSession(db, sha256hex(token), now) // R17 RISK hook (RR-7.2): the device this session opened from; a first one is the baseline, a later one is told to the person
     audit(db, now, userId, 'owner', 'login', userId, by === 'email' ? { method: 'password', by: 'email' } : { method: 'password' }, meta.ip)
   })
   logAccess(db, userId, 'sign-in', { method: 'password', ip: meta.ip, ua: meta.ua.slice(0, 200) }, now)
@@ -311,7 +324,7 @@ export async function login(db: Db, input: { handle: unknown; password: unknown 
   if (!rateLimit(db, `login:${meta.ip}`, 30, 15 * 60_000, now)) throw new AppError(429, 'too_many', 'Too many sign-in attempts. Wait a few minutes.')
   // a handle never holds an @ (HANDLE_RE): what holds one is an address
   if (typed.includes('@') && !typed.startsWith('@')) return loginWithEmail(db, typed, password, meta, now)
-  const u = db.get<{ id: string; pw_hash: string; failed_logins: number; locked_until: number | null }>('SELECT id, pw_hash, failed_logins, locked_until FROM users WHERE handle = ?', handle)
+  const u = db.get<{ id: string; pw_hash: string; failed_logins: number; locked_until: number | null }>(`SELECT id, pw_hash, failed_logins, locked_until FROM users WHERE LOWER(handle) = LOWER(?) AND ${NOT_HOUSE}`, handle)
   if (u?.locked_until && u.locked_until > now) { await verifyPassword(password, await dummyHash()); throw locked() }
   // An account made with a passkey has no password ('!'). It is answered exactly as an unknown handle is: the same
   // hash is computed, and no failure is counted, so neither the time taken nor a lock-out reveals that it exists.

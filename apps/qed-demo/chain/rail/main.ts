@@ -35,9 +35,12 @@
 import { randomBytes } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { bindWalletStores } from "../../server/store-mode-file.ts";
 import { defaultConfig } from "./config.ts";
+import { assertWalletMode } from "./mode-guard.ts";
 import { createRailServer } from "./http.ts";
 import { createHost, createRail } from "./index.ts";
+import { say } from "./say.ts";
 import { publicError } from "./service.ts";
 
 /** The bearer token of the one client. Created with mode 600 on first start; never printed. */
@@ -53,7 +56,11 @@ export function loadOrCreateToken(path: string): string {
 }
 
 export async function main(): Promise<void> {
-  const cfg = defaultConfig({ log: (line) => console.log(`[rail] ${line}`) });
+  // R17 stage 2 item 4: the mode through the one function, this service's own test switches refused as the API's are, and its store bound to the mode for life
+  const mode = assertWalletMode();
+  const cfg = defaultConfig({ log: (line) => say("info", `[rail] ${line}`) });
+  mkdirSync(cfg.dataDir, { recursive: true });
+  bindWalletStores(cfg.dbPath, cfg.railDir, mode);
   const port = Number(process.env.QED_RAIL_PORT ?? 5176);
   mkdirSync(cfg.railDir, { recursive: true });
   const tokenPath = join(cfg.dataDir, "rail.token");
@@ -64,17 +71,17 @@ export async function main(): Promise<void> {
   const host = cfg.mode === "baseline-parity" ? createRail(cfg).host : createHost(cfg);
   const server = createRailServer(host, { token, port });
   await new Promise<void>((ok, fail) => { server.once("error", fail); server.listen(port, "127.0.0.1", () => ok()); });
-  console.log(`QED chain rail on http://127.0.0.1:${port} (loopback only, ${cfg.mode}). Bearer token file: ${tokenPath} (mode 600).`);
-  console.log(cfg.mode === "baseline-parity" ? "Local Anvil chain 31337, valueless test tokens, the release's development keys (baseline parity only). /health is 503 until the chain and contracts answer." : "Local Anvil chain 31337, valueless test tokens; workspaces are created with POST /workspaces and owned by passkey accounts. /health is 503 until the chain and contracts answer.");
+  say("info", `QED chain rail on http://127.0.0.1:${port} (loopback only, ${cfg.mode}). Bearer token file: ${tokenPath} (mode 600).`);
+  say("info", cfg.mode === "baseline-parity" ? "Local Anvil chain 31337, valueless test tokens, the release's development keys (baseline parity only). /health is 503 until the chain and contracts answer." : "Local Anvil chain 31337, valueless test tokens; workspaces are created with POST /workspaces and owned by passkey accounts. /health is 503 until the chain and contracts answer.");
   host.start().then(
-    () => console.log(`[rail] ready${host.restoredFromState ? " (chain state restored)" : " (fresh chain deployed)"}`),
-    (e) => console.error(`[rail] failed to start: ${publicError(e)}`),
+    () => say("info", `[rail] ready${host.restoredFromState ? " (chain state restored)" : " (fresh chain deployed)"}`),
+    (e) => say("error", `[rail] failed to start: ${publicError(e)}`),
   );
   let closing = false;
   const shutdown = (signal: string) => {
     if (closing) return;
     closing = true;
-    console.log(`[rail] ${signal}: stopping`);
+    say("info", `[rail] ${signal}: stopping`);
     const force = setTimeout(() => process.exit(1), 8_000);
     force.unref();
     server.close();
@@ -82,5 +89,5 @@ export async function main(): Promise<void> {
     host.stop().catch(() => {}).finally(() => process.exit(0));
   };
   for (const s of ["SIGINT", "SIGTERM"] as const) process.on(s, () => shutdown(s));
-  process.on("unhandledRejection", (e) => console.error(`[rail] unhandled: ${publicError(e)}`));
+  process.on("unhandledRejection", (e) => say("error", `[rail] unhandled: ${publicError(e)}`));
 }

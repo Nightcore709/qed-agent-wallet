@@ -1,0 +1,28 @@
+{
+ "run": "r17-final-a",
+ "captures": 3864,
+ "screenshots": 3864,
+ "findings": 78,
+ "byRule": {
+  "no-next-step": 12,
+  "empty-collection": 8,
+  "empty-box": 46,
+  "hollow": 12
+ },
+ "byCurrency": {
+  "INR": 23,
+  "USD": 18,
+  "GBP": 18,
+  "EUR": 19
+ },
+ "byRoute": {
+  "/pay": 15,
+  "/workspace": 8,
+  "/passbook": 46,
+  "/judge": 4,
+  "/instructions": 4,
+  "/save/auto/:id": 1
+ },
+ "consolePages": 80,
+ "overflowCaptures": 0
+}

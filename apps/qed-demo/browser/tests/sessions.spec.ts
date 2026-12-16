@@ -6,6 +6,7 @@
 import { expect, test } from '../support/test.ts'
 import { addAuthenticator } from '../support/passkey.ts'
 import { query } from '../support/stack.ts'
+import { fillHousehold } from '../support/household.ts' // R17 G-SETUP: every set-up field, typed
 
 const unique = (p: string) => `${p}${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`
 
@@ -20,7 +21,7 @@ test('one session ends another from the security screen: the other is signed out
   await laptop.getByLabel('Name to sign with').fill(`Test ${handle}`)
   await laptop.getByRole('button', { name: 'Create account with a passkey' }).click()
   await laptop.getByRole('button', { name: 'Continue' }).click()
-  await laptop.getByRole('button', { name: 'Open the household' }).click()
+  await fillHousehold(laptop); await laptop.getByRole('button', { name: 'Open the household' }).click()
   await expect(laptop.getByRole('button', { name: 'Open the household' })).toHaveCount(0)
 
   // the same passkey, synced to a phone, signs in there
@@ -28,8 +29,8 @@ test('one session ends another from the security screen: the other is signed out
   const synced = await addAuthenticator(phone)
   await synced.load(await key.credentials())
   await phone.goto('/')
-  await phone.getByRole('button', { name: 'Sign in with your fingerprint, Face ID or device PIN' }).click()
-  await expect(phone.getByRole('button', { name: 'Sign in with your fingerprint, Face ID or device PIN' })).toHaveCount(0, { timeout: 20_000 })
+  await phone.getByRole('button', { name: 'Sign in with your fingerprint, face or device PIN' }).click()
+  await expect(phone.getByRole('button', { name: 'Sign in with your fingerprint, face or device PIN' })).toHaveCount(0, { timeout: 20_000 })
   const [person] = query<{ id: string }>('SELECT id FROM users WHERE handle = ?', handle)
   const open = () => query<{ n: number }>('SELECT COUNT(*) n FROM sessions WHERE user_id = ? AND revoked_at IS NULL', person!.id)[0]!.n
   expect(open()).toBe(2)
@@ -44,7 +45,7 @@ test('one session ends another from the security screen: the other is signed out
 
   // the phone is signed out at once; the laptop is not
   await phone.reload()
-  await expect(phone.getByRole('button', { name: 'Sign in with your fingerprint, Face ID or device PIN' })).toBeVisible({ timeout: 20_000 })
+  await expect(phone.getByRole('button', { name: 'Sign in with your fingerprint, face or device PIN' })).toBeVisible({ timeout: 20_000 })
   await laptop.reload()
   await expect(laptop.getByRole('heading', { level: 1 })).toHaveText('Security and recovery')
 })

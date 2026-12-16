@@ -27,6 +27,7 @@ import { dirname, join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
 import { addAuthenticator } from '../browser/support/passkey.ts'
+import { migrateFirst } from './lib/migrate-first.ts' // R17 G-START (O-26): migrate to completion before the engine and the API
 
 const here = dirname(fileURLToPath(import.meta.url))
 const app = join(here, '..')
@@ -92,6 +93,7 @@ const launch = () => chromium.launch({ channel: 'chrome', headless: true, timeou
 let current: Page | null = null
 
 try {
+  migrateFirst(app, env)
   start('api'); start('engine')
   const up = await until(async () => (await health()).engine === true, 30_000)
   if (!up) throw new Error('The isolated engine and API did not come up within 30 seconds.')
@@ -205,7 +207,7 @@ try {
   const again = await addAuthenticator(page)
   await again.load(credentials)
   await page.goto(base + '/')
-  await page.getByRole('button', { name: 'Sign in with your fingerprint, Face ID or device PIN' }).click()
+  await page.getByRole('button', { name: 'Sign in with your fingerprint, face or device PIN' }).click()
   await page.waitForSelector('.statement', { timeout: 15_000 })
   await page.getByRole('button', { name: /Show earlier entries/ }).click().catch(() => {})
   await sleep(1500)

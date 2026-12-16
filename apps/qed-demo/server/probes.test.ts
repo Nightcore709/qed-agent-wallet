@@ -15,6 +15,7 @@ import { type Api, startApi } from './api.ts'
 import { loadConfig, openDb, SCHEMA_VERSION } from './core.ts'
 import { Engine } from './engine.ts'
 import { publicReport, readinessReport } from './probes.ts'
+import { ON_PG_ENGINE } from './pg-sql.fixtures.ts'
 
 interface Answer { status: number; json: Record<string, any> }
 function get(port: number, path: string, host: string): Promise<Answer> {
@@ -47,7 +48,7 @@ describe('readinessReport', () => {
       const other = readinessReport({ db, now, draining: false, wallet: 'up', requireWallet: false })
       expect(other.ready).toBe(false)
       expect(other.checks.find((c) => c.name === 'schema')!.detail).toContain(`this build is at ${SCHEMA_VERSION}`)
-      expect(publicReport(other)).toEqual({ ready: false, checks: { database: true, schema: false, engine: true, accepting: true, wallet: true } })
+      expect(publicReport(other)).toEqual({ ready: false, checks: { database: true, schema: false, engine: true, register: true, accepting: true, wallet: true } })
     } finally { db.close() }
   })
 
@@ -74,9 +75,10 @@ describe('the probes of a local API', () => {
     expect(await get(PORT, '/api/live', HOST)).toMatchObject({ status: 200, json: { live: true } })
     const before = await get(PORT, '/api/ready', HOST)
     expect(before.status).toBe(503)
-    expect(names(before)).toEqual({ database: true, schema: true, engine: false, accepting: true, wallet: false })
+    expect(names(before)).toEqual({ database: true, schema: true, engine: false, register: true, accepting: true, wallet: false, 'approval-origins': true }) // R15: no engine has reported its origins yet: said, not failed
     expect(before.json.checks.find((c: { name: string }) => c.name === 'wallet')).toMatchObject({ gating: false, detail: 'no wallet service is configured' })
-    const engine = new Engine({ dbPath }, { live: false })
+    // the engine given the API's own configuration, as the supervisor gives it: they agree on approval origins (D-223 gates it)
+    const engine = new Engine(loadConfig({ QED_DB: dbPath, QED_API_PORT: String(PORT), QED_AI_PROVIDER: 'none', QED_RAIL_TOKEN_FILE: join(dir, 'none') }), { live: false })
     engine.start()
     try {
       const after = await get(PORT, '/api/ready', HOST)
@@ -89,9 +91,10 @@ describe('the probes of a local API', () => {
   })
 
   it('is not ready when another build has moved the database to another schema', async () => {
-    const engine = new Engine({ dbPath }, { live: false })
+    const engine = new Engine({ dbPath, moneyMode: 'paper' }, { live: false })
     engine.start()
-    const raw = new DatabaseSync(dbPath)
+    // a writer beside the API and the engine: SQLite's own handle on the file; on PostgreSQL the store path's database, through the port
+    const raw = ON_PG_ENGINE ? (() => { const d = openDb(dbPath); return { prepare: (sql: string) => ({ run: (...p: string[]) => d.run(sql, ...p) }), exec: (_: string) => undefined, close: () => d.close() } })() : new DatabaseSync(dbPath)
     try {
       raw.exec('PRAGMA busy_timeout = 5000')
       raw.prepare(`UPDATE meta SET value = ? WHERE key = 'schema_version'`).run(String(Number(SCHEMA_VERSION) + 1))
@@ -107,7 +110,7 @@ describe('the probes of a local API', () => {
 
   it('keeps the health answer the scripts read: the engine\'s status and the open interfaces', async () => {
     const h = await get(PORT, '/api/health', HOST)
-    expect(Object.keys(h.json).sort()).toEqual(['engine', 'interfaces', 'now', 'ok'])
+    expect(Object.keys(h.json).sort()).toEqual(['disk', 'engine', 'interfaces', 'now', 'ok']) // R17: the operators' answer also carries the free space of the data disk (server/disk-watch.test.ts)
     expect(Object.keys(h.json.engine)).toContain('pid')
   })
 })
@@ -123,11 +126,12 @@ describe('the probes under a public origin, behind a platform\'s health check', 
   afterAll(() => { api.close(); rmSync(dir, { recursive: true, force: true }) })
 
   it('the health-check host reaches the probes, with check names and results only', async () => {
-    const engine = new Engine({ dbPath }, { live: false })
+    // R15: the engine given the API's own environment, as the supervisor gives it, so the two agree on approval origins
+    const engine = new Engine(loadConfig({ QED_DB: dbPath, QED_API_PORT: String(PORT), QED_PUBLIC_ORIGIN: ORIGIN, QED_EXTRA_HOSTS: PROBE, QED_AI_PROVIDER: 'none', QED_RAIL_TOKEN_FILE: join(dir, 'none') }), { live: false })
     engine.start()
     try {
       const r = await get(PORT, '/api/ready', PROBE)
-      expect(r).toEqual({ status: 200, json: { ready: true, checks: { database: true, schema: true, engine: true, accepting: true, wallet: false } } })
+      expect(r).toEqual({ status: 200, json: { ready: true, checks: { database: true, schema: true, engine: true, register: true, accepting: true, wallet: false, 'approval-origins': true } } })
       expect((await get(PORT, '/api/live', PROBE)).status).toBe(200)
       const h = await get(PORT, '/api/health', PROBE)
       expect(h.json.engine).toEqual({ running: true }) // no pid, start time, ticks or open interfaces for a stranger

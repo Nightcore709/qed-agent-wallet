@@ -4,17 +4,20 @@
  * installation cannot send, that the email way is not available here, and what to use instead (the saved codes).
  */
 import { describe, expect, it } from 'vitest'
-import { CANNOT_SEND, noDeliveryWords, outboxWords } from './delivery-words.ts'
+import { noDeliveryTitle, noDeliveryWords, outboxWords, SENDS_NONE } from './delivery-words.ts'
 
-describe('words for an installation that cannot send messages', () => {
+describe('words for an installation that sends no messages', () => {
   const cases = ['reset', 'recover', 'address'] as const
 
-  it('each says the installation cannot send, and points at the saved recovery codes', () => {
-    expect(CANNOT_SEND).toBe('This installation of QED cannot send email or text messages')
+  it('each says what works here first (R17 H-CLEAR), that QED sends no message here, and points at the saved recovery codes', () => {
+    expect(SENDS_NONE).toBe('QED sends no email or text message here')
     for (const c of cases) {
       const w = noDeliveryWords(c)
-      expect(w.startsWith(CANNOT_SEND), c).toBe(true)
+      expect(w, c).toMatch(/^(Reset a lost password with|Recover with|QED reaches you inside QED)/)
+      expect(w, c).toContain(SENDS_NONE)
       expect(w, c).toMatch(/saved recovery code/)
+      expect(w, c).not.toMatch(/cannot|not available/i)
+      expect(noDeliveryTitle(c), c).not.toMatch(/not available|cannot/i)
     }
   })
 
@@ -22,11 +25,11 @@ describe('words for an installation that cannot send messages', () => {
     for (const c of cases) expect(noDeliveryWords(c), c).not.toMatch(/\bsent\b|on its way|check your email|we emailed|was emailed/i)
   })
 
-  it('each names what is not available here', () => {
-    expect(noDeliveryWords('reset')).toMatch(/password cannot be reset by email here/)
-    expect(noDeliveryWords('recover')).toMatch(/recovery cannot start by email here/)
-    expect(noDeliveryWords('recover')).toMatch(/recovery contact/)
-    expect(noDeliveryWords('address')).toMatch(/cannot confirm an email address or a phone number here/)
+  it('each names the way that works here', () => {
+    expect(noDeliveryWords('reset')).toBe('Reset a lost password with one of your saved recovery codes and a code from your recovery contact: QED sends no email or text message here.')
+    expect(noDeliveryWords('recover')).toBe('Recover with one of your saved recovery codes and a code from your recovery contact, or the account\'s password: QED sends no email or text message here.')
+    expect(noDeliveryWords('address')).toBe('QED reaches you inside QED: QED sends no email or text message here, so no address or phone number gets added. Keep your saved recovery codes: they are your way back in.')
+    expect([noDeliveryTitle('reset'), noDeliveryTitle('recover'), noDeliveryTitle('address')]).toEqual(['Use your saved recovery codes', 'Use your saved recovery codes', 'QED reaches you inside QED'])
   })
 })
 

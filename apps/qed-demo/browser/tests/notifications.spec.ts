@@ -5,6 +5,7 @@
  */
 import { expect, type Page, test } from '../support/test.ts'
 import { addAuthenticator } from '../support/passkey.ts'
+import { fillHousehold } from '../support/household.ts' // R17 G-SETUP: every set-up field, typed
 
 const unique = (p: string) => `${p}${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`
 
@@ -17,7 +18,7 @@ async function createAccount(page: Page, handle: string): Promise<void> {
   await page.getByRole('button', { name: 'Create account with a passkey' }).click()
   await expect(page.getByRole('heading', { name: 'Device sign-in is set up' })).toBeVisible()
   await page.getByRole('button', { name: 'Continue' }).click()
-  await page.getByRole('button', { name: 'Open the household' }).click()
+  await fillHousehold(page); await page.getByRole('button', { name: 'Open the household' }).click()
   await expect(page.getByRole('button', { name: 'Open the household' })).toHaveCount(0)
 }
 
@@ -40,7 +41,9 @@ test('a passkey added to the account is told on Home at once, acknowledged there
   await page.goto('/')
   const told = page.getByRole('article').filter({ hasText: 'A passkey was added to your account' })
   await expect(told).toBeVisible()
-  await expect(told).toContainText('If this was not you, open Security and recovery now')
+  // R16: the notice carries a "Not you?" link to Security beside Acknowledge (the long sentence stays in the sent messages: server/notify.test.ts);
+  // its accessible name says where it leads, "Not you? Open Security" (R17 SPECS-W fault 2: Link had dropped the aria-label)
+  await expect(told.getByRole('link', { name: 'Not you? Open Security', exact: true })).toHaveAttribute('href', '/security')
   await told.getByRole('button', { name: 'Acknowledge' }).click()
   await expect(page.getByRole('article').filter({ hasText: 'A passkey was added to your account' })).toHaveCount(0)
 

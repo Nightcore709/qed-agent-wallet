@@ -16,6 +16,7 @@
  * and the pack says so on its face: it is not evidence of any real payment, and its references are the paper bank's own.
  */
 import { type Db, notFound, parse, refused } from './core.ts'
+import { tryReadApprovalDocument } from './document-versions.ts'
 import { verifyChain } from './receipts.ts'
 import { listPauses } from './dispute-pause.ts'
 import { deadlinesFor, escalationFor } from './dispute-deadlines.ts'
@@ -79,8 +80,10 @@ export function disputePack(db: Db, userId: string, actionId: string, now: numbe
   const result = parse<Record<string, unknown>>(String(a.result_json), {})
   const ap = a.approval_id ? db.get<Row>('SELECT * FROM approvals WHERE id = ? AND user_id = ?', String(a.approval_id), userId) : undefined
   const signatures = ap ? db.all<{ person_id: string; credential_id: string; signed_at: number }>('SELECT person_id, credential_id, signed_at FROM approval_signatures WHERE approval_id = ? ORDER BY signed_at', String(ap.id)).map((s) => ({ person: s.person_id, credentialId: s.credential_id, signedAt: s.signed_at })) : []
+  // R17 DOCV: the signed document is read through the one door; one this build cannot read is left out of the pack (null), never partly shown
+  const apRead = ap ? tryReadApprovalDocument<Record<string, unknown>>({ purpose: String(ap.purpose), document: String(ap.document), doc_hash: String(ap.doc_hash) }) : null
   let approval: DisputePack['approval'] = null
-  if (ap) approval = { id: String(ap.id), docHash: String(ap.doc_hash), method: (ap.method as string | null) ?? null, confirmedAt: (ap.confirmed_at as number | null) ?? null, document: parse<unknown>(String(ap.document), null), signatures }
+  if (ap) approval = { id: String(ap.id), docHash: String(ap.doc_hash), method: (ap.method as string | null) ?? null, confirmedAt: (ap.confirmed_at as number | null) ?? null, document: apRead && !('problem' in apRead) ? apRead.doc : null, signatures }
   else if (a.program_id && a.run_id) {
     const run = db.get<{ version: number }>('SELECT version FROM runs WHERE id = ?', String(a.run_id))
     const v = run ? db.get<{ content_hash: string | null; approved_at: number | null }>('SELECT content_hash, approved_at FROM program_versions WHERE program_id = ? AND version = ?', String(a.program_id), run.version) : undefined
@@ -92,7 +95,7 @@ export function disputePack(db: Db, userId: string, actionId: string, now: numbe
   const chain = verifyChain(db, userId)
   const rail = db.get<{ rail: string; state: string; reason: string | null; reference: string | null; created_at: number }>('SELECT rail, state, reason, reference, created_at FROM pv_payments WHERE client_ref = ? AND user_id = ?', String(a.economic_id), userId)
   const y = db.get<{ name: string; handle: string; created_at: number; name_check: string | null; registered_name: string | null }>('SELECT name, handle, created_at, name_check, registered_name FROM payees WHERE user_id = ? AND handle = ?', userId, p.payeeHandle)
-  const doc = ap ? parse<{ estimate?: { label: string; value: string }[] }>(String(ap.document), {}) : {}
+  const doc = (apRead && !('problem' in apRead) ? apRead.doc : {}) as { estimate?: { label: string; value: string }[] }
   const signedCheck = doc.estimate?.find((l) => l.label === 'Name check')?.value ?? null
 
   const timeline: Omit<TimelineStep, 'iso'>[] = [{ at: Number(a.created_at), step: 'requested', detail: `Payment of ${homeMoneyExact(Number(p.amount))} to ${p.payeeName} (${p.payeeHandle}) asked for${a.origin === 'program' ? ' by an instruction' : ''}.` }]

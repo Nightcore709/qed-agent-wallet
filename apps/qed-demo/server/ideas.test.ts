@@ -9,7 +9,7 @@ import { describe, expect, it } from 'vitest'
 import { confirmApproval } from './approvals.ts'
 import { stepAllActions } from './execute.ts'
 import { createIdea, decide, ideaRecord, investigate, listIdeas, readWithAnswers } from './ideas.ts'
-import { saveProfile } from './household.ts'
+import { DEFAULT_OPENING, saveProfile } from './household.ts'
 import { post } from './ledger.ts'
 import { liquidity } from './liquidity.ts'
 import { submitApprovedAction } from './owner.ts'
@@ -20,6 +20,7 @@ import { type Kit, makeKit, settle } from './testkit.ts'
 import { overview } from './valuation.ts'
 import { prng } from '../shared/portfolio.ts'
 import { canonical } from '../shared/sha256.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 const DAY = 86_400_000
 /** A synthetic weekday record for one fund, written as the app records NAVs, its last value the market's latest. */
@@ -32,13 +33,17 @@ function history(k: Kit, id: string, from: string, drift: number, vol: number, s
       if (d.getUTCDay() === 0 || d.getUTCDay() === 6) continue
       v *= Math.exp(drift + vol * (rnd() * 2 - 1))
       last = d.toISOString().slice(0, 10)
-      k.db.run('INSERT OR REPLACE INTO daily_values (instrument_id, value_date, value, recv_ts, source) VALUES (?, ?, ?, ?, ?)', id, last, v.toFixed(4), k.clock.now(), 'test')
+      k.db.run('INSERT INTO daily_values (instrument_id, value_date, value, recv_ts, source) VALUES (?, ?, ?, ?, ?) ON CONFLICT (instrument_id, value_date) DO UPDATE SET value = excluded.value, recv_ts = excluded.recv_ts, source = excluded.source', id, last, v.toFixed(4), k.clock.now(), 'test')
     }
   })
   k.nav(id, last, v.toFixed(4))
 }
-function kit(): Kit {
-  const k = makeKit()
+// R17 (the floor lane, P8): loans the instalments of 5 December repay, so the worst case is exactly the example household's (₹6,50,000)
+// and nothing falls due after the next 30 days: the second floor check is the first over again, and the floor edges these tests pin are
+// the ones they were written for. What must stay in the bank is lower (₹1,42,125.56); the free-money tests here read it, they do not pin it.
+const ENDS_IN_DECEMBER = { ...DEFAULT_OPENING, personalLoan: 900_000, homeLoan: 1_900_000 }
+function kit(opening?: typeof ENDS_IN_DECEMBER): Kit {
+  const k = makeKit(opening ? { opening } : {})
   history(k, 'amfi:120716', '2022-10-03', 0.0005, 0.012, 1) // Nifty 50 index
   history(k, 'amfi:120684', '2022-10-03', 0.0006, 0.015, 2) // Nifty Next 50
   history(k, 'amfi:122639', '2022-10-03', 0.0006, 0.011, 3) // flexi cap
@@ -83,6 +88,7 @@ describe('the investigation keeps five things apart', () => {
     // the basket leaves out the fund whose record starts later, so every plan is judged on the same windows
     expect(i.evidence.outcomes.find((o) => o.id === 'basket')!.label).toBe('Equal shares of 4 funds')
     expect(i.evidence.windows).toBeGreaterThan(500)
+    expect(i.evidence.sources).toEqual(['test']) // the providers of every series used, so the page can show each one's attribution (R15)
     expect(i.evidence.firstStart! >= '2022-10-03').toBe(true)
     const cash = i.evidence.outcomes.find((o) => o.id === 'cash')!
     expect(cash.lostIn).toBe(0)
@@ -119,7 +125,7 @@ describe('the investigation keeps five things apart', () => {
   })
 
   it('the floor: a purchase that would take the worst case below it is not offered, with the most that keeps it (seeded fault)', async () => {
-    const k = kit()
+    const k = kit(ENDS_IN_DECEMBER) // R17 (P8): see ENDS_IN_DECEMBER; the second figure's verdict is floor-reserve-claims.r17-floor.test.ts F6
     saveProfile(k.db, k.userId, { line: Math.floor((overview(k.db, k.market, k.userId, k.clock.now()).worst.gHat - 1_000_000) / 100) * 100 })
     const i = await inv(k, '₹50,000 into the Nifty 50 index fund once')
     expect(verdicts(i).compatible).toBe('no')
@@ -183,7 +189,7 @@ describe('the decision and what follows', () => {
     expect(rec1).toMatchObject({ state: 'awaiting-signature', choice: 'order', reason: 'For the long run', order: { approvalId, signed: false, action: null } })
     // the owner signs; the action is made from the signed document and runs through the engine's own checks
     const docHash = k.db.get<{ doc_hash: string }>('SELECT doc_hash FROM approvals WHERE id = ?', approvalId)!.doc_hash
-    confirmApproval(k.db, k.userId, approvalId, { method: 'passkey', docHash }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, approvalId, k.clock.now())
     submitApprovedAction(k.ctx, k.userId, approvalId)
     await stepAllActions(k.ctx)
     const rec2 = ideaRecord(k.ctx, k.userId, id, k.clock.now())
@@ -223,7 +229,7 @@ describe('the decision and what follows', () => {
     expect(ideaRecord(k.ctx, k.userId, id, k.clock.now()).state).toBe('awaiting-signature')
     const req = requestProgramApproval(k.ctx, k.userId, programId)
     const hash = k.db.get<{ doc_hash: string }>('SELECT doc_hash FROM approvals WHERE id = ?', req.approvalId)!.doc_hash
-    confirmApproval(k.db, k.userId, req.approvalId, { method: 'passkey', docHash: hash }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, req.approvalId, k.clock.now())
     activateProgram(k.ctx, k.userId, programId, req.approvalId)
     const rec = ideaRecord(k.ctx, k.userId, id, k.clock.now())
     expect(rec.state).toBe('acted')

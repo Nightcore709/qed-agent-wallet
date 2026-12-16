@@ -14,9 +14,10 @@ import { join } from 'node:path'
 import { DatabaseSync } from 'node:sqlite'
 import { afterEach, describe, expect, it } from 'vitest'
 import { type Api, startApi } from './api.ts'
-import { APP_ROOT, loadConfig } from './core.ts'
+import { APP_ROOT, loadConfig, openDb } from './core.ts'
 import { Engine } from './engine.ts'
 import { SoftAuthenticator } from './softauthn.ts'
+import { ON_PG_ENGINE } from './pg-sql.fixtures.ts'
 
 const dirs: string[] = [], apis: Api[] = [], children: ChildProcess[] = [], engines: Engine[] = []
 afterEach(() => {
@@ -28,14 +29,15 @@ afterEach(() => {
 const scratch = (): string => { const d = mkdtempSync(join(tmpdir(), 'qed-shutdown-')); dirs.push(d); return d }
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 const heartbeat = (dbPath: string): Record<string, unknown> => {
-  const d = new DatabaseSync(dbPath, { readOnly: true })
+  if (ON_PG_ENGINE) { const db = openDb(dbPath); try { return JSON.parse(db.get<{ detail_json: string }>(`SELECT detail_json FROM heartbeats WHERE service = 'engine'`)!.detail_json) as Record<string, unknown> } finally { db.close() } }   // the store path's database on PostgreSQL
+  const d = new DatabaseSync(dbPath, { readOnly: true, timeout: 5000 }) // wait out the engine's brief write lock: read at once, it failed two gates under load (16 Dec, H24)
   try { return JSON.parse((d.prepare(`SELECT detail_json FROM heartbeats WHERE service = 'engine'`).get() as { detail_json: string }).detail_json) as Record<string, unknown> } finally { d.close() }
 }
 
 describe('the engine stops gracefully', () => {
   it('a pass under way ends at its next step boundary: nothing after it runs, the last heartbeat says stopped, the lock is free', async () => {
     const dbPath = join(scratch(), 'qed.db')
-    const engine = new Engine({ dbPath }, { live: false })
+    const engine = new Engine({ dbPath, moneyMode: 'paper' }, { live: false })
     engines.push(engine)
     let release!: () => void
     const gate = new Promise<void>((r) => { release = r })
@@ -56,14 +58,14 @@ describe('the engine stops gracefully', () => {
     expect(r.waitedMs).toBeLessThan(5_000)
     expect(railCalls).toBe(0) // the pass stopped at the boundary after the step; the next step never started
     expect(heartbeat(dbPath).stopped).toBe(true)
-    const next = new Engine({ dbPath }, { live: false })
+    const next = new Engine({ dbPath, moneyMode: 'paper' }, { live: false })
     engines.push(next)
     expect(() => next.start()).not.toThrow() // the lock was released and the stop was recorded
   })
 
   it('a step that does not finish within the grace is abandoned: the engine still closes and a successor can start', async () => {
     const dbPath = join(scratch(), 'qed.db')
-    const engine = new Engine({ dbPath }, { live: false })
+    const engine = new Engine({ dbPath, moneyMode: 'paper' }, { live: false })
     engines.push(engine)
     let entered = false
     engine.ctx.venues.crypto.tick = () => { entered = true; return new Promise<void>(() => { /* never answers */ }) }
@@ -73,7 +75,7 @@ describe('the engine stops gracefully', () => {
     expect(r.abandoned).toBe(true)
     expect(r.waitedMs).toBeGreaterThanOrEqual(300)
     expect(heartbeat(dbPath).stopped).toBe(true)
-    const next = new Engine({ dbPath }, { live: false })
+    const next = new Engine({ dbPath, moneyMode: 'paper' }, { live: false })
     engines.push(next)
     expect(() => next.start()).not.toThrow()
   })

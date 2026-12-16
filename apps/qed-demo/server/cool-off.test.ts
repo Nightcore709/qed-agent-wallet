@@ -55,8 +55,11 @@ async function sign(db: DB, personId: string, auth: SoftAuthenticator, token: st
   const s = sessionFor(db, token, now)!
   const { approvalChallenge } = await import('./passkeys.ts')
   const b = await beginReauth(db, RP, personId, 'approval', approvalChallenge(a.id, a.doc_hash), { approvalId: a.id, docHash: a.doc_hash }, now)
-  const v = await finishReauth(db, RP, s, 'approval', { challengeId: b.challengeId, response: auth.get(b.options as never) }, now)
-  return signApproval(db, personId, a.id, { personId, role: 'owner', credentialId: v.credential.id, evidence: {}, sessionHash: s.sessionHash }, sha256hex(document), now)
+  const response = auth.get(b.options as never) as { response: { authenticatorData: string; clientDataJSON: string; signature: string } }
+  const v = await finishReauth(db, RP, s, 'approval', { challengeId: b.challengeId, response }, now)
+  // R15 AUTHFIX: the evidence the confirm route stores (server/api.ts), which signApproval now verifies (was {})
+  const evidence = { credentialId: v.credential.id, challenge: v.challenge, authenticatorData: response.response.authenticatorData, clientDataJSON: response.response.clientDataJSON, signature: response.response.signature }
+  return signApproval(db, personId, a.id, { personId, role: 'owner', credentialId: v.credential.id, evidence, sessionHash: s.sessionHash }, sha256hex(document), now)
 }
 
 describe('a new passkey cools off for 24 hours (RISK-068, Q-062)', () => {
@@ -68,7 +71,7 @@ describe('a new passkey cools off for 24 hours (RISK-068, Q-062)', () => {
     expect((await sign(db, personId, phone, phoneToken, NEW_PASSKEY_LIMIT_PAISE, T0 + 3000)).complete).toBe(true)
     await expect(sign(db, personId, phone, phoneToken, NEW_PASSKEY_LIMIT_PAISE + 1, T0 + 4000)).rejects.toMatchObject({ status: 409, code: 'passkey_cooling_off' })
     // nothing of the refused signature was kept
-    expect(db.get<{ n: number }>(`SELECT COUNT(*) n FROM approval_signatures s JOIN approvals a ON a.id = s.approval_id WHERE a.subject LIKE ?`, `action:test-${NEW_PASSKEY_LIMIT_PAISE + 1}-%`)!.n).toBe(0)
+    expect(db.get<{ n: number }>(`SELECT COUNT(*) n FROM approval_signatures s JOIN approvals a ON a.id = s.approval_id WHERE LOWER(a.subject) LIKE LOWER(?)`, `action:test-${NEW_PASSKEY_LIMIT_PAISE + 1}-%`)!.n).toBe(0)
     // the older passkey signs the same size at once
     const laptopToken = await signin(db, laptop, T0 + 5000)
     expect((await sign(db, personId, laptop, laptopToken, 50_000_000, T0 + 6000)).complete).toBe(true)

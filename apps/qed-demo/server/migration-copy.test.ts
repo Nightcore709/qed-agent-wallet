@@ -22,6 +22,8 @@ import { testKeys } from './key-fixture.ts'
 import { FileKekProvider, KeyError } from './keys.ts'
 import { MigrationRefused, sealMigrationCopy } from './migration-copy.ts'
 import { listManifests } from './sealed.ts'
+import { sqliteOnly } from './pg-sql.fixtures.ts'
+const only = sqliteOnly('it seals a copy of the SQLite store file before a migration; openDb\'s migration steps run on a SQLite file only')
 
 const made: string[] = []
 afterAll(() => { for (const d of made) rmSync(d, { recursive: true, force: true }) })
@@ -65,7 +67,7 @@ type World = ReturnType<typeof world>
 const FROM = SCHEMA_VERSION, TO = String(Number(SCHEMA_VERSION) + 1)
 const seal = (w: World, extra: Partial<Parameters<typeof sealMigrationCopy>[3]> = {}) => sealMigrationCopy(w.db, FROM, TO, { env: w.env, log: w.log, ...extra })
 
-describe('the copy taken before a migration', () => {
+describe.skipIf(only.skip)('the copy taken before a migration' + only.note, () => {
   it('is sealed under the migration-copy key, names the schema versions, is verified after writing, and leaves no plaintext', () => {
     const w = world()
     const r = seal(w)
@@ -206,7 +208,7 @@ describe('the copy taken before a migration', () => {
   })
 })
 
-describe('a restart, and the entry points', () => {
+describe.skipIf(only.skip)('a restart, and the entry points' + only.note, () => {
   it('a separate process with only the key folder verifies the copy, printing no key and no stored value', () => {
     const w = world()
     const r = seal(w)
@@ -261,7 +263,7 @@ describe('a restart, and the entry points', () => {
   }, 30_000)
 })
 
-describe('a refusal leaves the database as it found it (independent review of cb85271, finding 5)', () => {
+describe.skipIf(only.skip)('a refusal leaves the database as it found it (independent review of cb85271, finding 5)' + only.note, () => {
   it('with a committed write-ahead log still waiting (an earlier start was killed): the database file and its log byte for byte, the row still there', () => {
     const w = world({ keys: false })
     // A process commits a change into the log, then is killed before any checkpoint (as a crashed earlier start would be).
@@ -282,7 +284,7 @@ describe('a refusal leaves the database as it found it (independent review of cb
   }, 30_000)
 })
 
-describe('a restart loop after a failed migration does not pile up copies (merge note, claude/r11-money-s3)', () => {
+describe.skipIf(only.skip)('a restart loop after a failed migration does not pile up copies (merge note, claude/r11-money-s3)' + only.note, () => {
   it('an unchanged database reuses its migration copy (checked again); a changed one gets a new copy', () => {
     const w = world()
     const first = seal(w)

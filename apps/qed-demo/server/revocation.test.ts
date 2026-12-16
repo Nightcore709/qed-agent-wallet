@@ -10,6 +10,7 @@ import { activateProgram, loadProgram, requestProgramApproval, saveDraft } from 
 import { sha256hex } from './receipts.ts'
 import { chainAnswered, chainSent, retryRevocations, revocationFor, revokeEverywhere } from './revocation.ts'
 import { makeKit, type Kit } from './testkit.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 const DAY = 86_400_000
 const original = new LocalPaperBank()
@@ -20,7 +21,7 @@ function live(k: Kit) {
   k.db.run('INSERT INTO payees (id, user_id, name, handle, category, created_at, verified_at) VALUES (?, ?, ?, ?, ?, ?, ?)', 'pay_power', k.userId, 'City Power', 'power@upi', 'utility', k.clock.now(), k.clock.now())
   const d = saveDraft(k.ctx, k.userId, { kind: 'bills', params: { payeeHandles: ['power@upi'], capPerBill: 300_000 }, authority: { expiresAt: k.clock.now() + 30 * DAY, maxPerRun: 300_000, maxPerMonth: 1_000_000 } })
   const req = requestProgramApproval(k.ctx, k.userId, d.programId, [])
-  confirmApproval(k.db, k.userId, req.approvalId, { method: 'passkey', docHash: sha256hex(req.draft.document) }, k.clock.now())
+  approveWithPasskey(k.db, k.userId, req.approvalId, k.clock.now())
   activateProgram(k.ctx, k.userId, d.programId, req.approvalId)
   return d.programId
 }
@@ -100,7 +101,7 @@ describe('revoking an instruction everywhere', () => {
     const k = makeKit()
     const d = saveDraft(k.ctx, k.userId, { kind: 'floor', params: { }, authority: { expiresAt: k.clock.now() + 30 * DAY, maxPerRun: 100_000, maxPerMonth: 1_000_000 } })
     const req = requestProgramApproval(k.ctx, k.userId, d.programId, [])
-    confirmApproval(k.db, k.userId, req.approvalId, { method: 'passkey', docHash: sha256hex(req.draft.document) }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, req.approvalId, k.clock.now())
     activateProgram(k.ctx, k.userId, d.programId, req.approvalId)
     expect(revokeEverywhere(k.ctx, k.userId, d.programId, false)!.channels.map((c) => c.channel)).toEqual(['instruction', 'scheduled'])
   })

@@ -28,9 +28,9 @@ const PW = 'the first long phrase here', RESET = 'the phrase the reset set'
 const device = () => new SoftAuthenticator({ origin: RP.origins[0]! })
 const unused = (db: Db, id: string) => db.get<{ n: number }>('SELECT COUNT(*) n FROM recovery_codes WHERE person_id = ? AND used_at IS NULL AND replaced_at IS NULL', id)!.n
 const kinds = (db: Db, id: string) => db.all<{ kind: string; detail_json: string }>('SELECT kind, detail_json FROM security_events WHERE person_id = ? ORDER BY id', id)
-const pendingSets = (db: Db) => db.get<{ n: number }>(`SELECT COUNT(*) n FROM meta WHERE key LIKE 'pending-codes:%'`)!.n
+const pendingSets = (db: Db) => db.get<{ n: number }>(`SELECT COUNT(*) n FROM meta WHERE LOWER(key) LIKE LOWER('pending-codes:%')`)!.n
 function linkIn(db: Db, to: string, page: string): string {
-  const body = db.get<{ body: string }>(`SELECT body FROM outbound_messages WHERE to_address = ? AND body LIKE ? ORDER BY rowid DESC LIMIT 1`, to, `%${page}#token=%`)?.body ?? ''
+  const body = db.get<{ body: string }>(`SELECT body FROM outbound_messages WHERE to_address = ? AND LOWER(body) LIKE LOWER(?) ORDER BY rowid DESC LIMIT 1`, to, `%${page}#token=%`)?.body ?? ''
   return new RegExp(`${page}#token=([A-Za-z0-9_-]+)`).exec(body)![1]!
 }
 async function signIn(db: Db, auth: SoftAuthenticator, now: number): Promise<string> {

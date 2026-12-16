@@ -13,6 +13,7 @@
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join, relative, resolve } from 'node:path'
+import { STUDY } from '../server/lab-catalogue.ts'
 
 const APP = join(import.meta.dirname, '..')
 const REPO = resolve(APP, '..', '..')
@@ -23,7 +24,7 @@ const OUT = join(APP, 'server', 'lab-research.json')
 const files: { path: string; sha256: string }[] = []
 function read(path: string): string {
   const text = readFileSync(path, 'utf8')
-  files.push({ path: relative(REPO, path), sha256: createHash('sha256').update(readFileSync(path)).digest('hex') })
+  if (!files.some((f) => f.path === relative(REPO, path))) files.push({ path: relative(REPO, path), sha256: createHash('sha256').update(readFileSync(path)).digest('hex') })
   return text
 }
 function csv(path: string): Record<string, string>[] {
@@ -70,6 +71,30 @@ const strategies = perf.map((p) => {
     sharpeAtCost: c ? { bp0: r6(num(c['0bp'])), bp10: r6(num(c['10bp'])), bp25: r6(num(c['25bp'])), bp50: r6(num(c['50bp'])) } : null,
   }
 })
+// R15: each study strategy's latest weights (the asset names as the study files give them), and R13's further strategies
+const ASSET: Record<string, string> = { NoDur: 'US consumer non-durables', Durbl: 'US consumer durables', Manuf: 'US manufacturing', Enrgy: 'US energy', HiTec: 'US business equipment and technology', Telcm: 'US telecoms', Shops: 'US retail', Hlth: 'US healthcare', Utils: 'US utilities', Other: 'US other industries', TR10: 'US 10-year Treasury', MKT: 'US stock market', TRCASH: 'US Treasury bills (cash)' }
+const lastWeights = (path: string): { asset: string; name: string; weight: number }[] => { const rows = csv(path); const last = rows[rows.length - 1]!; return Object.entries(last).filter(([k]) => k !== 'month' && k !== 'key').map(([k, v]) => ({ asset: k, name: ASSET[k] ?? k, weight: r6(num(v)) ?? 0 })).filter((x) => x.weight > 5e-4) }
+const verdictOf = (p: number | null, diff: number | null): string => p === null ? 'the benchmark' : p < 0.05 ? `detectably ${diff! > 0 ? 'better' : 'worse'} than equal weight after costs (family-wise p ${p.toFixed(2)})` : `not detectably different from equal weight after costs (family-wise p ${p.toFixed(2)})`
+const R13 = join(REPO, 'experiments', 'r13-strategies', 'results')
+const r13prereg = read(join(R13, 'PREREGISTRATION.sha256')).trim()
+const r13perf = byKey(csv(join(R13, 'perf_full.csv')), 'strategy'), r13tests = byKey(csv(join(R13, 'tests_vs_EW.csv')), 'strategy')
+const R13_NEW = ['INV_VOL', 'HRP', 'TREND_EW', 'MOM_TOP4', 'VOLTGT_EW']
+const about = (id: string, run: string, p: number | null, diff: number | null) => { const c = STUDY[id]!; return { id, technical: c.technical, plain: c.plain, optimises: c.optimises, risks: c.risks, costs: c.costs, why: c.why ?? `Tried in the ${run} study to see whether it beats equal weight: ${verdictOf(p, diff)}.` } }
+for (const st of strategies) Object.assign(st, { run: 'R11', weightsLast: lastWeights(join(R, 'core_w120', `weights_${st.id}.csv`)), about: about(st.id, 'R11', st.vsEW?.pFwer ?? null, st.vsEW?.diff ?? null) })
+/** R15: months in which a run's recorded weights do not add up to the whole portfolio (the rest earned nothing), from its weights file. */
+const unallocated = (path: string): { months: number; of: number; share: number } => { const rows = csv(path); const gaps = rows.map((r) => 1 - Object.entries(r).filter(([k]) => k !== 'month' && k !== 'key').reduce((t, [, v]) => t + (num(v) ?? 0), 0)); const bad = gaps.filter((g) => g > 1e-6); return { months: bad.length, of: rows.length, share: r6(bad.length ? Math.max(...bad) : 0) ?? 0 } }
+const more = R13_NEW.map((id) => {
+  const p = r13perf.get(id)!, t = r13tests.get(id)!
+  const pF = r6(num(t.p_maxt_fwer)), diff = r6(num(t.sharpe_diff_ann))
+  return { id, run: 'R13', label: STUDY[id]!.technical, kind: 'beyond 1/N', cagr: r6(num(p.cagr)), vol: r6(num(p.ann_vol)), sharpe: r6(num(p.sharpe)), maxDD: r6(num(p.max_dd)), cvar95: r6(num(p.cvar95_month)), worstMonth: r6(num(p.worst_month)), turnover: r6(num(p.turnover_month)), costDrag: r6(num(p.cost_drag_ann)), vsEW: { diff, pFwer: pF }, weightsLast: lastWeights(join(R13, `weights_${id}.csv`)), about: about(id, 'R13', pF, diff), ...defectOf(id) }
+})
+function defectOf(id: string): { defect?: string } {
+  const u = unallocated(join(R13, `weights_${id}.csv`))
+  if (!u.months) return {}
+  // found 29 Nov 2026 (R15): TrendEW's flags are taken over the whole window, cash column included, so cash's own flag counts in the total
+  // but is placed nowhere (experiments/r13-strategies/strategies_r13.py, TrendEW.decide with _with_cash). Not re-run: the data are not committed.
+  return { defect: `A defect in the recorded run: in ${u.months} of ${u.of} months up to ${(u.share * 100).toFixed(1)}% of the money was left uninvested and earned nothing, so its result is understated by up to about the bill rate on that share. Found 29 Nov 2026; not re-run, because the study's data are not in the repository.` }
+}
 const KEEP = ['EW', 'B6040', 'RP_LW', 'MINV_LW', 'VW_MKT']
 const series = Object.fromEntries(KEEP.map((k) => [k, net.map((r) => Math.round(Number(r[k]) * 1e7) / 1e7)]))
 const hg = byKey(hgTests, hgTests[0] && 'strategy' in hgTests[0] ? 'strategy' : 'key')
@@ -84,6 +109,7 @@ const out = {
   },
   data: Object.entries(manifest.sources).map(([key, s]) => ({ key, publisher: s.publisher, url: s.url, accessed: s.accessed_utc, sha256: s.sha256, usedInRun: run.data_sha256[key] === s.sha256 })),
   core: { months: net.length, from: net[0]!.month, to: net[net.length - 1]!.month, strategies },
+  r13: { note: 'docs/research/qed-quant-finance/20261124-r13-institutional.md', experiment: 'experiments/r13-strategies', preregistration: r13prereg, family: 'its own: eight strategies against equal weight, max-t bootstrap', strategies: more },
   net: { months: net.map((r) => r.month), series },
   household: household.map((h) => ({ run: h.run, liquidation: r6(num(h.terminal_liquidation_inr)), real2001: r6(num(h.terminal_real_2001_inr)), tax: r6(num(h.tax_paid)), trading: r6(num(h.trading_costs)), fees: r6(num(h.fund_fees)), fx: r6(num(h.fx_costs)), missed: num(h.missed_obligations), sharpe: r6(num(h.growth_sharpe_vs_inr_rate)), maxDD: r6(num(h.growth_max_dd)), pFwer: r6(num(hg.get(h.run ?? '')?.p_maxt_fwer)) })),
   rebalancing: { EW: rebEW.map((r) => ({ policy: r.key, sharpe: r6(num(r.sharpe)), turnover: r6(num(r.turnover_month)), events: num(r.rebalancing_events), tracking: r6(num(r.tracking_error_vs_monthly_ann)), maxDD: r6(num(r.max_dd)) })), B6040: reb6040.map((r) => ({ policy: r.key, sharpe: r6(num(r.sharpe)), turnover: r6(num(r.turnover_month)), events: num(r.rebalancing_events), tracking: r6(num(r.tracking_error_vs_monthly_ann)), maxDD: r6(num(r.max_dd)) })) },

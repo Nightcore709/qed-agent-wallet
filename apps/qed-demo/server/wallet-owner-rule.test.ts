@@ -1,5 +1,5 @@
 /**
- * R14: who may own a new on-chain wallet, and what each refusal on the way says.
+ * R14: who may own a new blockchain wallet, and what each refusal on the way says.
  *
  * The rule (server/rail.ts ownerReadiness): a household's wallet is created with the person's passkeys that approve and
  * are past their first 24 hours (RISK-068, Q-062). An account's first passkey has no such wait (server/passkeys.ts
@@ -59,7 +59,7 @@ const asker = (db: Db, personId: string, token: string, now: number): Asker => (
 const keyOf = (a: SoftAuthenticator) => ({ x: `0x${a.x.toString('hex')}`, y: `0x${a.y.toString('hex')}` })
 async function passwordAccount(db: Db, handle: string) {
   const r = await signUpWithPassword(db, { handle, password: PASSWORD, displayName: 'Meera' }, META, T0)
-  const personId = db.get<{ id: string }>('SELECT id FROM users WHERE handle = ?', handle)!.id
+  const personId = db.get<{ id: string }>('SELECT id FROM users WHERE LOWER(handle) = LOWER(?)', handle)!.id
   return { personId, token: r.session.token }
 }
 async function addPasskey(db: Db, token: string, name: string, now: number): Promise<SoftAuthenticator> {
@@ -70,7 +70,7 @@ async function addPasskey(db: Db, token: string, name: string, now: number): Pro
   return device
 }
 
-describe('who may own a new on-chain wallet (R14)', () => {
+describe('who may own a new blockchain wallet (R14)', () => {
   it('a password account has nothing to own a wallet with, and is told to add a passkey on this device first', async () => {
     const db = openDb(':memory:')
     const { personId, token } = await passwordAccount(db, 'meera')

@@ -11,15 +11,17 @@ import { midCost, previewAction, QUOTE_TTL_MS, submitApprovedAction } from './ow
 import { noticesView } from './views.ts'
 import type { OrderParams, PaymentParams } from './types.ts'
 import { venueHolding } from './venues.ts'
+import { approveWithPasskey } from './test-passkey.ts'
+import { dropTrigger } from './pg-sql.fixtures.ts'
 
 const BANK = BigInt(DEFAULT_OPENING.bank)
 
 function ownerOrder(k: Kit, eid: string, params: OrderParams) {
   const venue = params.instrumentId.startsWith('amfi:') ? 'paper-mf' : 'paper-crypto'
-  return createAction(k.ctx, { userId: k.userId, origin: 'owner', kind: 'order', venue, economicId: eid, params, approvalId: k.approveOwner(`action:${eid}`) })
+  return k.ownerAction({ userId: k.userId, origin: 'owner', kind: 'order', venue, economicId: eid, params })
 }
-function ownerPayment(k: Kit, eid: string, params: PaymentParams) {
-  return createAction(k.ctx, { userId: k.userId, origin: 'owner', kind: 'payment', venue: 'paper-rail', economicId: eid, params, approvalId: k.approveOwner(`action:${eid}`) })
+function ownerPayment(k: Kit, eid: string, params: PaymentParams, signed?: { acknowledged: { belowFloorWithLaterDues: true } }) {
+  return k.ownerAction({ userId: k.userId, origin: 'owner', kind: 'payment', venue: 'paper-rail', economicId: eid, params }, signed)
 }
 const sound = (k: Kit) => { expect(verifyLedger(k.db, k.userId)).toEqual([]); expect(verifyChain(k.db, k.userId).ok).toBe(true) }
 const payeeRow = (k: Kit, handle: string, name: string): string => { const id = `pay_${handle.replace(/\W/g, '')}`; k.db.run('INSERT INTO payees (id, user_id, name, handle, category, created_at, verified_at) VALUES (?, ?, ?, ?, ?, ?, ?)', id, k.userId, name, handle, 'other', k.clock.now(), k.clock.now()); return id }
@@ -29,13 +31,13 @@ describe('approvals of the owner\'s own actions (found by an adversarial review,
     const k = makeKit()
     const shop = payeeRow(k, 'shop@upi', 'A shop')
     const pv = await previewAction(k.ctx, k.userId, { kind: 'payment', payeeId: shop, amount: 200_000, purpose: 'spend' })
-    confirmApproval(k.db, k.userId, pv.approvalId, { method: 'session', docHash: pv.docHash }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, pv.approvalId, k.clock.now())
     k.clock.advance(APPROVAL_USE_WITHIN_MS + 1000)
     expect(() => submitApprovedAction(k.ctx, k.userId, pv.approvalId)).toThrow(/given more than five minutes ago/)
     expect(k.db.get<{ n: number }>('SELECT COUNT(*) n FROM actions')!.n).toBe(0)
     // Used in time, it works, and afterwards it cannot be used again.
     const pv2 = await previewAction(k.ctx, k.userId, { kind: 'payment', payeeId: shop, amount: 200_000, purpose: 'spend' })
-    confirmApproval(k.db, k.userId, pv2.approvalId, { method: 'session', docHash: pv2.docHash }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, pv2.approvalId, k.clock.now())
     k.clock.advance(60_000)
     const a = submitApprovedAction(k.ctx, k.userId, pv2.approvalId)
     await settle(k)
@@ -51,6 +53,7 @@ describe('approvals of the owner\'s own actions (found by an adversarial review,
     const two = await previewAction(k.ctx, k.userId, { kind: 'payment', payeeId: shop, amount: 600_000, purpose: 'spend' })
     // Each is under ₹10,000 and nothing has been approved yet, so neither asks for the password when it is prepared.
     expect([one.requiresStepUp, two.requiresStepUp]).toEqual([false, false])
+    // (this test is of confirmApproval's own daily count, which reads how a request was confirmed; nothing here is executed)
     confirmApproval(k.db, k.userId, one.approvalId, { method: 'session', docHash: one.docHash }, k.clock.now())
     // The second would bring the day to ₹12,000: it is refused at confirmation, in the same transaction that counts.
     expect(() => confirmApproval(k.db, k.userId, two.approvalId, { method: 'session', docHash: two.docHash }, k.clock.now())).toThrow(/reaches ₹10,000, so your password is needed/)
@@ -104,7 +107,7 @@ describe('approvals of the owner\'s own actions (found by an adversarial review,
     expect(() => k.db.run(`UPDATE receipts SET body_json = '{}' WHERE user_id = ? AND seq = 1`, k.userId)).toThrow(/append-only/)
     expect(() => k.db.run('DELETE FROM receipts WHERE user_id = ? AND seq = 1', k.userId)).toThrow(/append-only/)
     // Someone with the database file could drop the triggers. The chain is what would then give the edit away.
-    k.db.run('DROP TRIGGER receipts_no_update')
+    dropTrigger(k.db, 'receipts_no_update')
     const body = JSON.parse(k.db.get<{ body_json: string }>('SELECT body_json FROM receipts WHERE user_id = ? AND seq = 1', k.userId)!.body_json) as Record<string, unknown>
     k.db.run('UPDATE receipts SET body_json = ? WHERE user_id = ? AND seq = 1', JSON.stringify({ ...body, edited: true }), k.userId)
     expect(verifyChain(k.db, k.userId)).toMatchObject({ ok: false, brokenAt: 1 })
@@ -454,7 +457,9 @@ describe('payments', () => {
   })
   it('a loan prepayment books the principal and its charge separately', async () => {
     const k = makeKit()
-    const a = ownerPayment(k, 'l1', { payeeHandle: 'loan-personal@paperbank', payeeName: 'Personal loan', amount: '10000000', charge: '300000', purpose: 'loan:personal' })
+    // R17 (P8): signed knowingly for the second floor figure: counting the ₹1,20,000 of instalments due after the next 30 days, ₹1,03,000
+    // leaving the bank takes the example household below its floor (the instalments stay as they are, so a prepayment lowers that figure)
+    const a = ownerPayment(k, 'l1', { payeeHandle: 'loan-personal@paperbank', payeeName: 'Personal loan', amount: '10000000', charge: '300000', purpose: 'loan:personal' }, { acknowledged: { belowFloorWithLaterDues: true } })
     await settle(k)
     expect(getAction(k.db, a.id)!.state).toBe('done')
     expect(balance(k.db, k.userId, 'loan:personal')).toBe(BigInt(DEFAULT_OPENING.personalLoan) - 10_000_000n)

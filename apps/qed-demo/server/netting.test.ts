@@ -10,9 +10,11 @@ import { balance, verifyLedger } from './ledger.ts'
 import { agreeCycle, answerClaim, buildTerms, cancelCycle, cycleView, nettingView, preparePayment, proposeClaim, proposeCycle, settleIfReady, settlementPayments, verifyTerms, withdrawClaim } from './netting.ts'
 import { makeKit, T0 } from './testkit.ts'
 import { addMember, createBusiness, type Role, setPolicy } from './workspaces.ts'
+import { passkeySignature } from './test-passkey.ts'
+import { DEBIT_HOLD_WORDS, placeDebitHold } from './cases/debit-hold.ts'
 
 const LAKH = 10_000_000
-const sig = (personId: string, role: Role) => ({ personId, role, credentialId: `cred-${personId}`, evidence: { by: personId }, sessionHash: 'h'.repeat(64) })
+// R15 AUTHFIX: a signature is a member's real passkey assertion (server/test-passkey.ts passkeySignature); a fake one is refused
 
 function world() {
   const k = makeKit({ user: false })
@@ -120,7 +122,7 @@ describe('a cycle and its settlement', () => {
     const before = { a: balance(w.db, w.A.id, 'bank'), b: balance(w.db, w.B.id, 'bank') }
     const p = preparePayment(w.db, w.B.id, w.own(w.ravi), cy.id, T0 + 14)
     expect(p.required).toBe(1)
-    const s = signApproval(w.db, w.B.id, p.approvalId, sig(w.ravi, 'owner'), p.docHash, T0 + 15)
+    const s = signApproval(w.db, w.B.id, p.approvalId, passkeySignature(w.db, w.B.id, p.approvalId, w.ravi, 'owner', T0 + 15), p.docHash, T0 + 15)
     expect(s.complete).toBe(true)
     expect(settleIfReady(w.db, w.A.id, cy.id, T0 + 16)).toEqual({ settled: true, reason: null })
     expect(balance(w.db, w.A.id, 'bank')).toBe(before.a + BigInt(1.8 * LAKH))
@@ -143,9 +145,9 @@ describe('a cycle and its settlement', () => {
     agreeCycle(w.db, w.B.id, w.own(w.ravi), cy.id, cy.fingerprint, T0 + 11)
     const p = preparePayment(w.db, w.B.id, w.own(w.ravi), cy.id, T0 + 12)
     expect(p.required).toBe(2)
-    expect(signApproval(w.db, w.B.id, p.approvalId, sig(w.ravi, 'owner'), p.docHash, T0 + 13).complete).toBe(false)
+    expect(signApproval(w.db, w.B.id, p.approvalId, passkeySignature(w.db, w.B.id, p.approvalId, w.ravi, 'owner', T0 + 13), p.docHash, T0 + 13).complete).toBe(false)
     expect(settleIfReady(w.db, w.A.id, cy.id, T0 + 14).settled).toBe(false)
-    expect(signApproval(w.db, w.B.id, p.approvalId, sig(w.meera, 'approver'), p.docHash, T0 + 15).complete).toBe(true)
+    expect(signApproval(w.db, w.B.id, p.approvalId, passkeySignature(w.db, w.B.id, p.approvalId, w.meera, 'approver', T0 + 15), p.docHash, T0 + 15).complete).toBe(true)
     expect(settleIfReady(w.db, w.A.id, cy.id, T0 + 16).settled).toBe(true)
   })
 
@@ -156,7 +158,7 @@ describe('a cycle and its settlement', () => {
     const cy = proposeCycle(w.db, w.A.id, w.own(w.asha), [w.B.code], T0 + 10)
     agreeCycle(w.db, w.B.id, w.own(w.ravi), cy.id, cy.fingerprint, T0 + 11)
     const p = preparePayment(w.db, w.B.id, w.own(w.ravi), cy.id, T0 + 12)
-    expect(() => signApproval(w.db, w.B.id, p.approvalId, sig(w.meera, 'approver'), p.docHash, T0 + 13)).toThrow(/above your limit of ₹1,00,000/)
+    expect(() => signApproval(w.db, w.B.id, p.approvalId, passkeySignature(w.db, w.B.id, p.approvalId, w.meera, 'approver', T0 + 13), p.docHash, T0 + 13)).toThrow(/above your limit of ₹1,00,000/)
   })
 
   it('three workspaces clear together: only the net positions move, in one transaction that fails whole if any payer is short', () => {
@@ -173,8 +175,8 @@ describe('a cycle and its settlement', () => {
     const pb = preparePayment(w.db, w.B.id, w.own(w.ravi), cy.id, T0 + 12)
     const pc = preparePayment(w.db, w.C.id, w.own(w.zoya), cy.id, T0 + 12)
     // C's bank empties before the cycle settles: nothing posts anywhere
-    signApproval(w.db, w.B.id, pb.approvalId, sig(w.ravi, 'owner'), pb.docHash, T0 + 13)
-    signApproval(w.db, w.C.id, pc.approvalId, sig(w.zoya, 'owner'), pc.docHash, T0 + 13)
+    signApproval(w.db, w.B.id, pb.approvalId, passkeySignature(w.db, w.B.id, pb.approvalId, w.ravi, 'owner', T0 + 13), pb.docHash, T0 + 13)
+    signApproval(w.db, w.C.id, pc.approvalId, passkeySignature(w.db, w.C.id, pc.approvalId, w.zoya, 'owner', T0 + 13), pc.docHash, T0 + 13)
     const snap = [w.A.id, w.B.id, w.C.id].map((id) => balance(w.db, id, 'bank'))
     w.db.run(`UPDATE balances SET amount = 0, amount_text = '0' WHERE account_id = (SELECT id FROM accounts WHERE user_id = ? AND code = 'bank')`, w.C.id)
     const r = settleIfReady(w.db, w.A.id, cy.id, T0 + 14)
@@ -191,7 +193,7 @@ describe('a cycle and its settlement', () => {
     const cy = proposeCycle(w.db, w.A.id, w.own(w.asha), [poor.code], T0 + 10)
     agreeCycle(w.db, poor.id, w.own(w.zoya), cy.id, cy.fingerprint, T0 + 11)
     const p = preparePayment(w.db, poor.id, w.own(w.zoya), cy.id, T0 + 12)
-    signApproval(w.db, poor.id, p.approvalId, sig(w.zoya, 'owner'), p.docHash, T0 + 13)
+    signApproval(w.db, poor.id, p.approvalId, passkeySignature(w.db, poor.id, p.approvalId, w.zoya, 'owner', T0 + 13), p.docHash, T0 + 13)
     // five minutes and one second later the signature has lapsed
     expect(settleIfReady(w.db, w.A.id, cy.id, T0 + 13 + 5 * 60_000 + 1)).toMatchObject({ settled: false, reason: expect.stringMatching(/five minutes/) })
     // inside the time the bank holds it, but paying would leave too little for what falls due: refused, nothing posts, the signature is not spent
@@ -206,5 +208,34 @@ describe('a cycle and its settlement', () => {
     expect(w.db.get<{ state: string }>('SELECT state FROM netting_claims WHERE creditor_ws = ?', w.A.id)!.state).toBe('agreed')
     expect(w.db.get<{ cancelled_at: number | null }>('SELECT cancelled_at FROM approvals WHERE id = ?', p.approvalId)!.cancelled_at).not.toBeNull()
     expect(cycleView(w.db, w.A.id, cy.id, T0 + 21)!.open).toBe(false)
+  })
+})
+
+// R17 RISK round 3 (item 2): a debit hold is refused at the held household's OWN steps; the other household reads only a neutral outcome.
+describe('a debit hold in a netting cycle (no tipping off)', () => {
+  const ready = () => {
+    const w = world()
+    w.claim(w.A, w.asha, w.B, w.ravi, 'owed-to-me', 3 * LAKH, 'Invoice 14')
+    const cy = proposeCycle(w.db, w.A.id, w.own(w.asha), [w.B.code], T0 + 10)
+    agreeCycle(w.db, w.B.id, w.own(w.ravi), cy.id, cy.fingerprint, T0 + 12)
+    return { w, cy }
+  }
+  it('refuses the held payer at preparing its payment, with its own sentence', () => {
+    const { w, cy } = ready()
+    placeDebitHold(w.db, { userId: w.B.id, source: 'operator', by: 'op_1', reasonCode: 'test', now: T0 + 13 })
+    expect(() => preparePayment(w.db, w.B.id, w.own(w.ravi), cy.id, T0 + 14)).toThrow(DEBIT_HOLD_WORDS)
+  })
+  it('a hold placed after signing leaves the cycle unsettled, and the settling household reads a neutral outcome that names neither the hold nor the payer', () => {
+    const { w, cy } = ready()
+    const p = preparePayment(w.db, w.B.id, w.own(w.ravi), cy.id, T0 + 14)
+    signApproval(w.db, w.B.id, p.approvalId, passkeySignature(w.db, w.B.id, p.approvalId, w.ravi, 'owner', T0 + 15), p.docHash, T0 + 15)
+    placeDebitHold(w.db, { userId: w.B.id, source: 'rule', by: 'rule', reasonCode: 'test', now: T0 + 15 })
+    const before = balance(w.db, w.B.id, 'bank')
+    const r = settleIfReady(w.db, w.A.id, cy.id, T0 + 16)
+    expect(r.settled).toBe(false)
+    expect(r.reason).not.toBe(DEBIT_HOLD_WORDS)
+    expect(r.reason ?? '').not.toMatch(/cannot be sent|Nothing has left|hold|Ravi/i)
+    expect(balance(w.db, w.B.id, 'bank')).toBe(before)
+    expect(w.db.get<{ state: string }>('SELECT state FROM netting_cycles WHERE id = ?', cy.id)!.state).toBe('open')
   })
 })

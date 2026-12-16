@@ -42,6 +42,15 @@ function plain(v: number): string {
   return exp >= 0 ? sign + digits + '0'.repeat(exp) : sign + (digits.length > -exp ? digits.slice(0, exp) + '.' + digits.slice(exp) : '0.' + '0'.repeat(-exp - digits.length) + digits)
 }
 
+/**
+ * R17 (ADR-5 decision 1): decimal text (or a number) times a whole multiplier ("10 lakh": 100000) in the smallest units of a currency
+ * of `exponent` decimal places, exactly, in BigInt: no float multiplication, no hundredths assumed. The caller names the exponent
+ * (shared/currency.ts minorUnit) and the rounding; a half rounds away from zero as Math.round did for these amounts.
+ */
+export function decimalToMinor(input: string | number, multiplier: number | bigint, exponent: number, mode: Rounding = 'half'): bigint {
+  return mulDiv(parseDec(input, 12), BigInt(multiplier) * pow10(exponent), pow10(12), mode)
+}
+
 /** Parse decimal text (or a number) into an integer scaled by 10^scale. Rejects anything that is not a plain decimal. */
 export function parseDec(input: string | number, scale: number, mode: Rounding = 'half'): bigint {
   const s = (typeof input === 'number' ? plain(input) : input).trim()

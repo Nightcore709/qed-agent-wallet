@@ -13,6 +13,8 @@ import { request } from 'node:http'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { migrateFirst } from './lib/migrate-first.ts' // R17 G-START (O-26): migrate to completion before the engine and the API
+import { exampleHousehold } from './lib/example-household.ts' // R17 G-SETUP: set-up takes every field
 
 const here = dirname(fileURLToPath(import.meta.url))
 const app = join(here, '..')
@@ -52,6 +54,7 @@ const check = (name: string, ok: boolean, detail = '') => { console.log(`${ok ? 
 
 try {
   console.log(`Scratch database: ${env.QED_DB}`)
+  migrateFirst(app, env)
   start('engine'); start('api')
   for (let i = 0; i < 40; i++) { try { const h = await fetch(`${base}/api/health`); if (h.ok) break } catch { /* not up yet */ } await sleep(500) }
   await sleep(6000) // let the first prices arrive
@@ -60,7 +63,7 @@ try {
   const reg = await call<{ csrf: string }>('POST', '/api/auth/register', { handle: 'smoke', displayName: 'Smoke Test', password })
   csrf = reg.csrf
   check('register and sign in', !!csrf)
-  await call('POST', '/api/household', {})
+  await call('POST', '/api/household', await exampleHousehold((path) => call('GET', path)))
   const home = await call<{ overview: { bank: number; freeToUse: number; worst: { gHat: number; line: number } }; engine: { running: boolean } }>('GET', '/api/home')
   check('household opened', home.overview.bank === 80_000_000, `bank ${inr(home.overview.bank)}, worst case ${inr(home.overview.worst.gHat)}, floor ${inr(home.overview.worst.line)}`)
   check('engine heartbeat visible to the API', home.engine.running)

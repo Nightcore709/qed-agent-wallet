@@ -1,0 +1,33 @@
+{
+ "run": "stage1",
+ "captures": 466,
+ "screenshots": 466,
+ "findings": 108,
+ "byRule": {
+  "no-next-step": 18,
+  "empty-collection": 8,
+  "empty-box": 39,
+  "hollow": 27,
+  "placeholder-only": 16
+ },
+ "byCurrency": {
+  "INR": 57,
+  "USD": 51
+ },
+ "byRoute": {
+  "/pay": 9,
+  "/holdings?tab=trade": 4,
+  "/holdings?tab=research": 4,
+  "/passbook": 24,
+  "/evidence": 8,
+  "/judge": 36,
+  "/business/services": 2,
+  "/workspace": 4,
+  "/instructions": 2,
+  "/instructions/:id": 6,
+  "/save/auto/:id": 6,
+  "/holdings/regular/:id": 3
+ },
+ "consolePages": 20,
+ "overflowCaptures": 0
+}

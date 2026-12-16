@@ -15,6 +15,7 @@ import { startApi } from './api.ts'
 import { loadConfig } from './core.ts'
 import { notice } from './execute.ts'
 import { authenticatorFor, signIn, signUp, stepUp } from '../scripts/lib/passkey-client.ts'
+import { exampleSetup } from './household.ts' // R17 G-SETUP: set-up takes every field
 
 type J = Record<string, any>
 const PORT = 20000 + Math.floor(Math.random() * 20000)
@@ -53,7 +54,7 @@ describe('the review of R12 over HTTP', () => {
   async function recovered(handle: string) {
     const first = client(PORT), lost = authenticatorFor(PORT), found = authenticatorFor(PORT)
     const made = await signUp(first.ok, lost, handle, 'Recovered Person')
-    await first.ok('POST', '/api/household', { opening: { bank: 90_000_000 } })
+    await first.ok('POST', '/api/household', exampleSetup('INR', { opening: { bank: 90_000_000 } }))
     const b = await first.ok('POST', '/api/security/passkeys/begin')
     await first.ok('POST', '/api/security/passkeys/finish', { challengeId: b.challengeId, response: found.create(b.options) })
     api.ctx.db.run(`UPDATE webauthn_credentials SET authority = 'signin', authority_reason = 'recovery' WHERE id = ?`, found.id)

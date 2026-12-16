@@ -14,6 +14,8 @@ import { BackupError, createBackup, reencryptBackup, restoreBackup, type Manifes
 import { buildFixture, FIXTURE_T0, lateWrite, SENSITIVE } from './backup-fixture.ts'
 import { APP_ROOT, openDb, SCHEMA_VERSION } from './core.ts'
 import { EnvKekProvider, FileKekProvider, KeyError, Keyring } from './keys.ts'
+import { sqliteOnly } from './pg-sql.fixtures.ts'
+const only = sqliteOnly('it backs up and restores the SQLite store file')
 
 const mode = (p: string): string => (statSync(p).mode & 0o777).toString(8)
 const sha256 = (p: string): string => createHash('sha256').update(readFileSync(p)).digest('hex')
@@ -57,7 +59,7 @@ type Stack = ReturnType<typeof stack>
 const backup = (s: Stack, extra: Partial<Parameters<typeof createBackup>[0]> = {}) => createBackup({ db: s.db, outDir: s.out, keyring: s.ring, log: s.log, ...extra })
 const target = (s: Stack, name = 'restore'): string => join(s.root, name, 'qed.db')
 
-describe('encrypted backup', () => {
+describe.skipIf(only.skip)('encrypted backup' + only.note, () => {
   it('is a consistent copy sealed under the active data key; the manifest records hashes, key id and version, time and schema', () => {
     const s = stack()
     const at = FIXTURE_T0 + 3_600_000
@@ -93,7 +95,7 @@ describe('encrypted backup', () => {
   })
 })
 
-describe('restore', () => {
+describe.skipIf(only.skip)('restore' + only.note, () => {
   it('into a scratch place: verifies SQLite integrity, every ledger and every receipt chain, and reports the time taken', () => {
     const s = stack()
     const r = backup(s)
@@ -219,7 +221,7 @@ describe('restore', () => {
   })
 })
 
-describe('no plaintext escapes', () => {
+describe.skipIf(only.skip)('no plaintext escapes' + only.note, () => {
   it('refuses to run when its private temporary folder cannot be used, before any plaintext exists', () => {
     const s = stack()
     const ro = join(s.root, 'read-only')
@@ -285,7 +287,7 @@ describe('no plaintext escapes', () => {
   }, 30_000)
 })
 
-describe('compromise response', () => {
+describe.skipIf(only.skip)('compromise response' + only.note, () => {
   it('re-encrypt under a new version, then revoke the old one: the old backup fails closed, the new one restores', () => {
     const s = stack()
     const b1 = backup(s)

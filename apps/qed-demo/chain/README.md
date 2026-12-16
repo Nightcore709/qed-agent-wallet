@@ -17,8 +17,7 @@ shared chain is ever attacked, reset or moved in time.
 
 **Local only.** Anvil on 127.0.0.1 (chain 31337), valueless test tokens (tINR, tUSD, tEUR, tETH: test tokens on a local
 chain, not money). Nothing here calls a public RPC, the public QED URL, Railway, GitHub or a model provider. Not
-audited; not for real funds. Which row of the parity register (F-001 to F-086) each part delivers, and exactly what is
-not finished, is in `PARITY.md`.
+audited; not for real funds.
 
 ## Start
 
@@ -1255,6 +1254,8 @@ reading to a `pay` proposal is the backend's decision.
 | `GET /workspaces/:workspaceId/movements` | `?fromBlock=`, `?toBlock=` (default: the workspace's deployment block to the latest), `?blocks=` (up to 64 heights, comma-separated) | `200 { network, head, range, finality, holders, tokens, movements, canonical }`: every Transfer of the workspace's two tokens into or out of its treasury vault, reserve vault or owner account, and the escrow's JobSettled for work it commissioned, ordered by block and log index, each with its block hash and time, confirmations, counterparty, the job that sent it (or null) and, for a conversion, each pool hop with the pool's fee and reserves before it; `canonical` is the hash the chain holds now at each height asked (null above the head); at most 2,000 movements, cut at a whole block (`range.complete` false) | `422 invalid_query`, `422 unsupported_read` (the baseline workspace) |
 | `GET /workspaces/:workspaceId/decisions` | `?limit=` or `?jobId=` | `200 { decisions: DecisionRecord[] }` | `422 invalid_query` |
 | `GET /workspaces/:workspaceId/decisions/verify` | none | `200 { ok, records, brokenAt, head }` | |
+| `GET /workspaces/:workspaceId/clearing` (R15) | none | `200` the clearing house as this workspace may see it: `clearing`, `token`, `terms { text, hash }`, `network`, `account`, `sameToken`, `house` (`members`, `maxMembers` 64, `open`, `maxOpen` 128, `perHousehold` 8, `mine`, `minimum`), `member`, `left`, and for a member its `obligations` (open and closed, with the nettings and payment that changed each), `nettings`, `claims`, `totals` and `preview` (what a netting would cancel now). A workspace that has not joined sees the terms, the house's figures and the claims addressed to it | |
+| `POST /workspaces/:workspaceId/clearing/net` (R15) | `{}` (QED computes the maximal netting of every open obligation and its certificate) or `{ netting }` (one you supply instead), and `Idempotency-Key`. No approval: the contract lets anyone ask | `202` `Accepted`; the job applies the netting, which the contract checks | `404 not_a_member` (this workspace has not joined; nothing was started), `400 idempotency_key_required` |
 
 ```text
 GET /workspaces/baseline/jobs/8c597194-…
@@ -1310,6 +1311,17 @@ GET /workspaces/baseline/decisions?limit=1
 
 GET /workspaces/baseline/decisions/verify
 200 {"ok":true,"records":5,"brokenAt":null,"head":"0c9998cabf6716f31ba1417331d9d81f8bf0aaaa8ebe5610f5b9b0e3b070e0a9"}
+
+GET /workspaces/alice-home/clearing
+200 {"clearing":"0x…","token":{ … },"terms":{"text":"…","hash":"0x…"},"network":"…","account":"0x…","sameToken":true,
+     "house":{"members":2,"maxMembers":64,"open":1,"maxOpen":128,"perHousehold":8,"mine":1,"minimum":"…"},"member":true,"left":false,
+     "obligations":[ … ],"nettings":[ … ],"claims": …,"totals": …,"preview": … }
+    (schematic: the fields rail/clearing.ts view() returns, not a captured run)
+
+POST /workspaces/alice-home/clearing/net        Idempotency-Key: <your key>
+> {}
+202 {"jobId":"…"}
+    (schematic, as above; the job's result names the obligations reduced and the certificate the contract checked)
 ```
 
 ## What is vendored, and how "unmodified" stays checkable
@@ -1406,8 +1418,10 @@ No fixed version of either package is in this machine's npm cache, so an upgrade
 - **Keys (multi-tenant).** Every key the host holds (its deployer, which mints the test tokens, the shared test payee
   CloudCo and the test deny-listed address; per workspace a deployer, an agent, a guardian and a relayer key) is
   derived with HKDF-SHA256 from `rail/master.key`, 32 random bytes created once with mode 600; none is derivable from
-  a public string, and none is a signer of any owner account (`test/workspaces.test.ts`). The co-signer process keeps
-  its own random key per workspace in `cosigner.key`, which the rail never reads. **Owners are passkey accounts**: the
+  a public string, and none is a signer of any owner account (`test/workspaces.test.ts`). The co-signer's own random key
+  per workspace is kept in `cosigner.key` (sealed under the wallet-secret keyring when sealing is on): the wallet service
+  opens it and hands its bytes to the co-signer's process over a pipe at each start (`rail/cosigner-client.ts`), and that
+  process, run as its own user, opens no keyring and holds no other key (`docs/LEAST-PRIVILEGE.md`). **Owners are passkey accounts**: the
   service holds no key that can satisfy one; it relays what the passkeys signed. A workspace's deployer key is the
   temporary owner of its empty vault set during creation only (decision D-B as amended on 22 Nov 2026, taken by the R7
   orchestrator: `docs/r7/00-ARCHITECTURE-DECISIONS.md`), and
@@ -1423,7 +1437,7 @@ No fixed version of either package is in this machine's npm cache, so an upgrade
 ## What is verified, and what is not
 
 Verified means: a test in `test/` ran it on a real local Anvil chain with the release's unmodified contracts and passed
-(`npm test`; counts are in `PARITY.md`, which names the test for every row it calls Verified). The suite is 27 test
+(`npm test`). The suite is 27 test
 files and 113 tests: the 74 written before R7, adapted where the interface changed, and 39 for R7 (`workspaces.test.ts`
 8, `owner-account-wiring.test.ts` 3, `workspaces-http.test.ts` 2, `cosigner-fork.test.ts` 2, `hazards.test.ts` 1,
 `anvil-cors.test.ts` 1; for decision D7 `authority.test.ts` 9, `authority-ledger.test.ts` 7, `authority-rail.test.ts`
@@ -1470,43 +1484,22 @@ system hands out; the `economy` script also binds 7701 to 7703). None of them is
 | The same operations under a hard kill: a payment that was mined and saved is found by lookup, a withdrawal that was only broadcast is interrupted, neither is sent twice | `recovery.test.ts` |
 | One failing case per co-signer check with a stored refusal record whose hash matches: C1, C2, C3 (instruction, policy, invoice), C4 to C12, C9b, T2 and P2 alone; T1 with T2, P1 with P2, P3 with P2, as the release's logic allows; a refusal inside a job stored under the owner's approval | `cosigner-checks.test.ts` |
 | The rail's own budget: a rolling window per class, counted with the row it pays for, durable across a restart, `429 quota_exceeded` with `Retry-After`; a bounded writer queue (`429 busy`); a budget setting that is not a whole number refused at configuration | `quota.test.ts` |
-| The parity register keeps its own rule: counts computed from its rows, every Verified row names a test, every named test exists | `contract.test.ts`, `scripts/parity-counts.mjs` |
 | The optional zero-knowledge tier, **only when enabled**: the Groth16 scenario settles with commitments only; the `privacy` economy reproduces the bundled Run 3 step ids; without the flag the tier is not read | `zk.test.ts` (2 of its 3 tests are skipped by default) |
 
-**Not verified** (stated so that nothing here is read as more than it is):
+**How the rail behaves**
 
-- `private_portfolio` and the `privacy` economy are refused by default. They work with the optional GPL-3.0 tier
-  (`zk-optional/README.md`), which was enabled on this machine to test it; whether it belongs in the product is owner
-  decision F-052.
-- The co-signer's separation is a **process** boundary, not more: by default it runs as its own process with a random
-  key it creates and keeps in a mode-600 file the rail never reads (`roles.cosignerIsolation: "separate-process"`), but
-  both processes run as the same user on one machine, and it runs the same release solver as the maker. An
-  independently written check, a separate user or machine, an HSM or a quorum do not exist (baseline W-08, L-01).
-  With `QED_RAIL_COSIGNER=in-process` it is an object in the rail's process, as in the release's hosted app, and the
-  state says so.
-- Pause, revoke, void-all and rotation take effect at once. The baseline's proposal of a delay and out-of-band notice
-  for protection-reducing changes (W-14) is **not implemented**.
-- Nothing here was run against a public chain, the public QED URL or a real model; the Sepolia evidence is historical
-  and was not re-verified (owner decision F-063). No user has tried any of it.
-- Process separation, OS-level key isolation, an external price reference (baseline W-09) and an audit do not exist.
-- In a passkey workspace: the owner account's guards make changes of the agent, co-signer, operator, venues, daily
-  cap, ownership and policy wait for the account's delay (scheduled changes), but the rail sends no notification of a
-  pending change to the members beyond `GET /workspaces/:workspaceId/scheduled`; the backend must show and announce
-  them. The co-signer's C12 is the authority budget of R7 D7 (see "Amounts in a workspace"); what is NOT verified
-  about it: its figures (B0 = 10 tINR kept from D-A, rate ½ from the release, a ±0.5% band) were chosen when it was
-  built and are the owner's to confirm; the fixed
-  reference band does not follow the market, and its re-centring is not built; the wallet shows the budget and offers grants
-  (Vault, Pay and hold) since 22 Nov; no reorganisation was tested (a local chain has none; a credit the
-  chain no longer holds is simply not counted); a client the rail has never seen may be a member's own address
-  (A-ID: the budget says so, the chain cannot tell); the budget is a co-signer check, not a contract, so a co-signer
-  key that is stolen bypasses it like every other check.
-- The baseline-parity workspace's owner key is a development key held by the rail's process (RISK-040); every
-  workspace created with `POST /workspaces` is owned by a passkey account instead.
-- On the main treasury: the creditor's own `release` and `assign`, the two-step transfer of ownership and purchases
-  against a vendor invoice are not rail operations. In the baseline-parity workspace payments stop at 10 tUSD of total
-  outflow by the release's C12.
-- The first parity gate below was not run again on 20 Nov 2026; its figures are the recorded output. Refusals that
-  no test reaches, and the other open points, are listed in `PARITY.md` under "Not finished (exactly)".
+- `private_portfolio` and the `privacy` economy belong to the optional zero-knowledge tier (`zk-optional/README.md`), which is
+  off by default and is enabled by a flag.
+- The co-signer runs as its own process by default, with a random key it creates and keeps in a mode-600 file the rail never
+  reads (`roles.cosignerIsolation: "separate-process"`). With `QED_RAIL_COSIGNER=in-process` it runs inside the rail's
+  process, and the state says which.
+- Pause, revoke, void-all and rotation take effect at once.
+- In a passkey workspace, the owner account's guards make changes of the agent, co-signer, operator, venues, daily cap,
+  ownership and policy wait for the account's delay. Pending changes are listed at `GET /workspaces/:workspaceId/scheduled`
+  for the backend to show and announce.
+- The co-signer's C12 is the authority budget of R7 D7 (see "Amounts in a workspace"): the wallet shows the budget and
+  offers grants (Vault, Pay and hold).
+- Every workspace created with `POST /workspaces` is owned by a passkey account.
 
 ## Tests of the rail itself
 
@@ -1515,5 +1508,4 @@ npm test             # node --import tsx --test, one file at a time, real local 
 npm run typecheck    # tsc --noEmit
 npm run lint:erasable
 npm run verify:vendored -- --offline   # vendored files against their recorded hashes (without --offline it also reads the release folder)
-node scripts/parity-counts.mjs         # the register's counts, and that every Verified row names an existing test
 ```

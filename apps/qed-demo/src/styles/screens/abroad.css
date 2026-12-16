@@ -3,9 +3,11 @@
    figure leads each panel; figures sit in tiles of one row language; a currency's code is said before its figure. */
 
 /* ------------------------------------------------------------------------------------------------ balances by currency */
-.ccy-total { display: grid; gap: 2px; margin-bottom: var(--s4); }
+/* R17 W1: one column no wider than the panel, the total grows with the text only up to the panel's width (at 200% text
+   "₹7,90,000.00" ran 38 px past a 375 px window) */
+.ccy-total { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; margin-bottom: var(--s4); }
 .ccy-total-k { font-size: var(--t-small); font-weight: 600; color: var(--ink-2); }
-.ccy-total-v { font-size: var(--t-fig-m); font-weight: 650; letter-spacing: var(--track-fig); line-height: 1.1; font-variant-numeric: tabular-nums lining-nums; color: var(--ink); }
+.ccy-total-v { font-size: var(--t-fig-m-grow); font-weight: 650; letter-spacing: var(--track-fig); line-height: 1.1; font-variant-numeric: tabular-nums lining-nums; color: var(--ink); }
 .ccy-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s2); }
 .ccy-row { display: grid; grid-template-columns: 3.4em minmax(0, 1fr) auto; gap: 2px var(--s3); align-items: baseline; padding: var(--s3) var(--s4); border-radius: var(--r-md);
   background: color-mix(in oklab, var(--pane-2) 70%, transparent); border: 1px solid var(--rim); }
@@ -19,15 +21,20 @@
 .ccy-src ul { margin: var(--s2) 0 0; padding-left: 1.1em; display: grid; gap: 4px; }
 /* on a phone the balance goes under the currency's name, so the name keeps its width */
 .ccy { container-type: inline-size; }
-/* R14: in a wide panel (Save) the total leads on the left and the rows run beside it; stacked wherever it is narrower (Home's column, a phone) */
-@container (min-width: 760px) {
+/* R14: in a wide panel (Save) the total leads on the left and the rows run beside it; stacked wherever it is narrower (Home's column, a phone).
+   R17 W1: both steps in rem (760 and 440 px at the default text size), so at 200% text the total stands over the rows at 1280 px
+   (in its 3fr column "₹7,90,000.00" was drawn over the first row's "INR") */
+@container (min-width: 47.5rem) {
   .ccy-body { display: grid; grid-template-columns: minmax(220px, 3fr) minmax(0, 9fr); gap: var(--s6); align-items: start; }
   .ccy-body .ccy-total { margin-bottom: 0; }
 }
-@container (max-width: 440px) {
+@container (max-width: 27.5rem) {
   .ccy-row { grid-template-columns: 3.4em minmax(0, 1fr); }
   .ccy-bal { grid-column: 2; text-align: start; }
 }
+/* R17 W1: narrower than 20 text-ems (only a phone whose text is enlarged: 640 px at 200%, never at the default size), a balance
+   takes the row's whole width under its currency (beside the code's column it ran 51 px past its row) */
+@media (max-width: 19.99em) { .ccy-bal { grid-column: 1 / -1; } }
 
 /* Save (R14): balances, the desk and the goal in another currency, each the whole width and composed in columns inside:
    no panel of this part stands beside a hole, whatever the household holds. */
@@ -41,6 +48,8 @@
 /* four fields: two rows of two (layout rule L3), and one line of four where each is wide enough to show a currency's
    name in full */
 @container (min-width: 1000px) { .form-grid.fx-fields, .form-grid.fxg-fields { --cols: 4; } }
+/* R17 FIX-V2 (C-13): in a narrow form a currency's name and code fit the field ("Hong Kong dollar (HKD)" needed 173 px of 158 at 320 px): less room at the sides, the arrow nearer the edge */
+@container (max-width: 300px) { .fx-fields select.input { padding-left: 10px; padding-right: 24px; letter-spacing: -.01em; background-position: calc(100% - 13px) 52%, calc(100% - 8px) 52%; } }
 /* a payee abroad has four or five fields: with five, the account takes the last row, never half of it */
 .ab-add-fields > .field:last-child:nth-child(odd) { grid-column: 1 / -1; }
 .fx-go, .ab-go { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2) var(--s4); }
@@ -110,3 +119,9 @@
 .ab-lrs-k { font-size: var(--t-small); font-weight: 600; color: var(--ink-2); }
 .ab-lrs-v { color: var(--ink-2); font-variant-numeric: tabular-nums lining-nums; }
 .ab-lrs-v b { color: var(--ink); font-weight: 650; }
+
+/* R16: the same form as the Abroad side of Spend's pay flow (PayAbroad inline): no card of its own, one column inside the step */
+.ab-inline { display: grid; gap: var(--s4); min-width: 0; }
+.ab-inline .ab-grid, .ab-inline .ab-grid.adding { grid-template-columns: minmax(0, 1fr); gap: var(--s4); }
+.ab-inline .ab-paper { font-size: var(--t-small); color: var(--ink-3); }
+.ab-add .suggest { display: flex; flex-wrap: wrap; align-items: center; column-gap: 8px; }

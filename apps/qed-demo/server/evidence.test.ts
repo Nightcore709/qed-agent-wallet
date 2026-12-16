@@ -22,6 +22,8 @@ import { sha256hex } from './receipts.ts'
 import { runTick, schedulerTick, triggerTick } from './runner.ts'
 import { makeKit, type Kit } from './testkit.ts'
 import { authenticatorFor, signUp, stepUp } from '../scripts/lib/passkey-client.ts'
+import { approveWithPasskey } from './test-passkey.ts'
+import { exampleSetup } from './household.ts' // R17 G-SETUP: set-up takes every field
 
 const REPLIES = join(import.meta.dirname, '..', 'evidence', '20261122-judge-journey', 'scripted-double-replies.json')
 const MAIN = 'Buy ₹500 of Bitcoin for me every minute, at most 2 times, and never more than ₹1,000 this month.'
@@ -40,7 +42,7 @@ async function cycle(k: Kit): Promise<void> {
 async function runFor(k: Kit, ms: number): Promise<void> { for (let t = 0; t < ms; t += 5000) { k.clock.advance(5000); await cycle(k) } }
 function sign(k: Kit, programId: string): string {
   const req = requestProgramApproval(k.ctx, k.userId, programId, ['schedule-over-limit'])
-  confirmApproval(k.db, k.userId, req.approvalId, { method: 'password', docHash: sha256hex(req.draft.document) }, k.clock.now())
+  approveWithPasskey(k.db, k.userId, req.approvalId, k.clock.now())
   activateProgram(k.ctx, k.userId, programId, req.approvalId)
   return req.approvalId
 }
@@ -246,7 +248,7 @@ describe('the evidence routes', () => {
   it('a viewer reads its own workspace\'s cases; another workspace\'s are not found, by list, by id or by export', async () => {
     const a = client(), b = client(), ka = authenticatorFor(PORT), kb = authenticatorFor(PORT)
     await signUp(a.ok, ka, 'evidence-a', 'Owner A')
-    await a.ok('POST', '/api/household', {})
+    await a.ok('POST', '/api/household', exampleSetup())
     const asked = await a.ok('POST', '/api/ask', { question: MAIN })
     const mine = `ask.${String(asked.callId)}`
     const list = await a.ok('GET', '/api/evidence/cases')
@@ -276,7 +278,7 @@ describe('the evidence routes', () => {
     const ws = await a.ok('POST', '/api/workspaces', { name: 'Shared books' })
     await stepUp(a.ok, ka)
     await a.ok('POST', '/api/workspace/members', { handle: 'evidence-b', role: 'viewer' })
-    await a.ok('POST', '/api/household', {})
+    await a.ok('POST', '/api/household', exampleSetup())
     const shared = `ask.${String((await a.ok('POST', '/api/ask', { question: MAIN })).callId)}`
     await b.ok('POST', `/api/workspaces/${String(ws.id)}/switch`)
     expect((await b.ok('GET', '/api/session')).workspace).toMatchObject({ id: ws.id, role: 'viewer' })

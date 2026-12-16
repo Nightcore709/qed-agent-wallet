@@ -12,6 +12,7 @@ import { expect, type Page, test } from '../support/test.ts'
 import { addAuthenticator } from '../support/passkey.ts'
 import { answered } from '../support/answer.ts'
 import { allowSignups, query } from '../support/stack.ts'
+import { fillHousehold } from '../support/household.ts' // R17 G-SETUP: every set-up field, typed
 
 const unique = (p: string) => `${p}${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`
 
@@ -40,7 +41,7 @@ test('a password account changes its password, then removes it once it has a pas
   await owner.getByLabel('Password', { exact: true }).fill(first)
   await owner.getByRole('button', { name: 'Create account', exact: true }).click()
   await owner.getByRole('button', { name: 'Not now' }).click()
-  await owner.getByRole('button', { name: 'Open the household' }).click()
+  await fillHousehold(owner); await owner.getByRole('button', { name: 'Open the household' }).click()
   await expect(owner.getByRole('heading', { name: /Finish setting up/ })).toBeVisible()
 
   // a second browser signs in with the same password
@@ -145,13 +146,15 @@ test('a password account changes its password, then removes it once it has a pas
   // with it, and the owner signs in again with the passkey
   await expect.poll(() => query<{ pw_hash: string }>('SELECT pw_hash FROM users WHERE handle = ?', handle)[0]!.pw_hash, { timeout: 30_000 }).toBe('!')
   await owner.reload()
-  await owner.getByRole('button', { name: 'Sign in with your fingerprint, Face ID or device PIN' }).click()
-  await expect(owner.getByRole('button', { name: 'Sign in with your fingerprint, Face ID or device PIN' })).toHaveCount(0)
+  await owner.getByRole('button', { name: 'Sign in with your fingerprint, face or device PIN' }).click()
+  await expect(owner.getByRole('button', { name: 'Sign in with your fingerprint, face or device PIN' })).toHaveCount(0)
   await owner.goto('/security')
   // signed in (the page's parts are there), and the password panel is gone with the password
   await expect(owner.getByRole('region', { name: 'Signing in' })).toBeVisible()
   await expect(owner.getByRole('region', { name: 'Password', exact: true })).toHaveCount(0)
-  // the recovery path no longer offers the password as its second proof (R12: "One more proof" lists what remains)
+  // the recovery path no longer offers the password as its second proof (R12: "One more proof" lists what remains); R16 folds
+  // the path behind "How a recovery goes, step by step", which a person opens
+  await owner.getByText('How a recovery goes, step by step').click()
   const path = owner.getByRole('list', { name: 'What a recovery takes' })
   await expect(path.getByText(`a code from @${contactHandle}.`, { exact: false })).toBeVisible()
   await expect(path.getByText(/or your password/)).toHaveCount(0)
@@ -159,6 +162,8 @@ test('a password account changes its password, then removes it once it has a pas
   const history = owner.getByRole('region', { name: 'What happened' })
   await expect(history.getByText('Password removed; the account signs in only with passkeys')).toBeVisible()
   await expect(history.getByText('Removing your password was asked for; it waits before it takes effect')).toBeVisible()
+  // R16: the history shows the newest five; the older ones are behind "All events (n)", which a person opens
+  await history.getByText(/^All events \(\d+\)$/).click()
   await expect(history.getByText('Password changed; every other session was signed out')).toBeVisible()
   await expect(history.getByText('Account created with a password')).toBeVisible()
 

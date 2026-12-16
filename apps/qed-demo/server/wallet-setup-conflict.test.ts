@@ -61,7 +61,7 @@ describe('a wallet set-up that stopped part of the way (R14, review M2)', () => 
   it('a later press with other settings leaves the record on the first request, refuses in plain words, and the first request then finishes', async () => {
     const db = openDb(':memory:')
     const r = await signUpWithPassword(db, { handle: 'meera', password: PASSWORD, displayName: 'Meera' }, META, T0)
-    const personId = db.get<{ id: string }>('SELECT id FROM users WHERE handle = ?', 'meera')!.id
+    const personId = db.get<{ id: string }>('SELECT id FROM users WHERE LOWER(handle) = LOWER(?)', 'meera')!.id
     const token = r.session.token
     await stepUp(db, sessionFor(db, token, T0 + 1000)!, PASSWORD, META.ip, T0 + 1000)
     const laptop = new SoftAuthenticator({ origin: RP.origins[0]!, rpId: RP.id })

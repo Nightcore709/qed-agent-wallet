@@ -1,0 +1,38 @@
+[
+ {
+  "account": "dollar",
+  "route": "/pay/repeat/new",
+  "failed": [],
+  "consoleErrors": []
+ },
+ {
+  "account": "dollar",
+  "route": "/pay/repeat/new?kind=bills",
+  "failed": [],
+  "consoleErrors": []
+ },
+ {
+  "account": "dollar",
+  "route": "/save/auto/new?kind=goal",
+  "failed": [],
+  "consoleErrors": []
+ },
+ {
+  "account": "dollar",
+  "route": "/earn",
+  "failed": [],
+  "consoleErrors": []
+ },
+ {
+  "account": "dollar",
+  "route": "/evidence",
+  "failed": [],
+  "consoleErrors": []
+ },
+ {
+  "account": "dollar",
+  "route": "/holdings?tab=research",
+  "failed": [],
+  "consoleErrors": []
+ }
+]

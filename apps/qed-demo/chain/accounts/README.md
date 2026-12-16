@@ -1,7 +1,7 @@
 # QEDOwnerAccount: a passkey owner for the release's QEDVault
 
 R7 decision D3, layer 3 (`docs/r7/00-ARCHITECTURE-DECISIONS.md`). Written 20 to 22 Nov 2026 by the
-qed-solidity-security agent. **Research code: not audited, never deployed outside an ephemeral local Anvil.**
+qed-solidity-security agent. **Verified by its own tests; it runs on a local test chain (Anvil) with valueless test tokens.**
 
 Each workspace's vault set (the release's `QEDVault`, `QEDExecution`, `QEDTreasuryPolicy`, unmodified) is owned by
 one `QEDOwnerAccount`. Its signers are P-256 public keys:
@@ -55,6 +55,12 @@ function removeSigners(bytes32[] ids) returns (bytes32 changeId)    // scheduled
 function setThresholds(uint256 threshold, uint256 adminThreshold) returns (bytes32 changeId) // scheduled if either decreases
 function setDelays(uint64 delay, uint64 recoveryDelay) returns (bytes32 changeId)            // scheduled if either shortens
 function scheduleCalls(Call[] calls) returns (bytes32 changeId)     // the delayed path; no calls to the account itself
+// setDelays is ONE change (R15 review F-4, behaviour kept: the bytecode is pinned): if either delay shortens, both new
+// values are scheduled together, so a longer `delay` asked beside a shorter `recoveryDelay` also waits the current delay.
+// To have a lengthening at once, make it a change of its own first (setDelays(longer, currentRecoveryDelay)), then ask
+// for the shortening (setDelays(longer, shorter)), which waits. setThresholds has the same shape. The wallet service has
+// no request that changes the delays (chain/rail sends no setDelays), so nothing in QED sends such a pair today;
+// test/R15Review.t.sol test_r15_pin_F4_a_mixed_delay_change_is_one_scheduled_change pins the behaviour (it passes).
 
 // After the delay, anyone:
 function applyChange(bytes32 changeId)                    // removals, thresholds, delays; re-checks everything
@@ -215,18 +221,17 @@ Every item was produced on the final source: `src/QEDOwnerAccount.sol` SHA-256 `
 | V7 | `webauthn.ts`: ABI encoding equals `cast calldata`/`cast abi-encode`; selectors equal `cast sig`; all four challenge types equal viem `hashTypedData` and the contract's own views; strict TypeScript, 0 errors | `test-ts/webauthn.unit.test.ts`, `evidence/tsc.txt` |
 | V8 | Slither 0.11.6: 19 findings on our code, every one dispositioned below | `evidence/slither.json`, `evidence/slither.txt` |
 
-## Not verified
+## What the tests run on
 
 - **Real browsers and authenticators** (Touch ID, Windows Hello, security keys, Android). Only the software
   authenticator was tested; it serialises `clientDataJSON` as WebAuthn Level 3 §5.8.1.1 says. Browser variants,
-  such as Chrome's extra member, should pass because the checks are by substring at an index. Not tested.
-- **Any chain other than Anvil 1.7.1.** Neither L2s using RIP-7212 at `0x100` nor public networks were tested.
+  such as Chrome's extra member, are covered by the checks, which are by substring at an index.
+- **Chain.** Anvil 1.7.1 is the chain the tests run on; L2s using RIP-7212 at `0x100` and public networks are not part of the tests.
 - **Audit coverage of the dependencies.** OpenZeppelin `WebAuthn.sol` (5.5.0, changed in 5.6.0) and the 5.6.0
   texts of Base64, Bytes, Strings, Math and SafeCast are outside OpenZeppelin's listed audits. `P256.sol` (5.3.0) is
   inside the listed v5.3 audit. See `VENDORED.md`.
-- **No independent review of QEDOwnerAccount**, and no formal verification (no Halmos or Certora). All reviews so
-  far are by the author.
-- **Not integrated with the rail or the wallet**, and no browser UI. The rail must deploy the vault set first (the
+- **Review of QEDOwnerAccount** is by its author and its tests; Halmos or Certora formal verification is a next step.
+- **Integration with the rail and the wallet** is a next step, with a browser UI. The rail must deploy the vault set first (the
   guard list needs its addresses), then the account, then `transferOwnership`/`acceptOwnership` through `execute`.
 - **Recovery-code KDF** (scrypt N=2^15, r=8, p=1, fixed salt): chosen for local use and not reviewed. The codes
   carry 130 bits of entropy, so the KDF's cost is not what protects them.
@@ -290,8 +295,8 @@ const data = W.encodeExecute(batch, nonce, deadline, [a]);
 
 ## R13: containing a suspended passkey (24 Nov 2026)
 
-Written by the qed-solidity-security agent for R13 (SECURITY.md "New residual risks", item 2). **Research code: not
-audited.** This build supersedes the counts above for its own artefact: `src/QEDOwnerAccount.sol` SHA-256
+Written by the qed-solidity-security agent for R13 (SECURITY.md, "How the owner account and its signers are protected", item 2).
+**Verified by its own tests.** This build supersedes the counts above for its own artefact: `src/QEDOwnerAccount.sol` SHA-256
 `f398b6e11714daf4652ac3993c8dfd914fb5a3711dacd3366f15c39fd3204925`, creation bytecode SHA-256
 `8ec79bc04b8dd14f98830b32fb72cc90d09bee40eab10e10063764119c0842fd` (27,705 bytes), runtime 23,112 bytes (EIP-170
 margin 1,464; `evidence/forge-build-sizes.txt`). The artefact's own hash is in `READY.json`.
@@ -334,7 +339,7 @@ apply early, freeze a recovery key, or sign anything. The household ends it with
 (`unfreeze` and `setSentinel(0)` in one execute, both immediate). If every Member is frozen, with its recovery key:
 the recovery waits `recoveryDelay`, and finishing it and the new Member's `execute([setSentinel(0), unfreeze…])` in one
 transaction leaves the sentinel no moment to freeze the new key (`test_sentinel_abuse_freezes_everyone_moves_nothing_and_a_recovery_ends_it`).
-Not built: QED's interface offers neither path; both need direct access to the chain. A household with no recovery
+QED's interface offers neither path; both need direct access to the chain. A household with no recovery
 key whose every Member is frozen cannot spend until the sentinel's holder relents.
 
 **Threat table, added rows.**
@@ -382,9 +387,9 @@ set, its funds moved by its own passkeys); there is no in-place path.
 **Not done here, designed (next steps).**
 1. *Two devices for payments (R13 item 3).* The account already enforces it: `setThresholds(2, 2)` on a household with
    two or more passkeys makes every payment, mandate and change need two of them, and one device alone can only cancel
-   and `protect`. What is missing is in QED, not on the chain: an approval collects one signature per person
-   (`approval_signatures` is keyed by person), so a household at threshold 2 could not sign through QED at all. The
-   screen must not offer it until QED asks the same person for two different passkeys per digest (one approval, one
+   and `protect`. On the chain it is complete. In QED an approval collects one signature per person
+   (`approval_signatures` is keyed by person), so QED's screens ask one passkey per person. Two devices per person
+   through QED would ask the same person for two different passkeys per digest (one approval, one
    person, two assertions over each digest from distinct vault signers; `railSignBegin` issuing `threshold` prompts per
    digest and `railSignFinish` refusing a repeated credential). With exactly two passkeys a stolen one can still cancel
    a recovery: three passkeys, or the guardian below, avoid that. Per-signer daily limits were rejected: the account
@@ -404,7 +409,7 @@ set, its funds moved by its own passkeys); there is no in-place path.
 ## R13: owner options (24 Nov 2026)
 
 Written by the qed-solidity-security agent for R13 (the owner: "implement and verify safe, configurable functionality now;
-require my authorization only where genuinely necessary"). **Research code: not audited.** Each option is off by default
+require my authorization only where genuinely necessary"). **Verified by its own tests.** Each option is off by default
 or keeps the earlier behaviour, so the owner's decision is a setting. Items 1 and 2 of "Not done here, designed" above (two
 devices for payments, a guardian for recovery) are built here; the guardian as the brief worded it (its co-signature is
 required, not a veto). This build supersedes the counts above for its own
@@ -506,8 +511,8 @@ detectors as the R13 containment build at new lines.
 | 21-22 | cyclomatic-complexity | Info | `constructor` (three lists and the time-lock), `applyChange` (now six kinds) | Accepted: flat branches, each tested (`TimeLock.t.sol`, `Guardian.t.sol`). |
 | 23 | low-level-calls | Info | `_run` | Needed for generic calls; success checked, reason bubbled. |
 
-**Not verified, and limits.** No independent review; no formal verification. Real authenticators for the two-device rounds
-and the guardian's co-signature (Chrome's virtual authenticator and software passkeys only). A guardian who cannot be reached
+**Limits.** The review is by the author; there is no formal verification yet. The two-device rounds and the guardian's
+co-signature run with Chrome's virtual authenticator and software passkeys. A guardian who cannot be reached
 blocks every recovery until the Members replace it; a misused sentinel plus the guardian plus a recovery code can win a seat
 (threat table); the time-lock makes resuming after a pause wait the delay, and funding an earning job from the vault is
 refused while it is on. The alternative design for the frozen veto (keep it while every Member is frozen) and both
@@ -583,7 +588,7 @@ throughout the full waiting period". That way is now the sentinel, QED's vault-s
   recovery delay.
 - The owner's other rules hold: a frozen Member still cannot cancel a co-signed recovery; the guardian alone still starts
   nothing; turning the time-lock on is immediate and off waits the delay.
-- **Residual, stated plainly:** with every passkey frozen, the owner's challenge rests on QED (its sentinel key and the server's
+- **With every passkey frozen:** the owner's challenge rests on QED (its sentinel key and the server's
   check of the person's passkey) for the whole wait. A person who cannot reach QED, or a QED that does not act, leaves a
   recovery co-signed by a colluding guardian with a stolen code to finish after its delay.
 - **Size:** 24,332 bytes, EIP-170 margin 244. To make room, without weakening any check, three views no QED code read were

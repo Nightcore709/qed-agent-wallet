@@ -10,23 +10,30 @@
  * or a duplicate event cannot produce a second run for the same occurrence. Each action's economic id is derived
  * from the program and the occurrence, so a run that is planned twice still executes once.
  */
+import { assertPart } from './parts-effect.ts'
 import { PAUSE_REASON, pausedFor } from './dispute-pause.ts'
 import { createApproval } from './approvals.ts'
 import { AppError, audit, type Db, emit, ist, j, newId, notFound, parse, refused } from './core.ts'
+import { documentVersionProblem, tryReadDocument } from './document-versions.ts'
 import { createAction, notice, resolveNotices } from './execute.ts'
 import { passwordWork } from './prepared.ts'
 import { getProfile, TZ_VERSION, zoneOf } from './household.ts'
 import { householdHome, withHome } from './home-currency.ts'
+import { pluralName } from '../shared/currency.ts'
+import { homeCurrency } from '../shared/home-money.ts'
 import { describeSchedule, amountText, kindSpec, loadProgram, nextDue, programEvent, type ProgramRow, rowToProgram, whenIst } from './programs.ts'
 import { type Authority, type Ctx, type OrderParams, type PaymentParams, type PlannedAction, type RunState, TERMINAL_ACTION, TERMINAL_RUN } from './types.ts'
 import { instrument } from './registry.ts'
 import { balance } from './ledger.ts'
-import { dayStart, monthStart, programUsage } from './liquidity.ts'
+import { dayStart, monthStart, programUsage, runsCounted } from './liquidity.ts'
 import { navEntitlement } from './venues.ts'
 import { goalEndWords, goalReached, type GoalParams } from './goals.ts'
 import { canonical } from '../shared/sha256.ts'
 import { dayText, istDay } from '../shared/day-text.ts'
 import { sha256hex } from './receipts.ts'
+import { stoppedOf } from './authority-rests.ts'
+import { format3 } from './document-format3.ts'
+import { authorityOrNull, readAuthority, tryReadAuthority } from './document-versions.ts' // R17 EXCHANGE (review M2): the one door for an authority
 
 /** A scheduled time more than this far in the past was missed, not late. */
 export const MISSED_AFTER_MS = 120_000
@@ -47,8 +54,11 @@ export const runFromRow = (r: Record<string, unknown>): RunRow => ({
  */
 const TERMS_DIFFER = 'Its stored terms differ from the document you signed, so nothing was done under it. Sign the instruction again to run it.'
 function signedTermsDiffer(v: { params_json: string; authority_json: string; document: string; content_hash: string }): boolean {
-  const doc = parse<{ params?: unknown; authority?: unknown }>(v.document, {})
-  return sha256hex(v.document) !== v.content_hash || canonical(doc.params ?? null) !== canonical(parse(v.params_json, null)) || canonical(doc.authority ?? null) !== canonical(parse(v.authority_json, null))
+  if (sha256hex(v.document) !== v.content_hash) return true // integrity first (review m7)
+  const read = tryReadDocument<{ params?: unknown; authority?: unknown }>('instruction', v.document) // R17 DOCV: a version this build does not read is not run (liveVersion says so by name)
+  if ('problem' in read) return true
+  const doc = read.doc
+  return canonical(doc.params ?? null) !== canonical(parse(v.params_json, null)) || canonical(doc.authority ?? null) !== canonical(authorityOrNull(v.authority_json))
 }
 function liveVersion(db: Db, p: ProgramRow, version: number | null = p.live_version): { params: Record<string, unknown>; authority: Authority; contentHash: string } | null {
   if (version === null) return null
@@ -56,11 +66,12 @@ function liveVersion(db: Db, p: ProgramRow, version: number | null = p.live_vers
   if (!v) return null
   if (signedTermsDiffer(v)) {
     const now = Date.now()
-    notice(db, p.user_id, { level: 'warning', kind: 'program-terms-differ', title: `"${p.title}" will not run: its terms differ from what you signed`, body: TERMS_DIFFER, subject: p.id, dedupe: `program-terms-differ:${p.id}:${version}` }, now)
+    const unread = sha256hex(v.document) === v.content_hash ? documentVersionProblem('instruction', v.document) : null
+    notice(db, p.user_id, { level: 'warning', kind: 'program-terms-differ', title: unread ? `"${p.title}" will not run: its signed document is of a version this build does not read` : `"${p.title}" will not run: its terms differ from what you signed`, body: unread ?? TERMS_DIFFER, subject: p.id, dedupe: `program-terms-differ:${p.id}:${version}` }, now)
     audit(db, now, p.user_id, 'engine', 'program.terms-differ', p.id, { version })
     return null
   }
-  return { params: JSON.parse(v.params_json) as Record<string, unknown>, authority: JSON.parse(v.authority_json) as Authority, contentHash: v.content_hash }
+  return { params: JSON.parse(v.params_json) as Record<string, unknown>, authority: readAuthority(v.authority_json), contentHash: v.content_hash }
 }
 const termsDiffer = (db: Db, p: ProgramRow, version: number): boolean => {
   const v = db.get<{ params_json: string; authority_json: string; document: string; content_hash: string }>('SELECT params_json, authority_json, document, content_hash FROM program_versions WHERE program_id = ? AND version = ?', p.id, version)
@@ -72,7 +83,7 @@ function claim(ctx: Ctx, p: ProgramRow, version: number, occurrence: string, due
   const now = ctx.clock.now()
   const id = newId('run', now)
   const terminal = TERMINAL_RUN.has(state)
-  const ins = ctx.db.run(`INSERT OR IGNORE INTO runs (id, user_id, program_id, version, occurrence, state, trigger_json, due_at, created_at, finished_at, reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+  const ins = ctx.db.run(`INSERT INTO runs (id, user_id, program_id, version, occurrence, state, trigger_json, due_at, created_at, finished_at, reason) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING`,
     id, p.user_id, p.id, version, occurrence, state, j(trigger), dueAt, now, terminal ? now : null, reason)
   if (ins.changes > 0) emit(ctx.db, now, p.user_id, 'run', { id, programId: p.id, state })
   return ins.changes > 0
@@ -86,6 +97,20 @@ export function stoppedFor(db: Db, userId: string, kind: string | null): boolean
   const u = db.get<{ stop_at: number | null; stop_protective: number }>('SELECT stop_at, stop_protective FROM users WHERE id = ?', userId)
   if (!u?.stop_at) return false
   return !(kind !== null && PROTECTIVE_KINDS.has(kind) && u.stop_protective === 1)
+}
+
+/**
+ * Whether this instruction's version in force no longer rests on a signature that counts (D-225); the first time, one line in its
+ * record says so and why. Home's "needs you" and the instruction's page carry the way back (sign it again).
+ */
+function unsignedNoted(db: Db, p: { id: string; user_id: string; live_version: number | null }, now: number): boolean {
+  if (p.live_version === null) return false
+  const s = stoppedOf(db, p.user_id, p.id, p.live_version)
+  if (!s) return false
+  if (!db.get(`SELECT 1 FROM program_events WHERE program_id = ? AND kind = 'stopped-unsigned' AND CAST(json_extract(detail_json, '$.version') AS BIGINT) = ?`, p.id, p.live_version)) {
+    programEvent(db, p.id, p.user_id, 'stopped-unsigned', 'engine', { version: p.live_version, reason: s.reason, at: s.at }, now)
+  }
+  return true
 }
 
 export function schedulerTick(ctx: Ctx): { claimed: number; missed: number; expired: number } {
@@ -109,11 +134,18 @@ export function schedulerTick(ctx: Ctx): { claimed: number; missed: number; expi
     expired++
   }
 
-  for (const r of db.all<Record<string, unknown>>(`SELECT * FROM programs WHERE state = 'active' AND next_due_at IS NOT NULL AND next_due_at <= ? ORDER BY next_due_at`, now)) {
+  for (const r of db.all<Record<string, unknown>>(`SELECT * FROM programs WHERE state = 'active' AND next_due_at IS NOT NULL AND next_due_at <= ? ORDER BY next_due_at NULLS FIRST`, now)) {
     const p = rowToProgram(r)
     const v = liveVersion(db, p)
     if (!v) continue
     const schedule = kindSpec(p.kind).schedule(v.params)
+    // R3A-6: an instruction whose signature no longer counts (D-225) makes no run at all until it is signed again: one line in
+    // its record, its schedule moved on, no blocked action per slot
+    if (unsignedNoted(db, p, now)) {
+      const next = schedule ? nextDue(schedule, now) : p.next_due_at
+      db.run('UPDATE programs SET next_due_at = ?, updated_at = ? WHERE id = ?', next ?? null, now, p.id)
+      continue
+    }
     const stopped = stoppedFor(db, p.user_id, p.kind)
     let due = p.next_due_at!
     let missedHere = 0
@@ -157,6 +189,7 @@ export function triggerTick(ctx: Ctx): number {
     const v = liveVersion(db, p)
     if (!spec.due || !v) continue
     if (stoppedFor(db, p.user_id, p.kind)) continue
+    if (unsignedNoted(db, p, now)) continue // R3A-6: no run until it is signed again
     let hits
     try { hits = withHome(db, p.user_id, () => spec.due!(ctx, p, v.params, p.live_version!, now)) } catch (e) { notice(db, p.user_id, { level: 'warning', kind: 'trigger-error', title: `${p.title} could not be checked`, body: e instanceof Error ? e.message : String(e), subject: p.id, dedupe: `trigger-error:${p.id}` }, now); continue }
     for (const h of hits) {
@@ -217,7 +250,7 @@ function finish(ctx: Ctx, run: RunRow, p: ProgramRow, state: RunState, reason: s
       const schedule = spec.schedule(v.params)
       if (schedule?.type === 'once') complete('It was scheduled to run once.')
       else if (v.authority.maxRuns !== null && succeeded) {
-        const n = db.get<{ n: number }>(`SELECT COUNT(*) n FROM runs WHERE program_id = ? AND version = ? AND state IN ('done', 'partial')`, p.id, run.version)!.n
+        const n = runsCounted(db, p.id, run.version, v.authority, ['done', 'partial'])
         if (n >= v.authority.maxRuns) complete(`It reached its limit of ${v.authority.maxRuns} runs.`)
       }
     }
@@ -253,7 +286,7 @@ function processRun(ctx: Ctx, run: RunRow): void {
     if (v.authority.maxRuns !== null) {
       // "At most N runs in all" counts runs that are done and runs still in progress or waiting for the owner. Counting
       // only finished runs let a purchase that takes a day to complete be started again and again meanwhile.
-      const used = db.get<{ n: number }>(`SELECT COUNT(*) n FROM runs WHERE program_id = ? AND version = ? AND id <> ? AND state IN ('done', 'partial', 'executing', 'awaiting_approval', 'objection_window')`, p.id, run.version, run.id)!.n
+      const used = runsCounted(db, p.id, run.version, v.authority, ['done', 'partial', 'executing', 'awaiting_approval', 'objection_window'], run.id)
       if (used >= v.authority.maxRuns) return finish(ctx, run, p, 'skipped', `This instruction may run ${v.authority.maxRuns} time${v.authority.maxRuns === 1 ? '' : 's'} in all, and ${used} ${used === 1 ? 'run is' : 'runs are'} done or still in progress. Nothing was started.`)
     }
     const plan = spec.plan(ctx, p, v.params, v.authority, run.trigger, now)
@@ -293,7 +326,7 @@ function processRun(ctx: Ctx, run: RunRow): void {
     const actions = run.decision.actions ?? []
     if (run.state === 'awaiting_approval') {
       // an approval counts only if it was given before the run's deadline (the adversarial review of R12, N6)
-      const ap = db.get<{ id: string }>(`SELECT id FROM approvals WHERE user_id = ? AND subject = ? AND confirmed_at IS NOT NULL AND cancelled_at IS NULL AND confirmed_at <= expires_at AND confirmed_at <= ${run.deadline_at ?? 'confirmed_at'} ORDER BY confirmed_at DESC LIMIT 1`, run.user_id, `run:${run.id}`)
+      const ap = db.get<{ id: string }>(`SELECT id FROM approvals WHERE user_id = ? AND subject = ? AND confirmed_at IS NOT NULL AND cancelled_at IS NULL AND confirmed_at <= expires_at AND confirmed_at <= ${run.deadline_at ?? 'confirmed_at'} ORDER BY confirmed_at DESC NULLS LAST LIMIT 1`, run.user_id, `run:${run.id}`)
       if (ap) return startExecuting(ctx, run, p, actions, ap.id)
       if (run.deadline_at !== null && now > run.deadline_at) return finish(ctx, run, p, 'expired', 'You did not answer within 24 hours, so this run lapsed. Nothing was done.')
       return
@@ -371,8 +404,8 @@ export function runActionLines(db: Db, actions: { kind: string; venue: string; p
   return actions.map((a) => {
     if (a.kind === 'payment') {
       const p = a.params as PaymentParams
-      if (p.purpose === 'goal') return { to: `The set-aside for ${p.payeeName}, inside your own bank (${p.payeeHandle})`, amount: amountText(Number(p.amount)), asset: 'Indian rupees, from your bank account', route: 'Between your own accounts in the paper bank; it leaves the bank for no one', once: 'It is set aside at once, on paper. No instruction can spend it; only you can release it, with your passkey.' }
-      return { to: `${p.payeeName} (${p.payeeHandle})`, amount: amountText(Number(p.amount)), asset: 'Indian rupees, from your bank account', route: `${p.rail ? RAIL_WORDS[p.rail] ?? p.rail : 'The rail QED chooses'}, on the paper bank`, once: 'It leaves your bank on paper when the run is sent; a payment that has gone is not recalled.' }
+      if (p.purpose === 'goal') return { to: `The set-aside for ${p.payeeName}, inside your own bank (${p.payeeHandle})`, amount: amountText(Number(p.amount)), asset: `${pluralName(homeCurrency())}, from your bank account`, route: 'Between your own accounts in the paper bank; it leaves the bank for no one', once: 'It is set aside at once, on paper. No instruction can spend it; only you can release it, with your passkey.' }
+      return { to: `${p.payeeName} (${p.payeeHandle})`, amount: amountText(Number(p.amount)), asset: `${pluralName(homeCurrency())}, from your bank account`, route: `${p.rail ? RAIL_WORDS[p.rail] ?? p.rail : 'The rail QED chooses'}, on the paper bank`, once: 'It leaves your bank on paper when the run is sent; a payment that has gone is not recalled.' }
     }
     if (a.kind === 'order') {
       const p = a.params as OrderParams
@@ -402,9 +435,11 @@ export function requestRunApproval(ctx: Ctx, userId: string, runId: string): { a
   // pays may have been added in a password session, and the document says so (RISK-076).
   const pays = (run.decision.actions ?? []).map((a) => a.params as { payeeHandle?: unknown; billId?: unknown })
   const prepared = passwordWork(db, userId, { payeeHandles: pays.map((x) => x.payeeHandle).filter((h): h is string => typeof h === 'string'), billIds: pays.map((x) => x.billId).filter((b): b is string => typeof b === 'string') }, now)
+  // R17 EXCHANGE (review m1): the step-up below is the figure this document carries (the protective table's row), never a raw count
+  const head = format3(db, householdHome(db, userId))
   const doc = canonical({
     // format 2: the currency its figures are in and the household's zone (a format 1 document means rupees, India's zone)
-    v: 2, kind: 'run-approval', currency: householdHome(db, userId), timeZone: zoneOf(getProfile(db, userId)), tzVersion: TZ_VERSION, program: p.title, programId: p.id, version: run.version, versionHash: v?.contentHash ?? null, runId: run.id, occurrence: run.occurrence,
+    ...head, kind: 'run-approval', currency: householdHome(db, userId), timeZone: zoneOf(getProfile(db, userId)), tzVersion: TZ_VERSION, program: p.title, programId: p.id, version: run.version, versionHash: v?.contentHash ?? null, runId: run.id, occurrence: run.occurrence,
     willDo: run.decision.summary ?? [], actions: (run.decision.actions ?? []).map((a) => ({ kind: a.kind, venue: a.venue, params: a.params })),
     lines: runActionLines(db, run.decision.actions ?? [], now),
     // what the record shows afterwards, before approving: the limits used and left, and the bank before and after
@@ -415,7 +450,7 @@ export function requestRunApproval(ctx: Ctx, userId: string, runId: string): { a
   })
   // A small run under an authority the owner already signed is confirmed with a tap; a large one asks for the password.
   const size = (run.decision.actions ?? []).reduce((s, x) => s + Number((x.params as { amount?: string }).amount ?? 0), 0)
-  const a = createApproval(db, userId, { purpose: 'run', subject: `run:${run.id}`, document: doc, ttlMs: Math.min(10 * 60_000, (run.deadline_at ?? now + 10 * 60_000) - now), requiresStepUp: size >= 1_000_000, sizePaise: size }, now)
+  const a = createApproval(db, userId, { purpose: 'run', subject: `run:${run.id}`, document: doc, ttlMs: Math.min(10 * 60_000, (run.deadline_at ?? now + 10 * 60_000) - now), requiresStepUp: size >= Number(head.protective.stepUp), sizePaise: size }, now)
   return { approvalId: a.id, document: a.document, docHash: a.doc_hash, expiresAt: a.expires_at, nonce: a.nonce, requiresStepUp: a.requires_stepup === 1 }
 }
 
@@ -440,6 +475,7 @@ export const pausedByOther = (reason: string | null | undefined): boolean => !!r
  */
 export function setStop(ctx: Ctx, userId: string, reason: string, keepProtective = false): { keptProtective: boolean; already: boolean } {
   const { db } = ctx
+  assertPart(db, 'stop', userId, { protective: 'pause-household' }) // R17 ACCESS (round 3): protective, so never refused for the money mode
   const now = ctx.clock.now()
   const cancel = (onlyProtective: boolean, why: string) => {
     const waiting = db.all<Record<string, unknown>>(`SELECT r.* FROM runs r JOIN programs p ON p.id = r.program_id WHERE r.user_id = ? AND r.state IN ('due', 'awaiting_approval', 'objection_window')${onlyProtective ? ` AND p.kind IN ('exit', 'floor')` : keepProtective ? ` AND p.kind NOT IN ('exit', 'floor')` : ''}`, userId)

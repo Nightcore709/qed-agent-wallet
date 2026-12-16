@@ -1,0 +1,11 @@
+{
+ "run": "stage2-parity",
+ "captures": 477,
+ "screenshots": 0,
+ "findings": 0,
+ "byRule": {},
+ "byCurrency": {},
+ "byRoute": {},
+ "consolePages": 18,
+ "overflowCaptures": 0
+}

@@ -4,11 +4,10 @@
  */
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
-import { inr as inrBase, inrWords } from '../../shared/money.ts'
-import {  } from '../../shared/home-money.ts'
-import { homeMoney, setHomeCurrencySource } from '../../shared/home-money.ts'
+import { inr as inrBase } from '../../shared/money.ts'
+import { homeMoney, homeMoneyExact, homeMoneyWords, setHomeCurrencySource } from '../../shared/home-money.ts'
 import { type Currency, isPaperCurrency } from '../../shared/currency.ts'
-import { DEFAULT_ZONE, isZone, offsetMs, zonedParts, zoneLabel } from '../../shared/zone.ts'
+import { DEFAULT_ZONE, isZone, offsetMs, zonedInstant, zonedParts, zoneLabel } from '../../shared/zone.ts'
 
 // ------------------------------------------------------------------------------------------------ API client
 
@@ -56,7 +55,7 @@ type Listener = () => void
 const topicVersion = new Map<string, number>()
 const topicListeners = new Set<Listener>()
 /** The latest streamed price per instrument and kind; `shownAt` is when this browser received it (its own clock, for the journey's last leg). */
-const quotes = new Map<string, { price: string; sourceTs: number | null; recvTs: number; shownAt: number }>()
+const quotes = new Map<string, { price: string; sourceTs: number | null; recvTs: number; shownAt: number; provider?: string }>()
 const quoteListeners = new Set<Listener>()
 let quoteVersion = 0
 let stream: EventSource | null = null
@@ -77,8 +76,8 @@ export function startLive(): void {
   stream.addEventListener('beat', () => bump('beat'))
   stream.addEventListener('quotes', (ev) => {
     try {
-      const d = JSON.parse((ev as MessageEvent<string>).data) as { q: [string, string, string, number | null, number][] }
-      for (const [id, type, price, sourceTs, recvTs] of d.q) quotes.set(`${id}|${type}`, { price, sourceTs, recvTs, shownAt: Date.now() })
+      const d = JSON.parse((ev as MessageEvent<string>).data) as { q: [string, string, string, number | null, number, string?][] }
+      for (const [id, type, price, sourceTs, recvTs, provider] of d.q) quotes.set(`${id}|${type}`, { price, sourceTs, recvTs, shownAt: Date.now(), provider })
       quoteVersion++
       quoteListeners.forEach((l) => l())
     } catch { /* a malformed frame is ignored */ }
@@ -91,7 +90,7 @@ export function useStreamState(): 'off' | 'live' | 'retrying' {
   return useSyncExternalStore((l) => { stateListeners.add(l); return () => stateListeners.delete(l) }, () => streamState)
 }
 /** The latest streamed price for an instrument, or undefined until one arrives on this connection. */
-export function useQuote(id: string, type: string): { price: string; sourceTs: number | null; recvTs: number; shownAt: number } | undefined {
+export function useQuote(id: string, type: string): { price: string; sourceTs: number | null; recvTs: number; shownAt: number; provider?: string } | undefined {
   useSyncExternalStore((l) => { quoteListeners.add(l); return () => quoteListeners.delete(l) }, () => quoteVersion)
   return quotes.get(`${id}|${type}`)
 }
@@ -179,8 +178,23 @@ function swapPage(): void {
   const tell = () => routeListeners.forEach((l) => l())
   const doc = document as Document & { startViewTransition?: (cb: () => void) => unknown }
   // the transition's callback runs outside React's own work, so the new page can be drawn synchronously inside it
-  if (doc.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) doc.startViewTransition(() => flushSync(tell))
+  if (doc.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) settleTransition(doc.startViewTransition(() => flushSync(tell)))
   else tell()
+}
+/** Reports an error the way an uncaught one is (the console and window.onerror), once; on an engine without reportError, from a timer. */
+const reportOnce = (e: unknown): void => { if (typeof reportError === 'function') reportError(e); else setTimeout(() => { throw e }) }
+/**
+ * Every promise of a view transition answered (R17 round 3, Firefox). The browser skips the animation when another transition starts
+ * or the page is hidden (a new page loading): `ready` then rejects, the page has changed all the same, and Firefox logged each one as
+ * an uncaught error. `finished` and `updateCallbackDone` reject only when the update itself failed (MDN, ViewTransition, read 11 Dec
+ * 2026), and `ready` with them: that failure is reported once, from `updateCallbackDone`, and never silenced.
+ */
+export function settleTransition(t: unknown, report: (e: unknown) => void = reportOnce): void {
+  if (!t || typeof t !== 'object') return
+  const { ready, finished, updateCallbackDone } = t as { ready?: Promise<unknown>; finished?: Promise<unknown>; updateCallbackDone?: Promise<unknown> }
+  if (ready) Promise.resolve(ready).catch(() => undefined)
+  if (finished) Promise.resolve(finished).catch(() => undefined)
+  if (updateCallbackDone) Promise.resolve(updateCallbackDone).catch(report)
 }
 /**
  * A question typed into the Ask composer docked on another page, handed to the Ask page in memory. It never goes into
@@ -204,19 +218,71 @@ export function navigate(to: string, replace = false): void {
   if (replace) history.replaceState(null, '', to); else history.pushState(null, '', to)
   swapPage()
   window.scrollTo(0, 0)
-  // Move focus to the new page's heading so keyboard and screen-reader users land where the content starts; a link to
-  // a section ("/security#wallet-signers") lands on that section instead, once the page has drawn it (a page may draw
-  // it only after its data arrives, so it is looked for for up to two seconds).
-  // with a section named, focus goes there only: the heading's turn, a frame later, would take it back (review of R12, L12)
-  if (hash) { landOn(hash, Date.now() + 2000); return }
-  requestAnimationFrame(() => { const h = document.querySelector<HTMLElement>('main h1'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }) } })
+  focusArrival(hash, true)
 }
-function landOn(id: string, until: number): void {
-  const el = document.getElementById(id)
-  if (el) { el.scrollIntoView({ block: 'start' }); if (!el.hasAttribute('tabindex')) el.tabIndex = -1; el.focus({ preventScroll: true }); return }
-  if (Date.now() < until) setTimeout(() => landOn(id, until), 100)
+/**
+ * After any route change (a link, Back, Forward, a section shortcut) focus goes to the new page's main heading, or to the
+ * element the address names (a "#section"), once it exists: a page may draw its heading only after its code or data
+ * arrives, so it is looked for for up to three seconds. R15 (WCAG 2.4.3): this also runs on Back and Forward, where it
+ * had not, and it never scrolls a restored page away from where the browser put it (preventScroll; only a forward
+ * link to a section scrolls to it), never takes focus from a field the person has started typing in, and never lands
+ * on the heading of the page just left (it waits for the new one, and accepts a same-heading page after 0.6 s).
+ * A newer route change cancels an older wait.
+ */
+let arrival = 0
+let stopArrival: (() => void) | null = null
+function focusArrival(hash: string, scroll: boolean): void {
+  stopArrival?.()
+  const id = ++arrival
+  const started = Date.now()
+  const before = document.activeElement
+  const left = document.querySelector('main h1')
+  const typing = (): boolean => {
+    const e = document.activeElement as HTMLElement | null
+    return !!e && e !== before && e !== document.body && (e.isContentEditable || /^(input|textarea|select)$/i.test(e.tagName))
+  }
+  let landed = false
+  let done = false
+  // Watched until the person takes over (a key or a press) or a newer route change starts, up to 30 s, not for a fixed few
+  // seconds: a page draws its heading once from nothing and again, as a new element, when its data comes (Protect answers
+  // after five seconds on a slow link), and the second draw drops focus to the page. Focus then goes to the new heading, and
+  // only then: nothing that holds focus is taken from it. (R15: after Back the watch ended at the first landing and a keyboard
+  // user was left on nothing.)
+  const mo = new MutationObserver(() => settle())
+  const finish = (): void => { if (done) return; done = true; mo.disconnect(); clearInterval(poll); document.removeEventListener('keydown', finish, true); document.removeEventListener('pointerdown', finish, true); if (stopArrival === finish) stopArrival = null }
+  const settle = (): void => {
+    if (done) return
+    if (id !== arrival || typing() || Date.now() - started > 30_000) { finish(); return }
+    const e = document.activeElement
+    const holding = !!e && e !== document.body && e.isConnected && !(landed && e === document.documentElement)
+    if (landed && holding) return
+    const target = hash ? document.getElementById(decodeURIComponent(hash)) : document.querySelector<HTMLElement>('main h1')
+    const stale = !hash && !landed && target === left && left?.isConnected && Date.now() - started < 600
+    if (!target || stale) return
+    if (landed || !holding || e === before) {
+      // the tabindex before the scroll: the bar's scroll margin (base.css) is read as it scrolls (R17, WCAG 2.4.11)
+      if (!target.hasAttribute('tabindex')) target.tabIndex = -1
+      if (hash && scroll && !landed) target.scrollIntoView({ block: 'start' })
+      target.focus({ preventScroll: true })
+      landed = true
+    }
+  }
+  stopArrival = finish
+  document.addEventListener('keydown', finish, true)
+  document.addEventListener('pointerdown', finish, true)
+  mo.observe(document.body, { childList: true, subtree: true })
+  const poll = setInterval(settle, 120)
+  requestAnimationFrame(settle)
 }
-if (typeof window !== 'undefined') window.addEventListener('popstate', () => routeListeners.forEach((l) => l()))
+if (typeof window !== 'undefined') window.addEventListener('popstate', () => { routeListeners.forEach((l) => l()); focusArrival(location.hash.slice(1), false) })
+// R17: an address with a #part opened by hand (typed, a bookmark, a link opened in a new tab) lands on its part as the app's
+// own links do: the browser's own landing comes before the page has drawn it, so only Save's goals landed (Home's #hz-h,
+// opened fresh, stayed 763 px down with no focus). A reload keeps the place the browser restores, as Back and Forward do:
+// focus only.
+if (typeof window !== 'undefined' && location.hash.length > 1) {
+  const how = (performance.getEntriesByType?.('navigation')[0] as PerformanceNavigationTiming | undefined)?.type
+  focusArrival(location.hash.slice(1), how !== 'reload' && how !== 'back_forward')
+}
 export function useLocation(): { path: string; query: URLSearchParams } {
   const href = useSyncExternalStore((l) => { routeListeners.add(l); return () => routeListeners.delete(l) }, () => location.pathname + location.search)
   const [path = '/', search = ''] = href.split('?')
@@ -246,6 +312,14 @@ let homeNow: Currency = 'INR'
 setHomeCurrencySource(() => homeNow)
 export const setHomeCurrency = (c: unknown): void => { homeNow = isPaperCurrency(c) ? c : 'INR' }
 export const setDisplayZone = (zone?: string | null): void => { displayZone = isZone(zone) ? zone : DEFAULT_ZONE }
+/**
+ * R17 G-SETUP: this device's own zone, when the app has said it (App.tsx, at each session load); null until then, and in every test
+ * that does not say it. When it is another than the household's, a day and a time (fmt.dayTime: what is scheduled, what waits) name
+ * their zone, so a person travelling does not read the household's 10:00 as their own.
+ */
+let deviceZoneNow: string | null = null
+export const setDeviceZone = (zone?: string | null): void => { deviceZoneNow = isZone(zone) ? (zone === 'Asia/Calcutta' ? DEFAULT_ZONE : zone) : null }
+export const deviceZoneDiffers = (): boolean => deviceZoneNow !== null && deviceZoneNow !== displayZone
 export const getDisplayZone = (): string => displayZone
 /** "India Standard Time" for India, as the files have always said; otherwise the zone's name. */
 export const zoneName = (): string => (displayZone === DEFAULT_ZONE ? 'India Standard Time' : displayZone)
@@ -255,6 +329,18 @@ export const zoneHead = (): string => (displayZone === DEFAULT_ZONE ? 'IST' : di
 export const zoneDay = (ms: number): string => zonedParts(ms, displayZone).date
 /** The local weekday of an instant, 0 for Sunday. */
 export const zoneWeekday = (ms: number): number => zonedParts(ms, displayZone).weekday
+/** R17 D-c: the zone's short name at an instant, as it follows a time ("IST", "GMT", "BST"): the same name fmt.at writes. */
+export const zoneShort = (ms: number): string => zoneLabel(ms, displayZone)
+/** R17 D-c: the instant of a date and a time typed in a form, read in the household's zone (a bill's due time). */
+export const zoneInstant = (date: string, hm: string): number => zonedInstant(date, hm, displayZone)
+/** R17 D-c: the last minute of a date in the household's zone (an authority's last day ends at 23:59 there). */
+export const zoneEndOfDay = (date: string): number => zonedInstant(date, '23:59', displayZone)
+/** R17 D-c: "Thursday 2 July", the household's day, for a greeting. */
+export const zoneLongDay = (ms: number): string => new Intl.DateTimeFormat('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: displayZone }).format(ms).replace(',', '')
+/** R17 D-c: "Thu 2 Jul", a near day in the household's zone. */
+export const zoneShortDay = (ms: number): string => new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: displayZone }).format(ms).replace(',', '')
+/** R17 D-c: the hour of the day in the household's zone, 0 to 23. */
+export const zoneHour = (ms: number): number => zonedParts(ms, displayZone).minutes / 60 | 0
 /** "2026-07-02T00:30:00.000+01:00": an instant written with its zone's offset at that instant, as the files do. */
 export const zoneIso = (ms: number): string => {
   const off = offsetMs(ms, displayZone), a = Math.abs(off)
@@ -263,17 +349,32 @@ export const zoneIso = (ms: number): string => {
 }
 const parts = (ms: number) => { const d = new Date(ms + offsetMs(ms, displayZone)); return { y: d.getUTCFullYear(), m: d.getUTCMonth(), d: d.getUTCDate(), hh: d.getUTCHours(), mm: d.getUTCMinutes(), ss: d.getUTCSeconds() } }
 const p2 = (n: number) => String(n).padStart(2, '0')
+/**
+ * R17 review: a figure stays on one line with its currency code. "−USD 16,900.00" broke after "−USD" on Home at 320 px. The shared
+ * formatter writes a plain space after the code because the server's text and signed documents are written with it (changing it
+ * there would change every new document's bytes); where the interface draws a figure, the code and the digits are joined by a
+ * no-break space instead.
+ */
+export const keepFigure = (s: string): string => s.replace(/\b([A-Z]{3}) (?=\d)/g, '$1\u00a0')
+
 /** All times are shown in the household's zone (India's unless the household set another). */
 export const fmt = {
   /** The rupee, named: the rupee-only features (the chain's test rupees, the rupee desk, Indian tax and securities). */
   inr: (paise: number, paiseShown = false): string => inrBase(paise, { paise: paiseShown }),
-  money: (paise: number, paiseShown = false): string => homeMoney(paise, undefined, { paise: paiseShown }),
-  signed: (paise: number, paiseShown = true): string => homeMoney(paise, undefined, { paise: paiseShown, sign: 'always' }),
-  words: (paise: number): string => inrWords(paise),
+  money: (paise: number, paiseShown = false): string => keepFigure(homeMoney(paise, undefined, { paise: paiseShown })),
+  signed: (paise: number, paiseShown = true): string => keepFigure(homeMoney(paise, undefined, { paise: paiseShown, sign: 'always' })),
+  /** A limit, exactly: whole units when the sum is whole, the currency's own decimals when it is not, never rounded (R17 review). */
+  exact: (minor: number): string => keepFigure(homeMoneyExact(minor)),
+  /** A sum in words in the household's own currency (R17 DF-2): the rupee's words for a rupee household, never for another. Empty when it cannot be said. */
+  words: (minor: number): string => homeMoneyWords(minor),
   day: (ms: number): string => { const p = parts(ms); return `${p.d} ${MONTHS[p.m]}` },
   dayYear: (ms: number): string => { const p = parts(ms); return `${p.d} ${MONTHS[p.m]} ${p.y}` },
   time: (ms: number, seconds = false): string => { const p = parts(ms); return `${p2(p.hh)}:${p2(p.mm)}${seconds ? `:${p2(p.ss)}` : ''}` },
-  dayTime: (ms: number): string => `${fmt.day(ms)}, ${fmt.time(ms)}`,
+  dayTime: (ms: number): string => `${fmt.day(ms)}, ${fmt.time(ms)}${deviceZoneDiffers() ? ` ${zoneShort(ms)}` : ''}`,
+  /** R17 D-c: the day and the minute with the zone named: "2 Jul, 00:30 BST". */
+  dayTimeZone: (ms: number): string => `${fmt.day(ms)}, ${fmt.time(ms)} ${zoneShort(ms)}`,
+  /** R17 D-c: a time with the zone named: "00:30 BST", "05:00:00 IST". */
+  timeZone: (ms: number, seconds = false): string => `${fmt.time(ms, seconds)} ${zoneShort(ms)}`,
   /** The date with its year, the minute and the zone: "18 Nov 2026, 11:00 IST". */
   at: (ms: number): string => `${fmt.dayYear(ms)}, ${fmt.time(ms)} ${zoneLabel(ms, displayZone)}`,
   full: (ms: number): string => `${fmt.dayYear(ms)}, ${fmt.time(ms, true)} ${zoneLabel(ms, displayZone)}`,

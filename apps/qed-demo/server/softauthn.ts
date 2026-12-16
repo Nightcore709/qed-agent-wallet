@@ -29,6 +29,10 @@ export class SoftAuthenticator {
   }
 
   get id(): string { return b64u(this.credentialId) }
+  /** The COSE public key, as a server stores it from the registration (for tests that enrol it directly). */
+  publicKeyCose(): Uint8Array {
+    return isoCBOR.encode(new Map<number, number | Uint8Array>([[1, 2], [3, -7], [-1, 1], [-2, new Uint8Array(this.x)], [-3, new Uint8Array(this.y)]]) as never)
+  }
 
   private flags(attested: boolean): number {
     return (this.opts.userPresent === false ? 0 : 0x01) | (this.opts.userVerified === false ? 0 : 0x04) | (attested ? 0x40 : 0)

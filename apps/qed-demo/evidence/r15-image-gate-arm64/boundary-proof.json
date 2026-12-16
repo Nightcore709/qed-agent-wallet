@@ -1,0 +1,28 @@
+{
+ "planted": {
+  "amfi-navall": 1,
+  "amfi": 1,
+  "mystery-feed": 1
+ },
+ "oldRawStringRule": 1,
+ "allowList": {
+  "total": 3,
+  "rows": [
+   {
+    "table": "quotes",
+    "provider": "unknown \"mystery-feed\"",
+    "rows": 1
+   },
+   {
+    "table": "daily_values",
+    "provider": "amfi",
+    "rows": 1
+   },
+   {
+    "table": "daily_values",
+    "provider": "amfi",
+    "rows": 1
+   }
+  ]
+ }
+}

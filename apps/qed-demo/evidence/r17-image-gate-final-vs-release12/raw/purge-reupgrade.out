@@ -1,0 +1,69 @@
+manifest /data/backups/bk-20261214T001116Z-fd2426.manifest.json
+{
+  "mode": "apply",
+  "quotes": 34,
+  "dailyValues": 31637,
+  "quoteHistory": 312,
+  "byTableAndProvider": [
+    {
+      "table": "quotes",
+      "provider": "amfi",
+      "rows": 9
+    },
+    {
+      "table": "quotes",
+      "provider": "binance",
+      "rows": 9
+    },
+    {
+      "table": "quotes",
+      "provider": "coinbase",
+      "rows": 3
+    },
+    {
+      "table": "quotes",
+      "provider": "coindcx",
+      "rows": 9
+    },
+    {
+      "table": "quotes",
+      "provider": "frankfurter",
+      "rows": 2
+    },
+    {
+      "table": "quotes",
+      "provider": "nyfed",
+      "rows": 2
+    },
+    {
+      "table": "daily_values",
+      "provider": "frankfurter",
+      "rows": 560
+    },
+    {
+      "table": "daily_values",
+      "provider": "mfapi-history",
+      "rows": 31017
+    },
+    {
+      "table": "daily_values",
+      "provider": "nyfed",
+      "rows": 60
+    },
+    {
+      "table": "quote_history",
+      "provider": "unknown (no provider recorded)",
+      "rows": 312
+    }
+  ],
+  "notTouched": [
+    "ledger",
+    "receipts",
+    "evidence cases",
+    "orders and fills",
+    "dispute packs",
+    "Ask turns",
+    "order-book snapshots"
+  ]
+}
+Removed. Audit row written (backup manifest /data/backups/bk-20261214T001116Z-fd2426.manifest.json). The ledger, receipts, orders and fills were not touched.

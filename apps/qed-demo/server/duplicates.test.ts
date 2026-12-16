@@ -19,6 +19,7 @@ import { seedRegistry } from './registry.ts'
 import { T0 } from './testkit.ts'
 import type { Ctx } from './types.ts'
 import { PaperCryptoVenue, PaperFundVenue, PaperRail } from './venues.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 const USER = 'usr_test'
 const dirs: string[] = []
@@ -49,7 +50,7 @@ function before(db: Db, first: () => void): void {
 /** Preview and approve a payment (nothing is submitted yet). */
 async function approve(api: Ctx, body: Record<string, unknown>) {
   const pv = await previewAction(api, USER, { kind: 'payment', purpose: 'spend', ...body })
-  confirmApproval(api.db, USER, pv.approvalId, { method: 'passkey', docHash: pv.docHash }, api.clock.now())
+  approveWithPasskey(api.db, USER, pv.approvalId, api.clock.now())
   return pv
 }
 /** Asked for one millisecond after the last, so that "earlier" is by time, as in life (the same moment is tested on its own). */

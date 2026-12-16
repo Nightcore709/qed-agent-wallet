@@ -61,7 +61,7 @@ export function verifyDatabase(path: string): Verification {
     const foreignKeyIssues = raw.prepare('PRAGMA foreign_key_check').all().length
     const schemaVersion = (raw.prepare(`SELECT value FROM meta WHERE key = 'schema_version'`).get() as { value?: string } | undefined)?.value ?? null
     const db = readOnlyView(raw)
-    const users = raw.prepare('SELECT id FROM users ORDER BY id').all() as { id: string }[]
+    const users = raw.prepare('SELECT id FROM users ORDER BY id').all() as { id: string }[] // every ledger owner, the reserved one included (ADR-2 A9)
     let ledgerBreaks = 0, receipts = 0, chainsBroken = 0
     let firstFailure: string | null = null
     for (const u of users) {
@@ -119,7 +119,8 @@ export function restoreBackup(o: RestoreOptions): RestoreResult {
   if (intoLive && !liveRing) throw new BackupError('live_backup_required', 'Restoring a migration copy over the live database needs the backup key too, to back the current one up first.')
   liveRing?.requirePurpose('backup')
   if (intoLive && (existsSync(`${target}-wal`) || existsSync(`${target}-shm`))) throw new BackupError('live_in_use', `${target} has a -wal or -shm file, so a process may still have it open. Stop the API and the engine first.`)
-  const dir = privateFolder(dirname(target), 'The folder the database is restored into')
+  // R15: in the image the database's folder is shared with the API's user through its group (privateFolder, sharedGroup)
+  const dir = privateFolder(dirname(target), 'The folder the database is restored into', { sharedGroup: process.env.QED_DB_SHARED_GROUP === '1' })
   // The plaintext is decrypted into a private folder that records its owner; one an interrupted restore left is swept first.
   sweepOrRefuse(dir, RESTORE_PREFIX, log)
   const checkMs = ms(t0)

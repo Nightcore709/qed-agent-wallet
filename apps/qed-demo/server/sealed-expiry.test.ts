@@ -11,6 +11,8 @@ import { buildFixture } from './backup-fixture.ts'
 import { FileKekProvider, KeyError, Keyring } from './keys.ts'
 import { DEFAULT_RETENTION } from './backup-retention.ts'
 import { applyExpiry, KEY_ROTATION_DAYS, planExpiry, SEALED_WINDOW_DAYS, type SealedSet } from './sealed-expiry.ts'
+import { sqliteOnly } from './pg-sql.fixtures.ts'
+const only = sqliteOnly('it seals copies of the SQLite store file')
 
 const DAY = 86_400_000, T0 = Date.UTC(2026, 10, 1)
 const made: string[] = []
@@ -40,14 +42,14 @@ describe('sealed copies expire by destroying their key', () => {
     expect(SEALED_WINDOW_DAYS).toBeGreaterThanOrEqual(DEFAULT_RETENTION.monthly * 31 + 31)
   })
 
-  it('rotates when the active key is older than the period, and not before', () => {
+  describe.skipIf(only.skip)('SQLite file' + only.note, () => { it('rotates when the active key is older than the period, and not before', () => {
     const s = stack()
     s.take(T0)
     expect(planExpiry(s.ring, s.sets(), T0 + 6 * DAY).rotate).toBe(false)
     expect(planExpiry(s.ring, s.sets(), T0 + 7 * DAY).rotate).toBe(true)
-  })
+  }) })
 
-  it('keeps a copy until its key is past the window, then destroys the key and removes the copies under it', () => {
+  describe.skipIf(only.skip)('SQLite file' + only.note, () => { it('keeps a copy until its key is past the window, then destroys the key and removes the copies under it', () => {
     const s = stack()
     const old = s.take(T0)
     applyExpiry(s.ring, s.sets(), T0 + 8 * DAY) // rotates: version 1 is retired on day 8
@@ -68,9 +70,9 @@ describe('sealed copies expire by destroying their key', () => {
     expect(s.ring.list().find((k) => k.version === 1)).toMatchObject({ state: 'revoked', check: null })
     expect(verifySealed(fresh.manifestPath, s.ring).manifest.id).toBe(fresh.manifest.id)
     expect(existsSync(fresh.backupPath)).toBe(true)
-  })
+  }) })
 
-  it('a copy taken at t is unreadable by t + window + rotation, the stated bound, when the expiry runs daily', () => {
+  describe.skipIf(only.skip)('SQLite file' + only.note, () => { it('a copy taken at t is unreadable by t + window + rotation, the stated bound, when the expiry runs daily', () => {
     const s = stack()
     const c = s.take(T0 + 3 * DAY) // sealed under version 1, whose key is retired by the first rotation after day 7
     let gone = -1
@@ -81,9 +83,9 @@ describe('sealed copies expire by destroying their key', () => {
     }
     expect(gone).toBeGreaterThan(0)
     expect(gone - 3).toBeLessThanOrEqual(SEALED_WINDOW_DAYS + KEY_ROTATION_DAYS)
-  })
+  }) })
 
-  it('a dry run changes nothing', () => {
+  describe.skipIf(only.skip)('SQLite file' + only.note, () => { it('a dry run changes nothing', () => {
     const s = stack()
     const c = s.take(T0)
     const before = s.ring.generation
@@ -92,9 +94,9 @@ describe('sealed copies expire by destroying their key', () => {
     expect(r.rotated).toBe(false)
     expect(s.ring.generation).toBe(before)
     expect(existsSync(c.backupPath)).toBe(true)
-  })
+  }) })
 
-  it('never destroys a key something else is pinned to, and never the active key', () => {
+  describe.skipIf(only.skip)('SQLite file' + only.note, () => { it('never destroys a key something else is pinned to, and never the active key', () => {
     const s = stack()
     const c = s.take(T0)
     applyExpiry(s.ring, s.sets(), T0 + 8 * DAY)
@@ -103,9 +105,9 @@ describe('sealed copies expire by destroying their key', () => {
     expect(r.destroyed).toEqual([])
     expect(existsSync(c.backupPath)).toBe(true)
     expect(failure(() => s.ring.revoke(s.ring.activeVersion))).toBe('revoke_active')
-  })
+  }) })
 
-  it('leaves the copies of another purpose alone', () => {
+  describe.skipIf(only.skip)('SQLite file' + only.note, () => { it('leaves the copies of another purpose alone', () => {
     const s = stack()
     const c = s.take(T0)
     const other = s.sets().map(({ m, folder }) => ({ m: { ...m, purpose: 'migration-copy' as const }, folder }))
@@ -113,5 +115,5 @@ describe('sealed copies expire by destroying their key', () => {
     const r = applyExpiry(s.ring, other, T0 + 200 * DAY)
     expect(r.removed).toEqual([])
     expect(existsSync(c.backupPath)).toBe(true)
-  })
+  }) })
 })

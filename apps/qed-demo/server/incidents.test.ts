@@ -11,6 +11,8 @@ import { openDb } from './core.ts'
 import { flushHeld, heldCount, incidentOpen, incidentsView, noteIncident, openIncident, probeStorage, resolveIncident, storageErrorKind } from './incidents.ts'
 import { testKeys } from './key-fixture.ts'
 import { toSchemaV7 } from './schema-fixture.ts'
+import { sqliteOnly } from './pg-sql.fixtures.ts'
+const only = sqliteOnly('it fills SQLite\'s pages (max_page_count) or opens a v7 SQLite file')
 
 const T = 1_800_000_000_000
 const tmp = () => mkdtempSync(join(tmpdir(), 'qed-incidents-'))
@@ -66,7 +68,7 @@ describe('the incident log', () => {
     expect(storageErrorKind(new Error('boom'))).toBeNull()
   })
 
-  it('a full disk: the incident is held, shown, and written with its own times once a write succeeds', () => {
+  describe.skipIf(only.skip)('SQLite file' + only.note, () => { it('a full disk: the incident is held, shown, and written with its own times once a write succeeds', () => {
     const dir = tmp()
     try {
       const db = openDb(join(dir, 'qed.db'))
@@ -93,9 +95,9 @@ describe('the incident log', () => {
       expect(after.events.map((e) => e.event)).toEqual(['opened', 'resolved'])
       db.close()
     } finally { rmSync(dir, { recursive: true, force: true }) }
-  })
+  }) })
 
-  it('the tables are part of the one v7 to v8 step: a v7 file gets them on opening, and toSchemaV7 takes them out', () => {
+  describe.skipIf(only.skip)('SQLite file' + only.note, () => { it('the tables are part of the one v7 to v8 step: a v7 file gets them on opening, and toSchemaV7 takes them out', () => {
     const dir = tmp()
     try {
       const path = join(dir, 'qed.db')
@@ -105,7 +107,7 @@ describe('the incident log', () => {
       expect(v7.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE name IN ('incidents', 'incident_events')`).map((r) => r.name).sort()).toEqual(['incident_events', 'incidents'])
       v7.close()
     } finally { rmSync(dir, { recursive: true, force: true }) }
-  })
+  }) })
 
   it('seeded failure: false when QED_SEED_FAIL=1', () => {
     expect(process.env.QED_SEED_FAIL === '1').toBe(false)

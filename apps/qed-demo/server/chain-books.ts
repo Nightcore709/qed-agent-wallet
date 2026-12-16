@@ -1,5 +1,5 @@
 /**
- * The on-chain wallet in the household's books (R13; RISK-084 and F-068). The wallet's double-entry ledger is the system
+ * The blockchain wallet in the household's books (R13; RISK-084 and F-068). The wallet's double-entry ledger is the system
  * of record for the household's books and the chain is the custodian of record for its test tokens (R7 decision D6).
  *
  * What is booked. Every value movement of the household's wallet that QED submits or observes, as the wallet service reads
@@ -44,10 +44,12 @@ import { tokenBySymbol } from '../shared/chain-assets.ts'
 import { canonicalAddress, NETWORKS } from '../shared/instrument.ts'
 import { consumeApproval, createApproval, getApproval } from './approvals.ts'
 import { AppError, audit, type Db, j, newId, parse } from './core.ts'
+import { approvalDocumentFormat, readApprovalDocument } from './document-versions.ts'
 import { sha256hex } from './receipts.ts'
 import { canonical } from '../shared/sha256.ts'
 import { notice, resolveNotices } from './execute.ts'
-import { type AccountKind, balance, ensureAccount, listEntries, post } from './ledger.ts'
+import { type AccountKind, balance, ensureAccount, listEntries, NoPartnerBacking, post } from './ledger.ts'
+import { chainHolders, closeChainJob, movementByKey } from './movements.ts'
 import { at, rail, type RailCfg, type VaultRecord, vaultOf } from './rail.ts'
 
 export const CHAIN_NETWORK = 'eip155:31337'
@@ -75,7 +77,7 @@ interface Movements {
   network: string; genesisId: string | null; head: { number: string; hash: string; timestamp: number }; range: { from: string; to: string; complete: boolean }
   tokens: { symbol: string; address: string; decimals: number }[]; movements: Movement[]; canonical: Record<string, string | null>
 }
-export interface SyncOutcome { state: 'synced' | 'no-vault' | 'busy' | 'unreachable' | 'chain-replaced'; posted: number; reversed: number; pending: { txHash: string; logIndex: number; confirmations: number }[]; why: string | null }
+export interface SyncOutcome { state: 'synced' | 'no-vault' | 'busy' | 'unreachable' | 'chain-replaced'; posted: number; reversed: number; refused?: number; pending: { txHash: string; logIndex: number; confirmations: number }[]; why: string | null }
 export interface AssetFigures { asset: string; symbol: string; decimals: number; words: string; books: string; inFlight: string; chain: string | null; difference: string | null }
 export interface Comparison { state: 'agrees' | 'disagrees' | 'unknown'; at: number; block: number | null; assets: AssetFigures[]; why: string | null }
 
@@ -99,18 +101,18 @@ const readMovements = async (cfg: RailCfg, v: VaultRecord, q: { fromBlock?: numb
 /** The token's own asset: registered once, named as a test token, never rupees. Returns its id. */
 function tokenAsset(db: Db, t: { symbol: string; address: string; decimals: number }): string {
   const id = `${CHAIN_NETWORK}/erc20:${canonicalAddress(t.address)}`
-  db.run('INSERT OR IGNORE INTO assets (id, kind, name, scale) VALUES (?, ?, ?, ?)', id, 'test_token', `${t.symbol} (${wordsOf(t.symbol)}) on the local Anvil chain 31337: a test token with no value`, t.decimals)
+  db.run('INSERT INTO assets (id, kind, name, scale) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING', id, 'test_token', `${t.symbol} (${wordsOf(t.symbol)}) on the local Anvil chain 31337: a test token with no value`, t.decimals)
   return id
 }
 type Place = 'treasury' | 'reserve' | 'owner' | 'grant' | 'conversion' | 'fee' | 'paid' | 'escrow' | 'work-paid' | 'work-received' | 'received' | 'closed'
 const PLACES: Record<Place, { kind: AccountKind; name: string; meta?: Record<string, unknown> }> = {
-  treasury: { kind: 'asset', name: 'On-chain wallet: treasury vault' },
-  reserve: { kind: 'asset', name: 'On-chain wallet: reserve vault' },
-  owner: { kind: 'asset', name: 'On-chain wallet: its own account' },
+  treasury: { kind: 'asset', name: 'Blockchain wallet: treasury vault' },
+  reserve: { kind: 'asset', name: 'Blockchain wallet: reserve vault' },
+  owner: { kind: 'asset', name: 'Blockchain wallet: its own account' },
   grant: { kind: 'equity', name: 'Granted by the local chain\'s faucet' },
   conversion: { kind: 'trading', name: 'Conversions on the chain' },
   fee: { kind: 'expense', name: 'Venue fees on conversions on the chain' },
-  paid: { kind: 'expense', name: 'Paid from the on-chain wallet to others' },
+  paid: { kind: 'expense', name: 'Paid from the blockchain wallet to others' },
   escrow: { kind: 'asset', name: 'Held by the escrow for work you commissioned' },
   'work-paid': { kind: 'expense', name: 'Paid for work through the escrow' },
   // Not 'income': whether money received for work counts as income (the split instruction, Home's figures) is Q-075.
@@ -165,7 +167,7 @@ function booking(db: Db, userId: string, m: Movement, asset: string, firstOut: b
   const job = m.escrow ? `escrow job #${m.escrow.jobId}` : 'an escrow job'
   if (m.kind === 'escrow-settled') return { kind: 'chain-escrow-settled', memo: `Paid for work you commissioned: ${job} settled`, lines: [{ account: acc('work-paid'), amount: x }, { account: acc('escrow'), amount: -x }] }
   const into = m.toRole ? acc(HOLDER[m.toRole]) : null, outOf = m.fromRole ? acc(HOLDER[m.fromRole]) : null
-  if (into && outOf) return { kind: 'chain-own-transfer', memo: `Moved within the on-chain wallet: from its ${PLACE_WORDS[m.fromRole!]} to its ${PLACE_WORDS[m.toRole!]}`, lines: [{ account: into, amount: x }, { account: outOf, amount: -x }] }
+  if (into && outOf) return { kind: 'chain-own-transfer', memo: `Moved within the blockchain wallet: from its ${PLACE_WORDS[m.fromRole!]} to its ${PLACE_WORDS[m.toRole!]}`, lines: [{ account: into, amount: x }, { account: outOf, amount: -x }] }
   const cp = m.counterparty
   if (into) {
     if (cp.kind === 'faucet') return { kind: 'chain-grant', memo: 'Opening grant from the local chain\'s faucet', lines: [{ account: into, amount: x }, { account: acc('grant'), amount: -x }] }
@@ -200,11 +202,13 @@ function bookOne(db: Db, userId: string, m: Movement, firstOut: boolean, now: nu
     const ref = `chain:${CHAIN_NETWORK}:${tx}:${m.logIndex}@${bh}`
     const e = post(db, {
       userId, ts: now, effectiveTs: effective, kind: b.kind, ref, memo: b.memo, lines: b.lines,
+      movement: { at: 'booked', source: 'chain', kind: 'chain', counterparty: `chain:${CHAIN_NETWORK}`, rail: `chain:${CHAIN_NETWORK}`, legs: chainHolders(b.lines, CHAIN_NETWORK), outsideRef: `${tx}:${m.logIndex}`, group: m.counterparty.kind === 'workspace' ? `chain:${CHAIN_NETWORK}:${tx}:${m.logIndex}` : null },
       meta: { network: CHAIN_NETWORK, txHash: tx, logIndex: m.logIndex, blockNumber: m.blockNumber, blockHash: bh, blockTimestamp: m.blockTimestamp, token: m.token, symbol: m.symbol, decimals: m.decimals, amount: m.amount, from: m.from, to: m.to, counterparty: m.counterparty, jobId: m.jobId, escrow: m.escrow, source, recordedLate: source === 'backfill' || now - effective > LATE_MS, test: TEST_TOKEN_WORDS, ...b.extra },
     })
     if (e.duplicate) return false
     db.run('INSERT INTO chain_movements (user_id, network, tx_hash, log_index, block_number, block_hash, block_ts, kind, asset_id, amount_text, entry_id, posted_at, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',
       userId, CHAIN_NETWORK, tx, m.logIndex, Number(m.blockNumber), bh, effective, b.kind, asset, m.amount, e.id, now, source)
+    if (m.jobId) closeChainJob(db, userId, m.jobId, movementByKey(db, userId, 'chain', ref)?.id ?? null, now) // R17 LEDGER (ADR-2 A2): the job this household started is booked with its first log
     return true
   })
 }
@@ -216,9 +220,10 @@ function reverseAbove(db: Db, userId: string, keepUpTo: number, now: number): nu
     db.tx(() => {
       const orig = db.get<{ ref: string; memo: string }>('SELECT ref, memo FROM entries WHERE id = ?', g.entry_id)!
       const lines = db.all<{ code: string; t: string }>('SELECT a.code, p.amount_text t FROM postings p JOIN accounts a ON a.id = p.account_id WHERE p.entry_id = ?', g.entry_id).map((l) => ({ account: l.code, amount: -fromAmountText(l.t, `a line of ${orig.ref}`) }))
-      const r = post(db, { userId, ts: now, effectiveTs: now, kind: 'chain-reversal', ref: `reversal:${orig.ref}`, memo: `Reversed: block ${g.block_number} is no longer on the chain (${orig.memo})`, lines, meta: { reverses: orig.ref, txHash: g.tx_hash, logIndex: g.log_index, blockNumber: String(g.block_number), test: TEST_TOKEN_WORDS } })
+      const r = post(db, { userId, ts: now, effectiveTs: now, kind: 'chain-reversal', ref: `reversal:${orig.ref}`, memo: `Reversed: block ${g.block_number} is no longer on the chain (${orig.memo})`, lines, meta: { reverses: orig.ref, txHash: g.tx_hash, logIndex: g.log_index, blockNumber: String(g.block_number), test: TEST_TOKEN_WORDS },
+        movement: { compensate: { of: ['chain', orig.ref], ofEntry: orig.ref, type: 'chain-reorg', source: 'chain', counterparty: `chain:${CHAIN_NETWORK}`, rail: `chain:${CHAIN_NETWORK}`, legs: chainHolders(lines, CHAIN_NETWORK) } } })
       db.run('UPDATE chain_movements SET reversed_at = ?, reversal_entry_id = ? WHERE id = ?', now, r.id, g.id)
-      notice(db, userId, { level: 'warning', kind: 'chain-reorganised', title: 'A movement on your on-chain wallet is no longer on the chain', body: `Block ${g.block_number} was replaced on the local chain, so “${orig.memo}” no longer happened there. Your books reverse it with a new entry; nothing was deleted. If the chain holds it again in another block, it is entered again once. These are ${TEST_TOKEN_WORDS}.`, subject: g.entry_id, dedupe: `chain-reorg:${g.tx_hash}:${g.log_index}` }, now)
+      notice(db, userId, { level: 'warning', kind: 'chain-reorganised', title: 'A movement on your blockchain wallet is no longer on the chain', body: `Block ${g.block_number} was replaced on the local chain, so “${orig.memo}” no longer happened there. Your books reverse it with a new entry; nothing was deleted. If the chain holds it again in another block, it is entered again once. These are ${TEST_TOKEN_WORDS}.`, subject: g.entry_id, dedupe: `chain-reorg:${g.tx_hash}:${g.log_index}` }, now)
     })
   }
   return gone.length
@@ -237,7 +242,7 @@ export async function syncChainBooks(cfg: RailCfg, db: Db, userId: string, now: 
   const none = (state: SyncOutcome['state'], why: string | null = null): SyncOutcome => ({ state, posted: 0, reversed: 0, pending: [], why })
   const v = vaultOf(db, userId)
   if (!v) return none('no-vault')
-  db.run('INSERT OR IGNORE INTO chain_books (user_id, network, rail_workspace) VALUES (?, ?, ?)', userId, CHAIN_NETWORK, v.railId)
+  db.run('INSERT INTO chain_books (user_id, network, rail_workspace) VALUES (?, ?, ?) ON CONFLICT DO NOTHING', userId, CHAIN_NETWORK, v.railId)
   const me = newId('lease', now)
   if (db.run('UPDATE chain_books SET lease_until = ?, lease_owner = ? WHERE user_id = ? AND network = ? AND lease_until <= ?', now + LEASE_MS, me, userId, CHAIN_NETWORK, now).changes === 0) return none('busy', 'Another sync of this wallet is running.')
   try {
@@ -263,7 +268,7 @@ export async function syncChainBooks(cfg: RailCfg, db: Db, userId: string, now: 
       ans = await readMovements(cfg, v, { fromBlock: st.cursor_block + 1 })
     }
     const source = st.backfill === 'needed' ? 'backfill' : 'sync'
-    let posted = 0, cursor = st.cursor_block, cursorHash = st.cursor_hash
+    let posted = 0, refused = 0, cursor = st.cursor_block, cursorHash = st.cursor_hash
     const pending: SyncOutcome['pending'] = []
     const firstOut = new Set<string>()
     for (const m of ans.movements) {
@@ -271,7 +276,14 @@ export async function syncChainBooks(cfg: RailCfg, db: Db, userId: string, now: 
       const leg = `${lower(m.txHash)}:${lower(m.token)}`
       const first = m.fromRole !== null && m.toRole === null && m.counterparty.kind === 'conversion' && !firstOut.has(leg)
       if (first) firstOut.add(leg)
-      if (bookOne(db, userId, m, first, now, source)) posted++
+      // R17 (ADR-1, R4-3): in a store whose mode takes no outside value a movement cannot be booked. It is recorded ONCE (a kept audit line), the sync goes on
+      // and the cursor moves past it, so one refused movement neither stalls the sync nor repeats its line; nothing is booked and nothing is swallowed silently
+      try { if (bookOne(db, userId, m, first, now, source)) posted++ } catch (e) {
+        if (!(e instanceof NoPartnerBacking)) throw e
+        refused++
+        const subject = `${lower(m.txHash)}:${m.logIndex}`
+        if (!db.get('SELECT 1 FROM audit WHERE action = ? AND subject = ? AND user_id = ?', 'chain-books.movement-refused', subject, userId)) db.keep(() => audit(db, now, userId, 'system', 'chain-books.movement-refused', subject, { kind: e.kind, reason: e.message }))
+      }
       if (Number(m.blockNumber) > cursor) { cursor = Number(m.blockNumber); cursorHash = lower(m.blockHash) }
     }
     db.tx(() => {
@@ -281,7 +293,7 @@ export async function syncChainBooks(cfg: RailCfg, db: Db, userId: string, now: 
         audit(db, now, userId, 'system', 'chain-books.backfill', v.railId, { posted, through: cursor, pending: pending.length, from: 'the wallet service\'s own records (GET /movements)' })
       }
     })
-    return { state: 'synced', posted, reversed, pending, why: null }
+    return { state: 'synced', posted, reversed, refused, pending, why: null }
   } finally {
     db.run('UPDATE chain_books SET lease_until = 0, lease_owner = NULL WHERE user_id = ? AND network = ? AND lease_owner = ?', userId, CHAIN_NETWORK, me)
   }
@@ -292,7 +304,7 @@ export async function syncChainBooks(cfg: RailCfg, db: Db, userId: string, now: 
 /** The books' balance of each token the wallet has accounts in: its three holders together. */
 function booksByAsset(db: Db, userId: string): Map<string, { symbol: string; decimals: number; books: bigint }> {
   const out = new Map<string, { symbol: string; decimals: number; books: bigint }>()
-  for (const a of db.all<{ code: string; asset_id: string; meta_json: string; scale: number }>(`SELECT a.code, a.asset_id, a.meta_json, s.scale FROM accounts a JOIN assets s ON s.id = a.asset_id WHERE a.user_id = ? AND (a.code LIKE 'chain:treasury:%' OR a.code LIKE 'chain:reserve:%' OR a.code LIKE 'chain:owner:%') ORDER BY a.asset_id`, userId)) {
+  for (const a of db.all<{ code: string; asset_id: string; meta_json: string; scale: number }>(`SELECT a.code, a.asset_id, a.meta_json, s.scale FROM accounts a JOIN assets s ON s.id = a.asset_id WHERE a.user_id = ? AND (LOWER(a.code) LIKE LOWER('chain:treasury:%') OR LOWER(a.code) LIKE LOWER('chain:reserve:%') OR LOWER(a.code) LIKE LOWER('chain:owner:%')) ORDER BY a.asset_id`, userId)) {
     const symbol = String(parse<{ symbol?: string }>(a.meta_json, {}).symbol ?? '')
     const have = out.get(a.asset_id) ?? { symbol, decimals: a.scale, books: 0n }
     have.books += balance(db, userId, a.code)
@@ -310,7 +322,7 @@ export function tokenText(raw: bigint, decimals: number, symbol: string): string
 /** The disagreement in one sentence, with its figures. */
 export function disagreementText(c: Comparison): string {
   const parts = c.assets.filter((a) => a.difference !== '0').map((a) => a.chain === null ? `${wordsOf(a.symbol)}: the books hold ${tokenText(BigInt(a.books), a.decimals, a.symbol)}; the chain's balance is not known` : `${wordsOf(a.symbol)}: the books hold ${tokenText(BigInt(a.books), a.decimals, a.symbol)} with ${tokenText(BigInt(a.inFlight), a.decimals, a.symbol)} in flight, the chain ${tokenText(BigInt(a.chain), a.decimals, a.symbol)} (a difference of ${tokenText(BigInt(a.difference ?? '0'), a.decimals, a.symbol)})`)
-  return `Your books and your on-chain wallet disagree${c.why ? `: ${c.why}` : ''}${parts.length ? `${c.why ? ' ' : ': '}${parts.join('; ')}` : ''}. These are ${TEST_TOKEN_WORDS}; nothing was corrected.`
+  return `Your books and your blockchain wallet disagree${c.why ? `: ${c.why}` : ''}${parts.length ? `${c.why ? ' ' : ': '}${parts.join('; ')}` : ''}. These are ${TEST_TOKEN_WORDS}; nothing was corrected.`
 }
 
 function store(db: Db, userId: string, c: Comparison): void {
@@ -320,7 +332,7 @@ function store(db: Db, userId: string, c: Comparison): void {
       db.run('INSERT INTO chain_recon (id, user_id, network, ts, state, block_number, figures_json, why) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', newId('crc', c.at), userId, CHAIN_NETWORK, c.at, c.state, c.block, j(c.assets), c.why)
     }
     db.run('UPDATE chain_books SET compared_at = ?, compare_state = ?, compare_json = ? WHERE user_id = ? AND network = ?', c.at, c.state, j(c), userId, CHAIN_NETWORK)
-    if (c.state === 'disagrees') notice(db, userId, { level: 'action', kind: 'chain-books-disagree', title: 'Your books and your on-chain wallet disagree', body: `${disagreementText(c)} Look at the on-chain wallet's records before relying on either figure.`, dedupe: `chain-books:${userId}`, rolling: true }, c.at)
+    if (c.state === 'disagrees') notice(db, userId, { level: 'action', kind: 'chain-books-disagree', title: 'Your books and your blockchain wallet disagree', body: `${disagreementText(c)} Look at the blockchain wallet's records before relying on either figure.`, dedupe: `chain-books:${userId}`, rolling: true }, c.at)
     else if (c.state === 'agrees') resolveNotices(db, userId, `chain-books:${userId}`, c.at)
   })
 }
@@ -332,7 +344,7 @@ function store(db: Db, userId: string, c: Comparison): void {
 export async function compareChainBooks(cfg: RailCfg, db: Db, userId: string, now: number): Promise<Comparison> {
   const v = vaultOf(db, userId)
   const books = () => [...booksByAsset(db, userId)].map(([asset, b]): AssetFigures => ({ asset, symbol: b.symbol, decimals: b.decimals, words: wordsOf(b.symbol), books: b.books.toString(), inFlight: '0', chain: null, difference: null }))
-  if (!v) return { state: 'unknown', at: now, block: null, assets: [], why: 'This household has no on-chain wallet.' }
+  if (!v) return { state: 'unknown', at: now, block: null, assets: [], why: 'This household has no blockchain wallet.' }
   const s = await syncChainBooks(cfg, db, userId, now)
   if (s.state === 'busy') return lastChainComparison(db, userId) ?? { state: 'unknown', at: now, block: null, assets: books(), why: s.why }
   const finish = (c: Comparison): Comparison => { store(db, userId, c); return c }
@@ -377,7 +389,7 @@ export function lastChainComparison(db: Db, userId: string): Comparison | null {
 
 /** Every household with a vault: synced and compared. The engine runs it on the reconciliation's cadence. */
 export async function chainBooksSchedule(cfg: RailCfg, db: Db, now: number): Promise<string> {
-  const ids = db.all<{ key: string }>(`SELECT key FROM meta WHERE key LIKE 'vault.workspace:%' ORDER BY key`).map((r) => r.key.slice('vault.workspace:'.length))
+  const ids = db.all<{ key: string }>(`SELECT key FROM meta WHERE LOWER(key) LIKE LOWER('vault.workspace:%') ORDER BY key`).map((r) => r.key.slice('vault.workspace:'.length))
   const states: string[] = []
   for (const id of ids) {
     if (!db.get('SELECT 1 x FROM users WHERE id = ?', id)) continue
@@ -403,7 +415,7 @@ export interface ChainBooksView {
   disagreements: { ts: number; block: number | null; assets: unknown; why: string | null }[]
   books: { backfill: string | null; backfillAt: number | null; syncedAt: number | null; cursorBlock: number } | null
 }
-/** The on-chain wallet as the books hold it: each token's balance, each entry with both times, and the last comparison. */
+/** The blockchain wallet as the books hold it: each token's balance, each entry with both times, and the last comparison. */
 export function chainBooksView(db: Db, userId: string, now: number, limit = 200): ChainBooksView {
   const assets = [...booksByAsset(db, userId)].sort(([, a], [, b]) => (a.symbol < b.symbol ? -1 : 1)).map(([asset, b]) => ({ asset, symbol: b.symbol, decimals: b.decimals, words: wordsOf(b.symbol), books: b.books.toString(), label: TEST_TOKEN_WORDS }))
   const entries = listEntries(db, userId, { limit: 500 }).filter((e) => e.kind.startsWith('chain-')).slice(0, limit).reverse().map((e) => {
@@ -453,7 +465,7 @@ export async function closingPreview(cfg: RailCfg, db: Db, userId: string): Prom
   try { state = await railJson(cfg, v, '/state') } catch (e) { if (e instanceof Unreachable) throw new AppError(503, 'rail_unreachable', `The wallet service did not answer: ${e.message}. Nothing was closed.`); throw e }
   const now = typeof state.genesisId === 'string' ? state.genesisId : null
   if (!now || now === st.genesis_id) return null
-  const accounts = db.all<{ code: string; asset_id: string; meta_json: string; scale: number }>(`SELECT a.code, a.asset_id, a.meta_json, s.scale FROM accounts a JOIN assets s ON s.id = a.asset_id WHERE a.user_id = ? AND (a.code LIKE 'chain:treasury:%' OR a.code LIKE 'chain:reserve:%' OR a.code LIKE 'chain:owner:%') ORDER BY a.code`, userId)
+  const accounts = db.all<{ code: string; asset_id: string; meta_json: string; scale: number }>(`SELECT a.code, a.asset_id, a.meta_json, s.scale FROM accounts a JOIN assets s ON s.id = a.asset_id WHERE a.user_id = ? AND (LOWER(a.code) LIKE LOWER('chain:treasury:%') OR LOWER(a.code) LIKE LOWER('chain:reserve:%') OR LOWER(a.code) LIKE LOWER('chain:owner:%')) ORDER BY a.code`, userId)
     .map((a) => ({ a, held: balance(db, userId, a.code) })).filter((x) => x.held !== 0n)
     .map(({ a, held }) => { const symbol = String(parse<{ symbol?: string }>(a.meta_json, {}).symbol ?? ''); return { code: a.code, asset: a.asset_id, symbol, decimals: a.scale, amount: held.toString(), text: tokenText(held, a.scale, symbol) } })
   const movements = db.get<{ n: number }>('SELECT COUNT(*) n FROM chain_movements WHERE user_id = ? AND network = ? AND reversed_at IS NULL', userId, CHAIN_NETWORK)!.n
@@ -475,8 +487,8 @@ export async function prepareClosing(cfg: RailCfg, db: Db, userId: string, now: 
 export async function closeReplacedChain(cfg: RailCfg, db: Db, userId: string, personId: string, approvalId: string, now: number): Promise<{ closingId: string; entryId: string | null; movements: number; closed: ClosingPreview['accounts'] }> {
   const a = getApproval(db, userId, approvalId)
   if (!a || a.purpose !== 'chain-closing') throw new AppError(404, 'not_found', 'That approval was not found.')
+  const doc = readApprovalDocument<{ previewDigest?: string; newGenesis?: string }>(a).doc // R17 DOCV: integrity, purpose, version
   if (a.method !== 'passkey') throw new AppError(409, 'passkey_required', 'Closing the books of a chain needs an approval confirmed with a passkey. Nothing was closed.')
-  const doc = parse<{ previewDigest?: string; newGenesis?: string }>(a.document, {})
   const p = await closingPreview(cfg, db, userId)
   if (!p) throw new AppError(409, 'not_replaced', 'The wallet service answers for the chain your books are kept against, so there is nothing to close.')
   if (doc.previewDigest !== p.previewDigest) throw new AppError(409, 'preview_changed', 'What closing would do is not what you approved. Look at it again. Nothing was closed.')
@@ -486,7 +498,8 @@ export async function closeReplacedChain(cfg: RailCfg, db: Db, userId: string, p
     let entryId: string | null = null
     if (p.accounts.length) {
       const lines = p.accounts.flatMap((x) => [{ account: x.code, amount: -BigInt(x.amount) }, { account: open(db, userId, 'closed', x.asset, x.symbol), amount: BigInt(x.amount) }])
-      entryId = post(db, { userId, ts: now, effectiveTs: now, kind: 'chain-closing', ref: `closing:${p.oldGenesis}:${p.newGenesis}`, memo: `Closed on your approval: what the books held on a chain the wallet service no longer runs (${p.accounts.map((x) => x.text).join(', ')})`, lines, meta: { network: CHAIN_NETWORK, oldGenesis: p.oldGenesis, newGenesis: p.newGenesis, closingId, approvalId, test: TEST_TOKEN_WORDS } }).id
+      entryId = post(db, { userId, ts: now, effectiveTs: now, kind: 'chain-closing', ref: `closing:${p.oldGenesis}:${p.newGenesis}`, memo: `Closed on your approval: what the books held on a chain the wallet service no longer runs (${p.accounts.map((x) => x.text).join(', ')})`, lines, meta: { network: CHAIN_NETWORK, oldGenesis: p.oldGenesis, newGenesis: p.newGenesis, closingId, approvalId, test: TEST_TOKEN_WORDS },
+        movement: { at: 'booked', source: 'chain', kind: 'chain-closing', counterparty: `chain:${CHAIN_NETWORK}`, rail: `chain:${CHAIN_NETWORK}`, legs: chainHolders(lines, CHAIN_NETWORK), approvalId } }).id
     }
     const movements = db.run('UPDATE chain_movements SET reversed_at = ?, reversal_entry_id = ? WHERE user_id = ? AND network = ? AND reversed_at IS NULL', now, entryId ?? `closing:${closingId}`, userId, CHAIN_NETWORK).changes
     db.run('INSERT INTO chain_closings (id, user_id, network, old_genesis, new_genesis, closed_at, approved_by, approval_id, approval_method, entry_id, figures_json, movements, digest) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)',

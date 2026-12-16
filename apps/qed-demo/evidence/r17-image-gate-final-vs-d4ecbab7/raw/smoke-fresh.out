@@ -1,0 +1,15 @@
+    28 ms  ready  {"status":200,"ready":true,"checks":{"database":true,"schema":true,"engine":true,"approval-origins":true,"outbox":true,"accepting":true,"wallet":true}}
+    30 ms  live  {"status":200}
+   387 ms  signed up with a passkey  {"handle":"ownermxmis1i3","userId":"usr_1m9rybw506pnrdk8pck","cookie":"qed_session","recoveryCodes":10,"rpId":"qed.localhost"}
+   400 ms  paper household opened  {}
+   419 ms  payee added  {"payeeId":"pye_1m9rybwgtp458pb7epw","nameCheck":"unknown"}
+   494 ms  payment approved with the passkey  {"approvalId":"apr_1m9rybwh5s5j5xb815y","amountPaise":123400,"method":"passkey","complete":true}
+   504 ms  payment submitted to the engine  {"actionId":"act_1m9rybwkh27v4jzech3","state":"planned"}
+  3615 ms  payment as the engine left it  {"state":"done","economicId":"man_1m9rybwh5fcaps3bmz4","receipt":"rcp_1m9rybzjf2wxn68znta","rail":"settled"}
+  3622 ms  receipts  {"count":1,"chain":{"ok":true,"count":1,"brokenAt":null,"head":"3c0b0dd7c682ac2ebf7e300fae09c70aacfe70f8ae4944835d7b0ac4a7313a18"}}
+  3908 ms  wallet created, owned by the passkey  {"status":"awaiting-acceptance","signers":1,"threshold":1}
+  4258 ms  wallet: provision  {"job":"e6ff8e49-f514-42be-89f6-4d5e89bc70b0","status":"done","outcome":"executed","summary":"The owner account accepted ownership of the treasury and reserve vaults; the opening grant of 100,000.00 test tINR arrived in the vault. No mandate is signed ye","error":null}
+  4314 ms  wallet accepted: the opening grant arrived  {"provisioned":true,"treasury":"10000000","cosigner":"separate-process"}
+  4636 ms  wallet: mandate  {"job":"501b3baa-1ac8-4937-8ee6-b873a64455e0","status":"done","outcome":"executed","summary":"Owner signed mandate v1: ≤ 2,500.00 tINR per conversion, ≤ 10,000.00 a day, payees unchanged","error":null}
+  5024 ms  wallet: pay  {"job":"3d989419-b777-42c9-880c-47f4a13d4f33","status":"done","outcome":"executed","summary":"Paid 3.00 tINR to CloudCo; treasury now 99,997.00 tINR.","error":null}
+  5046 ms  wallet after the payment  {"treasury":"9999700","mandate":"active"}

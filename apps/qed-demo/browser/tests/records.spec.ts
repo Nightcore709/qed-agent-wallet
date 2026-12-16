@@ -9,6 +9,7 @@ import { readFileSync } from 'node:fs'
 import { expect, type Page, test } from '../support/test.ts'
 import { addAuthenticator } from '../support/passkey.ts'
 import { extraPort, startExtraStack } from '../support/stack.ts'
+import { fillHousehold } from '../support/household.ts' // R17 G-SETUP: every set-up field, typed
 
 const PORT = Number(process.env.QED_RECORDS_PORT ?? extraPort(44))
 const DELAY_SEC = 20
@@ -27,7 +28,7 @@ async function newOwner(page: Page): Promise<string> {
   await page.getByLabel('Name to sign with').fill(`Owner ${handle}`)
   await page.getByRole('button', { name: 'Create account with a passkey' }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
-  await page.getByRole('button', { name: 'Open the household' }).click()
+  await fillHousehold(page); await page.getByRole('button', { name: 'Open the household' }).click()
   await expect(page.getByRole('button', { name: 'Open the household' })).toHaveCount(0)
   return handle
 }
@@ -41,7 +42,7 @@ test('export, the access log, and a deletion that waits, can be cancelled, then 
   const before = entries()
   expect(before).toBeGreaterThan(0)
 
-  await page.goto(`${s.base}/protect#data`)
+  await page.goto(`${s.base}/your-data`)
   const data = page.getByRole('region', { name: 'Your data' })
   await expect(data).toBeVisible()
   await expect(data.getByRole('heading', { name: /Who used your account, last 365 days/ })).toBeVisible()
@@ -98,5 +99,5 @@ test('export, the access log, and a deletion that waits, can be cancelled, then 
   expect(s.query<{ destroyed_at: number | null; key: unknown }>('SELECT destroyed_at, key FROM person_keys WHERE person_id = ?', person!.id)[0]).toMatchObject({ key: null })
   expect(entries()).toBe(before)
   await page.reload()
-  await expect(page.getByRole('button', { name: 'Sign in with your fingerprint, Face ID or device PIN' })).toBeVisible({ timeout: 20_000 })
+  await expect(page.getByRole('button', { name: 'Sign in with your fingerprint, face or device PIN' })).toBeVisible({ timeout: 20_000 })
 })

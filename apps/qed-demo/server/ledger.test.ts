@@ -6,6 +6,9 @@ import type { Db } from './core.ts'
 import { DEFAULT_OPENING } from './household.ts'
 import { available, balance, consumeHold, consumeLots, ensureAccount, heldAmount, InsufficientFunds, openCost, openLot, placeHold, post, releaseHold, verifyLedger } from './ledger.ts'
 import { type Kit, makeKit, T0 } from './testkit.ts'
+import { CHECK_VIOLATION, ON_PG_ENGINE } from './pg-sql.fixtures.ts'
+import { sqliteOnly } from './pg-sql.fixtures.ts'
+const only = sqliteOnly('it writes past SQLite\'s CHECK constraints with PRAGMA ignore_check_constraints')
 
 describe('ledger', () => {
   it('opens the paper household with balanced books', () => {
@@ -93,7 +96,10 @@ describe('ledger', () => {
     const realised = k.db.all<{ proceeds: number; cost: number; qty: number }>('SELECT proceeds, cost, qty FROM realised ORDER BY id')
     expect(realised.reduce((s, r) => s + r.proceeds, 0)).toBe(1_700_000)
     expect(realised.reduce((s, r) => s + r.qty, 0)).toBe(250_000)
-    expect(openCost(k.db, k.userId, 'coindcx:BTCINR')).toEqual({ qty: 150_000n, cost: 1_005_000n })
+    // R15-FA-08: what is left of lot 2's cost is its cost less what the sold half took: 2,010,001 - 1,005,000 = 1,005,001.
+    // Until R15 this read 1,005,000, so open and realised cost together came to a paisa less than the lots cost.
+    expect(openCost(k.db, k.userId, 'coindcx:BTCINR')).toEqual({ qty: 150_000n, cost: 1_005_001n })
+    expect(cost + openCost(k.db, k.userId, 'coindcx:BTCINR').cost).toBe(660_000n + 2_010_001n)
     expect(verifyLedger(k.db, k.userId)).toEqual([])
     expect(() => consumeLots(k.db, k.userId, 'coindcx:BTCINR', 999_999n, 1n, T0, e.id)).toThrow(/do not cover/)
   })
@@ -286,15 +292,17 @@ describe('the ledger at any precision: an 18-decimal token with amounts above 2^
     const k = makeKit()
     const acc = k.db.get<{ id: string }>(`SELECT id FROM accounts WHERE user_id = ? AND code = 'bank'`, k.userId)!.id
     const entry = k.db.get<{ id: string }>('SELECT id FROM entries WHERE user_id = ? LIMIT 1', k.userId)!.id
-    expect(() => k.db.run('UPDATE balances SET amount = amount + 1 WHERE account_id = ?', acc)).toThrow(/CHECK constraint failed/)
-    expect(() => k.db.run(`UPDATE balances SET amount_text = '0' || amount_text WHERE account_id = ?`, acc)).toThrow(/CHECK constraint failed/)
+    expect(() => k.db.run('UPDATE balances SET amount = amount + 1 WHERE account_id = ?', acc)).toThrow(CHECK_VIOLATION)
+    expect(() => k.db.run(`UPDATE balances SET amount_text = '0' || amount_text WHERE account_id = ?`, acc)).toThrow(CHECK_VIOLATION)
     for (const [amount, text] of [[5, '6'], [null, '5'], [5, '05'], [5, '+5'], [5, ' 5'], [null, '1e20'], [0, '-0'], [null, '-'], [null, `1${'0'.repeat(78)}`], [Number.MAX_SAFE_INTEGER, '9223372036854775808']] as const)
-      expect(() => k.db.run('INSERT INTO postings (entry_id, account_id, asset_id, amount, instrument_id, amount_text) VALUES (?, ?, ?, ?, ?, ?)', entry, acc, 'INR', amount, 'iso4217:INR', text), `${amount} ${text}`).toThrow(/CHECK constraint failed/)
+      expect(() => k.db.run('INSERT INTO postings (entry_id, account_id, asset_id, amount, instrument_id, amount_text) VALUES (?, ?, ?, ?, ?, ?)', entry, acc, 'INR', amount, 'iso4217:INR', text), `${amount} ${text}`).toThrow(CHECK_VIOLATION)
     for (const text of ['0', '-5', '05'])
-      expect(() => k.db.run(`INSERT INTO holds (id, user_id, account_id, amount, reason, ref, created_at, amount_text) VALUES ('h', ?, ?, NULL, 'x', 'x', 0, ?)`, k.userId, acc, text), text).toThrow(/CHECK constraint failed/)
+      expect(() => k.db.run(`INSERT INTO holds (id, user_id, account_id, amount, reason, ref, created_at, amount_text) VALUES ('h', ?, ?, NULL, 'x', 'x', 0, ?)`, k.userId, acc, text), text).toThrow(CHECK_VIOLATION)
   })
 
-  it('the database refuses amount text holding a NUL byte in postings, balances and holds (GLOB, length and substr stop at a NUL; CAST and = read past it)', () => {
+  const NUL_REFUSED = new RegExp(`${CHECK_VIOLATION.source}|the text holds a NUL`)
+  // PostgreSQL's text cannot hold a NUL at all: the engine refuses the value before the server sees it (PgDb), where SQLite's CHECKs refuse the row
+  it('the database refuses amount text holding a NUL byte in postings, balances and holds (GLOB, length and substr stop at a NUL; CAST and = read past it)' + (ON_PG_ENGINE ? ' [on PostgreSQL without its last step, SQLite only: it writes past the CHECKs with PRAGMA ignore_check_constraints]' : ''), () => {
     const k = makeKit()
     const acc = k.db.get<{ id: string }>(`SELECT id FROM accounts WHERE user_id = ? AND code = 'bank'`, k.userId)!.id
     const entry = k.db.get<{ id: string }>('SELECT id FROM entries WHERE user_id = ? LIMIT 1', k.userId)!.id
@@ -302,19 +310,21 @@ describe('the ledger at any precision: an 18-decimal token with amounts above 2^
     // The first five were accepted before the guard (review of 8e9929b).
     for (const t of ['1\u0000x', '7\u0000-1', `5\u0000${'9'.repeat(200)}`, '1\u0000', '-1\u0000abc', '\u00005']) {
       const shown = JSON.stringify(t)
-      expect(() => k.db.run('INSERT INTO postings (entry_id, account_id, asset_id, instrument_id, amount, amount_text) VALUES (?, ?, ?, ?, NULL, ?)', entry, acc, 'INR', 'iso4217:INR', t), `postings ${shown}`).toThrow(/CHECK constraint failed/)
-      expect(() => k.db.run('UPDATE balances SET amount = NULL, amount_text = ? WHERE account_id = ?', t, acc), `balances ${shown}`).toThrow(/CHECK constraint failed/)
-      expect(() => k.db.run(`INSERT INTO holds (id, user_id, account_id, amount, amount_text, reason, ref, created_at) VALUES ('h_nul', ?, ?, NULL, ?, 'x', 'nul', 0)`, k.userId, acc, t), `holds ${shown}`).toThrow(/CHECK constraint failed/)
+      expect(() => k.db.run('INSERT INTO postings (entry_id, account_id, asset_id, instrument_id, amount, amount_text) VALUES (?, ?, ?, ?, NULL, ?)', entry, acc, 'INR', 'iso4217:INR', t), `postings ${shown}`).toThrow(NUL_REFUSED)
+      expect(() => k.db.run('UPDATE balances SET amount = NULL, amount_text = ? WHERE account_id = ?', t, acc), `balances ${shown}`).toThrow(NUL_REFUSED)
+      expect(() => k.db.run(`INSERT INTO holds (id, user_id, account_id, amount, amount_text, reason, ref, created_at) VALUES ('h_nul', ?, ?, NULL, ?, 'x', 'nul', 0)`, k.userId, acc, t), `holds ${shown}`).toThrow(NUL_REFUSED)
     }
     expect(verifyLedger(k.db, k.userId)).toEqual([])
-    // Written with the checks switched off, it is reported, not read as a number.
+    // Written with the checks switched off, it is reported, not read as a number. (SQLite only, as the test's name says there: PostgreSQL
+    // has no switch for its CHECKs, and its text cannot hold the NUL at all.)
+    if (ON_PG_ENGINE) return
     k.db.exec('PRAGMA ignore_check_constraints = ON')
     k.db.run('UPDATE balances SET amount = NULL, amount_text = ? WHERE account_id = ?', '1\u0000x', acc)
     k.db.exec('PRAGMA ignore_check_constraints = OFF')
     expect(verifyLedger(k.db, k.userId)).toEqual([expect.objectContaining({ check: 'amount-text', detail: expect.stringMatching(/balance of bank is not an amount.*\\u0000x/) })])
   })
 
-  it('verifyLedger reports amount text written past the database\'s checks, rather than failing on it or passing it', () => {
+  describe.skipIf(only.skip)('SQLite file' + only.note, () => { it('verifyLedger reports amount text written past the database\'s checks, rather than failing on it or passing it', () => {
     const k = makeKit()
     const bank = `(SELECT id FROM accounts WHERE user_id = '${k.userId}' AND code = 'bank')`
     k.db.exec('PRAGMA ignore_check_constraints = ON')
@@ -326,7 +336,7 @@ describe('the ledger at any precision: an 18-decimal token with amounts above 2^
     k2.db.run(`UPDATE balances SET amount = amount + 1 WHERE account_id = (SELECT id FROM accounts WHERE user_id = ? AND code = 'card')`, k2.userId)
     k2.db.exec('PRAGMA ignore_check_constraints = OFF')
     expect(verifyLedger(k2.db, k2.userId)).toEqual([expect.objectContaining({ check: 'amount-text', detail: expect.stringMatching(/balance of card.*64-bit copy/) })])
-  })
+  }) })
 
   it('tax lots are written and read as exact integers up to 2^63 - 1, and refuse more rather than round', () => {
     const k = tokenKit()
@@ -337,6 +347,6 @@ describe('the ledger at any precision: an 18-decimal token with amounts above 2^
     expect(consumeLots(k.db, k.userId, 'fixture:tETH', qty - 1n, cost, T0 + 1, e.id)).toBe(cost * (qty - 1n) / qty)
     expect(k.db.get(`SELECT CAST(qty AS TEXT) q, CAST(proceeds AS TEXT) p FROM realised`)).toEqual({ q: (qty - 1n).toString(), p: cost.toString() })
     expect(openCost(k.db, k.userId, 'fixture:tETH').qty).toBe(1n)
-    expect(() => openLot(k.db, k.userId, 'fixture:tETH', TWO_63, 1n, T0, e.id)).toThrow(/too large/)
+    expect(() => openLot(k.db, k.userId, 'fixture:tETH', TWO_63, 1n, T0, e.id)).toThrow(/too large|value refused for type bigint/)   // refused on both engines: PostgreSQL's bigint refuses 2^63 itself
   })
 })

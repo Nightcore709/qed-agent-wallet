@@ -1,0 +1,112 @@
+{
+ "at": "2026-12-14T00:20:29.727Z",
+ "schema": "11",
+ "users": [
+  {
+   "id": "qed_house",
+   "handle": "~house",
+   "kind": "house"
+  },
+  {
+   "id": "usr_1m9rybw506pnrdk8pck",
+   "handle": "ownermxmis1i3",
+   "kind": "person"
+  }
+ ],
+ "actions": [
+  {
+   "id": "act_1m9rybwkh27v4jzech3",
+   "user_id": "usr_1m9rybw506pnrdk8pck",
+   "state": "done"
+  }
+ ],
+ "receipts": 1,
+ "credentials": 1,
+ "quotesByProvider": {
+  "synthetic": 34,
+  "synthetic-markets": 41
+ },
+ "dailyBySource": {
+  "synthetic": 2565,
+  "synthetic-markets": 3302
+ },
+ "providerStatus": [
+  {
+   "provider": "synthetic",
+   "state": "live",
+   "messages": 50,
+   "last_ok": 1797207628025,
+   "last_error_at": null
+  },
+  {
+   "provider": "synthetic-markets",
+   "state": "live",
+   "messages": 50,
+   "last_ok": 1797207628051,
+   "last_error_at": null
+  }
+ ],
+ "holdings": [],
+ "standIns": {},
+ "heldFills": {},
+ "chainBooks": [
+  {
+   "user_id": "usr_1m9rybw506pnrdk8pck",
+   "rail_workspace": "qed-f814ab8efcbe75dfa1022df8"
+  }
+ ],
+ "boundary": {
+  "public": true,
+  "denied": [
+   "alpaca-market-data",
+   "amfi",
+   "binance",
+   "bis",
+   "cbb-recorded",
+   "coinbase",
+   "coindcx",
+   "ecb-eurofxref",
+   "fbil-recorded",
+   "fed-h10",
+   "fed-h15",
+   "finnhub",
+   "frankfurter",
+   "french-data-library",
+   "hkma-recorded",
+   "mfapi-history",
+   "nyfed"
+  ],
+  "stored": {
+   "total": 0,
+   "rows": []
+  },
+  "heldDenied": {
+   "households": 0,
+   "instruments": [],
+   "mixed": []
+  }
+ },
+ "migrationCopies": [],
+ "backups": [
+  "bk-20261214T001634Z-e9c102.manifest.json"
+ ],
+ "secrets": {
+  "master.key": {
+   "plaintext": false,
+   "sealed": true
+  },
+  "cosigner.key": {
+   "plaintext": false,
+   "sealed": false
+  }
+ },
+ "wallet": {
+  "qed-f814ab8efcbe75dfa1022df8": {
+   "status": 404,
+   "treasury": null,
+   "contracts": null,
+   "mandate": null
+  }
+ },
+ "chainBlock": 58
+}

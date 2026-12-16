@@ -22,6 +22,7 @@ import { existsSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { EnvKekProvider, FileKekProvider, KeyError, Keyring, type KekProvider, type KeyPurpose } from './keys.ts'
+import { heldKekProvider } from './kek-pipe.ts'
 
 export type Env = Record<string, string | undefined>
 
@@ -39,6 +40,9 @@ export interface KeyPaths {
 // use in the same process finds the key it already holds, never a different one in a file.
 const envProviders = new WeakMap<object, EnvKekProvider>()
 function envProvider(env: Env): EnvKekProvider | undefined {
+  // R17 (ADR-6 A3): in `live` the key is held in memory, or came on the pipe its supervisor gave this process
+  const held = heldKekProvider(env)
+  if (held) { if (set(env.QED_KEK) || set(env.QED_KEY_FILE)) throw new KeyError('key_config', 'This process holds the key-encryption key from its hand-off; QED_KEK and QED_KEY_FILE must not be set as well.'); return held }
   let p = envProviders.get(env)
   if (!p && env.QED_KEK !== undefined && env.QED_KEK !== '') {
     p = new EnvKekProvider('QED_KEK', env)

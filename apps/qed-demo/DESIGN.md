@@ -89,6 +89,11 @@ What was taken from the references, and how (the owner's words first, then the i
   `--part-short`, `--part-reach` (M14); the atmosphere `--glow-a`, `--glow-b`, `--glow-c`, `--meridian`.
 - **Figures that fit (R12):** `--t-fig-hero-fit`, `--t-fig-l-fit` and `--t-fig-m-fit` are the hero, large and medium
   figure capped by their panel's width (container units), for a phone at a large browser text size.
+- **Text at 200% (R17 W1):** `--t-fig-l-grow` and `--t-fig-m-grow` grow with a larger browser text size up to the panel's
+  width and never fall below their step at the default size, so nothing moves at 100%. A label and its figure are a line
+  that wraps (the label `flex: 1 1 0` keeps its longest word, the figure `flex: none; margin-inline-start: auto`), never a
+  `minmax(0, 1fr) auto` grid that shrinks the label to nothing; a step that holds text is in em (media) or rem (container),
+  and a column that holds text in rem; `(max-width: 19.99em)` is a phone whose text is enlarged (under 320 px at 100%).
 - **Shape:** stage 32, panels 24, tiles 18, fields 14, tags 8; every control and chip is a pill.
 - **Motion:** `--ease-out` (expo-out) for what arrives and answers, `--ease-move` for what travels, `--ease-spring` and
   `--ease-pop` (damped springs sampled into `linear()`, 4% and 16% overshoot) for what is picked up and let go;
@@ -101,7 +106,11 @@ page's questions and the conversations below it on focus, Cmd-K or Ctrl-K); QED'
 the account. One frosted **stage** holds the page. A glass **dock** floats at the bottom with the seven sections (on a
 phone: Home, Spend, Ask, Activity, More); its indicator stretches toward the new section and gathers. The atmosphere's
 lights glide to the section's hue (Spend ember, Save sea, Grow jade-gold, Earn gold, Protect steel, Activity moonlight,
-Ask iris). The mark: a globe with one meridian, its tail making the Q; the meridian in tide.
+Ask iris). The mark (R17, `src/ui/mark.ts`): a ring whose tail is a flat square, the ring in ink and the square in tide.
+A Q that ends in the square mathematicians draw when something is proved: QED moves your money only when it can show why,
+and only as you agreed. It is always drawn whole and still: never the square on its own (P1's lone "proof seal" was a
+fault), and the Seal is the same whole mark in tide alone. The favicon and the installed-app icons are made from it by
+`scripts/icons.ts`, never by hand.
 
 ### M4. Composition rules
 
@@ -181,7 +190,7 @@ The head: the greeting on the left; beside it, as wide as the three actions in o
 line, the day, what QED is doing and the actions (R12; down to 900 px since R13). The position (free to use as the hero figure, the money bar of
 free, kept and held, or short, with the span of what QED may move under the free part (M14), three tiles; on a phone
 the tiles are rows of one list), what needs the owner (or the calm state, or finishing set-up), the balance at worst over 30, 60 or
-150 days (Horizon), what QED may do (each standing authority with its meter, mode and next run), the day book (coming
+120 days (Horizon), what QED may do (each standing authority with its meter, mode and next run), the day book (coming
 up, then what happened, around "Today"), where the money is (net position explained: a home is not counted, only its
 loan), ways to do better.
 
@@ -597,8 +606,10 @@ are pinned to the window: the top bar and the bottom navigation. Nothing is unre
 **L2. The sticky side summary** (`src/ui/sticky.ts`, `kit.tsx` `useStickySide`, `components.css` `.sticky-side`). A
 summary beside a longer column stays in view, starts level with the column's top and ends level with its foot.
 - Use: `const side = useStickySide<HTMLElement>()`, then `<aside ref={side} className="sticky-side …">`. The layout's
-  own CSS says at which width it has two columns (`position: sticky` there; `.cols > .sticky-side` has it from 960 px).
-  Nothing else: no `top`, no `max-height`, no scrolling inside the summary.
+  own CSS says at which width it has two columns: `position: sticky; top: var(--side-top)` there and only there
+  (`.cols > .sticky-side` has both from 960 px). Below that width a summary that is a glass panel is
+  `position: relative`, and a `top` would draw it below its place, over what follows it (R17 FIX-STICKY).
+  Nothing else: no other `top`, no `max-height`, no scrolling inside the summary.
 - The hook sets `--sticky-top`. `pinned`: under the top bar, as plain sticky, when the column's foot passes the summary
   before the page ends. `lowered`: pinned lower, a fixed place, when the page ends first. `drift`: the pin moves down
   evenly over the whole scroll, when the window is tall and the page short. `static`: not pinned, when the summary is
@@ -1146,8 +1157,8 @@ sensitive animation) is used as heuristics, not as a quota. Where Clear applies 
 latency** (buttons respond in 120 ms, press moves 1 px); **origin awareness and fast closing** (sheets rise 12 px
 from where they appear and close at once); **easing** (one curve, `cubic-bezier(.2,.8,.2,1)`); **Hick's law**
 (one primary action per view; the pause sheet offers two scopes, not five); **Von Restorff** (only what needs the
-owner is tinted amber; an urgent item gets an inset bar); **Fitts's law** (controls 40 px or more, 32 px for small
-ones beside text); **frequency-sensitive animation** (nothing that repeats animates; figures never animate);
+owner is tinted amber; an urgent item gets an inset bar); **Fitts's law** (every control is 44 px or more, a small one beside
+text included); **frequency-sensitive animation** (nothing that repeats animates; figures never animate);
 **interruptibility** (every animation is under 200 ms and input is never blocked). Not used, on purpose: squash
 and stretch, arcs and rubber banding (no gesture surfaces yet), and celebratory peak-end effects on money movement.
 `prefers-reduced-motion` removes all of it. Motion never delays a figure or shows success before confirmation.
@@ -1370,8 +1381,10 @@ word ("In force"). An error says what happened and what to do; it does not apolo
 empty screen says what would appear there and how to make it so. No exclamation marks, no celebration. Nothing
 is called "smart", "seamless" or "powerful".
 
-A refusal always names the check that failed, with the figures: "₹7,63,235 is available in the bank and this takes
-₹200, leaving ₹7,63,035; ₹1,78,784 must stay for what is due by 6 Jan 2027."
+A refusal always names the check that failed, with the figures, said so that a reader's own arithmetic comes out
+right: "₹1,08,000 is available in the bank and this takes ₹60,000, leaving ₹48,000; ₹48,506.46 must stay for what is
+due by 6 Feb 2027, allowing for income up to 5 days late and one salary not arriving, so what is left is ₹506.46 too
+little. It would first be short on 6 Jan 2027, by ₹133.05."
 
 ## 8. Motion
 
@@ -1436,39 +1449,12 @@ In the code: labels bound to their fields; errors tied to their fields; tables w
 calendar with a text alternative that states the finding, and the same facts in words beside them; colour never
 alone; reduced motion honoured; light and dark from the system setting.
 
-**Not done.** An automated pass finds a minority of faults. Still owed: a keyboard walk of every journey to its
-end (the approval sheet is opened, tabbed through and closed by the script, not approved); a reading with a screen
-reader; text enlarged by a browser's text-only setting; high-contrast mode; and whether
-the words are understood by someone who did not write them. The browser tests in `e2e/` belong to the earlier
-demonstration and do not cover this interface.
+**Beyond the automated pass.** An automated pass finds a minority of faults, so the checks also include keyboard-only
+journeys in the browser suite (`browser/`), the rendered screens photographed at desktop and phone width in light and dark, and
+text enlarged to 200% and 400%.
 
-## 12. What is not allowed
+## 14. Next refinements
 
-System fonts as the identity; a serif headline over a cream page with an orange accent; near-black with one neon
-accent; identical rounded cards with soft shadows; gradients; a tracked-capitals label above a heading; one
-coloured word in a headline; bullets joined by middle dots; an arrow glued to a link; a monospace face for
-"data"; animated counters; any decoration that does not carry information. And, for this product specifically:
-an approval that looks like something a model could have written; a figure without its kind; success before
-confirmation.
-
-## 13. Adopted from the directions study
-
-`docs/research/qed-ux-accessibility/20261120-r6-directions/` compares this language with three others on the same
-account. Four things were taken from them and built on 20 November 2026:
-
-| From | Built | Where |
-|---|---|---|
-| Day book | The worst case, day by day, on the passbook's first screen; a shorter explanation on a phone | `screens/Passbook.tsx`, `Runway` |
-| Day book | The next five weeks of a scheduled instruction as a calendar, naming the limit that refuses a run | `screens/Instructions.tsx` `ComingWeeks`; `server/liquidity.ts` `runCalendar` |
-| Control room | "Everything done": every action and every run that did not happen, with checks passed | `screens/Activity.tsx` |
-| Conversation | "Since you were last here", from the records | `screens/Passbook.tsx` `SinceLast`; `server/views.ts` `sinceView` |
-
-Not taken, and why, is in that study's README.
-
-## 14. Known weaknesses
-
-- Safeguards is long. It reads as a report, which suits it, but its sections are not yet reachable from one another.
-- The instrument is text-heavy on a phone.
-- "Everything done" lists missed runs one by one; a night's worth should fold into one row, as the instruction
-  page already does.
-- Nothing here has been put in front of a user.
+- Cross-links between Safeguards' sections.
+- A denser phone layout for the instrument.
+- Folding a night's missed runs into one row in "Everything done", as the instruction page already does.

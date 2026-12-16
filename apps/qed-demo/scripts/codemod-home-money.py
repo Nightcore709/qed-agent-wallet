@@ -18,8 +18,65 @@ FILES = sorted(p for d in ('src', 'server', 'shared') for p in (root / d).rglob(
 # explicit rupee formatters (shared/money.ts); server/home-money-scan.test.ts holds this list and the reason for each.
 KEEP_RUPEES = set('''src/lib/core.ts server/earn-chain.ts server/directory.ts server/escrow.ts server/rfq.ts server/netting.ts server/institutional.ts
 server/securities-books.ts server/tax.ts server/ideas.ts server/evidence.ts src/ui/earn-chain.tsx src/ui/earn-directory.tsx
-src/ui/earn-terms.tsx src/ui/vault-ownership.tsx src/screens/WalletInline.tsx src/screens/Earn.tsx src/screens/Idea.tsx src/screens/Lab.tsx
-src/screens/Desk.tsx src/screens/Holdings.tsx src/screens/Watching.tsx src/screens/GrowCompare.tsx src/screens/Tax.tsx'''.split())
+src/ui/earn-terms.tsx src/ui/vault-ownership.tsx src/screens/WalletInline.tsx src/screens/SettleUp.tsx src/screens/Earn.tsx src/screens/Idea.tsx src/screens/Lab.tsx
+src/screens/Desk.tsx src/screens/Holdings.tsx src/screens/Watching.tsx src/screens/GrowCompare.tsx src/screens/Tax.tsx shared/judge.ts src/screens/JudgeDemo.tsx'''.split())
+# Files that may NAME the rupee in the words a person reads (server/home-money-scan.test.ts RUPEE_WORDS_OK holds the reason for each):
+# rupee-only parts of QED, the tables of currency names, and the judges' demonstration. Everywhere else a sentence names the
+# household's own currency (shared/home-money.ts homeUnits, homeUnit, homeMinor). Read by the scan; the codemod does not touch it.
+KEEP_RUPEE_WORDS = set('''server/abroad.ts
+server/ai.ts
+server/auth.ts
+server/benchmark.ts
+server/clearing.ts
+server/commerce.ts
+server/fx-goals.ts
+server/fx-rates.ts
+server/fx.ts
+server/home-currency.ts
+server/ideas.ts
+server/judge-fixture.ts
+server/lab.ts
+server/netting.ts
+server/readiness.ts
+server/registry.ts
+server/stress-model.ts
+server/stress.ts
+server/tax.ts
+server/us-order.ts
+server/us-returns.ts
+shared/chain-assets.ts
+shared/currency.ts
+shared/home-money.ts
+shared/instrument.ts
+shared/judge.ts
+shared/money.ts
+shared/price-rights.ts
+src/app/App.tsx
+src/lib/sources.ts
+src/lib/words.ts
+src/screens/Abroad.tsx
+src/screens/ChinaHk.tsx
+src/screens/Commerce.tsx
+src/screens/Compose.tsx
+src/screens/Earn.tsx
+src/screens/GrowCompare.tsx
+src/screens/Holdings.tsx
+src/screens/Judge.tsx
+src/screens/JudgeDemo.tsx
+src/screens/Lab.tsx
+src/screens/Protect.tsx
+src/screens/SettleUp.tsx
+src/screens/Stress.tsx
+src/screens/UsReturns.tsx
+src/screens/Vault.tsx
+src/screens/WalletInline.tsx
+src/screens/Watching.tsx
+src/screens/judge-original.tsx
+src/screens/judge-view.ts
+src/ui/closed.tsx
+src/ui/earn-chain.tsx
+src/ui/earn-terms.tsx
+src/ui/vault-ownership.tsx'''.split())
 EXACT = {'workspaces.ts', 'netting.ts', 'institutional.ts', 'liquidity.ts', 'goals.ts'}
 MINOR = {'commerce-mandate.ts', 'ask-kinds.ts', 'policy.ts', 'commerce.ts'}
 VIA_PROGRAMS = {'ai.ts', 'owner.ts', 'conversation.ts', 'runner.ts'}

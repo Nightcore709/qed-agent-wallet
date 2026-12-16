@@ -200,7 +200,7 @@ describe('password reset: for an account whose way in is a password', { timeout:
     expect(lastTo(db, 'pk@gmail.com')).toMatchObject({ purpose: 'reset-has-passkey', subject: 'QED: sign in with your passkey' })
     expect(count(db, `SELECT COUNT(*) n FROM one_time_tokens WHERE person_id = ? AND purpose = 'password-reset'`, pk.personId)).toBe(0)
     // nothing names an unknown identifier anywhere
-    expect(count(db, `SELECT COUNT(*) n FROM outbound_messages WHERE to_address LIKE 'nobody%'`)).toBe(0)
+    expect(count(db, `SELECT COUNT(*) n FROM outbound_messages WHERE LOWER(to_address) LIKE LOWER('nobody%')`)).toBe(0)
   })
 
   it('the link is stored as a hash, works once, expires after 30 minutes, and a newer one replaces it', async () => {

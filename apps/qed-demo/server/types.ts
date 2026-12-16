@@ -3,6 +3,7 @@ import { type Clock, type Db, parse } from './core.ts'
 import type { Market } from './market.ts'
 import type { OrderValidity } from './validity.ts'
 import type { OrderType, RailName, Side, Venues } from './venues.ts'
+import type { Currency } from '../shared/currency.ts'
 
 export interface Ctx { db: Db; clock: Clock; market: Market; venues: Venues }
 
@@ -27,7 +28,34 @@ export interface Authority {
   maxSlippageBps: number
   /** Stop after this many completed runs, or null for no count limit. */
   maxRuns: number | null
+  /**
+   * R15-FA-05: set on every version signed from R15 on (programs.ts requestProgramApproval), and stated on its sheet with
+   * the figures: its run count includes the runs of the instruction's earlier versions. A version signed before R15 has
+   * no such field and keeps its signed meaning: its run count is its own. (The day and month windows were always the
+   * instruction's, whatever the version: liquidity.ts programUsage.)
+   */
+  carriesForward?: true
+  /**
+   * R17 EXCHANGE (ADR-5 A1): the version of this authority's own terms. Absent on every authority signed before R17: version 1,
+   * whose figures count in the household's home currency (which never changes after set-up). 2, on every instruction document of
+   * format 3 (server/document-format3.ts authorityV2): it states the two fields below. Judged only by server/document-versions.ts.
+   */
+  authorityVersion?: 2
+  /** Version 2: the currency maxPerRun, maxPerDay and maxPerMonth are counted in (its smallest units): the household's home currency. */
+  currency?: Currency
+  /**
+   * Version 2: the worst rate an exchange leg under this authority may fill at, a refusal line and never a price (ADR-5 decision 6, A6);
+   * null when it changes no money into another currency. No kind of instruction has such a leg yet, so every authority made states
+   * null, and the one door refuses one that names a rate until the two legs exist to keep it (the brief's step 5).
+   */
+  worstRate?: WorstRate | null
 }
+
+/**
+ * The worst rate of an exchange leg (ADR-5 decision 6, A6): at most `line` units of `sell` for ONE unit of `buy`, to nine significant
+ * figures, the band between the quote and the line stated in basis points. Defined in R17 step 1; filled by step 5 (two legs).
+ */
+export interface WorstRate { sell: Currency; buy: Currency; line: string; bandBps: number }
 
 /**
  * When something runs. `zone` is the IANA zone its clock times ("09:00", a weekday, a day of the month) are read in. A schedule
@@ -49,6 +77,8 @@ export interface OrderParams {
   /** How long a resting order stands; absent on orders placed before it existed, which stand until cancelled. Signed with the rest. */
   validity?: OrderValidity
   purpose: string
+  /** The currency an amount is in, when it is not the household's home currency (a US order: 'USD'). Signed with the rest; the kernel reads it again. */
+  currency?: string
   /** A withdrawal plan's sale: the rupees it was asked to bring in, which its limits are counted in (policy.ts). */
   swpPaise?: string
   /** A sale that reduces risk (floor controller, protective exit). Never blocked by spending caps or the emergency stop. */

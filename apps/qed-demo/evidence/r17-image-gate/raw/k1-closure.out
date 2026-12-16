@@ -1,0 +1,7 @@
+version: anvil Version: 1.7.1
+host-empty exit 2: invalid value '' for '--host <IP_ADDR>': invalid IP address syntax
+host-comma exit 2: invalid value '' for '--host <IP_ADDR>': invalid IP address syntax
+kernel: 6.8.0-117-generic
+lsm: /usr/bin/cat: /sys/kernel/security/lsm: No such file or directory
+unshare-node exit 1: unshare: unshare failed: Operation not permitted
+unshare-root exit 1: unshare: unshare failed: Operation not permitted

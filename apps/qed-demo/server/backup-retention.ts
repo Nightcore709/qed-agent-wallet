@@ -73,10 +73,15 @@ export function policyFromEnv(env: Record<string, string | undefined>): Retentio
   return p
 }
 
-/** Retention is on only when QED_BACKUP_RETENTION=on; anything else but "off" or empty is refused. */
+/**
+ * Whether retention runs. Under a public origin (QED_PUBLIC_ORIGIN set) it is ON unless QED_BACKUP_RETENTION=off is set
+ * explicitly (R17: the public site's volume filled because nothing pruned its hourly backups). On a local installation the
+ * default stays off. "on" and "off" are the only values; anything else is refused.
+ */
 export function retentionOn(env: Record<string, string | undefined>): boolean {
-  const v = (env.QED_BACKUP_RETENTION ?? 'off').trim().toLowerCase()
-  if (v === 'on') return true
-  if (v === 'off' || v === '') return false
+  const asked = (env.QED_BACKUP_RETENTION ?? '').trim().toLowerCase()
+  if (asked === 'on') return true
+  if (asked === 'off') return false
+  if (asked === '') return (env.QED_PUBLIC_ORIGIN ?? '').trim() !== ''
   throw new Error('QED_BACKUP_RETENTION must be "on" or "off"')
 }

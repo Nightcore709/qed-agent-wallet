@@ -51,13 +51,18 @@ export interface LabBooks {
   bank: number; bankAvailable: number; deposits: number; card: number; loans: number; freeToUse: number; netWorth: number
   due30: number; dues: { label: string; amount: number; dueAt: number; certain: boolean; kind: string }[]
   holdings: LabHolding[]
+  /** Holdings left out because their cost needs a fill priced by a source this installation may not display (public installations only); totals skip them. */
+  notShown?: { instrumentId: string; name: string; why: string }[]
   worst: { gHat: number; line: number; cushion: number; illustrative: boolean; valid: boolean }
 }
 export interface LabStrategy {
   id: string; label: string; assets: string[]; metrics: Metrics; turnover: number; costDrag: number; path: number[]
   cert: Record<string, number>; weightsLast: Record<string, number>
   vsEW: { diff: number; lo: number; hi: number; se: number; mde: number; detectable: boolean; tooShort: boolean } | null
+  /** What it is, in plain words, what it optimises, its risks and costs, and why it is shown (server/lab-catalogue.ts, R15). */
+  about?: StrategyAbout
 }
+export interface StrategyAbout { id: string; technical: string; plain: string; optimises: string; risks: string; costs: string; why: string }
 export interface LabEvaluation {
   basis: 'simulation'; source: string; synthetic: boolean
   months: string[]; lookbackDays: number; observations: number
@@ -65,6 +70,10 @@ export interface LabEvaluation {
   costs: { buy: number; trade: number; note: string }
   strategies: LabStrategy[]
   verdict: string
+  /** Strategies this view leaves out, each with why (R15). */
+  leftOut?: StrategyAbout[]
+  /** The one label for its figures: historical, after costs, not a forecast (R15 forecasting decision). */
+  historical?: string
 }
 export interface LabTerm { id: string; name: string; value: string; status: string; source: string }
 export interface LabView {

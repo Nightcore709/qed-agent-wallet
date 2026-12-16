@@ -20,3 +20,6 @@ anvil-state*.json
 zk-optional/vendor
 zk-optional/node_modules
 zk-optional/.build
+
+# Throwaway data folders of the chain tests (test/helpers.ts freshDir)
+.test-data

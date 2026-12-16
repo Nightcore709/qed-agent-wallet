@@ -23,6 +23,8 @@ import { testKeys } from './key-fixture.ts'
 import { seedRegistry } from './registry.ts'
 import { toSchemaV7, V8_COLUMNS, V8_TABLES } from './schema-fixture.ts'
 import type { Ctx } from './types.ts'
+import { sqliteOnly } from './pg-sql.fixtures.ts'
+const only = sqliteOnly('it migrates an older SQLite store file to schema v8; openDb\'s migration steps run on a SQLite file only')
 
 const folders: string[] = []
 const tempFolder = (prefix: string): string => { const d = mkdtempSync(join(tmpdir(), prefix)); folders.push(d); return d }
@@ -80,7 +82,7 @@ function expectTermsUnchanged(db: ReturnType<typeof openDb>): void {
   for (const t of ['earn_terms', 'earn_terms_accepts', 'earn_disputes', 'earn_steps']) expect(db.get(`SELECT COUNT(*) n FROM ${t}`), t).toEqual({ n: 0 })
 }
 
-describe('schema v8 on books shaped like the review database: no new terms by migration', () => {
+describe.skipIf(only.skip)('schema v8 on books shaped like the review database: no new terms by migration' + only.note, () => {
   it('the first execution seals a copy, then adds the columns and tables and gives no milestone a deadline, a default or terms; no money moves', () => {
     // v8 is this file's step; the build migrates on past it (v9, R14 watchlist), so the version it ends at is SCHEMA_VERSION
     expect(Number(SCHEMA_VERSION)).toBeGreaterThanOrEqual(8)
@@ -176,7 +178,7 @@ describe('schema v8 on books shaped like the review database: no new terms by mi
         const cols = (d: typeof created) => d.all<{ name: string; type: string; notnull: number; dflt_value: string | null }>(`PRAGMA table_info(${t})`).map((c) => `${c.name} ${c.type} ${c.notnull} ${c.dflt_value}`).sort()
         expect(cols(migrated), t).toEqual(cols(created))
       }
-      const triggers = (d: typeof created) => d.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'trigger' AND name LIKE 'earn_%' ORDER BY name`).map((x) => x.name)
+      const triggers = (d: typeof created) => d.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'trigger' AND LOWER(name) LIKE LOWER('earn_%') ORDER BY name`).map((x) => x.name)
       expect(triggers(migrated)).toEqual(triggers(created))
       expect(triggers(created)).toContain('earn_milestones_terms_fixed')
     } finally { created.close(); migrated.close() }

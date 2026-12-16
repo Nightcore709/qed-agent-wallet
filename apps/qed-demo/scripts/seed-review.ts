@@ -3,18 +3,24 @@
  * a job and a few hand-made actions, all through the public API with real approvals. Nothing is inserted into the
  * database directly. Prices are live; money is paper.
  *
- *   node scripts/seed-review.ts          (the engine and the API must be running)
+ *   node scripts/seed-review.ts --api <port|url> [--review-build]     (the engine and the API must be running)
+ *
+ * D-268: the stack is NAMED (--api; there is no default), an unknown argument is refused, and the review build's ports (5174 to 5176) are taken only
+ * with --review-build.
  *
  * The account's handle and a randomly generated password are written to data/review-account.json, which is not
  * committed. Running it again signs in to the same account and adds nothing that already exists.
  */
 import { randomBytes } from 'node:crypto'
+import { namedStack, parseArgs, refuse } from './lib/target.ts'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { exampleHousehold } from './lib/example-household.ts' // R17 G-SETUP: set-up takes every field
 
 const app = join(dirname(fileURLToPath(import.meta.url)), '..')
-const base = `http://127.0.0.1:${process.env.QED_API_PORT ?? 5175}`
+let parsed: ReturnType<typeof parseArgs>, base: string
+try { parsed = parseArgs(process.argv.slice(2), { value: ['api'] }); base = namedStack(parsed.flags.api, '--api', parsed.bare.has('review-build')) } catch (e) { refuse(e) }
 const credFile = join(app, 'data', 'review-account.json')
 const DAY = 86_400_000
 
@@ -47,7 +53,7 @@ const session = await call<{ setup: boolean }>('GET', '/api/session')
 // ₹70,000 of spending, ₹30,000 of instalments, about ₹30,400 into the index fund, at most ₹25,000 into bitcoin, and the bills.
 // ₹9,00,000 in the bank, because the certified card repayment below must leave no approved scenario worse off,
 // and one of those scenarios is six months without income together with a ₹1,50,000 medical bill.
-if (!session.setup) { await call('POST', '/api/household', { opening: { bank: 90_000_000 }, profile: { income: 18_000_000 } }); log('Opened the paper household (₹9,00,000 in the bank, ₹1,20,000 on the card, two loans, a salary of ₹1,80,000).') }
+if (!session.setup) { await call('POST', '/api/household', await exampleHousehold((p) => call('GET', p), 'INR', { opening: { bank: 90_000_000 }, profile: { income: 18_000_000 } })); log('Opened the paper household (₹9,00,000 in the bank, ₹1,20,000 on the card, two loans, a salary of ₹1,80,000).') }
 
 const programs = (await call<{ programs: { kind: string; state: string; title: string }[] }>('GET', '/api/programs')).programs
 const has = (kind: string) => programs.some((p) => p.kind === kind && ['active', 'paused', 'draft', 'completed'].includes(p.state))
@@ -105,7 +111,7 @@ log('Standing instructions:')
 const now = Date.now()
 // Since R12 (task comparison, gap 14) an instruction asks each time unless the owner chooses; these protective and
 // certified ones were seeded to run on their own, and say so.
-await instruction('paydown', { plan: { card: 50_000 } }, { expiresAt: now + DAY, runMode: 'auto' })
+await instruction('paydown', { plan: { card: 50_000 } }, { expiresAt: now + DAY, runMode: 'auto', maxPerRun: 5_150_000, maxPerMonth: 5_150_000, maxRuns: 1 }) // R17 G-FORMS: its limits stated (the plan and 3% over, as the server suggests)
 // The repayment is certified on the household as it stands now and is checked again when it runs. It is given time to
 // run before the investing instructions below are signed: their monthly outflows would change what the check counts.
 for (let i = 0; i < 30; i++) {

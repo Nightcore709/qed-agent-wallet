@@ -1,5 +1,5 @@
 /**
- * What the step "Use your fingerprint, Face ID or device PIN" offers on this device (R14): asked of the browser, never
+ * What the step "Use your fingerprint, face or device PIN" offers on this device (R14): asked of the browser, never
  * guessed from its name. A device with no user-verifying check of its own is told so and offered a phone or a security
  * key; a browser with no passkeys at all is told that. And the sentence itself is the owner's, word for word.
  */
@@ -38,7 +38,7 @@ describe('deviceCheck', () => {
 
 describe('the words of the device step', () => {
   it('are the owner\'s sentence, word for word, on the step itself', () => {
-    expect(ENROL_WORDS).toBe('Use your fingerprint, Face ID or device PIN for faster, more secure access.')
+    expect(ENROL_WORDS).toBe('Use your fingerprint, face or device PIN for faster, more secure access.')
     expect(en['passkey.lead']).toBe(ENROL_WORDS)
   })
   it('always name a check that is not a biometric, and never promise one method', () => {

@@ -14,7 +14,8 @@ import { expect, type Locator, type Page } from './test.ts'
  */
 export const tab = (page: Page, back = false): string => `${page.context().browser()?.browserType().name() === 'webkit' ? 'Alt+' : ''}${back ? 'Shift+' : ''}Tab`
 
-export interface Stop { name: string; tag: string; x: number; y: number; fixed: boolean; ring: string }
+/** card / cardX: the nearest card the control sits in (a folder, a panel, a board card, a list item) and that card's left edge. */
+export interface Stop { name: string; tag: string; x: number; y: number; fixed: boolean; ring: string; card?: number; cardX?: number }
 
 /** What the focused element is and how its focus is drawn, read in the page. */
 async function readFocus(page: Page): Promise<Stop | null> {
@@ -35,7 +36,10 @@ async function readFocus(page: Page): Promise<Stop | null> {
     let fixed = false
     for (let n: HTMLElement | null = el; n; n = n.parentElement) { const p = getComputedStyle(n).position; if (p === 'fixed' || p === 'sticky') { fixed = true; break } }
     const label = el.getAttribute('aria-label') || el.getAttribute('aria-labelledby') && document.getElementById(el.getAttribute('aria-labelledby')!.split(' ')[0]!)?.textContent || (el as HTMLInputElement).labels?.[0]?.textContent || el.textContent || el.getAttribute('title') || el.id || ''
-    return { name: label.replace(/\s+/g, ' ').trim().slice(0, 60), tag: el.tagName.toLowerCase(), x: Math.round(r.left), y: Math.round(r.top + window.scrollY), fixed, ring: outline ? 'outline' : shadow ? 'shadow' : 'none' }
+    const cardEl = el.closest('.fold, [data-col], article, li, section.panel') as HTMLElement | null
+    const cards = [...document.querySelectorAll('.fold, [data-col], article, li, section.panel')]
+    const card = cardEl ? cards.indexOf(cardEl) : -1, cardX = cardEl ? Math.round(cardEl.getBoundingClientRect().left) : 0
+    return { card, cardX, name: label.replace(/\s+/g, ' ').trim().slice(0, 60), tag: el.tagName.toLowerCase(), x: Math.round(r.left), y: Math.round(r.top + window.scrollY), fixed, ring: outline ? 'outline' : shadow ? 'shadow' : 'none' }
   })
 }
 
@@ -132,7 +136,10 @@ export async function walkPage(page: Page, max = 220): Promise<Stop[]> {
     // headless Firefox has no browser controls to hand focus to, so past the last control it stays on it: the end of the page, not a trap
     if (same > 5 && (await page.evaluate(() => { const all = [...document.querySelectorAll<HTMLElement>('a[href],button:not([disabled]),input:not([disabled]):not([type=hidden]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')].filter((e) => e.getClientRects().length); return all.at(-1) === document.activeElement }))) { ended = true; leftPage = false; break }
     expect(same, `focus moved on from "${prev?.name}"`).toBeLessThanOrEqual(5)
-    if (prev && !prev.fixed && !s.fixed && s.y < prev.y - 24) expect(s.x, `a step back up from "${prev.name}" to "${s.name}" goes into another column`).toBeGreaterThanOrEqual(prev.x + 100)
+    // a step back up goes into the next column; or, from the foot of one card to the head of the next card in a row of cards (Activity's folders:
+    // the corner link of one folder sits only 65 px left of the next folder's own button), into a different card that is no further left (R15)
+    const nextCard = prev?.card !== undefined && s.card !== undefined && s.card !== prev.card && s.card >= 0 && (s.cardX ?? 0) >= (prev.cardX ?? 0) + 100
+    if (prev && !prev.fixed && !s.fixed && s.y < prev.y - 24 && !nextCard) expect(s.x, `a step back up from "${prev.name}" to "${s.name}" goes into another column`).toBeGreaterThanOrEqual(prev.x + 100)
     stops.push(s)
   }
   expect(ended, `focus leaves the page or returns to its start within ${max} presses (no trap)`).toBe(true)

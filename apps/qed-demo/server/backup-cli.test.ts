@@ -17,6 +17,8 @@ import { sealMigrationCopy } from './migration-copy.ts'
 import { FileKekProvider, Keyring, realish } from './keys.ts'
 import { openKeyring } from './key-config.ts'
 import { readSecret, writeSecret } from '../chain/rail/sealed-at-rest.ts'
+import { sqliteOnly } from './pg-sql.fixtures.ts'
+const only = sqliteOnly('it seals, restores and revokes backups of the SQLite store file')
 
 const made: string[] = []
 afterAll(() => { for (const d of made) rmSync(d, { recursive: true, force: true }) })
@@ -93,7 +95,7 @@ describe('keys:init and keys:status', () => {
 })
 
 describe('backup, verify, drill and restore with the defaults', () => {
-  it('backup seals the configured database into the backup folder; verify checks every sealed set end to end; a damaged one fails', () => {
+  describe.skipIf(only.skip)('SQLite file' + only.note, () => { it('backup seals the configured database into the backup folder; verify checks every sealed set end to end; a damaged one fails', () => {
     const w = world()
     w.run('backup', ['init-keys'])
     const made1 = w.run('backup', ['create'])
@@ -116,9 +118,9 @@ describe('backup, verify, drill and restore with the defaults', () => {
     expect(bad.stdout).toMatch(/FAIL bk-.*backup_altered/)
     expect(bad.stdout).toMatch(/1 of 2 sealed sets verified/)
     w.clean()
-  }, 60_000)
+  }, 60_000) })
 
-  it('expire without --confirm only says what it would do; with it, a fresh set and key are left alone and nothing physical is claimed', () => {
+  describe.skipIf(only.skip)('SQLite file' + only.note, () => { it('expire without --confirm only says what it would do; with it, a fresh set and key are left alone and nothing physical is claimed', () => {
     const w = world()
     w.run('backup', ['init-keys'])
     w.run('backup', ['create'])
@@ -134,9 +136,9 @@ describe('backup, verify, drill and restore with the defaults', () => {
     expect(readdirSync(w.backups).sort()).toEqual(before)
     expect(w.run('backup', ['verify']).status).toBe(0)
     w.clean()
-  }, 30_000)
+  }, 30_000) })
 
-  it('drill restores the newest backup into a private scratch folder, runs `node server/main.ts verify` on it, and removes it', () => {
+  describe.skipIf(only.skip)('SQLite file' + only.note, () => { it('drill restores the newest backup into a private scratch folder, runs `node server/main.ts verify` on it, and removes it', () => {
     const w = world()
     w.run('backup', ['init-keys'])
     w.run('backup', ['create'])
@@ -146,14 +148,16 @@ describe('backup, verify, drill and restore with the defaults', () => {
     expect(report.ok).toBe(true)
     expect(report.restore.verification).toMatchObject({ ok: true, users: 2 })
     expect(report.appVerify.exit).toBe(0)
-    expect(report.appVerify.lines).toHaveLength(2)
-    for (const l of report.appVerify.lines) expect(l).toMatch(/ledger consistent; receipts \d+ intact/)
+    expect(report.appVerify.lines).toHaveLength(4) // the two households' ledgers, then the movement register's and the house books' checks (R17 LEDGER)
+    for (const l of report.appVerify.lines.slice(0, 2)) expect(l).toMatch(/ledger consistent; receipts \d+ intact/)
+    expect(report.appVerify.lines[2]).toMatch(/register: consistent/)
+    expect(report.appVerify.lines[3]).toMatch(/house books: (consistent|NOT COMPARED)/)
     expect(report.timings.totalMs).toBeGreaterThan(0)
     expect(existsSync(report.scratch)).toBe(false)
     w.clean()
-  }, 60_000)
+  }, 60_000) })
 
-  it('restore picks the keyring by the copy\'s purpose; it never writes over the live database without the flag', () => {
+  describe.skipIf(only.skip)('SQLite file' + only.note, () => { it('restore picks the keyring by the copy\'s purpose; it never writes over the live database without the flag', () => {
     const w = world()
     w.run('backup', ['init-keys'])
     const copy = sealMigrationCopy(w.db, SCHEMA_VERSION, String(Number(SCHEMA_VERSION) + 1), { env: { HOME: w.root, QED_KEY_DIR: w.keyDir }, log: () => {} })
@@ -165,7 +169,7 @@ describe('backup, verify, drill and restore with the defaults', () => {
     expect(over.status).toBe(1)
     expect(over.stderr).toContain('would_overwrite_live')
     w.clean()
-  }, 60_000)
+  }, 60_000) })
 })
 
 describe('rotation, re-encryption, revocation and re-wrapping from the command line', () => {
@@ -183,7 +187,7 @@ describe('rotation, re-encryption, revocation and re-wrapping from the command l
     w.clean()
   })
 
-  it('rotate, re-encrypt every older set, then revoke: refused while a set still needs the old key; the keyring copy is refreshed', () => {
+  describe.skipIf(only.skip)('SQLite file' + only.note, () => { it('rotate, re-encrypt every older set, then revoke: refused while a set still needs the old key; the keyring copy is refreshed', () => {
     const w = world()
     w.run('backup', ['init-keys'])
     w.run('backup', ['create'])
@@ -206,9 +210,9 @@ describe('rotation, re-encryption, revocation and re-wrapping from the command l
     expect(v.stdout).toMatch(/superseded bk-.* re-encrypted as bk-/)
     expect(v.stdout).toMatch(/1 of 1 sealed sets? verified/)
     w.clean()
-  }, 60_000)
+  }, 60_000) })
 
-  it('archives of plaintext copies count too: verify checks them, revoke refuses while one needs the old version, reencrypt --all moves them', () => {
+  describe.skipIf(only.skip)('SQLite file' + only.note, () => { it('archives of plaintext copies count too: verify checks them, revoke refuses while one needs the old version, reencrypt --all moves them', () => {
     const w = world()
     w.run('backup', ['init-keys'])
     const bak = join(w.dataDir, 'qed.db.pre-v5-2026-11-23T14-35-22-815Z.bak')
@@ -233,7 +237,7 @@ describe('rotation, re-encryption, revocation and re-wrapping from the command l
     expect(v2.stdout).toMatch(/OK archive ar-.*: 1 of 1 entries/)
     expect(existsSync(bak)).toBe(true) // the original is never touched by any of this
     w.clean()
-  }, 90_000)
+  }, 90_000) })
 
   it('rewrap moves every keyring in the key folder under a new key-encryption key; the old key opens none of them', () => {
     const w = world()
@@ -272,7 +276,7 @@ describe('rotation, re-encryption, revocation and re-wrapping from the command l
 })
 
 describe('npm run reset', () => {
-  it('without the backup key refuses and changes nothing; with it, seals the database into the backup folder and removes it', () => {
+  describe.skipIf(only.skip)('SQLite file' + only.note, () => { it('without the backup key refuses and changes nothing; with it, seals the database into the backup folder and removes it', () => {
     const w = world()
     const before = sha256(w.db)
     const refused = w.run('main', ['reset'])
@@ -289,11 +293,11 @@ describe('npm run reset', () => {
     expect(back.status).toBe(0)
     expect((JSON.parse(back.stdout) as { verification: { ok: boolean; users: number } }).verification).toMatchObject({ ok: true, users: 2 })
     w.clean()
-  }, 60_000)
+  }, 60_000) })
 })
 
 describe('revocation reaches every copy (independent review of cb85271, finding 3)', () => {
-  it('a backup made with --out elsewhere is found: revoke refuses while it needs the old version; reencrypt --all moves it; verify covers it', () => {
+  describe.skipIf(only.skip)('SQLite file' + only.note, () => { it('a backup made with --out elsewhere is found: revoke refuses while it needs the old version; reencrypt --all moves it; verify covers it', () => {
     const w = world()
     w.run('backup', ['init-keys'])
     const alt = join(w.root, 'alt')
@@ -316,9 +320,9 @@ describe('revocation reaches every copy (independent review of cb85271, finding 
     expect([one.status, one.stderr]).toEqual([0, ''])
     expect(one.stdout).toMatch(/superseded bk-.* re-encrypted as bk-/)
     w.clean()
-  }, 90_000)
+  }, 90_000) })
 
-  it('after revoke no keyring copy it knows of still holds the revoked key, an archive\'s own copy included; the old archive no longer opens', () => {
+  describe.skipIf(only.skip)('SQLite file' + only.note, () => { it('after revoke no keyring copy it knows of still holds the revoked key, an archive\'s own copy included; the old archive no longer opens', () => {
     const w = world()
     w.run('backup', ['init-keys'])
     const bak = join(w.dataDir, 'qed.db.2026-11-20T07-44-18-335Z.bak')
@@ -343,7 +347,7 @@ describe('revocation reaches every copy (independent review of cb85271, finding 
     expect(v.status).toBe(1)
     expect(v.stdout).toContain('key_revoked')
     w.clean()
-  }, 90_000)
+  }, 90_000) })
 
   it('an older keyring copy put back over the keyring is refused: nothing is sealed under the revoked version', () => {
     const w = world()
@@ -365,7 +369,7 @@ describe('revocation reaches every copy (independent review of cb85271, finding 
     w.clean()
   }, 90_000)
 
-  it('a recorded folder that cannot be reached (an unmounted disk) stops revoke and fails verify, until it is reachable or forgotten', () => {
+  describe.skipIf(only.skip)('SQLite file' + only.note, () => { it('a recorded folder that cannot be reached (an unmounted disk) stops revoke and fails verify, until it is reachable or forgotten', () => {
     const w = world()
     w.run('backup', ['init-keys'])
     const alt = join(w.root, 'external', 'qed-backups')
@@ -389,7 +393,7 @@ describe('revocation reaches every copy (independent review of cb85271, finding 
     expect([forgot.status, forgot.stderr]).toEqual([0, ''])
     expect(w.run('backup', ['verify']).status).toBe(0)
     w.clean()
-  }, 90_000)
+  }, 90_000) })
 
   it('a lost keyring: the message says how to set keys up and to put back only the newest copy', () => {
     const w = world()

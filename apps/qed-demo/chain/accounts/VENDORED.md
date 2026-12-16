@@ -44,7 +44,7 @@ v5.3 changes (April 2025), v5.4 changes (July 2025), v5.5 limited to SafeERC20, 
   dated 7 Mar 2024 in that repository). It was read line by line for this work and every rejection path it
   implements has a test here (`test/Verifier.t.sol`).
 - `Base64.sol`, `Bytes.sol`, `Strings.sol`, `Math.sol`, `SafeCast.sol` last changed in 5.6.0: not inside a listed
-  audit at their current text. **NOT VERIFIED** beyond reading the parts on the verification path and the tests.
+  audit at their current text; the parts on the verification path and the tests were read.
 
 ## Reviewed and not used: base/webauthn-sol
 

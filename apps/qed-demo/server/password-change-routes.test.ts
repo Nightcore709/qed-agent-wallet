@@ -46,7 +46,7 @@ describe('changing and removing a password', () => {
   afterAll(() => { api.close(); rmSync(dir, { recursive: true, force: true }) })
   // Every test comes from 127.0.0.1: the per-address limits (and sign-up's and sign-in's) start afresh for each, so one
   // test's calls never end another's. The limits stay in the product; the tests that are about them set them up.
-  beforeEach(() => { api.ctx.db.run(`DELETE FROM rate_limits WHERE key LIKE 'password-%' OR key LIKE 'stepup-fail:%' OR key LIKE 'signup:%' OR key LIKE 'login:%'`) })
+  beforeEach(() => { api.ctx.db.run(`DELETE FROM rate_limits WHERE LOWER(key) LIKE LOWER('password-%') OR LOWER(key) LIKE LOWER('stepup-fail:%') OR LOWER(key) LIKE LOWER('signup:%') OR LOWER(key) LIKE LOWER('login:%')`) })
   function client() {
     let cookie = '', csrf = ''
     const call = async (method: string, path: string, body?: unknown) => {
@@ -59,7 +59,7 @@ describe('changing and removing a password', () => {
     return { call, ok: async (m: string, p: string, b?: unknown) => { const r = await call(m, p, b); if (r.status >= 300) throw new Error(`${m} ${p} -> ${r.status} ${JSON.stringify(r.json)}`); return r.json }, cookie: () => cookie }
   }
   const answer = (r: { status: number; json: J }) => [r.status, r.json.error?.code ?? null, r.json.error?.fields ?? null]
-  const hashOf = (handle: string) => api.ctx.db.get<{ pw_hash: string }>('SELECT pw_hash FROM users WHERE handle = ?', handle)!.pw_hash
+  const hashOf = (handle: string) => api.ctx.db.get<{ pw_hash: string }>('SELECT pw_hash FROM users WHERE LOWER(handle) = LOWER(?)', handle)!.pw_hash
   /** A password account that adds its first passkey in the sign-up's own five-minute window, as the first run offers. */
   async function passwordAccountWithPasskey(handle: string, password: string) {
     const owner = client(), key = authenticatorFor(PORT)
@@ -73,7 +73,7 @@ describe('changing and removing a password', () => {
   }
   /** The scheduled removal of this account's password, written due (as activeContact writes a contact's delay past) and applied, as the engine's tick would. */
   function removalApplies(handle: string): void {
-    expect(api.ctx.db.run(`UPDATE scheduled_changes SET effective_at = ? WHERE kind = 'remove-password' AND cancelled_at IS NULL AND applied_at IS NULL AND person_id = (SELECT id FROM users WHERE handle = ?)`, Date.now() - 1000, handle).changes).toBe(1)
+    expect(api.ctx.db.run(`UPDATE scheduled_changes SET effective_at = ? WHERE kind = 'remove-password' AND cancelled_at IS NULL AND applied_at IS NULL AND person_id = (SELECT id FROM users WHERE LOWER(handle) = LOWER(?))`, Date.now() - 1000, handle).changes).toBe(1)
     applyDueChanges(api.ctx.db, Date.now())
   }
   /**
@@ -108,7 +108,7 @@ describe('changing and removing a password', () => {
     expect(answer(await change({ current: PW, password: PW }))).toEqual([400, 'invalid', { password: 'That is the password this account has now. Choose a different one.' }])
     expect(hashOf('pw-change')).toBe(before)
     // a session that had already lapsed weeks ago is not counted as one signed out now (review L4)
-    api.ctx.db.run(`INSERT INTO sessions (id_hash, user_id, created_at, last_seen_at, expires_at, csrf, ua) SELECT ?, id, 1, 1, 2, 'x', 'an old browser' FROM users WHERE handle = 'pw-change'`, 'f'.repeat(64))
+    api.ctx.db.run(`INSERT INTO sessions (id_hash, user_id, created_at, last_seen_at, expires_at, csrf, ua) SELECT ?, id, 1, 1, 2, 'x', 'an old browser' FROM users WHERE LOWER(handle) = LOWER('pw-change')`, 'f'.repeat(64))
     // the change: the other session ends, this one stays
     expect((await owner.ok('POST', '/api/security/password', { current: PW, password: NEW }))).toEqual({ ok: true, ended: 1 })
     expect(hashOf('pw-change')).not.toBe(before)
@@ -121,7 +121,7 @@ describe('changing and removing a password', () => {
     // the old password no longer signs in; the new one does
     expect(answer(await client().call('POST', '/api/auth/login', { handle: 'pw-change', password: PW }))).toEqual([401, 'bad_credentials', null])
     expect((await client().ok('POST', '/api/auth/login', { handle: 'pw-change', password: NEW })).csrf).toEqual(expect.any(String))
-    expect(api.ctx.db.get<{ n: number }>(`SELECT COUNT(*) n FROM audit a JOIN users u ON u.id = a.user_id WHERE u.handle = 'pw-change' AND a.action = 'password.change'`)?.n).toBe(1)
+    expect(api.ctx.db.get<{ n: number }>(`SELECT COUNT(*) n FROM audit a JOIN users u ON u.id = a.user_id WHERE LOWER(u.handle) = LOWER('pw-change') AND a.action = 'password.change'`)?.n).toBe(1)
   }, 60_000)
 
   it('wrong current passwords share the step-up limit: after eight in fifteen minutes even the right one waits, on either route', async () => {
@@ -144,7 +144,7 @@ describe('changing and removing a password', () => {
     const refused = await thief.call('POST', '/api/security/password', { current: PW, password: 'the thief chose this one' })
     expect([...answer(refused), refused.json.error?.message]).toEqual([401, 'stepup_required', null, 'Confirm with one of your passkeys to change your password.'])
     // the owner's session, opened with the password too: not fresh from a passkey, so asked the same
-    api.ctx.db.run(`UPDATE sessions SET stepup_at = 0 WHERE user_id = (SELECT id FROM users WHERE handle = 'pw-phished')`)
+    api.ctx.db.run(`UPDATE sessions SET stepup_at = 0 WHERE user_id = (SELECT id FROM users WHERE LOWER(handle) = LOWER('pw-phished'))`)
     expect(answer(await owner.call('POST', '/api/security/password', { password: NEW })).slice(0, 2)).toEqual([401, 'stepup_required'])
     await stepUp(owner.ok, key)
     expect(await owner.ok('POST', '/api/security/password', { password: NEW })).toEqual({ ok: true, ended: 1 })
@@ -239,7 +239,7 @@ describe('changing and removing a password', () => {
     for (let i = 0; i < 10; i++) expect(answer(await owner.call('POST', '/api/security/password/remove'))[0]).toBe(409) // no recovery contact
     expect(answer(await owner.call('POST', '/api/security/password/remove')).slice(0, 2)).toEqual([429, 'too_many'])
     // thirty from one address, whoever asks: with the address's count at thirty, another person's confirmed attempt waits
-    const atAddress = api.ctx.db.get<{ key: string }>(`SELECT key FROM rate_limits WHERE key LIKE 'password-change:%'`)!.key
+    const atAddress = api.ctx.db.get<{ key: string }>(`SELECT key FROM rate_limits WHERE LOWER(key) LIKE LOWER('password-change:%')`)!.key
     api.ctx.db.run('UPDATE rate_limits SET count = 30 WHERE key = ?', atAddress)
     const other = await passwordAccountWithPasskey('pw-limit-b', PW)
     await stepUp(other.owner.ok, other.key)
@@ -312,7 +312,7 @@ describe('changing and removing a password', () => {
     await stepUp(thief.ok, stolen)
     // the owner sees it and suspends that passkey at once, from a session confirmed with the first
     // it leaves a single usable passkey, so it needs a saved code (H2); known codes are made here for the test
-    const saved = makeRecoveryCodes(api.ctx.db, api.ctx.db.get<{ id: string }>('SELECT id FROM users WHERE handle = ?', 'pw-suspend')!.id, Date.now())
+    const saved = makeRecoveryCodes(api.ctx.db, api.ctx.db.get<{ id: string }>('SELECT id FROM users WHERE LOWER(handle) = LOWER(?)', 'pw-suspend')!.id, Date.now())
     await owner.ok('POST', `/api/security/passkeys/${p2.id}/suspend`, { code: saved[0] })
     const before = hashOf('pw-suspend')
     const r = await thief.call('POST', '/api/security/password', { password: 'the thief chose this one' })

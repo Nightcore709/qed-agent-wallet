@@ -41,12 +41,12 @@ describe('a schedule with a zone', () => {
 
 describe('the signed document of a new instruction', () => {
   const invest = (k: ReturnType<typeof makeKit>) => buildDraft(k.ctx, k.userId, 'invest', { instrumentId: 'coindcx:BTCINR', amount: 100_000, schedule: { type: 'monthly', day: 5, at: '10:00' } }, { maxPerRun: 100_000, maxPerMonth: 1_000_000, expiresAt: T0 + 30 * 86_400_000 }, T0)
-  it('is format 2: it states the zone and the zone rules\' version, and its schedule carries the zone', () => {
+  it('is format 2 or later (format 3 since R17): it states the zone and the zone rules\' version, and its schedule carries the zone', () => {
     const k = makeKit()
     k.db.run(`UPDATE users SET profile_json = json_set(profile_json, '$.timeZone', ?) WHERE id = ?`, LONDON, k.userId)
     const d = invest(k)
     const doc = JSON.parse(d.document)
-    expect(doc).toMatchObject({ v: 2, timeZone: LONDON })
+    expect(doc).toMatchObject({ v: 3, timeZone: LONDON })
     expect(typeof doc.tzVersion).toBe('string')
     expect(doc.params.schedule).toEqual({ type: 'monthly', day: 5, at: '10:00', zone: LONDON })
     expect(doc.may.join(' ')).toContain('10:00 Europe/London time')
@@ -57,7 +57,7 @@ describe('the signed document of a new instruction', () => {
     const k = makeKit()
     const d = invest(k)
     const doc = JSON.parse(d.document)
-    expect(doc).toMatchObject({ v: 2, timeZone: 'Asia/Kolkata' })
+    expect(doc).toMatchObject({ v: 3, timeZone: 'Asia/Kolkata' })
     expect(doc.may.join(' ')).toContain('10:00 IST')
   })
 })

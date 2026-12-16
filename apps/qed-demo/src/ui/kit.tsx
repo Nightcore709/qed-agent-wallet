@@ -1,16 +1,20 @@
 /** Interface primitives. Small on purpose: every screen is built from these and from plain HTML. */
-import { ArrowLeft, Check, Clock, Eye, EyeOff, Minus, X } from 'lucide-react'
-import { type ButtonHTMLAttributes, createContext, type ReactNode, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { ArrowLeft, Check, ChevronDown, ChevronRight, Clock, Eye, EyeOff, Minus, X } from 'lucide-react'
+import { type AriaAttributes, type ButtonHTMLAttributes, type ComponentType, createContext, type ReactNode, type Ref, useCallback, useContext, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { api, ApiError, fmt, navigate } from '../lib/core.ts'
 import { entryFormat, entryText, parseEntry } from '../lib/money-entry.ts'
 import { homeCurrency } from '../../shared/home-money.ts'
 import { confirmWithPasskey } from '../lib/passkey.ts'
-import { SOURCES, type SourceKind, sourcesOfPath } from '../lib/sources.ts'
-import { boardPlan } from './board.ts'
+import { SOURCES, type SourceKind } from '../lib/sources.ts'
+import { boardPlan, ordFor, readingOrder } from './board.ts'
 import { type StickyPlan, stickyPlan, stickyTopAt } from './sticky.ts'
+import { MARK_PROOF, MARK_RING } from './mark.ts'
 
 export interface SessionInfo {
-  authenticated: boolean; presentation?: boolean; csrf?: string; stepUpFresh?: boolean; setup?: boolean; authMethod?: string; hasPasskey?: boolean; openRecoveries?: number
+  authenticated: boolean; presentation?: boolean; /** What is true of this installation's prices (server/deployment.ts pricesStatement): the one source of every sentence that says where prices come from. */ prices?: { kind: 'real' | 'mixed' | 'generated'; words: string; at: string }; csrf?: string; stepUpFresh?: boolean; setup?: boolean; authMethod?: string; hasPasskey?: boolean; openRecoveries?: number
+  /** R17 (ADR-1 decision 10): the installation's money mode as the server declares it, and the words beside money ("Paper money",
+   *  "Test money"; null in live, where nothing says money is not real). The interface is told these and never guesses them. */
+  moneyMode?: 'paper' | 'sandbox' | 'live'; moneyModeWords?: string | null
   /** R12: 'restricted' while every passkey of the account signs in only (after a recovery), with its request, if any. */
   authority?: 'full' | 'restricted' | 'none'; authorityRequest?: { id: string; effective_at: number } | null
   /** The authority of the passkey this session was opened with ('signin' after a recovery), or null for a password session. */
@@ -31,16 +35,19 @@ export interface SessionInfo {
   defaults?: { opening: Record<string, number>; profile: Record<string, number> }
   /** R13 S7: the household's home currency (the rupee for a household that chose none) and the ones it may choose at set-up. */
   homeCurrency?: string; homeCurrencies?: { code: string; name: string }[]
+  /** R15 D-197: what this household may use, from the server (server/features.ts); the screens keep no list of their own. */
+  features?: { home: string; homeName: string; rupeeHome: boolean; closed: string[]; kinds: string[] | null; rupeeInstruments: boolean; usShares: boolean; ideas: boolean; lab: boolean }
   sessions?: { created_at: number; last_seen_at: number; ua: string | null; current: number }[]
   /** R14: which ordinary sign-ins this installation offers beside email and a password. google: false, true, or 'stand-in' (a test stack's local issuer). */
-  signIn?: { google: boolean | 'stand-in' }
+  /** earlierAddress (R17 G-DEPLOY): where QED was before its public address moved; passkeys made there still sign in here. */
+  signIn?: { google: boolean | 'stand-in'; earlierAddress?: string }
   /** R14: the address the account was opened with and whether it is confirmed; canVerify false where no email can be sent. */
   email?: { address: string | null; verified: boolean; pending: boolean; canVerify: boolean; simulated: boolean }
   hasPassword?: boolean
   /** R14: unused saved recovery codes. None are made at sign-up; the screens lead to them at the right moment. */
   recoveryCodesLeft?: number
 }
-export interface ProfileChange { id: string; requestedAt: number; effectiveAt: number; after: Record<string, number>; before: Record<string, number> }
+export interface ProfileChange { id: string; requestedAt: number; effectiveAt: number; after: Record<string, number | string>; before: Record<string, number | string> } // a figure, or (R17 G-SETUP) the home time zone's name
 export const SessionCtx = createContext<{ session: SessionInfo; reload: () => Promise<void> }>({ session: { authenticated: false }, reload: async () => {} })
 export const useSession = () => useContext(SessionCtx)
 
@@ -52,33 +59,66 @@ export function Crumb({ to, children }: { to: string; children: ReactNode }) {
   return <nav className="crumb" aria-label="Breadcrumb"><Link to={to}><ArrowLeft aria-hidden="true" />{children}</Link></nav>
 }
 
-/** The pages of one section (Protect, Activity) as tabs at the top of the page; the shell draws it once. */
-export function SectionNav({ label, items, path }: { label: string; items: { to: string; label: string; on: (p: string) => boolean }[]; path: string }) {
+/**
+ * The pages of one section (Protect, Activity) as tabs at the top of the page; the shell draws it once. Items marked
+ * `more` sit behind a last "More" tab (R15: nine tabs ran past the edge of a phone): it opens a row of links under the
+ * tabs, stays open while one of them is the page you are on, closes with Escape (focus returns to it) and moves no
+ * focus when it opens. The links are ordinary links, so Back and the history behave as they do for any tab.
+ */
+export function SectionNav({ label, items, path }: { label: string; items: { to: string; label: string; on: (p: string) => boolean; more?: boolean }[]; path: string }) {
   const ref = useRef<HTMLElement>(null)
+  const moreBtn = useRef<HTMLButtonElement>(null)
+  const moreRef = useRef<HTMLElement>(null)
+  const id = useId()
+  const main = items.filter((i) => !i.more), more = items.filter((i) => i.more)
+  const inMore = more.some((i) => i.on(path))
+  const [open, setOpen] = useState(false)
+  const shown = open || inMore
   // On a narrow screen the tabs scroll sideways: the current one is brought into view, and an edge with more tabs
-  // beyond it fades (data-more), so it is plain that there are more.
+  // beyond it fades (data-more), so it is plain that there are more. R17: the row "More" opens is a sideways row too
+  // and follows the same rule (at 375 px its current tab, "Notifications", was cut off at the edge with no fade).
   useEffect(() => {
-    const nav = ref.current
-    if (!nav) return undefined
-    const cur = nav.querySelector<HTMLElement>('[aria-current="page"]')
-    if (cur && nav.scrollWidth > nav.clientWidth) {
-      const left = cur.getBoundingClientRect().left - nav.getBoundingClientRect().left + nav.scrollLeft
-      nav.scrollLeft = Math.max(0, left - (nav.clientWidth - cur.offsetWidth) / 2)
-    }
-    const edges = () => { nav.dataset.more = [nav.scrollLeft > 1 ? 'left' : '', nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 1 ? 'right' : ''].join(' ').trim() }
-    edges()
-    nav.addEventListener('scroll', edges, { passive: true })
-    window.addEventListener('resize', edges)
-    return () => { nav.removeEventListener('scroll', edges); window.removeEventListener('resize', edges) }
-  }, [path])
-  return <nav ref={ref} className="secnav" aria-label={label}>{items.map((i) => <Link key={i.to} to={i.to} current={i.on(path)}>{i.label}</Link>)}</nav>
+    const offs = [ref.current, moreRef.current].map((nav) => {
+      if (!nav) return undefined
+      const cur = nav.querySelector<HTMLElement>('[aria-current="page"]')
+      if (cur && nav.scrollWidth > nav.clientWidth) {
+        const left = cur.getBoundingClientRect().left - nav.getBoundingClientRect().left + nav.scrollLeft
+        nav.scrollLeft = Math.max(0, left - (nav.clientWidth - cur.offsetWidth) / 2)
+      }
+      const edges = () => { nav.dataset.more = [nav.scrollLeft > 1 ? 'left' : '', nav.scrollLeft + nav.clientWidth < nav.scrollWidth - 1 ? 'right' : ''].join(' ').trim() }
+      edges()
+      nav.addEventListener('scroll', edges, { passive: true })
+      window.addEventListener('resize', edges)
+      return () => { nav.removeEventListener('scroll', edges); window.removeEventListener('resize', edges) }
+    })
+    return () => offs.forEach((off) => off?.())
+  }, [path, shown])
+  useEffect(() => { setOpen(false) }, [path])
+  const tabs = <nav ref={ref} className="secnav" aria-label={label}>
+    {main.map((i) => <Link key={i.to} to={i.to} current={i.on(path)}>{i.label}</Link>)}
+    {more.length ? <button ref={moreBtn} type="button" className={`secnav-more-btn${inMore ? ' on' : ''}`} aria-expanded={shown} aria-controls={id} onClick={() => setOpen(!open)}>More<ChevronDown aria-hidden="true" /></button> : null}
+  </nav>
+  if (!more.length) return tabs
+  return (
+    <div className="secnav-wrap" onKeyDown={(e) => { if (e.key === 'Escape' && shown && !inMore) { setOpen(false); moreBtn.current?.focus() } }}>
+      {tabs}
+      <nav ref={moreRef} id={id} className="secnav-more" aria-label={`${label}, more`} hidden={!shown}>
+        {more.map((i) => <Link key={i.to} to={i.to} current={i.on(path)}>{i.label}</Link>)}
+      </nav>
+    </div>
+  )
 }
 
-export function Link({ to, children, className, current }: { to: string; children: ReactNode; className?: string; current?: boolean }) {
-  return <a href={to} className={className} aria-current={current ? 'page' : undefined} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); navigate(to) }}>{children}</a>
+/**
+ * A link inside the interface: drawn as an <a>, followed without reloading the page. The aria-* attributes a call site gives
+ * reach the <a> (R17 SPECS-W fault 2: they were dropped, so Home's "Not you?" link lost its name "Not you? Open Security");
+ * a name given that way must still contain the link's visible text (WCAG 2.5.3; src/ui/link.test.ts checks every call site).
+ */
+export function Link({ to, children, className, current, ...aria }: { to: string; children: ReactNode; className?: string; current?: boolean } & AriaAttributes) {
+  return <a href={to} className={className} {...aria} aria-current={current ? 'page' : aria['aria-current']} onClick={(e) => { if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return; e.preventDefault(); navigate(to) }}>{children}</a>
 }
 
-type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { tone?: 'fill' | 'quiet' | 'void' | 'void-fill'; small?: boolean; busy?: boolean }
+type BtnProps = ButtonHTMLAttributes<HTMLButtonElement> & { ref?: Ref<HTMLButtonElement>; tone?: 'fill' | 'quiet' | 'void' | 'void-fill'; small?: boolean; busy?: boolean }
 export function Btn({ tone, small, busy, className, children, disabled, onClick, ...rest }: BtnProps) {
   const cls = ['btn', tone === 'fill' ? 'fill' : tone === 'quiet' ? 'quiet' : tone === 'void' ? 'void' : tone === 'void-fill' ? 'void fill' : '', small ? 'sm' : '', busy ? 'busy' : '', className ?? ''].filter(Boolean).join(' ')
   // While its action runs, a button stays focusable and stops acting. Disabling it would take focus away from under
@@ -117,13 +157,42 @@ export function useMasonry() {
       // An auto card keeps the column it was last given while it is measured (its height depends on the column's
       // width); if this pass moves it, its size changes and the observer lays the board out once more.
       for (const c of cards) { c.style.gridRowEnd = ''; c.style.minHeight = ''; c.removeAttribute('data-fill'); if (!on && c.dataset.col === 'auto') c.style.gridColumn = '' }
-      if (!on) return
-      const gaps = cards.map((c) => parseFloat(getComputedStyle(c).marginBottom || '0'))
-      const plan = boardPlan(cards.map((c, k) => ({
+      // R15 (focus order, WCAG 2.4.3): every card has its place in the order of importance (data-ord, taken from the order
+      // React drew them in; a card that arrives later takes the place before the card it was drawn in front of). The board
+      // is planned in that order. On one column that is also the DOM order; on two columns the DOM is put in reading order:
+      // the left column top to bottom and then the right, down to each card that spans both columns, so that Tab goes where a
+      // sighted person reads. No tabindex is used.
+      const ords = cards.filter((c) => c.dataset.ord !== undefined).map((c) => Number(c.dataset.ord))
+      for (const c of cards) {
+        if (c.dataset.ord !== undefined) continue
+        let n = c.nextElementSibling as HTMLElement | null
+        while (n && n.dataset.ord === undefined) n = n.nextElementSibling as HTMLElement | null
+        const ord = ordFor(ords, n ? Number(n.dataset.ord) : null)
+        ords.push(ord); c.dataset.ord = String(ord)
+      }
+      const imp = [...cards].sort((x, y) => Number(x.dataset.ord) - Number(y.dataset.ord))
+      const lay = (want: HTMLElement[]) => {
+        // While the keyboard's focus is inside a card that is out of place nothing is moved at all: moving the others around
+        // it would change the document again and again (each move is seen by the observer below, which lays the board out
+        // once more). The board is put in order when the focus leaves (focusout below).
+        if (want.some((c, i) => el.children[i] !== c && c.contains(document.activeElement))) return
+        want.forEach((c, i) => {
+          const at = el.children[i]
+          if (at === c) return
+          if (c.contains(document.activeElement)) return // never take a card from under the keyboard's focus
+          el.insertBefore(c, at ?? null)
+        })
+      }
+      if (!on) { lay(imp); return }
+      const gaps = imp.map((c) => parseFloat(getComputedStyle(c).marginBottom || '0'))
+      const plan = boardPlan(imp.map((c, k) => ({
         col: c.dataset.col === 'auto' ? 'auto' : c.dataset.col === '2' ? 2 : c.dataset.col === '1' ? 1 : null,
         span: Math.max(1, Math.ceil((c.getBoundingClientRect().height + gaps[k]!) / UNIT)),
       })), { snap: 72 / UNIT, level: 168 / UNIT })
-      cards.forEach((c, k) => {
+      // a card across both columns stays between the cards planned above and below it (readingOrder, board.ts): the grid places
+      // rows by document order, so moving it to the end of the document would draw it at the foot of the page
+      lay(readingOrder(plan.map((p) => p.col)).map((k) => imp[k]!))
+      imp.forEach((c, k) => {
         const p = plan[k]!
         c.style.gridRowEnd = `span ${p.span}`
         if (c.dataset.col === 'auto') c.style.gridColumn = p.col === 'both' ? '1 / -1' : String(p.col ?? 1)
@@ -134,7 +203,11 @@ export function useMasonry() {
         if (p.filled) c.setAttribute('data-fill', '')
       })
     }
-    const ro = new ResizeObserver(apply)
+    // R17 round 3 (WebKit): the pass the observer asks for runs in the next animation frame, once. Run inside the observer's own
+    // callback it changed the size of the very cards it watches, and the browser reported "ResizeObserver loop completed with
+    // undelivered notifications" as a page error on every Home it drew.
+    const later = oncePerFrame(apply)
+    const ro = new ResizeObserver(later.ask)
     const watch = () => { for (const c of Array.from(el.children)) ro.observe(c) }
     watch()
     ro.observe(el)
@@ -144,10 +217,26 @@ export function useMasonry() {
     mo.observe(el, { childList: true })
     // a disclosure closing inside a lengthened card does not change the card's size, so it is listened for
     el.addEventListener('toggle', apply, true)
+    // a card that was kept where it was because it held the focus is put in its place once the focus has left it
+    const let_go = () => { requestAnimationFrame(apply) }
+    el.addEventListener('focusout', let_go)
     apply()
-    return () => { ro.disconnect(); mo.disconnect(); el.removeEventListener('toggle', apply, true) }
+    return () => { ro.disconnect(); mo.disconnect(); later.cancel(); el.removeEventListener('toggle', apply, true); el.removeEventListener('focusout', let_go) }
   })
   return board
+}
+
+/**
+ * Work asked for any number of times, run once in the next animation frame (R17 round 3, WebKit). Work a ResizeObserver asks for
+ * that changes the size of what it watches is done here, a frame later, where it is an ordinary layout change observed in turn,
+ * not inside the observer's delivery, where the browser reports a loop as a page error.
+ */
+export function oncePerFrame(work: () => void): { ask: () => void; cancel: () => void } {
+  let frame = 0
+  return {
+    ask: () => { if (!frame) frame = requestAnimationFrame(() => { frame = 0; work() }) },
+    cancel: () => { if (frame) cancelAnimationFrame(frame); frame = 0 },
+  }
 }
 
 /**
@@ -159,9 +248,11 @@ export function useMasonry() {
  * summary under the top bar.
  */
 export function useStickySide<T extends HTMLElement = HTMLElement>() {
-  const ref = useRef<T>(null)
+  // A callback ref held in state: a page that draws its summary only after its data arrives (Grow) mounted the hook while the summary was not there, and an
+  // effect that read a ref once never attached, so the box stayed `position: sticky` whatever its height and its lower controls could be neither seen nor
+  // reached (R15: the order ticket's own button under a tall column). The effect now runs when the element appears.
+  const [el, setEl] = useState<T | null>(null)
   useLayoutEffect(() => {
-    const el = ref.current
     const col = el?.parentElement
     if (!el || !col) return undefined
     const root = document.documentElement
@@ -191,8 +282,8 @@ export function useStickySide<T extends HTMLElement = HTMLElement>() {
     window.addEventListener('scroll', onScroll, { passive: true })
     measure()
     return () => { ro.disconnect(); window.removeEventListener('resize', measure); window.removeEventListener('scroll', onScroll); if (frame) cancelAnimationFrame(frame) }
-  }, [])
-  return ref
+  }, [el])
+  return setEl
 }
 
 /**
@@ -263,23 +354,24 @@ export function Problem({ error }: { error: ApiError | null | undefined }) {
 }
 export const Loading = ({ what = 'Loading' }: { what?: string }) => <p className="loading-line" aria-busy="true">{what}…</p>
 /**
- * QED's mark (Meridian): a globe with one meridian, its tail making the Q. The world the wallet works across, the line
- * the light falls on, and the letter. The meridian takes the agent's tide colour (shell.css).
+ * QED's mark: a Q that ends in the square mathematicians draw when something is proved: QED moves your money only when
+ * it can show why, and only as you agreed. The ring takes the ink and the square QED's tide (shell.css); it is always
+ * drawn whole, never the square alone (src/ui/mark.ts).
  */
 export const Logo = ({ className }: { className?: string }) => (
-  <svg className={`logo${className ? ` ${className}` : ''}`} viewBox="0 0 32 32" aria-hidden="true" focusable="false" fill="none">
-    <circle className="logo-ring" cx="15" cy="15" r="10.4" strokeWidth="2.6" />
-    <ellipse className="logo-meridian" cx="15" cy="15" rx="4.3" ry="10.4" strokeWidth="1.8" />
-    <path className="logo-tail" d="M22.4 22.4L28.4 28.4" strokeWidth="2.8" strokeLinecap="round" />
+  <svg className={`logo${className ? ` ${className}` : ''}`} viewBox="0 0 32 32" aria-hidden="true" focusable="false">
+    <path className="logo-ring" fillRule="evenodd" d={MARK_RING} />
+    <path className="logo-proof" d={MARK_PROOF} />
   </svg>
 )
 /**
- * The checked mark: QED's mark in the agent's colour, on whatever its independent checks passed (a receipt, a signed
- * instruction, a verified record). Never decoration. `live` marks a check that is re-run while the page is open.
+ * The checked mark: QED's whole mark in one colour, the agent's tide (components.css), on whatever its independent checks
+ * passed (a receipt, a signed instruction, a verified record). Never decoration. `live` marks a check that is re-run
+ * while the page is open.
  */
 export const Seal = ({ size, live, label }: { size?: 'lg' | 'xl'; live?: boolean; label?: string }) => (
   <span className={`seal ${size ?? ''} ${live ? 'live' : ''}`} {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}>
-    <svg viewBox="0 0 32 32" focusable="false" fill="none" stroke="currentColor"><circle cx="15" cy="15" r="10.4" strokeWidth="3.2" /><ellipse cx="15" cy="15" rx="4.3" ry="10.4" strokeWidth="2.2" /><path d="M22.4 22.4L28.4 28.4" strokeWidth="3.4" strokeLinecap="round" /></svg>
+    <svg viewBox="0 0 32 32" focusable="false" fill="currentColor"><path fillRule="evenodd" d={MARK_RING} /><path d={MARK_PROOF} /></svg>
   </span>
 )
 /** QED's presence: the orb. `busy` turns its highlight while QED works on something for the person. */
@@ -297,6 +389,8 @@ const BASIS: Record<string, [string, string]> = {
   recorded: ['from your records', 'Read from your ledger and profile as they stand now.'],
   exact: ['exact', 'Fixed by what you are approving.'],
   live: ['live price', 'A price received from the market source moments ago. It moves.'],
+  unrecorded: ['source not recorded', 'Where this price came from is not recorded, so it is not called a live price or a generated one.'],
+  generated: ['generated here', 'A price generated on this installation, not received from a market. It moves.'],
   estimate: ['an estimate', 'Worked out from current prices and rules. The real figure can differ.'],
   modelled: ['modelled', 'From an assumption QED states, not from a published term.'],
   historical: ['past data', 'What happened in the past. It does not predict what will happen.'],
@@ -326,17 +420,24 @@ export function Src({ kind }: { kind: SourceKind }) {
   return <span className="src" data-source={kind} title={SOURCES[kind].says}>{SOURCES[kind].label}</span>
 }
 /**
- * What the money figures on this page come from, under its content, in the words of src/lib/sources.ts. One note per
- * page (App), from the registry that a scan keeps complete; nothing on the page can claim a source it is not listed with.
+ * Every source a money figure in QED can have, in the words of src/lib/sources.ts, behind one disclosure on About this
+ * version (R16: it was a "Where these figures come from" footer under every page). The labels beside the figures
+ * themselves (paper money, test chain, a price's age) stay where they are; this is only what each label means.
  */
-export function SourceNote({ path }: { path: string }) {
-  const kinds = sourcesOfPath(path)
-  if (!kinds.length) return null
+export function Sources() {
+  const kinds = Object.keys(SOURCES) as SourceKind[]
   return (
-    <aside className="source-note" aria-label="Where the figures on this page come from" data-source-note>
-      <h2 className="source-note-h">Where these figures come from</h2>
+    <details className="source-note" data-source-note>
+      <summary><span className="source-note-h">Sources</span></summary>
       <ul>{kinds.map((k) => <li key={k}><Src kind={k} /> <span>{SOURCES[k].says}</span></li>)}</ul>
-    </aside>
+    </details>
+  )
+}
+
+/** Links to other pages, each a row: a glyph, its name and one line on what is there. The More page and the Business area use it. */
+export function LinkRows({ rows }: { rows: [to: string, title: string, says: string, Glyph: ComponentType<{ 'aria-hidden'?: 'true' }>][] }) {
+  return (
+    <ul className="more-list">{rows.map(([to, t, d, I]) => <li key={to}><Link to={to} className="more-row"><span className="glyph"><I aria-hidden="true" /></span><span className="more-t"><strong>{t}</strong><span className="small muted">{d}</span></span><ChevronRight className="more-chev" aria-hidden="true" /></Link></li>)}</ul>
   )
 }
 
@@ -376,7 +477,7 @@ export function PasswordField({ label = 'Password', value, onChange, show, onSho
  * household's home currency, or the one named in `currency` for an amount held in another (yen has no decimal places,
  * the Bahraini dinar three). Nothing here assumes the rupee: a dollar household's fields read "USD", never "₹".
  */
-export function MoneyInput({ value, onChange, currency, ...p }: { value: number | null; onChange: (minor: number | null) => void; currency?: string; id?: string; 'aria-invalid'?: boolean; 'aria-describedby'?: string; 'aria-label'?: string; placeholder?: string }) {
+export function MoneyInput({ value, onChange, currency, ...p }: { value: number | null; /** R17 K-FIX: the second argument is what was typed, for a form that says why it cannot be read */ onChange: (minor: number | null, typed?: string) => void; currency?: string; id?: string; 'aria-invalid'?: boolean; 'aria-describedby'?: string; 'aria-label'?: string; 'aria-required'?: boolean; placeholder?: string }) {
   // the home currency is read from the session's context on each draw, so a household that changes it at set-up sees every field follow
   const f = entryFormat(currency ?? homeCurrency())
   // Shown grouped (8,00,000 in rupees; 800,000 otherwise) when it is not being typed; typing keeps exactly what the person types.
@@ -389,7 +490,7 @@ export function MoneyInput({ value, onChange, currency, ...p }: { value: number 
   return (
     <div className="money" data-sign={f.sign} data-sign-len={f.sign.length > 1 ? 'code' : 'one'} data-currency={f.currency}>
       <input className="input" inputMode={f.places === 0 ? 'numeric' : 'decimal'} autoComplete="off" {...p} value={text}
-        onChange={(e) => { setText(e.target.value); const v = e.target.value.trim() === '' ? null : parseEntry(e.target.value, f.currency); last.current = v; onChange(v) }}
+        onChange={(e) => { setText(e.target.value); const v = e.target.value.trim() === '' ? null : parseEntry(e.target.value, f.currency); last.current = v; onChange(v, e.target.value) }}
         onBlur={() => { if (last.current !== null) setText(entryText(last.current, f.currency)) }} />
     </div>
   )
@@ -521,3 +622,26 @@ export const STATUS_GLOSSARY: [string, string][] = [
   ['Cancelled or expired', 'Stopped by you or by its own time limit before it was done.'],
   ['Needs attention', 'It finished, but the venue\'s own record differs from QED\'s books. Never shown as completed.'],
 ]
+
+/**
+ * Tables that stack into labelled rows on a phone (R15, UX-B). A table marked `stack-table` shows, at phone width, each row
+ * as a block with every cell labelled by its column's heading (components.css), so nothing is clipped past the edge or has
+ * to be scrolled sideways. The labels are read from the table's own header cells and kept up to date as the page redraws,
+ * so no screen has to repeat them; a screen reader still reads an ordinary table.
+ */
+export function useStackedTables(path: string): void {
+  useEffect(() => {
+    const label = (): void => {
+      for (const t of Array.from(document.querySelectorAll<HTMLTableElement>('table.stack-table'))) {
+        const heads = Array.from(t.querySelectorAll('thead tr:last-child > th')).map((h) => (h.textContent ?? '').trim())
+        for (const tr of Array.from(t.querySelectorAll('tbody tr'))) {
+          Array.from(tr.children).forEach((c, i) => { const h = heads[i] ?? ''; if (h && c.getAttribute('data-label') !== h) c.setAttribute('data-label', h) })
+        }
+      }
+    }
+    label()
+    const mo = new MutationObserver(label)
+    mo.observe(document.getElementById('content') ?? document.body, { childList: true, subtree: true })
+    return () => mo.disconnect()
+  }, [path])
+}

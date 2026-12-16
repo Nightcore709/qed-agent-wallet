@@ -23,6 +23,8 @@ import { audit, type Db, notFound, refused } from './core.ts'
 import { isThirdParty } from './new-payee.ts'
 import { revokeEverywhere, type Revocation } from './revocation.ts'
 import type { Ctx, PaymentParams } from './types.ts'
+import { householdZone } from './household.ts'
+import { zonedInstant, zonedParts } from '../shared/zone.ts'
 
 const DAY = 86_400_000
 export interface Cadence { name: 'weekly' | 'fortnightly' | 'monthly' | 'quarterly' | 'yearly'; days: number; tolerance: number; perYear: number }
@@ -76,7 +78,23 @@ function instructionsFor(db: Db, userId: string, handle: string, ids: Set<string
   return [...out.values()]
 }
 
+/**
+ * R17 K-FIX-EXAMPLE (F9): when the next payment is expected. A monthly payment made on the same day of every month (in the household's
+ * zone) is next expected on that day of the next month, at its time (the month's last day where it has fewer): rent paid on the 2nd is next
+ * expected on the 2nd, not 30 days on (the 1st after a 31-day month). Otherwise, the last payment and the cadence's length, as before.
+ */
+function nextOf(times: number[], cadence: Cadence, zone: string): number {
+  const last = times[times.length - 1]!
+  if (cadence.name !== 'monthly') return last + cadence.days * DAY
+  const days = new Set(times.map((t) => zonedParts(t, zone).d))
+  if (days.size !== 1) return last + cadence.days * DAY
+  const t = zonedParts(last, zone), i = t.y * 12 + t.m, y = Math.floor(i / 12), m = (i % 12) + 1
+  const len = new Date(Date.UTC(y, m, 0)).getUTCDate()
+  return zonedInstant(`${y}-${String(m).padStart(2, '0')}-${String(Math.min(t.d, len)).padStart(2, '0')}`, t.hm, zone)
+}
+
 export function subscriptions(db: Db, userId: string, now: number): Subscription[] {
+  const zone = householdZone(db, userId)
   const byPayee = new Map<string, ReturnType<typeof settled>>()
   for (const s of settled(db, userId)) byPayee.set(s.handle, [...(byPayee.get(s.handle) ?? []), s])
   const out: Subscription[] = []
@@ -91,7 +109,7 @@ export function subscriptions(db: Db, userId: string, now: number): Subscription
     const rev = db.get<{ state: 'stopped' | 'cancel-myself'; reviewed_at: number; note: string }>('SELECT state, reviewed_at, note FROM subscription_reviews WHERE user_id = ? AND payee_handle = ?', userId, handle)
     out.push({
       payeeHandle: handle, payeeName: ps[ps.length - 1]!.name, cadence: cadence.name, amount: mid, perYear, perMonth: Math.round(perYear / 12),
-      nextExpected: last + cadence.days * DAY, lastPaid: last, evidence: ps.map(({ actionId, at, amount, programId }) => ({ actionId, at, amount, programId })),
+      nextExpected: nextOf(ps.map((p) => p.at), cadence, zone), lastPaid: last, evidence: ps.map(({ actionId, at, amount, programId }) => ({ actionId, at, amount, programId })),
       instructions: instructionsFor(db, userId, handle, new Set(ps.flatMap((p) => (p.programId ? [p.programId] : [])))),
       review: rev ? { state: rev.state, reviewedAt: rev.reviewed_at, note: rev.note } : null,
       paidAfterReview: rev?.state === 'cancel-myself' ? ps.filter((p) => p.at > rev.reviewed_at).length : 0,

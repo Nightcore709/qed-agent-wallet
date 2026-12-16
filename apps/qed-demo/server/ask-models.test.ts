@@ -27,7 +27,7 @@ const T0 = Date.parse('2026-11-25T10:00:00+05:30')
 const WHO: Who = { userId: 'usr_test', personId: 'usr_test', sessionKey: 'session-a' }
 const DEMANDING: Route = { tier: 'demanding', why: 'it asks about investing, a plan, a strategy or advice' }
 const ROUTINE: Route = { tier: 'routine', why: 'it is a short question or a look-up' }
-const REPLY = { answer: 'Keep ₹50,000 in the bank for what is due; the rest can wait in a liquid fund.', proposals: [], questions: [], withdraw: [], cites: [], links: [] }
+const REPLY = { answer: 'Keep a cushion in the bank for what is due; the rest can wait in a liquid fund.', proposals: [], questions: [], withdraw: [], cites: [], links: [] }
 
 /** A message as the API returns it: the model that answered, why it stopped, a thinking block, the JSON text and the usage. */
 const answer = (model: string, o: { input?: number; output?: number; text?: string; stop?: string; category?: string; iterations?: unknown[] } = {}): ApiResponse => ({
@@ -167,7 +167,7 @@ describe('which model answers', () => {
     let lists = 0
     const counting: ModelApi = { ...broken, listModels: async () => { lists++; return broken.listModels() } }
     const c3 = new ModelCatalog(counting, 30 * 60_000)
-    await expect(answerViaApi({ db, cfg: cfgWith(), api: broken, catalog: c2, now: () => T0, who: WHO, callId: 'aic_x', route: DEMANDING, system: 'S', user: 'U', schema: API_SCHEMA, parse: (v) => ProposalSchema.safeParse(v) })).rejects.toMatchObject({ code: 'no_model', record: null, message: expect.stringMatching(/GET \/v1\/models.*Nothing was asked/) })
+    await expect(answerViaApi({ db, cfg: cfgWith(), api: broken, catalog: c2, now: () => T0, who: WHO, callId: 'aic_x', route: DEMANDING, system: 'S', user: 'U', schema: API_SCHEMA, parse: (v) => ProposalSchema.safeParse(v) })).rejects.toMatchObject({ code: 'no_model', record: null, message: expect.stringMatching(/^Ask cannot answer now: QED could not check which models it may use\. Nothing was asked/) })
     await c3.ensure(T0); await c3.ensure(T0 + 30_000)
     expect(lists).toBe(1)
     await c3.ensure(T0 + 61_000)
@@ -297,7 +297,7 @@ describe('the spending limits: refuse, or step down a model, before anything is 
     ['the session', {}, {}, 'ai_budget_session', /This sign-in has used US\$0\.99 of its US\$1\.00 allowance/],
     ['the person, in 24 hours', { session: 5_000_000 }, { session: 'session-b' }, 'ai_budget_person', /You have used US\$0\.99 of your US\$1\.00 allowance for model answers in 24 hours/],
     ['the hour, for everyone', { session: 5_000_000, personDay: 5_000_000 }, { session: 'session-b', person: 'usr_other' }, 'ai_budget_hour', /Everyone together has used US\$0\.99 of QED's US\$1\.00 allowance/],
-    ['the installation\'s budget', { session: 5_000_000, personDay: 5_000_000, hourly: 5_000_000, reserve: 0 }, { session: 'session-b', person: 'usr_other', at: T0 - 2 * 86_400_000 }, 'ai_budget_spent', /budget for model answers on this installation is spent: US\$0\.99 of US\$1\.00.*Ask is read-only/],
+    ['the installation\'s budget', { session: 5_000_000, personDay: 5_000_000, hourly: 5_000_000, reserve: 0 }, { session: 'session-b', person: 'usr_other', at: T0 - 2 * 86_400_000 }, 'ai_budget_spent', /budget for model answers on this installation is spent: US\$0\.99 of US\$1\.00.*No model is asked until the owner adds to it/],
   ])('when not even the economical model fits %s, nothing is asked and Ask says which limit', async (_n, over, at, code, words) => {
     const db = openDb(':memory:')
     const limits = { session: 1_000_000, personDay: 1_000_000, hourly: 1_000_000, budget: 1_000_000, ...over }
@@ -351,7 +351,7 @@ describe('the spending limits: refuse, or step down a model, before anything is 
     const c = cfgWith()
     expect(askModelsView(db, c, catalog, WHO, T0)).toMatchObject({ demanding: FABLE, routine: SONNET, readOnly: null, order: [{ id: FABLE, name: 'Claude Fable 5.2', listed: true }, { id: OPUS, listed: true }, { id: SONNET, listed: true }], spentUsd: { budget: 0, budgetLimit: 12.5, hourLimit: 3, personLimit: 2, sessionLimit: 1 } })
     spent(db, 12_450_000, { session: 'session-b', person: 'usr_other', at: T0 - 2 * 86_400_000 })
-    expect(askModelsView(db, c, catalog, WHO, T0)).toMatchObject({ demanding: null, routine: null, readOnly: { code: 'ai_budget_spent', message: expect.stringMatching(/US\$12\.45 of US\$12\.50.*Ask is read-only until the owner adds to it/) } })
+    expect(askModelsView(db, c, catalog, WHO, T0)).toMatchObject({ demanding: null, routine: null, readOnly: { code: 'ai_budget_spent', message: expect.stringMatching(/US\$12\.45 of US\$12\.50.*No model is asked until the owner adds to it/) } })
   })
 })
 
@@ -453,7 +453,7 @@ describe('Ask through the Anthropic API path (server/ai.ts ask)', () => {
   })
   it('when the budget is spent, Ask says so plainly before anything is counted or sent, and records no call', async () => {
     const { s, k, cfg } = setup([answer(SONNET)], { QED_AI_BUDGET_USD: '0.05', QED_AI_RESERVE_USD: '0' })
-    await expect(ask(k.ctx, cfg, k.userId, k.userId, { question: Q })).rejects.toMatchObject({ status: 429, code: 'ai_budget_spent', message: expect.stringMatching(/Ask is read-only until the owner adds to it/) })
+    await expect(ask(k.ctx, cfg, k.userId, k.userId, { question: Q })).rejects.toMatchObject({ status: 429, code: 'ai_budget_spent', message: expect.stringMatching(/No model is asked until the owner adds to it; QED still answers from your records the questions they decide/) })
     expect(s.sent).toHaveLength(0)
     expect(k.db.get('SELECT COUNT(*) n FROM ai_calls')).toEqual({ n: 0 })
   })

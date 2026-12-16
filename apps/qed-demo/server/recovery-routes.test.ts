@@ -31,7 +31,7 @@ describe('reset and recovery over HTTP', () => {
   let api: ReturnType<typeof startApi>
   beforeAll(() => { api = startApi(loadConfig({ QED_DB: join(dir, 'qed.db'), QED_API_PORT: String(PORT), QED_WEB_PORT: String(PORT) })) })
   afterAll(() => { api.close(); rmSync(dir, { recursive: true, force: true }) })
-  beforeEach(() => { api.ctx.db.run(`DELETE FROM rate_limits WHERE key LIKE 'forgot%' OR key LIKE 'recover%' OR key LIKE 'signup:%'`) })
+  beforeEach(() => { api.ctx.db.run(`DELETE FROM rate_limits WHERE LOWER(key) LIKE LOWER('forgot%') OR LOWER(key) LIKE LOWER('recover%') OR LOWER(key) LIKE LOWER('signup:%')`) })
   const outbox = async (to: string): Promise<J[]> => ((await client(PORT).ok('GET', '/api/dev/outbox')).messages as J[]).filter((m) => m.to === to)
   const tokenIn = (body: string, page: string): string => new RegExp(`${page}#token=([A-Za-z0-9_-]+)`).exec(body)![1]!
 
@@ -77,7 +77,7 @@ describe('reset and recovery over HTTP', () => {
     // the owner's devices see it; after its wait (written past here) a new link finishes it
     expect((await owner.ok('GET', '/api/session')).openRecoveries).toBe(1)
     api.ctx.db.run('UPDATE recovery_requests SET available_at = ? WHERE id = ?', Date.now() - 1000, started.requestId)
-    api.ctx.db.run(`DELETE FROM rate_limits WHERE key LIKE 'recover%'`)
+    api.ctx.db.run(`DELETE FROM rate_limits WHERE LOWER(key) LIKE LOWER('recover%')`)
     await someone.ok('POST', '/api/auth/recovery/link', { identifier: 'routerec' })
     const ready = tokenIn((await outbox('routerec@gmail.com')).find((m) => m.purpose === 'recovery-link')!.body, '/recover')
     expect(await someone.ok('POST', '/api/auth/recovery/link/state', { token: ready })).toMatchObject({ state: 'ready' })
@@ -101,7 +101,7 @@ describe('reset and recovery over HTTP', () => {
     const again = await someone.call('POST', '/api/auth/passkey/stepup/begin')
     expect([again.status, again.json.error.code]).toEqual([409, 'authority_restricted'])
     // nor can it clear the notice that warns the owner of the recovery (only a passkey with authority settles it)
-    const completed = api.ctx.db.get<{ id: string }>(`SELECT n.id FROM notices n JOIN users u ON u.id = n.user_id WHERE u.handle = 'routerec' AND n.subject = 'recovery-completed'`)
+    const completed = api.ctx.db.get<{ id: string }>(`SELECT n.id FROM notices n JOIN users u ON u.id = n.user_id WHERE LOWER(u.handle) = LOWER('routerec') AND n.subject = 'recovery-completed'`)
     expect(completed).toBeDefined()
     const ack = await someone.call('POST', `/api/notices/${completed!.id}/ack`)
     expect([ack.status, ack.json.error?.code]).toEqual([401, 'stepup_required'])
