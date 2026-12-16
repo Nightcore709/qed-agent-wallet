@@ -32,9 +32,9 @@ test('the recorded evidence of the approved release is readable without a wallet
   await page.goto('/evidence')
   // R16: the record is a fold on Evidence (a details element), closed until it is opened
   const section = page.locator('details#hist')
-  await expect(section.locator('summary').first()).toContainText('Recorded before this build: 19 and 20 October', { timeout: 20_000 })
+  await expect(section.locator('summary').first()).toContainText('Recorded on Ethereum Sepolia: 19 and 20 October 2026', { timeout: 20_000 })
   await section.locator('summary').first().click()
-  await expect(section.getByText('Historical, not made by this build')).toBeVisible()
+  await expect(section.getByText('Historical: October 2026, Ethereum Sepolia')).toBeVisible()
   const totals = files.map((f) => (JSON.parse(readFileSync(join(APP, 'chain', 'vendor', 'evidence', 'ethereum-sepolia', f), 'utf8')) as { sepolia: { transactions: number; reverted: number } }).sepolia)
   const total = totals.reduce((a, t) => a + t.transactions, 0), reverted = totals.reduce((a, t) => a + t.reverted, 0)
   expect(total).toBe(196)

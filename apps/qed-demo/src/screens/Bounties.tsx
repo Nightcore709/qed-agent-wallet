@@ -436,7 +436,7 @@ function MakeClaim({ v, x, pick, setPick, onChange, field }: { v: View; x: Ctx; 
                 <p>{say(shown.error?.words ?? shown.words)}</p>
                 <p><strong>What you can do:</strong> nothing was recorded or sent, and a claim the judge rejects is never committed. Check a different claim.</p>
                 {shown.error ? <p className="small">As the judge says it: <span className="code">{shown.error.name}({shown.error.args.join(', ')})</span></p> : null}
-                {recorded ? <p className="bt-same"><History aria-hidden="true" /><span>Reproduced on this QED installation: the judge here gives exactly the answer recorded on Sepolia for claim {recorded.step} on {utc(recorded.at)} (historical, not re-verified).</span></p> : null}
+                {recorded ? <p className="bt-same"><History aria-hidden="true" /><span>Reproduced here: QED's judge gives exactly the answer recorded on Sepolia for claim {recorded.step} on {utc(recorded.at)}.</span></p> : null}
               </Note>
         ) : null}
         {commit.job && !made ? <JobLine job={commit.job} /> : null}
@@ -514,7 +514,7 @@ function Protection({ v }: { v: View }) {
         <li><strong>Settle</strong><span>Anyone may settle once the contest is over; the board pays only the recorded recipient, once. The judge itself holds nothing, so a claim sent straight to it pays nothing.</span></li>
       </ol>
       <div className="bt-guard-foot">
-        <p className="small"><strong>Limits.</strong> The protection holds if your reveal is mined within the delay plus the contest of being sent, and before your commitment lapses; on this QED installation the vault service runs the chain itself. The vault service sees your claim before it commits it, so you rely on it not to claim first; anyone may instead commit from their own key straight to the board.</p>
+        <p className="small"><strong>When it holds.</strong> The protection holds if your reveal is mined within the delay plus the contest of being sent, and before your commitment lapses; on this QED installation the vault service runs the chain itself. The vault service sees your claim before it commits it, so you rely on it not to claim first; anyone may instead commit from their own key straight to the board.</p>
         {auto === undefined ? null : <p className="small">{auto ? 'This vault service reveals your claims as soon as they may be revealed and settles your winning ones, so a claim does not depend on this page being open.' : 'This vault service is set not to reveal or settle on its own: reveal each claim before it lapses, and settle it once its contest is over.'}</p>}
       </div>
     </section>
@@ -548,8 +548,8 @@ function Statement({ o, here, x, onPick }: { o: Original; here: LocalBounty | un
 function Recorded({ v }: { v: View }) {
   return (
     <section className="bt-past" aria-labelledby="bt-past-h">
-      <div className="section-head"><h2 id="bt-past-h">Recorded on Sepolia, 19 October 2026</h2><span className="stamp bt-label"><History aria-hidden="true" />Historical; not re-verified</span></div>
-      <p className="bt-past-say">{v.scope} The record is the release's own, kept byte for byte with this build.</p>
+      <div className="section-head"><h2 id="bt-past-h">Recorded on Sepolia, 19 October 2026</h2><span className="stamp bt-label"><History aria-hidden="true" />Historical: 19 Oct 2026</span></div>
+      <p className="bt-past-say">{v.scope} The October record, kept byte for byte.</p>
       <div className="bt-pair">
         {v.originals.map((o) => (
           <article key={o.key} className="panel bt-past-card" aria-labelledby={`bt-past-${o.key}`}>

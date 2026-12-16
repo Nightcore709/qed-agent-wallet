@@ -983,7 +983,7 @@ footer { padding-block: 40px 56px; color: var(--muted); font-size: var(--step--1
     if (H) {
       const keyRow = (label, val) => `<div class="key"><label>${label}</label><div class="line"><code>${esc(val)}</code><button class="copy" type="button" data-v="${esc(val)}">Copy</button></div></div>`;
       $("hpkeys").innerHTML = keyRow("AI agent private key", H.agentPrivateKey) + keyRow("Co-signer private key", H.cosignerPrivateKey) +
-        `<p style="font-size:var(--step--1);color:var(--muted)">Owner-signed mandate and signature: <span class="hash">evidence/ethereum-sepolia/honeypot.json</span>. Bring your own Sepolia gas. Testnet only, valueless token.</p>`;
+        `<p style="font-size:var(--step--1);color:var(--muted)">Owner-signed mandate and signature: <span class="hash">evidence/ethereum-sepolia/honeypot.json</span>. Bring your own Sepolia gas; the token is a valueless test token.</p>`;
       $("hpstate").innerHTML = `<div class="kkt">
         <div class="row"><div class="l">Vault<small>${esc(M.network.name)}</small></div><div class="r"><a class="hash" href="${addrUrl(H.vault)}" target="_blank" rel="noopener">${short(H.vault)}</a></div></div>
         <div class="row"><div class="l">Allowed by the published keys<small>owner mandate: CloudCo only, ≤ 1 tUSD per day</small></div><div class="r">${txLink("H3", "proved")}</div></div>
@@ -1014,7 +1014,7 @@ footer { padding-block: 40px 56px; color: var(--muted); font-size: var(--step--1
     if (D.clearing) $("contracts").innerHTML += `<div><span>QEDClearing</span><a class="hash" href="${addrUrl(D.clearing.contracts.clearing)}" target="_blank" rel="noopener">${short(D.clearing.contracts.clearing)}</a></div>`;
     if (D.priv) for (const [k, n] of [["privateVerifier", "PrivateMinVarianceVerifier"], ["groth16", "Groth16Verifier"], ["optimalityBounty", "OptimalityBounty"], ["maximalityBounty", "MaximalityBounty"]]) $("contracts").innerHTML += `<div><span>${n}</span><a class="hash" href="${addrUrl(D.priv.contracts[k])}" target="_blank" rel="noopener">${short(D.priv.contracts[k])}</a></div>`;
     if (D.exec) for (const [k, n] of [["execution", "QEDExecution"], ["vault", "QEDVault (tUSD treasury)"], ["reserve", "QEDVault (euro reserve)"]]) $("contracts").innerHTML += `<div><span>${n}</span><a class="hash" href="${addrUrl(D.exec.contracts[k])}" target="_blank" rel="noopener">${short(D.exec.contracts[k])}</a></div>`;
-    $("foot").innerHTML = `QED · FinTechathon 2026, Topic F · <a href="${D.repo}" target="_blank" rel="noopener">source code</a> · testnet prototype with a valueless token, not audited.`;
+    $("foot").innerHTML = `QED · FinTechathon 2026, Topic F · <a href="${D.repo}" target="_blank" rel="noopener">source code</a> · live at <a href="https://qedwallet.tech/" target="_blank" rel="noopener">qedwallet.tech</a>.`;
   }
 })();
 </script>

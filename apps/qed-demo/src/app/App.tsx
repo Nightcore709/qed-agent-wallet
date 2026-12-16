@@ -1157,7 +1157,7 @@ function AccountMenu({ up }: { up?: boolean }) {
           <button type="button" className="item" onClick={() => void out.run()}><LogOut aria-hidden="true" />{example ? SIGN_OUT_EXAMPLE : 'Sign out'}</button>
           {out.error ? <Problem error={out.error} /> : null}
           <a href="/help" className="menu-tech" onClick={(e) => { e.preventDefault(); go('/help')() }}>Help</a>
-          <a href="/about" className="menu-tech" onClick={(e) => { e.preventDefault(); go('/about')() }}>About this version</a>
+          <a href="/about" className="menu-tech" onClick={(e) => { e.preventDefault(); go('/about')() }}>About QED</a>
         </div>
       ) : null}
     </div>

@@ -442,7 +442,6 @@ server/r12-store-boundary.test.ts	like	1
 server/rail-signers.ts	like	1
 server/rail.ts	like	1
 server/readiness.test.ts	is-null-safe	1
-server/readiness.ts	is-null-safe	8
 server/recon.ts	amount-sum	2
 server/recon.ts	is-null-safe	1
 server/recon.ts	json-other	1
@@ -469,6 +468,9 @@ server/refusal-names-change.test.ts	cast	1
 server/refusal-names-change.test.ts	json-other	2
 # R17 PG5 (11 Dec 2026): a number bound into json_set is cast in the test (PostgreSQL types that parameter as text); the scanner also reads AS BIGINT as an alias
 server/refusal-names-change.test.ts	mixed-case-alias	1
+server/register-checker.r17-secfix.test.ts	begin-immediate	2
+server/register-checker.r17-secfix.test.ts	pragma	2
+server/register-checker.ts	pragma	1
 server/registry.test.ts	rowid	1
 server/request-tx.test.ts	is-null-safe	1
 server/request-tx.test.ts	pragma	2
@@ -598,6 +600,3 @@ server/withdrawal.ts	cast	3
 server/withdrawal.ts	mixed-case-alias	3
 shared/goal-math.test.ts	is-null-safe	2
 shared/spending.test.ts	is-null-safe	1
-server/register-checker.ts	pragma	1
-server/register-checker.r17-secfix.test.ts	begin-immediate	2
-server/register-checker.r17-secfix.test.ts	pragma	2

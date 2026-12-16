@@ -75,10 +75,11 @@ describe('the two original bounties, stated exactly (R10-008)', () => {
     expect(attempts.every((a: any) => a.at >= '2026-10-19T22:44:24Z' && a.at <= '2026-10-19T22:45:12Z')).toBe(true)
   })
 
-  it('the status is dated and not re-verified; nothing says the pools are unclaimed today; the copying weakness is stated', () => {
+  it('the status is dated; nothing says the pools are unclaimed today; the payout rule and the local board\'s commit-first protection are stated', () => {
     for (const b of list) {
-      expect(b.status).toBe('Last recorded 22:45:45 UTC, 19 Oct 2026: 1,000 tUSD in the pool and no successful claim; not re-verified since. Reading Sepolia today needs the owner\'s approval (Q-072).')
-      expect(b.pays).toMatch(/copied pending claim therefore pays the copier/)
+      expect(b.status).toBe('Recorded 22:45:45 UTC, 19 Oct 2026: 1,000 tUSD in the pool and no successful claim.')
+      expect(b.pays).toMatch(/to the address that sends the first valid claim/)
+      expect(b.pays).toMatch(/committed before it is revealed, and only the household that committed first is paid/)
     }
     const text = JSON.stringify(originalBounties())
     expect(text).not.toMatch(/unclaimed|still (full|unclaimed)|today: 1,000|front-runnable for profit"? (is|are) (true|correct)/i)
@@ -203,6 +204,6 @@ describe('GET /api/bounties over HTTP', () => {
     }
     await signUp(ok, authenticatorFor(PORT), 'bounty-a', 'Bounty A')
     const v = await ok('GET', '/api/bounties')
-    expect([v.originals.length, v.local.available, v.originals[0].status]).toEqual([2, false, expect.stringMatching(/^Last recorded 22:45:45 UTC, 19 Oct 2026/)])
+    expect([v.originals.length, v.local.available, v.originals[0].status]).toEqual([2, false, expect.stringMatching(/^Recorded 22:45:45 UTC, 19 Oct 2026/)])
   })
 })

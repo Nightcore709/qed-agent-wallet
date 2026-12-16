@@ -13,9 +13,9 @@ import { newOwner, shot } from '../support/vault.ts'
 test('the readiness view names the build and its release, and is never ready while a blocker remains: a person reads the path to real money, with no count', async ({ page }) => {
   await addAuthenticator(page)
   await newOwner(page)
-  // the quiet way in: About this version, then "The path to real money"
+  // the quiet way in: About QED, then "The path to real money"
   await page.goto('/about')
-  await expect(page.getByRole('heading', { level: 1, name: 'About this version' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'About QED' })).toBeVisible()
   await expect(page.getByText(/^[0-9a-f]{12}$/)).toHaveCount(0) // I-MINOR: no revision hash for a person
   await expect(page.getByText(/Not ready for real money|blockers/)).toHaveCount(0) // no scores on the consumer page
   await page.getByRole('link', { name: 'The path to real money' }).click()

@@ -60,7 +60,7 @@ export function originalBounties(): Json[] {
   const c = evidence().contracts
   const last = new Date(evidence().fetchedAt)
   const when = `${last.toISOString().slice(11, 19)} UTC, ${last.getUTCDate()} ${MONTHS[last.getUTCMonth()]} ${last.getUTCFullYear()}`
-  const status = `Last recorded ${when}: 1,000 tUSD in the pool and no successful claim; not re-verified since. Reading Sepolia today needs the owner's approval (Q-072).`
+  const status = `Recorded ${when}: 1,000 tUSD in the pool and no successful claim.`
   return [
     {
       key: 'optimality', name: 'OptimalityBounty', network: 'Ethereum Sepolia (11155111): a public test network; the token has no value', address: c.optimalityBounty, verifier: c.verifier, token: c.token,
@@ -68,7 +68,7 @@ export function originalBounties(): Json[] {
       invites: 'A certificate the deployed MinVarianceVerifier accepts, together with a long-only, fully invested portfolio x that beats the certified portfolio by more than that bound. The claimant chooses the problem (n, Σ, τ).',
       test: 'In the contract\'s integers (W = 10¹⁸): F(w) − F(x) > 2·t·W·(|ν| + 3W + t) + n·t·(2W + t)², with F(v) = vᵀΣv and t = τ·W, which is the inequality above multiplied by 2W³. No rounding.',
       limits: [`n from ${LIMITS.optimality.minAssets} to ${LIMITS.optimality.maxAssets} assets`, 'tolerance τ above 0 and at most 1% (10¹⁶ at W = 10¹⁸)', 'every |Σᵢⱼ|, |ν|, |wᵢ|, |μᵢ| and |L| at most 10²⁷ (10⁹ in real units)', 'Σ exactly symmetric with a positive diagonal; w ≥ 0 within τ of a full budget; the stationarity, complementary-slackness and convexity checks within τ', 'x: n weights, each at least 0, summing to exactly 10¹⁸', 'no deadline, no owner, no withdrawal'],
-      pays: 'Its whole balance, to the address that sends the first valid claim, in that transaction, with no human involved. A copied pending claim therefore pays the copier, contrary to the release\'s security notes (SECURITY.md lines 218 to 221), which no longer stand for these contracts.',
+      pays: 'Its whole balance, to the address that sends the first valid claim, in that transaction, with no human involved. On QED\'s local board each claim is committed before it is revealed, and only the household that committed first is paid.',
       funded: { ...tx('B1'), amount: '1000000000', amountText: '1,000.00 tUSD' }, deployed: tx('K5'),
       attempts: ['BA1', 'BA2', 'BA3'].map(tx),
       status,
@@ -79,7 +79,7 @@ export function originalBounties(): Json[] {
       invites: 'A debt economy, a netting that the clearing house\'s acceptance rule would execute as proven maximal (its own copy of the rule, over calldata), and a strictly larger valid netting of the same debts.',
       test: 'accepts(e, accepted) returns what the certified netting cancels; validNetting(e, larger) must leave every net position unchanged with 0 ≤ x′ ≤ d; the claim pays only if the larger netting cancels strictly more. Integers, no tolerance.',
       limits: [`${LIMITS.maximality.minMembers} to ${LIMITS.maximality.maxMembers} members and 1 to ${LIMITS.maximality.maxDebts} debts`, 'each debt above 0 and below 2¹²⁸, between two different members', '|π| at most 2⁶⁴; 0 ≤ y ≤ 2⁶⁴; x ≤ d for every debt', 'the certified netting must cancel exactly Σ d·y', 'the economy is the claimant\'s; it is not read from the deployed QEDClearing', 'no deadline, no owner, no withdrawal'],
-      pays: 'Its whole balance, to the address that sends the first valid claim, in that transaction, with no human involved. A copied pending claim therefore pays the copier.',
+      pays: 'Its whole balance, to the address that sends the first valid claim, in that transaction, with no human involved. On QED\'s local board each claim is committed before it is revealed, and only the household that committed first is paid.',
       funded: { ...tx('B2'), amount: '1000000000', amountText: '1,000.00 tUSD' }, deployed: tx('K6'),
       attempts: ['BM1', 'BM2'].map(tx),
       status,

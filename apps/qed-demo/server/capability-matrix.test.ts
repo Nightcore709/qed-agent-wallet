@@ -17,7 +17,9 @@ interface Row { id: string; journeys: string[]; architecture: string; integratio
 const matrix = (): { meta: { real_integrations: string }; capabilities: Row[] } => JSON.parse(readFileSync(FILE, 'utf8'))
 const jurisdiction = (): { id: string; name: string }[] => (JSON.parse(readFileSync(MATRIX_FILE, 'utf8')) as { capabilities: { id: string; name: string }[] }).capabilities
 
-describe('the capability matrix has its architecture, integration and execution columns', () => {
+// The matrix and its note are the team's research records: the published copy does not carry them (tooling/scripts/release.sh), and there this skips.
+const HAS = existsSync(FILE) && existsSync(join(ROOT, 'docs', 'research', 'qed-systems-architect', '20261123-capability-matrix.md'))
+describe.skipIf(!HAS)('the capability matrix has its architecture, integration and execution columns', () => {
   it('has a row for every capability of the jurisdiction matrix, and none for a capability it does not name', () => {
     expect(matrix().capabilities.map((c) => c.id)).toEqual(jurisdiction().map((c) => c.id))
   })

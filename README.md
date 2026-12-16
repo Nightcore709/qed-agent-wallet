@@ -1,20 +1,18 @@
 # QED
 
-**Current release (R13, 25 November 2026): the QED wallet application is in [`apps/qed-demo`](apps/qed-demo/README.md)**,
-deployed at <https://qed-judges-preview-production.up.railway.app/>. It acts only within authority its owner has signed
-with a passkey: every action is checked against the signed limits and the household's safety rules before it runs, and
-the owner's on-chain wallet needs an independent co-signature. Prices are live; the money is practice money (paper
-balances and valueless test tokens on a private test chain). Nothing in it can reach a real bank, broker, exchange
-account or public chain, and QED holds no financial licence.
+**QED is live at [qedwallet.tech](https://qedwallet.tech/).** It pays, saves, invests and earns for a household within limits
+its owner signs with a passkey, and keeps proof of every step: every action is checked against the signed limits and the
+household's safety rules before it runs, and the owner's on-chain wallet needs an independent co-signature. Open the example
+household at once, with no account, or see [how QED decides](https://qedwallet.tech/judge). Money in it is paper money (paper
+balances and valueless test tokens on QED's own test chain), and every price is labelled with its source and time.
 
-- Start it locally, what to try and what is live: [`apps/qed-demo/README.md`](apps/qed-demo/README.md)
+- The application, how to run it and what to try: [`apps/qed-demo`](apps/qed-demo/README.md)
 - Deployment, persistence, backups and rollback: [`apps/qed-demo/docs/DEPLOY.md`](apps/qed-demo/docs/DEPLOY.md)
 - Security: [`apps/qed-demo/SECURITY.md`](apps/qed-demo/SECURITY.md); requirements register: [`apps/qed-demo/register`](apps/qed-demo/register)
-- Evidence: machine-readable results under `apps/qed-demo/evidence` (screenshots are kept out of this repository;
-  local absolute paths in logs are shown as `<repo>`)
+- Evidence: machine-readable results under `apps/qed-demo/evidence`
 
-The October 2026 FinTechathon submission below is unchanged. Its contracts are vendored read-only in
-`apps/qed-demo/chain/vendor`, and its zero-knowledge components (GPL-3.0, see `ATTRIBUTIONS.md`) stay optional there.
+QED began as the October 2026 FinTechathon submission below. Its contracts run unchanged in the application (vendored in
+`apps/qed-demo/chain/vendor`), and its zero-knowledge components (GPL-3.0, see `ATTRIBUTIONS.md`) stay optional there.
 
 ---
 
@@ -23,7 +21,7 @@ The October 2026 FinTechathon submission below is unchanged. Its contracts are v
 **An autonomous on-chain wallet in which the AI is allowed to be wrong, manipulated or stolen — and the money is still safe, because every movement of money carries a proof the chain checks: who may pay, what may never be spent, whether paid work is optimal, whether a clearing is maximal, and whether a trade got the best price any route could.**
 
 FinTechathon 2026 · International Track · Topic F — Autonomous On-chain Wallet ·
-Live on **Ethereum Sepolia** · [Dashboard](https://nightcore709.github.io/qed-agent-wallet/) · [Docs index](docs/README.md) · [Evidence](docs/EVIDENCE.md) · [Security self-assessment](docs/SECURITY.md) · [Algorithms](docs/ALGORITHMS.md) · [Benchmarks](docs/BENCHMARKS.md) · [Prior art](docs/PRIOR_ART.md) · [Reproducibility](docs/REPRODUCIBILITY.md) · [Known limitations](docs/KNOWN_LIMITATIONS.md) · [Talk, demo and video scripts](presentation/SCRIPT.md) · [Submission checklist](docs/SUBMISSION_CHECKLIST.md) · PDFs: [technical documentation](docs/pdf/QED-Technical-Documentation.pdf), [security self-assessment](docs/pdf/QED-Security-Self-Assessment.pdf), [execution evidence](docs/pdf/QED-Execution-Evidence.pdf), [pitch deck](presentation/QED-Pitch-Deck.pdf)
+Live on **Ethereum Sepolia** · [Dashboard](https://nightcore709.github.io/qed-agent-wallet/) · [Docs index](docs/README.md) · [Evidence](docs/EVIDENCE.md) · [Security](docs/SECURITY.md) · [Algorithms](docs/ALGORITHMS.md) · [Benchmarks](docs/BENCHMARKS.md) · [Prior art](docs/PRIOR_ART.md) · [Reproducibility](docs/REPRODUCIBILITY.md) · [Talk, demo and video scripts](presentation/SCRIPT.md) · PDF: [execution evidence](docs/pdf/QED-Execution-Evidence.pdf)
 
 [![CI](https://github.com/Nightcore709/qed-agent-wallet/actions/workflows/ci.yml/badge.svg)](https://github.com/Nightcore709/qed-agent-wallet/actions/workflows/ci.yml) · Source of all 24 deployed contracts verified on [Sourcify](verification/README.md) (creation + runtime match)
 
@@ -266,10 +264,12 @@ benchmarks/             run.ts → results.json (B1–B5)
 evidence/ethereum-sepolia/  manifest · public receipts · co-signer & agent decision records · honeypot keys · clearing/ · private/ · execution/
 relay/                  the exact signed transactions broadcast to Sepolia
 app/ · site/            the QED Proof Ledger dashboard (GitHub Pages)
-docs/                   index (README) · ARCHITECTURE · ALGORITHMS · PROTOCOL_SPECIFICATION · SECURITY · BENCHMARKS · PRIOR_ART · EVIDENCE · DEPLOYMENT · TESTING · REPRODUCIBILITY · KNOWN_LIMITATIONS · SELF_REVIEW · SUBMISSION_CHECKLIST
-presentation/           SCRIPT (10-minute talk + demo) · JUDGE_QA
+docs/                   index (README) · ARCHITECTURE · ALGORITHMS · PROTOCOL_SPECIFICATION · SECURITY · BENCHMARKS · PRIOR_ART · EVIDENCE · DEPLOYMENT · TESTING · REPRODUCIBILITY
+presentation/           SCRIPT (10-minute talk + demo)
 ```
 
 ## Status
 
-Testnet prototype with a valueless token; not audited. The Groth16 parameters come from a local ceremony and must be treated as trusted (risk K18). Known risks are listed honestly in [docs/SECURITY.md §5](docs/SECURITY.md#5-known-risk-list-honest), and our own audit, adversarial review and quality gates are in [docs/SELF_REVIEW.md](docs/SELF_REVIEW.md). MIT licence, except `contracts/src/verifiers/zk/Groth16Verifier.sol`, which snarkjs generates under GPL-3.0 ([attributions](ATTRIBUTIONS.md)).
+Live at [qedwallet.tech](https://qedwallet.tech/) on paper money and valueless test tokens; the October contracts are on
+Ethereum Sepolia with their source verified on Sourcify. MIT licence, except `contracts/src/verifiers/zk/Groth16Verifier.sol`,
+which snarkjs generates under GPL-3.0 ([attributions](ATTRIBUTIONS.md)).

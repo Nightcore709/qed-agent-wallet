@@ -16,7 +16,7 @@ export const TOPICS: Topic[] = [
   { id: 'real-money', group: 'start', q: 'Is this real money?',
     a: ['No. QED here runs on paper money, and the wallet holds test tokens of no value. Nothing you do moves real money.',
       'Real money opens one country and one route at a time, each with a licensed partner.'],
-    links: [{ to: '/about', label: 'About this version' }, { to: '/readiness', label: 'The path to real money' }] },
+    links: [{ to: '/about', label: 'About QED' }, { to: '/readiness', label: 'The path to real money' }] },
   { id: 'who-holds', group: 'start', q: 'Who would hold my money?',
     a: ['A licensed partner in your country: it holds the money and runs the regulated steps, and QED is the app in front. By design, QED never holds your money.',
       'When real money opens, this screen names that partner.'] },
