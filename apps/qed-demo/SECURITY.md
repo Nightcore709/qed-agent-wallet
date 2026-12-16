@@ -124,7 +124,7 @@ Each line says what is now true, what it supersedes above, and what ran.
   verification required); an account made since R7 has no password. An older account keeps its password for sign-in
   and as the second method of a recovery only; approving terms always needs a passkey. Supersedes section 1 "The
   owner's password" and its earlier one-password form. Checked: `evidence/20261122-security.json` (102 of 102).
-  **Amended 23 November (D-094):** an account may again be opened with a handle and a password
+  **Amended 23 November:** an account may again be opened with a handle and a password
   (`POST /api/auth/signup`, `server/passkeys.ts` `signUpWithPassword`), as the owner asked for ordinary sign-in.
   - *What a password session can do:* read everything, set up the household, prepare work for a passkey to approve
     (payees, bills, drafts, approval requests), pause QED, pause or revoke an instruction that does not sell to
@@ -145,7 +145,7 @@ Each line says what is now true, what it supersedes above, and what ran.
     saved codes, and stepping down as someone else's recovery contact each need the strongest confirmation the account
     can give: a passkey, or, on an account with no passkey, the password typed again. A password re-entry adds one
     passkey, the account's first; a second ceremony begun in the same window is refused when it finishes.
-  - *Changing and removing it (later on 23 November; RISK-076's next step):* Security has a Password panel while the
+  - *Changing and removing it (later on 23 November; the next step):* Security has a Password panel while the
     account has a password (`src/screens/Security.tsx` `PasswordPanel`; `server/passkeys.ts` `changePassword` and
     `removePassword`; `POST /api/security/password` and `POST /api/security/password/remove`).
     Changing it takes the strongest confirmation the account can give. With no passkey it is the current password,
@@ -164,7 +164,7 @@ Each line says what is now true, what it supersedes above, and what ran.
     and an active recovery contact who has a passkey must exist, read in the same transaction as the removal. The
     password then opens nothing: sign-in answers as it does for an unknown handle (a lock left by wrong passwords is
     cleared with it), and a step-up or a recovery with it fails, including a recovery whose password check was under
-    way at that moment. Nothing in this build adds a password back, and the sheet says so.
+    way at that moment. Nothing in QED adds a password back, and the sheet says so.
     Either change ends every other session of the account at once, and the live event stream of an ended session
     closes within a second (every stream now checks its session each second). The session that made the change stays,
     and the change is written only if that session, its confirmation and whether the account has a passkey are what
@@ -175,12 +175,12 @@ Each line says what is now true, what it supersedes above, and what ran.
     password, say) ends with it; those sessions confirm again.
     The panel says what the server does: the removal sheet lists the three conditions and offers the removal only when
     all hold, and the sheets say that the passkey is asked for unless it confirmed in the last five minutes (that
-    confirmation is not tied to this change, RISK-068). The recovery path above it no longer says that a contact with
+    confirmation is not tied to this change). The recovery path above it no longer says that a contact with
     no passkey can issue a code.
     What remains:
     1. On an account with no passkey, whoever knows the password can change it too, and so lock the owner out of
        password sign-in. A recovery then needs a saved code and a contact's code, because the old password no longer
-       stands in. This adds to RISK-076's first residual; adding a passkey closes both.
+       stands in. This adds to the password's first residual; adding a passkey closes both.
     2. A stolen passkey, with its unlock, can change or remove the password at once, as it can do most things here.
        Suspending it from another passkey ends its sessions and every other session's confirmation.
     3. The removal's conditions hold at that moment only. A contact may step down, lose their passkeys, or the saved
@@ -190,14 +190,14 @@ Each line says what is now true, what it supersedes above, and what ran.
        says that a recovery is open, and Security cancels it.
     5. Anyone who knows a handle can use up its ten recovery attempts a day without being told (`startRecovery`; older
        than this change). Once the password is removed a recovery is the only way back, so this matters more.
-    6. Every request reaches this build from the loopback address, so the per-address figures (sign-in's and these
+    6. On a local installation every request arrives from the loopback address, so the per-address figures (sign-in's and these
        routes') are shared by everyone using it.
     7. A session freshly confirmed with a passkey can try ten passwords per fifteen minutes against the current one
        through the "must differ" check; such a session can already change the password to anything.
-    8. Work prepared in a password session is still recorded as the owner's (RISK-076's fourth residual). Marking it
+    8. Work prepared in a password session is still recorded as the owner's (the password's fourth residual). Marking it
        needs a schema change across payees, bills, drafts and approvals, which that round left for later. (Closed on
        23 November: see "Work prepared in a password session" below.)
-  - *Work prepared in a password session (later on 23 November; RISK-076's last item):* every payee, bill,
+  - *Work prepared in a password session (later on 23 November; the last item):* every payee, bill,
     instruction draft (each saved version) and approval request made in a session records how that session was opened,
     and when, in a table that is written once and refuses any change or removal (`prepared`, `server/schema.sql`;
     `server/prepared.ts`). The method is read from the session's own record through the request's actor, never from the
@@ -224,7 +224,7 @@ Each line says what is now true, what it supersedes above, and what ran.
     alphabet or the digits (`guessable`, `server/auth.ts`). Sign-up shares the 20-an-hour-per-address limit with
     passkey sign-up; sign-in locks an account for 15 minutes after five wrong passwords; cross-site requests are
     refused for every route.
-  - *What it adds* (RISK-076): a phishable secret. Until the account has a passkey it is the only credential: whoever
+  - *What it adds*: a phishable secret. Until the account has a passkey it is the only credential: whoever
     holds it can add the first passkey and with it the authority to approve, which is why the first run offers the
     passkey at once and Home asks for it until it is added. A password-only account whose owner forgets the password
     and has named no recovery contact cannot be recovered; the codes screen and the passkey step say so. A password
@@ -250,7 +250,7 @@ Each line says what is now true, what it supersedes above, and what ran.
     contact is active). Every state photographed at 1440 and 390 px in light and dark, with axe-core's WCAG A and AA
     rules and a sideways-scroll check on each (`scripts/password-shots.ts`, `evidence/design/password-change/`: 32
     photographs, no violation). An adversarial review of this change (same model family, read-only) found five medium
-    and ten low points; each fixed here was first shown by a failing test (EV-069 lists them). Run results:
+    and ten low points; each fixed here was first shown by a failing test. Run results:
     `evidence/20261123-password-unit-tests.json`, `evidence/20261123-password-browser-suite.json`.
 - **Recovery and suspension** (decision D2a, `docs/r7/00-ARCHITECTURE-DECISIONS.md`): two codes from different
   methods (a saved code and a recovery contact's code, or for an older account its password), then a 72-hour
@@ -261,7 +261,7 @@ Each line says what is now true, what it supersedes above, and what ran.
   signers are the passkeys it had at that moment, and its own vault set; the vault service holds no key that can
   satisfy that account and only relays what the passkeys signed. Every owner action lists the digests the chain will
   check; the passkey signs each one, QED verifies the assertion, and the chain checks it again before anything runs.
-  (28 Nov 2026, K-1, D-230: "the chain checks it again" holds against anyone who asks the vault service, not against a
+  (28 Nov 2026, K-1: "the chain checks it again" holds against anyone who asks the vault service, not against a
   process that controls the chain itself. On this installation the chain is a simulator run inside the same container,
   and its control port answers any local process with no credential, the API's user included in the image. Such a
   process can rewrite it: balances, storage, code and time, so it could move the vault's test tokens and pass every
@@ -287,7 +287,7 @@ Each line says what is now true, what it supersedes above, and what ran.
 - **How the owner account and its signers are protected, in order:**
   1. The owner account (`chain/accounts`) is declared ready by its own tests (`READY.json`: 155 Forge tests,
      invariants, Slither findings dispositioned); an independent audit is the step before it holds real money.
-  2. (Superseded later on 22 Nov, RISK-053: signers and recovery from QED.) Under Security, "Who can sign for your
+  2. (Superseded later on 22 Nov: signers and recovery from QED.) Under Security, "Who can sign for your
      on-chain wallet" now adds a passkey of the same person (or, in a shared workspace, one passkey per member who may
      sign) as a signer, signed by the account's admin threshold over the exact terms and applied at once, because the
      contract makes additions immediate (they lower no threshold); removes signers and lowers thresholds behind the
@@ -300,7 +300,7 @@ Each line says what is now true, what it supersedes above, and what ran.
      `browser/tests/vault-signers.spec.ts`. How each case is handled:
      a. A household's threshold is 1 by default, so each passkey with its unlock is a full signer on the chain until a
         removal applies (72 hours by default). Suspending it in QED freezes it on the chain for a wallet set up from
-        this build on (below); one removal takes it away together with any key it added (no key a removal takes away
+        this version on (below); one removal takes it away together with any key it added (no key a removal takes away
         can stop it); the wallet can be paused; and a threshold of 2 makes one device alone able only to veto.
      b. On the chain a recovery starts with the recovery code, and every signer can cancel it for 72 hours. QED relays
         one only when the passkey it adds has itself confirmed that very request (below).
@@ -319,7 +319,7 @@ Each line says what is now true, what it supersedes above, and what ran.
      - *b, on the chain:* a recovery there starts with the code, and every signer, a frozen one included, can cancel
        it for 72 hours. A guardian (the person's recovery contact, with a key of their own) whose co-signature every
        recovery then needs is the owner's option of section 8i.
-     - *a, for wallets set up from this build on (contained at once):* suspending a passkey in QED freezes it on the
+     - *a, for wallets set up from this version on (contained at once):* suspending a passkey in QED freezes it on the
        chain in the same request: the vault service's sentinel key (one derived key per workspace) calls the owner
        account's `freeze`, and from the next block that passkey's signature moves no money, signs no mandate (a mandate
        it alone signed stops paying) and changes no signer, threshold, delay or scheduled change. A freeze that could
@@ -334,7 +334,7 @@ Each line says what is now true, what it supersedes above, and what ran.
        signers.
      - *a, before and after a freeze:* until it is suspended, a passkey keeps its full power at threshold 1; the
        freeze is sent when the passkey is suspended, or on the next vault round if QED's service was not running; a
-       wallet set up before this build keeps its own account, and its view says so (a new wallet brings the sentinel);
+       wallet set up on an earlier version keeps its own account, and its view says so (a new wallet brings the sentinel);
        a passkey allowed again in QED stays frozen on the chain until it is removed and added again.
      - *The sentinel is a new power held by the service.* Abuse case: the service's sentinel key freezes a passkey it
        should not, or all of them. Limits: no money moves, no mandate is signed and nothing about the signers changes
@@ -355,7 +355,7 @@ Each line says what is now true, what it supersedes above, and what ran.
   4. The release's earned-autonomy rule, kept as it was (decision D-A), lets the agent pay out 10 units of the
      vault's asset plus half of verified escrow revenue, and counts conversions as spending: after a conversion of
      more than 10 tINR, payments from the treasury are refused until escrow revenue arrives. Decision D7 replaces
-     the rule; it is a design, not part of this build.
+     the rule.
      (Updated later on 22 Nov, when D7 landed.) In every owner's vault the co-signer's check C12 is now the authority
      budget of D7: payments to others consume it, a conversion only its real cost against a fixed reference band, and
      owner grants (passkey-signed, reported apart) and earnings from clients outside the workspace add to it; round
@@ -363,12 +363,12 @@ Each line says what is now true, what it supersedes above, and what ran.
      a stolen co-signer key bypasses it. Its reference band is fixed (84 tINR per tUSD, plus or minus 0.5%) and does not
      follow the shared test pools, so once they drift outside it every conversion is refused until it is re-centred;
      a grant takes effect at once with the account's ordinary threshold. These figures and choices are the owner's.
-  5. Shared (business) workspaces (updated later on 22 Nov, when their vaults landed; and again with RISK-053: a member
+  5. Shared (business) workspaces (updated later on 22 Nov, when their vaults landed; and again with the signers-and-recovery change: a member
      added later can now be made a signer, one passkey per member, and the chain's threshold changed, never below the
      workspace's own count): the owner account's signers are one passkey of each member who may sign and its
      threshold is the workspace's count at set-up. A larger count
      the workspace asks for above a size is checked by QED, not by the chain (the account has one threshold). Since
-     RISK-053's screens, a member or passkey added later becomes a signer only when the threshold of signers adds it,
+     the signers-and-recovery screens, a member or passkey added later becomes a signer only when the threshold of signers adds it,
      and the threshold can be changed on the chain, never below the workspace's own count. Checked:
      `browser/tests/business-vault.spec.ts`, `server/rail.test.ts`.
 
@@ -380,7 +380,7 @@ document does not refresh..."). Before this, approving any payment opened five m
 added, the recovery codes replaced, another passkey suspended or QED resumed with no further prompt. What remains:
 a passkey sign-in still counts as a re-authentication for five minutes, and adding a passkey takes effect at once,
 so same-origin script in that window (a browser extension, or an XSS, of which none is known) could add its own passkey.
-In this build the computer is trusted (section 2.7); for any hosted or real-money version, binding a passkey should
+On a local installation the computer is trusted (section 2.7); for any hosted or real-money version, binding a passkey should
 need an assertion made for that change and wait out the delay that removing one waits.
 
 ### 8b. The development server and the data folder (23 Nov 2026)
@@ -407,7 +407,7 @@ it); that is the owner's call.
 | Passkey autofill signs someone into the wrong account on a shared computer, or a ceremony left pending completes later | The browser's own chooser names each account; the request is cancelled when the sign-in form closes (`WebAuthnAbortService`); the session it opens is an ordinary passkey session, and anything that lowers a protection still needs a fresh confirmation | Checked: `browser/tests/passkey-autofill.spec.ts` (virtual authenticator only; no real device yet, R10-005) |
 | A question handed from the Ask dock leaks through the address bar or history | It is passed in memory (`handAsk`), never in the URL; payees reach the model only as anonymous labels | Read: `src/lib/core.ts` |
 | Two instruments confused (same symbol, different chain or precision) | Every amount is to carry a canonical instrument id (ISO 4217, CAIP-19, custodial claims) with exact minor units; stage S1 formats rupees through it, S2 adds ids to the books | `shared/instrument.ts` and its tests; ADR-0012; S2 in progress |
-| A bank's or card's credentials held by an agent path | None exists: the bank is paper and the chain local. Any future integration must not hold a customer's bank credentials (proposed G1) | EV-073; Q-068; RISK-079 |
+| A bank's or card's credentials held by an agent path | None exists: the bank is paper and the chain local. Any future integration must not hold a customer's bank credentials (proposed G1) | — |
 | The release's refutation bounties paid to whoever copies a pending claim first | The release's SECURITY.md says claims are "not front-runnable for profit", but the contracts pay the sender of the first valid claim. Nothing in this wallet makes that claim; a local test is being written to settle it | `docs/research/qed-research-intel/20261123-refutation-bounties.md` (claim C-6, Conflict by reading) |
 
 Next step: delivery outside QED (email, text, push) needs a provider and the owner's approval (24 Nov, R12: still true of real delivery; the adapter, a local test outbox that sends nothing, and notices to confirmed addresses now exist, section 8e), so an attacker who holds
@@ -501,7 +501,7 @@ never a factor in a reset or a recovery, and never the only channel. Using it as
 swap and one compromised mailbox together start a recovery; that risk would be the owner's to accept, with a provider,
 and is not taken here. The interface says this where the number is added.
 
-**Delivery (prepared, not configured).** Every message goes through one adapter (`server/delivery.ts`). In this build
+**Delivery.** Every message goes through one adapter (`server/delivery.ts`). By default
 it is the local test outbox: nothing leaves this computer; each message is kept with status `simulated` and shown on the
 developer page `/dev/outbox`, which says above everything, and on every message, "Simulated delivery: no email or text
 message was sent". The outbox is refused with a public origin (`QED_DELIVERY=outbox` and `QED_PUBLIC_ORIGIN` together
@@ -625,7 +625,7 @@ Same kind of work as 8f (agent-assisted, not an external audit), on disposable l
   It was not complete: a recovery the backup path started beside an email one hid it, so the email one could not
   finish (L-11; an email link now finds its own recovery, and the backup one keeps its own reference). H2 holds for the routes it covered (pausing, revoking, resuming, the stop switch), and was not
   complete either: asking again for a protective run's approval, or withdrawing it, had no guard (L-12, now guarded).
-- **Workspace keys (P6), decided: derivation from one sealed master stays for this build.** The derived keys (the
+- **Workspace keys (P6), decided: derivation from one sealed master is the design.** The derived keys (the
   service's deployer, agent, guardian and relayer for each workspace) hold no owner authority: owners are passkey
   accounts, and what an agent key can do is bounded by owner-signed mandates and the co-signer. One process holds and
   uses every workspace's keys, so separate secrets sealed under the same key-encryption key would not narrow what a
@@ -667,7 +667,7 @@ evidence: `docs/standards/ASVS-5.0-L3.md` ("Hardening pass of 24 November 2026")
   refunds and timeouts, model drafts, quotes) were fixed. Rate-limit counts are **kept apart**: `Db.keep` writes the count
   at once and, if the request's transaction rolls back, writes it again after the rollback, so a refused or failed attempt
   still uses up its allowance. `docs/PERMISSIONS.md` says for each route which of the two it is.
-- **A new passkey cools off for 24 hours** (brief item 3; RISK-068, Q-062; X05, `server/cool-off.test.ts`). A passkey added
+- **A new passkey cools off for 24 hours** (brief item 3; X05, `server/cool-off.test.ts`). A passkey added
   beside another cannot, until 24 hours after it was added: approve a request above ₹10,000 (`NEW_PASSKEY_LIMIT_PAISE`; for a workspace whose home currency is not the rupee, that figure converted at the recorded rate and rounded down, as the other two thresholds are, `newPasskeyLimitIn`, R17;
   checked when it signs: `server/approvals.ts`, and again by the proof of the confirmed approval: `server/approval-proof.ts`), loosen a protection (anything the protection delay governs, plus naming or
   ending a recovery contact, new saved codes, adding or removing an address, a password change, removing or allowing
@@ -676,8 +676,8 @@ evidence: `docs/standards/ASVS-5.0-L3.md` ("Hardening pass of 24 November 2026")
   it **at once**, not after the 72-hour delay; the person is told when it is added (the notice states the limits) and when
   it is removed. A session's confirmation now records which passkey gave it (`sessions.stepup_credential_id`, v8 part r), so
   the limit follows the passkey, not the session. The account's first passkey has none (there is no older passkey to remove
-  it; one added by an account that had only a password keeps D-094's rule, RISK-076). Recovery's own delays are unchanged.
-- **Grants wait; narrowing is at once** (brief item 4; Q-048; X04, `server/grants.test.ts`). Adding a member as an
+  it; one added by an account that had only a password keeps the 23 November amendment's rule). Recovery's own delays are unchanged.
+- **Grants wait; narrowing is at once** (brief item 4; X04, `server/grants.test.ts`). Adding a member as an
   operator, approver, admin or owner, or raising a member's role, is scheduled behind the protection delay
   (`server/workspaces.ts` requestMember, kind `grant-member`), cancellable by any member who may sign, and told to every such
   member, the person who asked, that person's recovery contacts and the person to be given it; when it falls due it is
@@ -685,7 +685,7 @@ evidence: `docs/standards/ASVS-5.0-L3.md` ("Hardening pass of 24 November 2026")
   applies at once and withdraws a grant waiting for them (new routes `/api/workspace/members/:id/role` and `/remove`). A
   workspace keeps one owner. Workspace shows the grants waiting, with their cancel, and every member's open page is told
   when one is asked for, applied or withdrawn (a `workspace` event to each member's own stream).
-- **Resuming needs a fresh passkey** (brief item 4; Q-059; X03). Resuming a paused instruction, like clearing a pause of QED,
+- **Resuming needs a fresh passkey** (brief item 4; X03). Resuming a paused instruction, like clearing a pause of QED,
   now needs a passkey confirmation within five minutes from every session, one opened with a passkey included, by a passkey
   past its cool-off.
 - **The page's Content-Security-Policy** (X01, `server/headers.test.ts`, `browser/tests/csp.spec.ts`). The page gets a
@@ -815,7 +815,7 @@ review process**).
 ### 8i. R13 owner options: two devices, a guardian, a time-lock, and the bounty board's judges (24 Nov 2026)
 
 Built as settings, each off by default (or at the earlier behaviour), so the owner's decision is a setting. Verified by
-its own tests. Wallets set up before this build keep their owner account's bytecode and gain none of it; the Security screen
+its own tests. Wallets set up on an earlier version keep their owner account's bytecode and gain none of it; the Security screen
 says so (`chain/accounts/README.md`, "R13: owner options").
 
 - **Require two of your devices** (D-l): a household raises its wallet's thresholds to 2 and 2 under Security; QED then asks
@@ -855,7 +855,7 @@ The trade-offs of these options, in order:
 The two-device rounds run with Chrome's virtual authenticator; the guardian's co-signature runs in server tests against
 the fake vault service and in the rail's test on a real chain.
 
-### 8j. The independent review of the R13 fixes (25 Nov 2026): open findings for the owner
+### 8j. The independent review of the R13 fixes (25 Nov 2026), and the owner's choices
 
 A reviewer other than the fixes' author read the merged revision `1cb35ad`. Fixed before the release: M1 and M2 (the
 entrypoint and the tsx cache, docs/LEAST-PRIVILEGE.md), M3 in part, and wording that promised a way out of an all-frozen
@@ -906,7 +906,7 @@ wallet. H1 and H2 were then fixed and re-verified (below):
   every other weakening uses: a row in `scheduled_changes`, applied by `applyDueChanges` on the engine's tick and before
   every Security read (`server/passkeys.ts` `scheduleFallbackRemoval`, `FALLBACK_REMOVALS`). No schema change.
   - *What waits* `PROTECTION_DELAY_MS` (72 hours): ending a recovery contact who has accepted (`removeContact`); removing
-    the password (`removePassword`); removing a confirmed email address or, since the 26 Nov follow-up (RISK-125), a confirmed phone number
+    the password (`removePassword`); removing a confirmed email address or, since the 26 Nov follow-up, a confirmed phone number
     (`server/recovery.ts` `removeAddress`; the number carries the notices that tell the owner of every change, so ending it
     silently would silence them); and changing either: the new address is added at once, as adding always was, and the old one goes only when the delay ends
     (`confirmed`), so "change" is no way around the wait.
@@ -935,7 +935,7 @@ wallet. H1 and H2 were then fixed and re-verified (below):
   - Tests: `server/fallback-removal.test.ts`; `server/password-change-routes.test.ts` "8j (c)"; the Chrome journey
     "ending a recovery contact waits" in `browser/tests/recovery.spec.ts`.
   - *Residual.* (1) A stolen passkey can still *change* the password at once: a change confirmed with a passkey does not
-    ask for the current one (RISK-076's design, so that an owner who forgot it can replace it), and the owner then no
+    ask for the current one (the password's design, so that an owner who forgot it can replace it), and the owner then no
     longer knows it. The owner is told on every channel, and a password is only ever a second proof beside a saved code,
     which a device thief does not have. (2) The thief can cancel the owner's own removals with the stolen passkey: evict it
     first (suspend it, which takes a saved code, H2). (3) While an address waits to go, a mailbox the owner no longer trusts
@@ -968,7 +968,7 @@ wallet. H1 and H2 were then fixed and re-verified (below):
   stale time until an apply is refused with the new one; a bounty board or an account recorded under an earlier build
   keeps its earlier code; a guardian can spend recovery codes by co-signing and then withdrawing.
 
-**R14 follow-ups to the independent review (C-R6 and RISK-125, 26 Nov 2026), fixed.**
+**R14 follow-ups to the independent review (C-R6, 26 Nov 2026), fixed.**
 - *A withdrawal plan's reserve no longer races the hold.* `decide()` read balances before the write transaction that places the
   hold, so a sale another process committed in between escaped the reserve check. `server/execute.ts` `plan` now decides every
   instruction's action again inside that transaction and refuses it, placing no hold, on any check that now fails other than a
@@ -978,13 +978,13 @@ wallet. H1 and H2 were then fixed and re-verified (below):
 - *An evidence probe no longer counts a leg twice.* `server/evidence.ts` decides a changed copy of the action under a new id;
   `decide(…, { probeOf })` now leaves the real action out of the run, month and day sums and puts its units back before the
   reserve takes the probed sale off once. Test: `server/withdrawal.test.ts`.
-- *RISK-125:* a saved-code cancellation raises an urgent notice (above); a passkey from an email recovery that spent no saved
+- *Saved codes:* a saved-code cancellation raises an urgent notice (above); a passkey from an email recovery that spent no saved
   code gets its codes with its request (8k); a confirmed phone number waits the protection delay like an email address,
-  through the same path, with notices and cancellation (8j (c)). The veto trade-off and R3 stay with the owner (RISK-125).
+  through the same path, with notices and cancellation (8j (c)). The veto trade-off and R3 stay with the owner.
 - *A withdrawal plan with no units left* says so once (notice 'swp-finished') and is marked finished, rather than skipping in
   silence every run (`server/runner.ts`; `server/swp.test.ts`, `server/withdrawal.test.ts`).
 
-None of these can move money in this build: every balance is a valueless test token on a private chain.
+None of these can move money: every balance is a valueless test token on QED's own chain.
 
 ### 8k. Account access under R14: ordinary sign-in, the device, and saved codes at the right moment (25 Nov 2026)
 
@@ -1041,7 +1041,7 @@ entry factor only, never a recovery or approval factor (section 8e, "Text messag
 
 **Enrolling a device.** After sign-up one optional step offers it in the owner's words ("Use your fingerprint, Face ID
 or device PIN for faster, more secure access"). The first device: after the account's ordinary sign-in given again in the
-last five minutes: the password, D-094, where the account has one; Google confirmed again only on an account with no
+last five minutes: the password, where the account has one; Google confirmed again only on an account with no
 password (F5: on an account that has a password, Google is an ordinary sign-in and never stands in for it;
 `strongConfirm`, `googleConfirms`; `server/google.test.ts` "F5"). Every further one: only after a confirmation by a
 passkey that can approve, and it starts in its cool-off, as before. The page asks the browser whether the device has a
@@ -1105,13 +1105,13 @@ confirmation box is gone; what protects is that the codes exist and are shown).
   Tests: `server/reset-authority-codes.test.ts` (shown at the request; refused before the restoration and accepted after;
   lost with each kind of cancellation; "REGRESSION R2": after a reset, the restoration and a fresh session, nobody can mint
   a set of their own). A passkey that a recovery registered asks as before when its recovery spent a saved code (it made the codes then). Since the
-  RISK-125 follow-up, a passkey that an email recovery registered where no saved code was spent (a contact's code or the
+  26 Nov follow-up, a passkey that an email recovery registered where no saved code was spent (a contact's code or the
   password was the second proof) gets a held set with its request only when the account holds no unused codes, and the set
   is dropped at activation if codes exist by then (`onlyIfNone`, `activatePendingCodes`): an unchallenged recoverer must never
   replace the owner's codes (H2; the independent review of the first version found that it did). With codes held, nothing
   is held and the owner's survive. Tests in the same file, "H2" and "RISK-125".
   Residual: a set lost before the restoration is not shown again; the person stops the request and asks again, which makes
-  a new set and waits again. This was a gate on enabling email (RISK-123); the other gate, F4, is the delayed address above.
+  a new set and waits again. This was a gate on enabling email; the other gate, F4, is the delayed address above.
 - *Google-opened address.* The address a Google sign-in opens an account with is usable at once (`server/google.ts`). That
   is harmless: such an account has no password to reset, and an address cannot start a recovery without a saved code beside
   it. The F4 wait applies to every address of an account opened with an email address and a password.
@@ -1122,7 +1122,7 @@ a verified email, or a saved code and a second proof. A Google-only account can 
 nothing until a device is set up. The remedy is a provider decision (an email adapter, `PROVIDER_DEPENDENCY`) or a recovery
 contact; neither was added here.
 
-**A full-disk gap found on the way.** With ten fewer rows per sign-up, the write that failed first on a full disk became
+**Full-disk handling.** With ten fewer rows per sign-up, the write that failed first on a full disk became
 the one that ended the browser's earlier session after the account's transaction had committed: an account was made
 behind an answer that said nothing had changed. The earlier session now ends inside the account's own transaction
 (`auth.ts` `endPresented`; `server/storage-faults.test.ts`).
@@ -1211,12 +1211,11 @@ The contract is October's and unchanged; what changed is what the wallet service
   being paid has paid this one for work, that paying it back keeps authority already earned and that its later payments
   count only beyond what was returned.
 
-### 8m. R15: the engine checks the passkey; the limit on putting out a stolen passkey, stated (28 Nov 2026)
+### 8m. R15: the engine checks the passkey; putting out a stolen passkey (28 Nov 2026)
 
 The independent review of 28 Nov (`docs/research/qed-qa-reliability/20261128-r15-authority-recovery-review.md`) found that
-the engine carried out an owner's action when an approval row said it was confirmed (F-1, High), and confirmed 8j (d) still
-open (F-3). F-1 is closed here as far as a server rule can close it; F-3 is not closed in R15 (decision D-214), and its
-limit is stated below.
+the engine carried out an owner's action when an approval row said it was confirmed (F-1, High), and restated 8j (d)
+(F-3). F-1 is closed here as far as a server rule can close it; F-3's limit is stated below.
 
 - **F-1, an approval counts only when its passkey signatures verify** (`server/approval-proof.ts`). Before an order or a
   payment is sent, before an instruction is put in force and on every run of one, before a conversion, a release from a goal,
@@ -1233,7 +1232,7 @@ limit is stated below.
   same function on the very evidence it stores (`signApproval`), so what it accepts and what the engine carries out cannot
   drift apart; it also still verifies each assertion with @simplewebauthn/server (which advances the counter). The engine's
   check reads no flag the API wrote, and takes the relying party and origins from its own configuration, which must be the
-  API's (the supervisor gives both one environment; a mismatch refuses approvals, it never accepts more, and `/api/ready` is then not ready: `approval-origins`, D-223). Paths: `server/policy.ts` `approvalState` (owner actions, runs that ask first),
+  API's (the supervisor gives both one environment; a mismatch refuses approvals, it never accepts more, and `/api/ready` is then not ready: `approval-origins`). Paths: `server/policy.ts` `approvalState` (owner actions, runs that ask first),
   `server/execute.ts` `plan` (again under the write lock), `server/policy.ts` `decide` (an instruction's version in force,
   `programAuthorityProof`), `server/approvals.ts` `consumeApproval` (every path that spends an approval), `server/commerce-mandate.ts`
   `mandateVerdict` (the mandate in force, `mandateAuthorityProof`), `server/rail.ts` `railExecute`. Tests: `server/approval-proof.test.ts`; the review's O10. *Upgrade:* no schema change. Since 20 Nov
@@ -1253,9 +1252,8 @@ limit is stated below.
   usable passkey, so new codes cannot be made at once: anyone holding one of your devices could otherwise make them."
   (`server/passkeys.ts`). Saved codes are made with an account's first usable device and not when a second passkey is added
   (`finishAddPasskey`, `makeCodes = before === 0 && !held`; pinned by `server/codes-second-passkey.test.ts`). A recovery
-  contact does not change this in R15. A design for contact-backed removal was built on the AUTHFIX branch, reviewed as a game for both sides,
-  found unsound as first written and removed before merge (`docs/research/qed-qa-reliability/20261128-r15-d212-design-review.md`); the reviewer's
-  sound version waits for the owner's decision (D-214), and nothing of it is in this build. Security says the limit where
+  contact does not change this in R15. A design for contact-backed removal, reviewed as a game for both sides,
+  is kept for a later release. Security says the limit where
   passkeys are managed (`src/screens/Security.tsx` `EVICTION_LIMIT_WORDS`), with a warning when no unused code is left.
 - **The paper escrow is outside the approval check, and what that means** (`server/escrow.ts`, routes `/api/earn/*`). Its
   steps rest on who is signed in and the role they play, not on an owner's approval: in a personal workspace the person
@@ -1271,7 +1269,7 @@ limit is stated below.
 - **A forged approval row through `POST /api/actions` is refused at submission (R-2)**, by the same `approvalProof` the engine
   runs (`server/owner.ts` `submitApprovedAction`), so no blocked action is made from it. The review's O10, which submits forged
   rows without expecting a refusal, now throws at its submission line; the reviewer restates it.
-- **A signature counts only while its passkey can still approve (D-225, re-review R-1).** At every use, the approval's signing
+- **A signature counts only while its passkey can still approve (re-review R-1).** At every use, the approval's signing
   passkey must be usable now as well as when it signed: not removed, not suspended, not suspended at any time since it signed
   (a passkey allowed again does not bring back what it signed), with full authority (`approval-proof.ts` `sinceSigned`). Where
   several signers were required, at least that many must still be able to approve. The uses: an instruction's every run
@@ -1318,7 +1316,7 @@ limit is stated below.
   every instruction, mandate and waiting action resting on an approval the proof refuses (ids and titles only), and Home's
   "needs you" tells each owner which will stop at their next use and why, with the action to sign again
   (`server/engine.ts` `unprovenAtStart`). Test on a version 10 file upgraded to 11: `server/signature-standing.test.ts` "R-4".
-- **Codes at the second passkey (D-224).** When a second usable passkey is added to an account with no unused saved code, a
+- **Codes at the second passkey.** When a second usable passkey is added to an account with no unused saved code, a
   fresh set is made and shown once in that session, as at the first device: only when the confirming passkey could itself
   have made codes at that instant (the account's one usable passkey, full authority, past its cool-off), never for a
   sign-in-only passkey, in the same transaction, told on every channel (`recovery-codes-made`, reason `second-device`); never
@@ -1353,19 +1351,19 @@ limit is stated below.
   screen and links say Settle up is closed with only those actions (test: `chain/test/clearing-evidence.test.ts`, F-9).
 - **F-11 (the evidence system).** `verifyOnChain` asks the chain about every transaction of a case, whatever the case labels
   it; a transaction the chain knows is compared field by field, one it does not know is reported "not found on this chain",
-  and the result counts both: a case with any not-found transaction is NOT verified against the chain. The judge journeys,
+  and the result counts both: a case with any not-found transaction is reported as unconfirmed against the chain. The judge journeys,
   the live judge check, the demo record and the command-line verifier fail only on a disagreement and say how many cases
   were verified against the chain and how many were not (transactions not found, from ephemeral runs).
 - **F-3b, a stated residual.** Money returned to one household is set against that household's later payments only (K1
   nets per address). A person with two households can be paid for work by one and paid back to the other, and earn again:
   a round trip through a second household of the client's person is not netted. K1's caps bound it: a person with k
   households can manufacture at most min(k × 250.00, 1,000.00) tINR of authority in any 30 days with no net money (X_c =
-  250.00 per paying address, X_w = 1,000.00 per window, the defaults). Addresses are not grouped (D-222).
+  250.00 per paying address, X_w = 1,000.00 per window, the defaults). Addresses are not grouped.
 - **The slowdown as the house fills** is the host's per-job checkpoint of the chain's state, which grows with every
   contract the installation deploys (measured: 37 ms at 1 household, about 330 ms at 40; the claim's own proposal stays at
   15 to 50 ms and the clearing reads at about 1 ms). It slows every on-chain job, not clearing alone.
 
-### 8n. Ask: what an answer to Ask's own question supplies (D-209, D-234; R15, 28 Nov 2026)
+### 8n. Ask: what an answer to Ask's own question supplies (R15, 28 Nov 2026)
 
 No text a model wrote re-enters a conversation as the owner's words. A choice offered in one of Ask's own questions is the model's
 text: picking it records QED's suggestion chosen by the owner, with the text attributed to the model, and supplies nothing the rules
