@@ -53,7 +53,7 @@ describe('the IBAN registry\'s length and layout, per country', () => {
     const k = kit()
     const countries = (abroadView(k.ctx, k.userId) as { countries: { code: string; ibanNote?: string; ibanLength?: number }[] }).countries
     expect(countries.find((c) => c.code === 'BH')).toMatchObject({ ibanLength: 22, ibanNote: expect.stringMatching(/Central Bank of Bahrain/) })
-    expect(countries.find((c) => c.code === 'DE')!.ibanNote).toMatch(/NOT VERIFIED/)
+    expect(countries.find((c) => c.code === 'DE')!.ibanNote).toBe('An IBAN here has 22 characters (the IBAN registry\'s length, from QED\'s research).') // R17 H-WORDS3
     expect(countries.find((c) => c.code === 'US')!.ibanNote).toBeUndefined()
   })
   it('says where each row comes from: Bahrain from its central bank, the rest not read from the registry', () => {
@@ -61,8 +61,7 @@ describe('the IBAN registry\'s length and layout, per country', () => {
     expect(ibanRegistryNote('BH')).toMatch(/Central Bank of Bahrain.*22/)
     for (const c of Object.keys(IBAN_REGISTRY).filter((x) => x !== 'BH')) {
       expect(IBAN_REGISTRY[c]!.verifiedBy, c).toBeNull()
-      expect(ibanRegistryNote(c), c).toMatch(/NOT VERIFIED/)
-      expect(ibanRegistryNote(c), c).toMatch(/403/)
+      expect(ibanRegistryNote(c), c).toMatch(/\(the IBAN registry's length, from QED's research\)\.$/) // R17 H-WORDS3: names its source, says no "NOT VERIFIED"
     }
   })
 })

@@ -7,7 +7,7 @@ import { requestHash, type Request } from '../shared/kernel/coverage.ts'
 import fixtures from '../shared/kernel/coverage.fixtures.json'
 import { addDays, ist } from './core.ts'
 import { ensureAccount, openLot, post } from './ledger.ts'
-import { checkCertificate, evaluation, hedgeWhatIf, labCertificates, labResearch, labView, optimiseMix, proposeRebalance } from './lab.ts'
+import { checkCertificate, evaluation, hedgeWhatIf, inverseVol, labCertificates, labResearch, labView, optimiseMix, proposeRebalance } from './lab.ts'
 import { type Kit, makeKit, T0 } from './testkit.ts'
 
 const DAY = 86_400_000
@@ -76,11 +76,18 @@ describe('the lab on a household', () => {
     expect(a.trades.find((t) => t.side === 'buy')!.fee).toBe(Math.ceil(3_000_000 * 0.00005))
     expect(a.params).toEqual({ legs: [{ instrumentId: 'amfi:120716', weightBps: 5000 }, { instrumentId: 'amfi:122639', weightBps: 5000 }], bandBps: 500, schedule: { type: 'daily', at: '11:00' } })
   })
+  it('the walk-forward on recorded NAVs (R15): six strategies, the four baselines with the Nifty 50 held and inverse volatility', () => {
+    const k = household()
+    const e = evaluation(k.db, T0)
+    if ('error' in e) throw new Error(e.error)
+    expect(e.strategies.map((s) => s.id)).toEqual(['EW', 'NIFTY', 'B6040', 'INV_VOL', 'RP', 'MINV'])
+    expect(e.strategies.find((s) => s.id === 'NIFTY')!.weightsLast).toEqual({ 'amfi:120716': 1 })
+  })
   it('the walk-forward on recorded NAVs: four baselines, out of sample, net of stamp duty, each optimum certified', () => {
     const k = household()
     const e = evaluation(k.db, T0)
     if ('error' in e) throw new Error(e.error)
-    expect(e.strategies.map((s) => s.id)).toEqual(['EW', 'B6040', 'RP', 'MINV'])
+    expect(['EW', 'B6040', 'RP', 'MINV'].every((id) => e.strategies.some((s) => s.id === id))).toBe(true)
     expect(e.months.length).toBeGreaterThan(20)
     expect(e.months.every((m) => m < '2026-11')).toBe(true) // the month in progress is left out
     expect(e.source).toMatch(/values recorded by this app/)
@@ -105,6 +112,43 @@ describe('the lab on a household', () => {
     const a = labView(k.ctx, { presentation: false }, k.userId, T0).allocation
     expect([a.proposable, a.why]).toEqual([false, 'You hold nothing that can grow yet, so there is no mix to keep in balance.'])
     expect(() => proposeRebalance(k.ctx, { adviserReview: false }, k.userId, T0)).toThrow(/nothing that can grow/)
+  })
+})
+
+describe('the strategy catalogue (R15, mandate section 13)', () => {
+  it('every strategy shown says what it is, what it optimises, its risks, its costs and why it is shown; the ones left out say why', () => {
+    const k = household()
+    const e = evaluation(k.db, T0)
+    if ('error' in e) throw new Error(e.error)
+    for (const s of e.strategies) {
+      const a = s.about!
+      expect(a.id).toBe(s.id)
+      for (const f of [a.technical, a.plain, a.optimises, a.risks, a.costs, a.why]) expect(f.length).toBeGreaterThan(5)
+      expect(a.plain.split(' ').length).toBeLessThanOrEqual(20) // read in ten seconds
+      expect(Object.values(s.weightsLast).reduce((x, y) => x + y, 0)).toBeCloseTo(1, 9)
+    }
+    expect(e.leftOut!.map((x) => x.id)).toEqual(['MV', 'HRP', 'TREND', 'CVAR', 'VOLTGT'])
+    for (const x of e.leftOut!) expect(x.why).toMatch(/^Left out/)
+    expect(e.historical).toMatch(/^(Historical|Generated prices, not market data): a simulation on past recorded prices, after the costs stated\. .*QED does not forecast returns/)
+    expect(JSON.stringify(e.strategies.map((s) => s.about))).not.toMatch(/\b(best|guarantee|expected return of|will (grow|return|earn))\b/i)
+  })
+  it('inverse volatility: shares proportional to one over volatility, summing to one', () => {
+    expect(inverseVol([[0.04, 0.01], [0.01, 0.01]]).map((x) => +x.toFixed(9))).toEqual([+(1 / 3).toFixed(9), +(2 / 3).toFixed(9)])
+    expect(inverseVol([[0, 0], [0, 0.01]])).toEqual([0.5, 0.5])
+  })
+  it('the long study: every strategy the R11 and R13 runs tried, with its latest weights and its own run\'s test, controls left out', () => {
+    const r = labResearch() as { core: { strategies: { id: string; weightsLast: { weight: number }[]; about: { why: string } }[] }; r13: { strategies: { id: string; weightsLast: { weight: number }[]; about: { why: string }; vsEW: { pFwer: number } }[]; preregistration: string } }
+    expect(r.core.strategies.length).toBe(12)
+    expect(r.r13.strategies.map((s) => s.id)).toEqual(['INV_VOL', 'HRP', 'TREND_EW', 'MOM_TOP4', 'VOLTGT_EW'])
+    expect(r.r13.preregistration).toMatch(/sha256=[0-9a-f]{64}/)
+    for (const s of [...r.core.strategies, ...r.r13.strategies]) {
+      // a run whose recorded weights leave money uninvested says so (R13's trend rule, found 29 Nov 2026)
+      if ('defect' in s) expect((s as { defect: string }).defect).toMatch(/^A defect in the recorded run: in \d+ of 656 months/)
+      else expect(s.weightsLast.reduce((x, y) => x + y.weight, 0)).toBeCloseTo(1, 2)
+      expect(s.about.why.length).toBeGreaterThan(10)
+    }
+    expect(r.r13.strategies.find((s) => s.id === 'VOLTGT_EW')!.about.why).toMatch(/detectably worse/)
+    expect(r.r13.strategies.filter((s) => 'defect' in s).map((s) => s.id)).toEqual(['TREND_EW'])
   })
 })
 

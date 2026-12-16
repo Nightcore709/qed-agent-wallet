@@ -5,11 +5,11 @@ import { makeKit } from './testkit.ts'
 
 describe('figures the owner wrote', () => {
   it('reads rupee amounts however they are written, and nothing that is not money', () => {
-    expect(ownerFigures('Buy 300 rupees of bitcoin every five minutes, no more than 3,000 rupees in a month').sort((a, b) => a - b)).toEqual([30_000, 300_000])
-    expect(ownerFigures('invest ₹5,000 monthly, at most Rs. 60000 in all')).toEqual([500_000, 6_000_000])
-    expect(ownerFigures('keep 2 lakh in the bank and park the rest; cap it at 1.5 crore')).toEqual([20_000_000, 1_500_000_000])
-    expect(ownerFigures('run it every 5 minutes for 30 days, 12 times')).toEqual([])
-    expect(ownerFigures('pay INR 2500.50 to the landlord')).toEqual([250_050])
+    expect(ownerFigures('Buy 300 rupees of bitcoin every five minutes, no more than 3,000 rupees in a month', 'INR').sort((a, b) => a - b)).toEqual([30_000, 300_000])
+    expect(ownerFigures('invest ₹5,000 monthly, at most Rs. 60000 in all', 'INR')).toEqual([500_000, 6_000_000])
+    expect(ownerFigures('keep 2 lakh in the bank and park the rest; cap it at 1.5 crore', 'INR')).toEqual([20_000_000, 1_500_000_000])
+    expect(ownerFigures('run it every 5 minutes for 30 days, 12 times', 'INR')).toEqual([])
+    expect(ownerFigures('pay INR 2500.50 to the landlord', 'INR')).toEqual([250_050])
   })
 })
 
@@ -20,7 +20,7 @@ describe('a proposal must not lose a limit the owner stated', () => {
 
   it('carries the stated monthly limit into the draft, and so into the document that is signed', () => {
     const k = makeKit(); k.btc(6_600_000)
-    const p = storeProposal(k.ctx, k.userId, null, 'model', 'invest', 'Invest', 'why', params, 'approve', k.clock.now(), { maxPerMonth: 300_000 }, ownerFigures(ask))
+    const p = storeProposal(k.ctx, k.userId, null, 'model', 'invest', 'Invest', 'why', params, 'approve', k.clock.now(), { maxPerMonth: 300_000 }, ownerFigures(ask, 'INR'))
     expect(p.state).toBe('new')
     expect(p.authority).toEqual({ maxPerMonth: 300_000 })
     expect((p.analysis as { warnings: string[] }).warnings.join(' ')).not.toMatch(/does not use/)
@@ -31,13 +31,13 @@ describe('a proposal must not lose a limit the owner stated', () => {
 
   it('says so first when a figure the owner wrote is missing from the proposal', () => {
     const k = makeKit(); k.btc(6_600_000)
-    const p = storeProposal(k.ctx, k.userId, null, 'model', 'invest', 'Invest', 'why', params, 'approve', k.clock.now(), {}, ownerFigures(ask))
+    const p = storeProposal(k.ctx, k.userId, null, 'model', 'invest', 'Invest', 'why', params, 'approve', k.clock.now(), {}, ownerFigures(ask, 'INR'))
     expect((p.analysis as { warnings: string[] }).warnings[0]).toMatch(/You wrote ₹3,000, and this proposal does not use that figure/)
   })
 
   it('does not complain about a proposal that uses none of the figures: it answers something else', () => {
     const k = makeKit(); k.btc(6_600_000)
-    const p = storeProposal(k.ctx, k.userId, null, 'model', 'floor', 'Hold the floor', 'why', { buffer: 0 }, 'auto', k.clock.now(), {}, ownerFigures(ask))
+    const p = storeProposal(k.ctx, k.userId, null, 'model', 'floor', 'Hold the floor', 'why', { buffer: 0 }, 'auto', k.clock.now(), {}, ownerFigures(ask, 'INR'))
     expect((p.analysis as { warnings: string[] }).warnings.join(' ')).not.toMatch(/You wrote/)
   })
 

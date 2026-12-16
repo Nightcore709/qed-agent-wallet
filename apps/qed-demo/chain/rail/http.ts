@@ -143,6 +143,9 @@ export const WORKSPACE_ROUTES: Route[] = [
   { method: "GET", path: "/claims", auth: true, summary: "Liabilities of any vault of this installation that name, or named, this owner account as creditor: the claims it can release or assign", handle: async (c) => ({ claims: await c.rail.ownership.claims() }) },
   { method: "POST", path: "/disputes/:disputeId/finish", auth: true, summary: "Apply the timeout outcome of a job of the dispute escrow once its review or its decision period has run out (R13 E3). No approval: the dispute escrow lets anyone do it then. This workspace must be a party or the named decider. Needs Idempotency-Key", handle: async (c) => accepted(c, c.rail.submit("escrow-finish", await c.rail.escrow.finishParams(c.params.disputeId), c.idempotencyKey)) },
   { method: "POST", path: "/escrow/problems/preview", auth: true, summary: "The certified answer to a problem a quote may name ({ kind: \"helix\" } or { kind: \"custom\", assets }), computed by the release's solver. Nothing is prepared or sent", handle: (c) => c.rail.escrow.preview(c.body?.problem) },
+  // ───────────── clearing between households through the release's QEDClearing (R15, rail/clearing.ts) ─────────────
+  { method: "GET", path: "/clearing", auth: true, summary: "The clearing house as this workspace may see it: its terms and token; for a member, its own obligations (open and closed, with the nettings and payment that changed each), the claims it signed and those addressed to it, its totals and what a netting would cancel now. A workspace that has not joined sees the terms only", handle: (c) => c.rail.clearing.view() },
+  { method: "POST", path: "/clearing/net", auth: true, summary: "Apply the maximal netting of every open obligation: QED computes it and its certificate, the contract checks it ({ netting } submits one you supply instead). No approval: the contract lets anyone. This workspace must be a member. Needs Idempotency-Key", handle: async (c) => accepted(c, c.rail.submit("clearing-net", await c.rail.clearing.netParams(c.body), c.idempotencyKey)) },
   // ───────────── refutation bounties: the claim path that pays the committed finder (R11 §9) ─────────────
   { method: "GET", path: "/bounties", auth: true, summary: "The local bounty board (shared by every workspace): each bounty's judge, pool, phase, winner and periods, the EIP-712 domain of commitments; and this workspace's claimant and claims, each with its state read from the chain", handle: async (c) => ({ ...(await c.rail.bounties.board()), ...(c.host.bountyBoard ? await c.rail.bounties.claims() : { claimant: null, claims: [] }) }) },
   { method: "POST", path: "/bounties/:bountyId/check", auth: true, maxBody: MAX_CLAIM_BODY, summary: "Is { claim } a refutation? The bounty's judge answers through eth_call, with its own error for a rejected claim. Nothing is recorded or sent", handle: (c) => c.rail.bounties.check(c.params.bountyId, c.body) },
@@ -227,10 +230,13 @@ export function createRailServer(host: RailHost, opts: { token: string; port: nu
       const method = req.method ?? "GET";
       const url = new URL(req.url ?? "/", "http://127.0.0.1");
       const candidates = routes.map((r) => ({ r, params: match(url.pathname, r.path) })).filter((x) => x.params);
-      if (!candidates.length) return fail(res, 404, "not_found", "Not found.");
       const hit = candidates.find((x) => x.r.method === method);
+      // R15 (review F-6): the token first. Only an open route asked with its own method (GET /health) is answered without it;
+      // anything else, a path that does not exist or a method a path does not take included, is 401 to a caller without
+      // the token, so that it learns nothing of the routes
+      if (!(hit && !hit.r.auth) && !authorised(req)) { res.setHeader("WWW-Authenticate", "Bearer"); return fail(res, 401, "unauthorised", "A valid bearer token is required."); }
+      if (!candidates.length) return fail(res, 404, "not_found", "Not found.");
       if (!hit) { res.setHeader("Allow", [...new Set(candidates.map((x) => x.r.method))].join(", ")); return fail(res, 405, "method_not_allowed", "Method not allowed."); }
-      if (hit.r.auth && !authorised(req)) { res.setHeader("WWW-Authenticate", "Bearer"); return fail(res, 401, "unauthorised", "A valid bearer token is required."); }
       const body = method === "POST" ? await readBody(req, Math.min(hit.r.maxBody ?? MAX_BODY, MAX_CLAIM_BODY)) : undefined;
       if (method === "POST" && (body === null || typeof body !== "object" || Array.isArray(body))) return fail(res, 422, "invalid_request", "The request body must be a JSON object.");
       const key = req.headers["idempotency-key"];

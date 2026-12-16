@@ -10,6 +10,10 @@
  */
 import { fromAmountText, int64OrNull, numberOrNull, toAmountText } from '../shared/amount-text.ts'
 import { AppError, type Db, j, newId, parse } from './core.ts'
+import { ledgerRefusal, MONEY_ARRIVES_WORDS, storeMode } from './mode.ts'
+import { recordBreak } from './breaks.ts'
+import { storageErrorKind } from './incidents.ts'
+import { KeyConflict, movementByKey, type MovementDirective, NO_MOVEMENT, type NoMovement, RegisterRefusal, registerFromEntry } from './movements.ts'
 import { assetInstrumentId } from './registry.ts'
 
 export type AccountKind = 'asset' | 'liability' | 'income' | 'expense' | 'equity' | 'clearing' | 'trading'
@@ -30,6 +34,16 @@ export interface EntryInput {
   releaseHolds?: string[]
   /** Holds reduced by an amount in the same transaction, before the non-negative check. */
   consumeHolds?: { ref: string; amount: bigint }[]
+  /**
+   * R17 (ADR-2 decision 1): the movement this entry is a step of, stated by the flow, whose register row is written in this
+   * transaction; or the named exemption of an entry that reaches nothing outside the household (server/movements.ts NO_MOVEMENT).
+   * Still optional in the type: making it required needs a codemod over the tests' and fixtures' 114 posting calls, which the
+   * lead applies on claude/r14 in one controlled step (the review of stage 1, round 2). Until then every production site states
+   * one or the other, held by the site scan (server/movement-sites.r17-ledger.test.ts), and a stated exemption must be a named one.
+   */
+  movement?: MovementDirective | NoMovement
+  /** R17 (ADR-2 A4): an entry id the caller derives (the house books, from the register); a fresh id otherwise. */
+  id?: string
 }
 
 const DEBIT_NORMAL: Record<AccountKind, boolean> = { asset: true, expense: true, clearing: true, trading: true, liability: false, income: false, equity: false }
@@ -38,7 +52,7 @@ export class InsufficientFunds extends AppError {
   constructor(what: string) { super(409, 'insufficient_funds', what) }
 }
 
-export function ensureAccount(db: Db, userId: string, code: string, kind: AccountKind, assetId: string, name: string, nonneg = false, meta: unknown = {}): Account {
+export function ensureAccount(db: Db, userId: string, code: string, kind: AccountKind, assetId: string, name: string, nonneg = false, meta: unknown = {}, fixedId?: string): Account {
   const have = db.get<Account>('SELECT * FROM accounts WHERE user_id = ? AND code = ?', userId, code)
   if (have) {
     if (have.asset_id !== assetId || have.kind !== kind) throw new Error(`account ${code} exists with a different asset or kind`)
@@ -47,7 +61,7 @@ export function ensureAccount(db: Db, userId: string, code: string, kind: Accoun
   // Both ids of the asset are written (ADR-0012, stage S2). An asset the registry gives no canonical id is not booked.
   const instrumentId = assetInstrumentId(assetId)
   if (instrumentId === null) throw new Error(`asset ${assetId} has no canonical instrument id, so no account is opened in it`)
-  const id = newId('acc')
+  const id = fixedId ?? newId('acc') // R17 (ADR-2 A4): the house books derive their account ids from the chart
   db.run('INSERT INTO accounts (id, user_id, code, kind, asset_id, instrument_id, name, nonneg, meta_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)', id, userId, code, kind, assetId, instrumentId, name, nonneg ? 1 : 0, j(meta))
   db.run(`INSERT INTO balances (account_id, amount, amount_text) VALUES (?, 0, '0')`, id)
   return db.get<Account>('SELECT * FROM accounts WHERE id = ?', id)!
@@ -119,8 +133,17 @@ export function consumeHold(db: Db, userId: string, ref: string, amount: bigint,
   })
 }
 
+/** A posting the store's mode does not accept: no partner backs it (409 at a route; a tick skips and records one line). */
+export class NoPartnerBacking extends AppError {
+  readonly kind: string
+  constructor(kind: string) { super(409, 'no_partner_backing', MONEY_ARRIVES_WORDS); this.kind = kind }
+}
+
 /** Post one entry. Returns the existing entry when the reference was already posted (duplicate: true). */
 export function post(db: Db, e: EntryInput): { id: string; duplicate: boolean; seq: number } {
+  // R17 (ADR-2 decision 1, the review of stage 1): a stated exemption is one of the named ones, at run time as in the type
+  const mv: unknown = (e as { movement?: unknown }).movement
+  if (mv !== null && typeof mv === 'object' && 'exempt' in mv && !Object.hasOwn(NO_MOVEMENT, String((mv as { exempt: unknown }).exempt))) throw new Error(`entry ${e.ref}: "${String((mv as { exempt: unknown }).exempt)}" is not a named exemption (server/movements.ts NO_MOVEMENT)`)
   return db.tx(() => {
     const dup = db.get<{ id: string; seq: number }>('SELECT id, seq FROM entries WHERE user_id = ? AND ref = ?', e.userId, e.ref)
     if (dup) return { id: dup.id, duplicate: true, seq: dup.seq }
@@ -136,15 +159,18 @@ export function post(db: Db, e: EntryInput): { id: string; duplicate: boolean; s
       resolved.push({ acc, amount: l.amount })
     }
     if (resolved.length < 2) throw new Error(`entry ${e.ref}: nothing to post`)
+    // R17 (ADR-1 decisions 2 and 6): in a store whose mode refuses outside value, only an own kind between the household's own accounts is accepted; nothing is
+    // backed by a partner yet, and no partner movement reference exists to carry. In paper this is not asked beyond reading the store's mode.
+    if (ledgerRefusal(storeMode(db), e.kind, resolved.map((r) => ({ code: r.acc.code, kind: r.acc.kind }))) !== null) throw new NoPartnerBacking(e.kind)
     for (const [asset, s] of sums) if (s !== 0n) throw new Error(`entry ${e.ref}: does not balance in ${asset} (off by ${s})`)
 
     for (const ref of e.releaseHolds ?? []) releaseHold(db, e.userId, ref, e.ts)
     for (const c of e.consumeHolds ?? []) consumeHold(db, e.userId, c.ref, c.amount, e.ts)
 
     const seq = (db.get<{ m: number | null }>('SELECT MAX(seq) m FROM entries WHERE user_id = ?', e.userId)?.m ?? 0) + 1
-    const id = newId('ent', e.ts)
+    const id = e.id ?? newId('ent', e.ts)
     db.run('INSERT INTO entries (id, user_id, seq, ts, effective_ts, kind, ref, memo, meta_json) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)',
-      id, e.userId, seq, e.ts, e.effectiveTs ?? e.ts, e.kind, e.ref, e.memo, j(e.meta ?? {}))
+      id, e.userId, seq, e.ts, e.effectiveTs ?? e.ts, e.kind, e.ref, e.memo, j({ ...(e.meta ?? {}), moneyMode: storeMode(db) })) // R17 stage 2 item 3: the store's mode, which no caller can name
     const touched = new Map<string, Account>()
     for (const r of resolved) {
       db.run('INSERT INTO postings (entry_id, account_id, asset_id, instrument_id, amount, amount_text) VALUES (?, ?, ?, ?, ?, ?)',
@@ -154,6 +180,21 @@ export function post(db: Db, e: EntryInput): { id: string; duplicate: boolean; s
       db.run('UPDATE balances SET amount = ?, amount_text = ? WHERE account_id = ?', int64OrNull(next), toAmountText(next), r.acc.id)
       touched.set(r.acc.id, r.acc)
     }
+    if (e.movement && !('exempt' in e.movement)) {
+      const d = e.movement
+      const step = { id, ts: e.ts, effectiveTs: e.effectiveTs ?? e.ts, ref: e.ref, mentioned: e.lines.map((l) => l.account), lines: resolved.map((r) => ({ code: r.acc.code, kind: r.acc.kind, asset: r.acc.asset_id, amount: r.amount })) }
+      if ('at' in d && d.protective === true) {
+        // a protective sale is never refused by the register (the review of stage 1): its step in a savepoint of its own; a refusal of it
+        // leaves nothing half-written, books the sale and raises a break for an operator. Only a sale's fill (a sale's or a fund redemption's entry) may say it is protective.
+        if (!((d.kind === 'fill' || d.kind === 'cnhk-fill') && (e.kind === 'sell' || e.kind === 'fund-units-redeemed'))) throw new Error(`entry ${e.ref}: only a sale's fill is protective, not a ${e.kind} (${d.kind})`)
+        try { db.tx(() => registerFromEntry(db, e.userId, d, step)) } catch (err) {
+          if (storageErrorKind(err) !== null) throw err // the store cannot be written at all: nothing is booked, the sale included, and the engine says so
+          const why = err instanceof RegisterRefusal || err instanceof KeyConflict ? err.message : `the register failed: ${err instanceof Error ? err.message : String(err)}`
+          recordBreak(db, d.counterparty, null, ['register-fault', e.userId, e.ref], { kind: 'register-fault', movementId: null, lineNo: null, asset: null, amount: null,
+            detail: `household ${e.userId}: the protective sale ${e.ref} was booked without its register step (${d.source} ${d.key ?? e.ref}), which the register refused: ${why}` }, e.ts)
+        }
+      } else registerFromEntry(db, e.userId, d, step)
+    }
     for (const acc of touched.values()) {
       if (!acc.nonneg) continue
       const raw = storedBalance(db, acc.id, acc.code)
@@ -162,6 +203,34 @@ export function post(db: Db, e: EntryInput): { id: string; duplicate: boolean; s
       if (acc.kind === 'asset' && natural < reservedIn(db, acc.id, acc.code)) throw new InsufficientFunds(`${acc.name} would go below what is reserved for payments and orders in progress.`)
     }
     return { id, duplicate: false, seq }
+  })
+}
+
+// ------------------------------------------------------------------------------------------------ the entry, its register step, its outbox row
+/**
+ * R17 (ADR-2 decision 1; ADR-3 section 3 and A1): THE one function where a movement's three records meet: the household's entry,
+ * its register step (this `post`'s `movement`), and, for a movement an outside provider makes, the outbox row the worker sends
+ * from, which names both. All three in ONE transaction, or none. The outbox is the adapters lane's (server/outbox.ts `writeOutbox`
+ * on claude/r17-adapters at eeddc2d2): until it merges the caller passes the writer; at the merge it becomes the default, one line.
+ * A flow with no outside call (every paper desk today) passes no outbox request and is exactly a `post`.
+ */
+export interface OutboxRequest { port: string; provider: string; operation: string; idempotencyKey: string; request: unknown; approvalId: string; economicId?: string | null }
+/** The shape of server/outbox.ts `writeOutbox`: written in the caller's transaction; the same key and request returns the same row. */
+export type OutboxWriter = (db: Db, i: OutboxRequest & { userId: string; ledgerEntryId: string; registerId: string }, now: number) => string
+export interface Booked { entryId: string; movementId: string; outboxId: string | null; duplicate: boolean }
+export function bookOutside(db: Db, entry: EntryInput & { movement: MovementDirective }, outbox: OutboxRequest | null, write: OutboxWriter | null, now: number): Booked {
+  return db.tx(() => {
+    const e = post(db, entry)
+    const d = entry.movement
+    const [source, key] = 'compensate' in d ? [d.compensate.source, d.compensate.key ?? entry.ref] : [d.source, d.key ?? entry.ref]
+    const m = movementByKey(db, entry.userId, source, key)
+    if (!m) throw new Error(`entry ${entry.ref}: its register step was not written`)
+    let outboxId: string | null = null
+    if (outbox) {
+      if (!write) throw new Error(`entry ${entry.ref}: an outside call needs the outbox, and no writer was given`)
+      outboxId = write(db, { ...outbox, userId: entry.userId, ledgerEntryId: e.id, registerId: m.id }, now)
+    }
+    return { entryId: e.id, movementId: m.id, outboxId, duplicate: e.duplicate }
   })
 }
 
@@ -177,6 +246,10 @@ export function openLot(db: Db, userId: string, instrumentId: string, qty: bigin
     newId('lot', ts), userId, instrumentId, ts, qty, qty, cost, entryId)
 }
 
+/** The part of a lot's cost allocated to the first `sold` units of its `qty`: rounded down; all of it once every unit is sold. */
+const costSold = (cost: bigint, sold: bigint, qty: bigint): bigint => cost * sold / qty
+/** What is left of a lot's cost when `remaining` of its `qty` units are still held (R15-FA-08): its cost less what its sold units took. Every reader uses this one figure. */
+export const openLotCost = (cost: bigint, qty: bigint, remaining: bigint): bigint => (qty === 0n ? 0n : cost - costSold(cost, qty - remaining, qty))
 /** Consume open lots first in, first out. Returns the cost of what was sold. Proceeds are split pro rata by quantity. */
 export function consumeLots(db: Db, userId: string, instrumentId: string, qty: bigint, proceeds: bigint, ts: number, entryId: string): bigint {
   let left = qty
@@ -188,9 +261,11 @@ export function consumeLots(db: Db, userId: string, instrumentId: string, qty: b
     if (left <= 0n) break
     const rem = lotInt(lot.remaining, `lot ${lot.id}`), lotQty = lotInt(lot.qty, `lot ${lot.id}`), lotCost = lotInt(lot.cost, `lot ${lot.id}`)
     const take = rem < left ? rem : left
-    // Cost of the part sold: proportional to the lot's original quantity; the last slice of a lot takes the remainder.
-    const lotCostLeft = lotCost * rem / lotQty
-    const cost = take === rem ? lotCostLeft : lotCost * take / lotQty
+    // Cost of the part sold (R15-FA-08): the lot's cost allocated by cumulative quantity sold, floor(cost x sold / qty), so
+    // each slice is the difference of two such figures (within one minor unit of its exact share) and the slices of a lot
+    // always add up to its whole cost; the last slice takes exactly what is left. Until R15 each slice was floored on its
+    // own, so a lot sold in slices allocated up to one minor unit per slice less than it cost.
+    const cost = costSold(lotCost, lotQty - rem + take, lotQty) - costSold(lotCost, lotQty - rem, lotQty)
     const share = take === left ? proceedsLeft : proceeds * take / qty
     proceedsLeft -= share
     db.run('UPDATE lots SET remaining = remaining - ? WHERE id = ?', take, lot.id) // 64-bit integer arithmetic, exact: 0 <= take <= remaining
@@ -209,7 +284,8 @@ export function openCost(db: Db, userId: string, instrumentId: string): { qty: b
   for (const r of rows) {
     const rem = lotInt(r.remaining, `lot ${r.id}`)
     qty += rem
-    cost += lotInt(r.cost, `lot ${r.id}`) * rem / lotInt(r.qty, `lot ${r.id}`)
+    // what is left of the lot's cost once its sold units have taken theirs (consumeLots), so open cost plus realised cost is the lot's cost
+    cost += openLotCost(lotInt(r.cost, `lot ${r.id}`), lotInt(r.qty, `lot ${r.id}`), rem)
   }
   return { qty, cost }
 }
@@ -276,7 +352,7 @@ export function verifyLedger(db: Db, userId: string): LedgerBreak[] {
   const lots = db.all<{ instrument_id: string; lots: string; bal: string | null }>(
     `SELECT l.instrument_id, amount_sum(l.remaining) lots,
             (SELECT ${amt('b')} FROM accounts a JOIN balances b ON b.account_id = a.id WHERE a.user_id = l.user_id AND a.code = 'pos:' || l.instrument_id) bal
-     FROM lots l WHERE l.user_id = ? GROUP BY l.instrument_id`, userId)
+     FROM lots l WHERE l.user_id = ? GROUP BY l.user_id, l.instrument_id`, userId)   // user_id is in the GROUP BY because PostgreSQL wants a column the subquery reads to be grouped; WHERE fixes it to one value
   for (const l of lots) {
     const inLots = fromAmountText(l.lots, `the lots of ${l.instrument_id}`), held = l.bal === null ? 0n : fromAmountText(l.bal, `the holding of ${l.instrument_id}`)
     if (inLots !== held) out.push({ check: 'lots-match-holdings', detail: `${l.instrument_id}: lots hold ${inLots}, the ledger holds ${held}` })

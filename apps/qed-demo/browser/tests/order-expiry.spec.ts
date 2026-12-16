@@ -1,15 +1,18 @@
 /**
  * A resting order that stands until a time (R14, capability 13): the owner chooses how long it stands on the order form, the
  * sheet says it in words and the approval carries it, the order rests with its money set aside, and when its time comes the
- * engine ends it, frees the money once, and Grow and Activity say what filled before and what was released, in the household's
- * currency. On a presentation-mode stack whose clock is brought forward (never back) past the order's time.
+ * engine ends it, frees the money once, and Activity and the order's record say what filled before and what was released, in the
+ * household's currency (Grow's orders table says it expired and links to that record, since R16). On a presentation-mode stack whose
+ * clock is brought forward (never back) past the order's time.
  */
 import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { expect, test } from '../support/test.ts'
+import { usualHow } from '../support/compose.ts'
 import { addAuthenticator } from '../support/passkey.ts'
 import { extraPort, startExtraStack } from '../support/stack.ts'
+import { fillHousehold } from '../support/household.ts' // R17 G-SETUP: every set-up field, typed
 
 const PORT = Number(process.env.QED_ORDER_EXPIRY_PORT ?? extraPort(112))
 test.describe.configure({ mode: 'serial' })
@@ -39,7 +42,7 @@ test('a limit order placed to stand a few minutes expires, its money is freed on
   await page.getByRole('button', { name: 'Create account with a passkey' }).click()
   await expect(page.getByRole('list', { name: 'Recovery codes' }).locator('li')).toHaveCount(10) // R14: made with the first device, shown once, no box to tick
   await page.getByRole('button', { name: 'Continue' }).click()
-  await page.getByRole('button', { name: 'Open the household' }).click()
+  await fillHousehold(page); await page.getByRole('button', { name: 'Open the household' }).click()
   await expect(page.getByRole('button', { name: 'Open the household' })).toHaveCount(0)
   const [u] = s.query<{ id: string }>('SELECT id FROM users WHERE handle = ?', handle)
   const bank = () => Number(s.query<{ v: string }>(`SELECT b.amount_text v FROM balances b JOIN accounts a ON a.id = b.account_id WHERE a.user_id = ? AND a.code = 'bank'`, u!.id)[0]!.v)
@@ -50,15 +53,18 @@ test('a limit order placed to stand a few minutes expires, its money is freed on
   const ahead = new Date(stackNow() + 19_800_000 + 3 * 60_000)
   const date = ahead.toISOString().slice(0, 10), time = ahead.toISOString().slice(11, 16)
   const expiresAt = Date.parse(`${date}T${time}:00+05:30`)
-  await page.goto(`${s.base}/holdings`)
+  await page.goto(`${s.base}/holdings?tab=trade`)
   await page.getByLabel('What', { exact: true }).selectOption('coindcx:BTCINR')
   await page.getByLabel('With how much').fill('1000')
   await page.getByLabel('How', { exact: true }).selectOption('limit')
   await page.getByLabel('My price, in rupees').fill('1000')
-  await expect(page.getByLabel('How long it stands')).toHaveValue('gtc')
+  // R17 H-FIX: how long it stands starts empty, with QED's usual beside it
+  await expect(page.getByLabel('How long it stands')).toHaveValue('')
+  await expect(page.locator('form.ticket').getByText('QED suggests until I cancel it.')).toBeVisible()
   await page.getByLabel('How long it stands').selectOption('until')
   await page.getByLabel('Stands until this date, India time').fill(date)
   await page.getByLabel('At this time, India time').fill(time)
+  await usualHow(page)
   await page.getByRole('button', { name: 'See what this would do' }).click()
   const sheet = page.getByRole('dialog', { name: 'Approve this order' })
   await expect(sheet).toBeVisible()
@@ -85,13 +91,17 @@ test('a limit order placed to stand a few minutes expires, its money is freed on
   const [notice] = s.query<{ body: string }>(`SELECT body FROM notices WHERE user_id = ? AND kind = 'order-expired'`, u!.id)
   expect(notice!.body).toMatch(/Nothing had filled\. ₹1,000\.00 that was set aside for it is free again\./)
 
-  // Grow and Activity say it, with the date, in the household's currency
+  // Activity and the record say it, with the date, in the household's currency; Grow's orders say it expired and link to the record
+  // (since R16 Grow's orders are one table of when, what, filled and state: f9901bf7)
   const words = /Expired at \d+ \w+ \d{4}, \d\d:\d\d IST, ₹0\.00 filled before, ₹1,000\.00 released/
-  await page.goto(`${s.base}/holdings`)
-  await expect(page.locator('.gr-fills').getByText(words)).toBeVisible()
+  await page.goto(`${s.base}/holdings?tab=trade`)
+  await expect(page.locator('.gr-fills tr').filter({ has: page.locator(`a[href="/record/${id}"]`) })).toContainText('Expired')
   await page.goto(`${s.base}/activity?view=list`)
-  await page.getByRole('button', { name: 'Every detail and time' }).first().waitFor() // the rows load after the page
-  for (const b of await page.getByRole('button', { name: 'Every detail and time' }).all()) await b.click() // R14: each row's full details sit behind this button
+  // R14: each row's full details sit behind its own control. Since R16 the ledger is one compact entry per row, a button that opens its
+  // detail in place and says so with aria-expanded (src/screens/Activity.tsx Entry, fb42fc23): each closed one is opened, one at a time
+  const closed = page.getByRole('region', { name: 'Ledger, newest first' }).locator('button[aria-expanded="false"]')
+  await expect(closed.first()).toBeVisible({ timeout: 30_000 }) // the rows load after the page
+  while (await closed.count()) await closed.first().click()
   await expect(page.getByText(words).first()).toBeVisible()
   await page.goto(`${s.base}/record/${id}`)
   await expect(page.getByText(words).first()).toBeVisible()
@@ -110,7 +120,7 @@ test('a limit order that part-filled and then expired is a partly done order: th
   await page.getByRole('button', { name: 'Create account with a passkey' }).click()
   await expect(page.getByRole('list', { name: 'Recovery codes' }).locator('li')).toHaveCount(10) // R14: made with the first device, shown once, no box to tick
   await page.getByRole('button', { name: 'Continue' }).click()
-  await page.getByRole('button', { name: 'Open the household' }).click()
+  await fillHousehold(page); await page.getByRole('button', { name: 'Open the household' }).click()
   await expect(page.getByRole('button', { name: 'Open the household' })).toHaveCount(0)
   const [u] = s.query<{ id: string }>('SELECT id FROM users WHERE handle = ?', handle)
   const USDT = 'coindcx:USDTINR'
@@ -120,7 +130,7 @@ test('a limit order that part-filled and then expired is a partly done order: th
   const ahead = new Date(stackNow() + 19_800_000 + 3 * 60_000)
   const date = ahead.toISOString().slice(0, 10), time = ahead.toISOString().slice(11, 16)
   const expiresAt = Date.parse(`${date}T${time}:00+05:30`)
-  await page.goto(`${s.base}/holdings`)
+  await page.goto(`${s.base}/holdings?tab=trade`)
   await page.getByLabel('What', { exact: true }).selectOption(USDT)
   await page.getByLabel('With how much').fill('90000')
   await page.getByLabel('How', { exact: true }).selectOption('limit')
@@ -128,6 +138,7 @@ test('a limit order that part-filled and then expired is a partly done order: th
   await page.getByLabel('How long it stands').selectOption('until')
   await page.getByLabel('Stands until this date, India time').fill(date)
   await page.getByLabel('At this time, India time').fill(time)
+  await usualHow(page)
   await page.getByRole('button', { name: 'See what this would do' }).click()
   const sheet = page.getByRole('dialog', { name: 'Approve this order' })
   await expect(sheet).toBeVisible()
@@ -151,8 +162,11 @@ test('a limit order that part-filled and then expired is a partly done order: th
   await expect(page.getByText('Left your bank account').first()).toBeVisible()
   await expect(page.getByText(words).first()).toBeVisible()
   await page.goto(`${s.base}/activity?view=list`)
-  await page.getByRole('button', { name: 'Every detail and time' }).first().waitFor() // the rows load after the page
-  for (const b of await page.getByRole('button', { name: 'Every detail and time' }).all()) await b.click() // R14: each row's full details sit behind this button
+  // R14: each row's full details sit behind its own control. Since R16 the ledger is one compact entry per row, a button that opens its
+  // detail in place and says so with aria-expanded (src/screens/Activity.tsx Entry, fb42fc23): each closed one is opened, one at a time
+  const closed = page.getByRole('region', { name: 'Ledger, newest first' }).locator('button[aria-expanded="false"]')
+  await expect(closed.first()).toBeVisible({ timeout: 30_000 }) // the rows load after the page
+  while (await closed.count()) await closed.first().click()
   await expect(page.getByText(/Bought .+, in part/).first()).toBeVisible()
   await expect(page.getByText(words).first()).toBeVisible()
 })

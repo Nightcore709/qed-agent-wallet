@@ -5,8 +5,10 @@
  * of what took effect.
  */
 import { expect, type Page, test } from '../support/test.ts'
+import { fillSchedule, useQedSuggestions } from '../support/compose.ts'
 import { addAuthenticator } from '../support/passkey.ts'
 import { query } from '../support/stack.ts'
+import { fillHousehold } from '../support/household.ts' // R17 G-SETUP: every set-up field, typed
 
 const unique = (p: string) => `${p}${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`
 
@@ -20,7 +22,7 @@ async function createAccount(page: Page, handle: string): Promise<void> {
   await page.getByRole('button', { name: 'Continue' }).click()
 }
 async function openHousehold(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Open the household' }).click()
+  await fillHousehold(page); await page.getByRole('button', { name: 'Open the household' }).click()
   await expect(page.getByRole('button', { name: 'Open the household' })).toHaveCount(0)
   await expect(page.getByRole('navigation', { name: 'Sections' }).first()).toBeVisible()
 }
@@ -56,7 +58,9 @@ test('an instruction in a two-signature business takes effect only when a second
   await owner.goto('/instructions/new?kind=invest')
   await owner.getByLabel('Buy').selectOption('coindcx:BTCINR')
   await owner.getByLabel('With this much each time').fill('200')
+  await fillSchedule(owner, { type: 'monthly', day: 5, at: '10:00' }) // R17 G-FORMS: the schedule and the limits are the person's
   await owner.getByRole('radio', { name: /On its own/ }).check()
+  await useQedSuggestions(owner)
   await owner.getByRole('button', { name: 'Review and sign' }).click()
   await owner.getByRole('button', { name: 'Sign and put in force with your passkey' }).click()
   await expect(owner.getByText('Signed: 1 of 2')).toBeVisible()

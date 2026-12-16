@@ -14,6 +14,8 @@ import { listManifests } from './backup.ts'
 import { openDb, SCHEMA_VERSION } from './core.ts'
 import { testKeys } from './key-fixture.ts'
 import { toSchemaV7, V8_PAYEE_CHECK_COLUMNS } from './schema-fixture.ts'
+import { sqliteOnly } from './pg-sql.fixtures.ts'
+const only = sqliteOnly('it migrates an older SQLite store file to schema v8; openDb\'s migration steps run on a SQLite file only')
 
 const folders: string[] = []
 const tempFolder = (prefix: string): string => { const d = mkdtempSync(join(tmpdir(), prefix)); folders.push(d); return d }
@@ -36,7 +38,7 @@ function v7Database(): string {
   return path
 }
 
-describe('schema v8: each payee keeps what the paper bank\'s name check answered', () => {
+describe.skipIf(only.skip)('schema v8: each payee keeps what the paper bank\'s name check answered' + only.note, () => {
   it('a v7 database migrates after its copy is sealed: payees gain the check, and one added before it reads as not checked', () => {
     expect(Number(SCHEMA_VERSION)).toBeGreaterThanOrEqual(8)
     const path = v7Database()

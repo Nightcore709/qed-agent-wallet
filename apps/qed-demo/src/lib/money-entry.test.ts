@@ -6,9 +6,9 @@ import { entryFormat, entryText, parseEntry } from './money-entry.ts'
 afterEach(() => setHomeCurrencySource(() => 'INR'))
 
 describe('amount entry follows the currency (R14)', () => {
-  it('takes its sign and its decimal places from each of the eight currencies', () => {
+  it('takes its sign and its decimal places from each of the eleven currencies', () => {
     const seen = Object.fromEntries(PAPER_CURRENCIES.map((c) => { const f = entryFormat(c); return [c, `${f.sign} ${f.places} ${f.unit}`] }))
-    expect(seen).toEqual({ INR: '₹ 2 100', USD: 'USD 2 100', EUR: '€ 2 100', GBP: '£ 2 100', AED: 'AED 2 100', SGD: 'SGD 2 100', JPY: 'JPY 0 1', BHD: 'BHD 3 1000' })
+    expect(seen).toEqual({ INR: '₹ 2 100', USD: 'USD 2 100', EUR: '€ 2 100', GBP: '£ 2 100', AED: 'AED 2 100', SGD: 'SGD 2 100', JPY: 'JPY 0 1', BHD: 'BHD 3 1000', CNY: 'CNY 2 100', CNH: 'CNH 2 100', HKD: 'HKD 2 100' })
   })
 
   it('defaults to the household\'s home currency, and changes with it', () => {
@@ -58,10 +58,16 @@ describe('amount entry follows the currency (R14)', () => {
     expect(parseEntry('₹1,50,000', 'INR')).toBe(15_000_000)
     expect(parseEntry('£ 12.50', 'GBP')).toBe(1_250)
     expect(parseEntry('USD 20', 'USD')).toBe(2_000)
-    expect(parseEntry('$20', 'USD')).toBe(2_000)
+    expect(parseEntry('US$20', 'USD')).toBe(2_000)
+    expect(parseEntry('$20', 'USD')).toBe(2_000) // the field names the US dollar, and "$" can mean it (R15: a field's sign is read against the field)
+    expect(parseEntry('$20', 'HKD')).toBe(2_000) // and in a Hong Kong dollar field it is Hong Kong dollars
+    expect(parseEntry('HK$20', 'USD')).toBeNull() // a sign that cannot mean the field's currency is refused
+    expect(parseEntry('¥500', 'USD')).toBeNull()
     expect(parseEntry('jpy 900', 'JPY')).toBe(900)
     expect(parseEntry('₹500', 'USD')).toBeNull()
-    expect(parseEntry('$20', 'SGD')).toBeNull()
+    expect(parseEntry('$20', 'SGD')).toBe(2_000) // R15: "$" is the Singapore dollar's sign too, and the field names the currency (before R15 only a US-dollar field took it)
+    expect(parseEntry('$20', 'EUR')).toBeNull()
+    expect(parseEntry('$20', 'INR')).toBeNull()
     expect(parseEntry('€5', 'GBP')).toBeNull()
   })
 

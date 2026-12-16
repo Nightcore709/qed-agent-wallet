@@ -27,6 +27,7 @@ import { deliveryMode, maskAddress } from './delivery.ts'
 import { openSession, securityEvent } from './passkeys.ts'
 import { normaliseEmail, sendEmailConfirmation } from './recovery.ts'
 import { sha256hex } from './receipts.ts'
+import { NOT_HOUSE } from './owners.ts'
 
 export interface EmailState {
   /** The address the account was opened with; null for an account opened with a handle only. */
@@ -64,7 +65,7 @@ function handleFrom(name: string): string {
  */
 export function freeHandle(db: Db, name: string): string {
   const base = handleFrom(name)
-  const taken = (h: string): boolean => !!db.get('SELECT 1 FROM users WHERE handle = ?', h)
+  const taken = (h: string): boolean => !!db.get(`SELECT 1 FROM users WHERE LOWER(handle) = LOWER(?) AND ${NOT_HOUSE}`, h)
   if (base !== 'member' && !taken(base)) return base
   for (let i = 0; i < 40; i++) { const h = `${base}.${String(randomBytes(2).readUInt16BE(0) % 10_000).padStart(4, '0')}`; if (!taken(h)) return h }
   return `member.${randomBytes(6).toString('hex')}`
@@ -91,13 +92,13 @@ export async function signUpWithEmail(db: Db, input: { email: unknown; password:
   if (Object.keys(fields).length || !email) throw bad('Check the highlighted fields.', fields)
   if (!rateLimit(db, `signup:${meta.ip}`, 20, 3600_000, now)) throw new AppError(429, 'too_many', 'Too many new accounts from this address. Try again later.')
   const taken = (): AppError => new AppError(409, 'handle_taken', 'That handle is already in use.', { handle: 'That handle is already in use.' })
-  if (chosen && db.get('SELECT 1 FROM users WHERE handle = ?', chosen)) throw taken()
+  if (chosen && db.get('SELECT 1 FROM users WHERE LOWER(handle) = LOWER(?)', chosen)) throw taken()
   const hash = await hashPassword(pw)
   const tag = { emailKey: email.key, tag: await emailTag(db, email.key, pw) }
   const personId = newId('usr', now)
   const address = email
   return db.tx(() => {
-    if (chosen && db.get('SELECT 1 FROM users WHERE handle = ?', chosen)) throw taken()
+    if (chosen && db.get('SELECT 1 FROM users WHERE LOWER(handle) = LOWER(?)', chosen)) throw taken()
     const handle = chosen ?? freeHandle(db, named)
     db.run(`INSERT INTO users (id, handle, display_name, pw_hash, created_at, kind, email, email_key) VALUES (?, ?, ?, ?, ?, 'person', ?, ?)`, personId, handle, named || handle, hash, now, address.address, address.key)
     db.run(`INSERT INTO memberships (workspace_id, person_id, role, created_at, added_by) VALUES (?, ?, 'owner', ?, ?)`, personId, personId, now, personId)

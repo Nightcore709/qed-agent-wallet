@@ -19,6 +19,7 @@ import { statement } from './statement.ts'
 import { type Kit } from './testkit.ts'
 import { homeView, listActions, listPrograms, needsYou, noticesView, passbook } from './views.ts'
 import { periodOf } from '../shared/period.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 async function cycle(k: Kit): Promise<void> {
   schedulerTick(k.ctx); triggerTick(k.ctx); runTick(k.ctx)
@@ -33,11 +34,11 @@ export interface Journey { goalId: string; paid: string }
 export async function runJourney(k: Kit, opts: { goal?: Record<string, unknown>; pay?: number } = {}): Promise<Journey> {
   const goal = saveDraft(k.ctx, k.userId, { kind: 'goal', params: opts.goal ?? { name: 'Holiday in Goa', target: 5_000_000, date: '2027-03-31' }, authority: { runMode: 'auto' } })
   const req = requestProgramApproval(k.ctx, k.userId, goal.programId, ['schedule-over-limit'])
-  confirmApproval(k.db, k.userId, req.approvalId, { method: 'passkey', docHash: sha256hex(req.draft.document) }, k.clock.now())
+  approveWithPasskey(k.db, k.userId, req.approvalId, k.clock.now())
   activateProgram(k.ctx, k.userId, goal.programId, req.approvalId)
   const payee = addPayee(k.db, k.userId, { name: 'Ravi Kumar', handle: 'ravi.kumar@upi', category: 'family' }, k.clock.now())
   const pv = await previewAction(k.ctx, k.userId, { kind: 'payment', purpose: 'spend', payeeId: payee.id, amount: opts.pay ?? 150_000 })
-  confirmApproval(k.db, k.userId, pv.approvalId, { method: 'passkey', docHash: pv.docHash }, k.clock.now())
+  approveWithPasskey(k.db, k.userId, pv.approvalId, k.clock.now())
   submitApprovedAction(k.ctx, k.userId, pv.approvalId)
   await cycle(k); k.clock.advance(3000); await cycle(k)
   k.clock.advance(Math.max(0, istInstant('2026-12-02', '10:00') + 1000 - k.clock.now())); await cycle(k); await cycle(k)

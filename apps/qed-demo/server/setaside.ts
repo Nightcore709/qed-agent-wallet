@@ -23,7 +23,7 @@ export function ensureGoalAccount(db: Db, userId: string, goalId: string, name: 
 }
 
 /** What is in a goal's set-aside now, in paise. */
-export const setAside = (db: Db, userId: string, goalId: string): number => Number(balance(db, userId, goalAccount(goalId)))
+export const setAside = (db: Db, userId: string, goalId: string): number => Number(balance(db, userId, goalAccount(goalId))) // R17 LEDGER (ADR-2 decision 14): feeds the worst case (commitments), which the floor's protective check reads, so it never throws
 
 /** Contributions to a goal that have left the bank account and not yet reached its set-aside, in paise. */
 export function onItsWay(db: Db, userId: string, goalId: string): number {
@@ -33,6 +33,6 @@ export function onItsWay(db: Db, userId: string, goalId: string): number {
 
 /** Every goal's set-aside together, in paise: money the household owns, counted in the worst case and the net position. */
 export function allSetAside(db: Db, userId: string): number {
-  return db.all<{ t: string }>(`SELECT b.amount_text t FROM accounts a JOIN balances b ON b.account_id = a.id WHERE a.user_id = ? AND a.code LIKE 'goal:%'`, userId)
+  return db.all<{ t: string }>(`SELECT b.amount_text t FROM accounts a JOIN balances b ON b.account_id = a.id WHERE a.user_id = ? AND LOWER(a.code) LIKE LOWER('goal:%')`, userId)
     .reduce((s, r) => s + Number(fromAmountText(r.t, 'a set-aside')), 0)
 }

@@ -8,13 +8,17 @@ import { dirname, join } from 'node:path'
 import { DatabaseSync, type SQLInputValue, type StatementSync } from 'node:sqlite'
 import { fileURLToPath } from 'node:url'
 import { registerAmountSql } from './amount-sql.ts'
+import { openEnginePg } from './db-engine.ts'
+import type { Db as DbPort } from './db-port.ts'
 import { migrateToV6 } from './migrate-v6.ts'
 import { closeAsFound, MigrationRefused, sealMigrationCopy } from './migration-copy.ts'
 import { type GoogleConfig, googleConfig } from './google-config.ts'
 import { type PostmarkConfig, postmarkConfig } from './postmark-config.ts'
 import { MICROS, PRICES } from './model-prices.ts'
+import { assertCredentialsFit } from './environment-proof.ts'
+import { assertModeAllowed, type MoneyMode, parseMoneyMode } from './mode.ts'
 
-export const SCHEMA_VERSION = '10'
+export const SCHEMA_VERSION = '11'
 const HERE = dirname(fileURLToPath(import.meta.url))
 export const APP_ROOT = join(HERE, '..')
 
@@ -85,7 +89,7 @@ export function newId(prefix: string, now: number = Date.now()): string {
   return `${prefix}_${t}${s}`
 }
 
-export class Db {
+export class SqliteDb implements DbPort {
   readonly raw: DatabaseSync
   readonly path: string
   private readonly statements = new Map<string, StatementSync>()
@@ -176,6 +180,9 @@ export class Db {
 
   close(): void { this.statements.clear(); this.raw.close() }
 }
+/** The port every caller is handed (server/db-port.ts; ADR-4 decision 1) and, as a value, the SQLite engine that `new Db(path)` has always made. */
+export type Db = DbPort
+export const Db = SqliteDb
 
 /**
  * Migrations from one schema version to the next. `alter` runs before schema.sql (columns added to tables that already
@@ -205,7 +212,7 @@ const MIGRATIONS: Record<string, { to: string; alter: (db: Db) => void; fill: (d
     },
     fill: (db) => {
       // Every existing person owns their personal workspace, which is their own users row.
-      db.run(`INSERT OR IGNORE INTO memberships (workspace_id, person_id, role, created_at, added_by) SELECT id, id, 'owner', created_at, 'migration-2' FROM users WHERE kind = 'person'`)
+      db.run(`INSERT INTO memberships (workspace_id, person_id, role, created_at, added_by) SELECT id, id, 'owner', created_at, 'migration-2' FROM users WHERE kind = 'person' ON CONFLICT DO NOTHING`)
     },
   },
   // R7: recovery at NIST AAL2 (a saved code and a code from a recovery contact), passkey suspension, recovery codes
@@ -310,7 +317,7 @@ const MIGRATIONS: Record<string, { to: string; alter: (db: Db) => void; fill: (d
   // restart or silence never gives it new financial terms (an earlier draft gave work in review a seven-day release; the
   // owner refused it). Until its two sides agree terms, nothing happens to it on its own. The chain's milestones are
   // untouched. Idempotent: the columns are added only where they are missing.
-  // (d) 24 Nov 2026, R13 (RISK-084, server/chain-books.ts): the on-chain wallet's movements are booked in the ledger. The
+  // (d) 24 Nov 2026, R13 (RISK-084, server/chain-books.ts): the blockchain wallet's movements are booked in the ledger. The
   // tables (chain_books, chain_movements, chain_recon) are made by schema.sql. A household that already has a vault has a
   // history on the chain the books never saw: it is marked here ('needed'), and the next sync with the wallet service books
   // that history from the service's own records, once. This step cannot reach the service, so it books nothing, moves no
@@ -386,9 +393,9 @@ const MIGRATIONS: Record<string, { to: string; alter: (db: Db) => void; fill: (d
       db.run(`UPDATE pv_orders SET funds_at = created_at WHERE ${before} AND funds_at IS NULL AND state IN ('accepted', 'filled', 'partially_filled')`)
       db.run(`UPDATE pv_orders SET state = 'funded' WHERE ${before} AND state = 'accepted' AND funds_at IS NOT NULL`)
       // (b) the paper escrow: nothing to fill. Milestones from before keep the terms they were opened on (see above).
-      // (d) the on-chain wallet's history, booked at the next sync
-      for (const r of db.all<{ key: string }>(`SELECT key FROM meta WHERE key LIKE 'vault.workspace:%'`)) {
-        db.run(`INSERT OR IGNORE INTO chain_books (user_id, network, backfill) VALUES (?, 'eip155:31337', 'needed')`, r.key.slice('vault.workspace:'.length))
+      // (d) the blockchain wallet's history, booked at the next sync
+      for (const r of db.all<{ key: string }>(`SELECT key FROM meta WHERE LOWER(key) LIKE LOWER('vault.workspace:%')`)) {
+        db.run(`INSERT INTO chain_books (user_id, network, backfill) VALUES (?, 'eip155:31337', 'needed') ON CONFLICT DO NOTHING`, r.key.slice('vault.workspace:'.length))
       }
       // (r) the saved codes made before v3, put under scrypt
       layerLegacyCodes(db)
@@ -421,6 +428,25 @@ const MIGRATIONS: Record<string, { to: string; alter: (db: Db) => void; fill: (d
     },
     fill: () => {
       // (a) nothing to fill
+    },
+  },
+  // 28 Nov 2026, R15 Spending: v10 to v11, part (c). One table made by schema.sql, spending_history: dated history lines that came
+  // from outside QED's own execution (practice history generated when a paper household is opened with the example figures, or
+  // transactions an owner supplies). They feed only the spending comparison, its list and the forecast (server/spending.ts); they
+  // never post to the ledger and never change a balance, a limit, the planner or a receipt. Nothing is filled: no existing
+  // household gains a row, and nothing about an existing record changes meaning.
+  // 28 Nov 2026, R15 US, v10 to v11, part (b): one nullable column, quote_history.provider, who published each sampled price. Existing samples keep NULL:
+  // their origin is unknown, and a public installation (server/deployment.ts) shows only samples whose provider it may use, so it cannot show them. Nothing
+  // is filled, no price changes, and no local review loses a chart (a local review reads every sample).
+  '10': {
+    to: '11',
+    alter: (db) => {
+      // (b)
+      addColumn(db, 'quote_history', 'provider', 'TEXT')
+      // (c) the table is made by schema.sql
+    },
+    fill: () => {
+      // (c) nothing to fill
     },
   },
 }
@@ -498,12 +524,18 @@ function migrationPlan(have: string | undefined, path: string): Step[] {
 /**
  * A database file, its journal files and its backups are readable by this user only (mode 600): they hold every
  * account's records (standards gap: they were created 644, readable by every user of the machine).
+ * R15: in the container image (QED_DB_SHARED_GROUP=1, set by its Dockerfile) the API and the engine run as a user of their
+ * own and the supervisor's keyed steps (the migration with its sealed copy, backups, restore) as the wallet service's
+ * user, so the database is shared through its folder's group (scripts/deploy/entrypoint.sh: /data/app is node:qedapp,
+ * set-group-id): mode 660, never readable by any other user. Nowhere else.
  */
-export function restrictFile(path: string): void {
-  for (const p of [path, `${path}-wal`, `${path}-shm`]) if (existsSync(p)) { try { chmodSync(p, 0o600) } catch { /* not ours to change */ } }
+export function restrictFile(path: string, env: Record<string, string | undefined> = process.env): void {
+  const mode = env.QED_DB_SHARED_GROUP === '1' ? 0o660 : 0o600
+  for (const p of [path, `${path}-wal`, `${path}-shm`]) if (existsSync(p)) { try { chmodSync(p, mode) } catch { /* not ours to change */ } }
 }
 
 export function openDb(path: string): Db {
+  if (process.env.QED_DB_ENGINE === 'postgres') return openEnginePg(SCHEMA_VERSION, path)   // tests and the evidence run only (server/db-engine.ts)
   const db = new Db(path)
   if (path !== ':memory:') restrictFile(path)
   const have = recordedVersion(db)
@@ -520,6 +552,16 @@ export function openDb(path: string): Db {
     const steps = migrationPlan(recordedVersion(db), path)
     for (const m of steps) m.alter(db)
     db.exec(readFileSync(join(HERE, 'schema.sql'), 'utf8'))
+    db.exec(readFileSync(join(HERE, 'schema-ledger.sql'), 'utf8')) // R17 LEDGER lane (ADR-2): the movement register and the house books' tables, in a file of their own
+    // R17 ENGINE: the change-count update triggers (schema.sql, eh_*_upd) count a row's old owner as well as its new one (version 2; its mark is a meta key under deployment.*, which a fresh store's test ignores, server/mode.ts). A file
+    // made before holds the old definitions, which `CREATE TRIGGER IF NOT EXISTS` would keep: while its meta mark is not 2 they are dropped
+    // here, under the migration's write lock, and schema.sql is run again to make them (this happens once for a file, and for a new one). An up-to-date file is left exactly as found: nothing is
+    // dropped or created, so SQLite's schema cookie does not move (server/amount-text-migration.test.ts: two processes opening one file).
+    if (db.get<{ value: string }>('SELECT value FROM meta WHERE key = ?', 'deployment.change_triggers')?.value !== '2') {
+      for (const n of ['accounts', 'balances', 'holds', 'lots', 'actions', 'pv_orders', 'pv_fills', 'pv_payments', 'notices', 'runs', 'chain_books']) db.run(`DROP TRIGGER IF EXISTS eh_${n}_upd`)
+      db.exec(readFileSync(join(HERE, 'schema.sql'), 'utf8'))
+      db.run('INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', 'deployment.change_triggers', '2')
+    }
     for (const m of steps) m.fill(db)
     db.run('INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value', 'schema_version', SCHEMA_VERSION)
   })
@@ -543,6 +585,13 @@ export function audit(db: Db, now: number, userId: string | null, actor: string,
 
 export interface Config {
   dbPath: string
+  /**
+   * Settle up between households on the chain (R15, server/clearing.ts): QED_SETTLE_UP=off turns it off for the whole
+   * installation, read once at start. The clearing house's fixed limits (64 households, 128 open debts) cannot be kept from
+   * filling on an installation with open sign-up; whether a public installation offers it is the owner's release decision.
+   * Absent: on.
+   */
+  settleUp?: boolean
   host: string
   apiPort: number
   webDist: string
@@ -556,6 +605,8 @@ export interface Config {
   askModels: AskModelsConfig
   /** Presentation mode (N-003): synthetic market data only, on a database of its own (server/synthetic.ts). */
   presentation: boolean
+  /** The money mode (R17, ADR-1; server/mode.ts): QED_MONEY_MODE, `paper` when absent. Read once here; no other file reads the variable. */
+  moneyMode: MoneyMode
   secureCookies: boolean
   /**
    * N-006, a production setting: a model's investment proposals wait for a registered investment adviser's review
@@ -606,12 +657,27 @@ export interface Config {
    */
   probeHosts: string[]
   /**
+   * Host names that are no longer the public origin (QED_REDIRECT_HOSTS, R17, for moving the site to a new domain): a request
+   * whose Host is one of them is answered 308 to the same path and query on the public origin, before anything else is
+   * considered; on a host that is also a probe host the three probes still answer (server/api.ts). Empty without a public origin.
+   */
+  redirectHosts: string[]
+  /**
+   * R17 G-DEPLOY: the relying-party ids passkeys were made under before the public origin moved (QED_PREVIOUS_RP_IDS). Each is
+   * also a redirect host, so its host is QED's own and answers /.well-known/webauthn naming the public origin (WebAuthn Related
+   * Origin Requests); an assertion for one of them is accepted (server/origin-switch.ts). A passkey is made only for rpId. Empty
+   * without a public origin.
+   */
+  previousRpIds: string[]
+  /**
    * Sign-in with Google (R14, server/google.ts): set only when QED_GOOGLE_CLIENT_ID and QED_GOOGLE_CLIENT_SECRET are both
    * set; null otherwise, and then its routes answer "not found" and the interface renders no button.
    */
   google: GoogleConfig | null
   /** Whether /api/ready also needs the wallet service to answer (QED_READY_REQUIRES_WALLET=1); off: it is reported only. */
   readyRequiresWallet: boolean
+  /** The PERSON IDS of the accounts that may enrol as operators of a live installation (QED_OPERATORS, comma-separated; empty by default: the owner records each id at the launch gate, after the account exists). A handle is never accepted: people choose their own. */
+  operators: string[]
 }
 
 /**
@@ -711,11 +777,55 @@ function productionSettings(env: NodeJS.ProcessEnv): Pick<Config, 'publicOrigin'
   return { publicOrigin: u.origin, rpId, tls, trustProxyHops: hops, hsts, host: u.host, https }
 }
 
+/**
+ * QED_REDIRECT_HOSTS (R17): comma-separated host names that now send the visitor to the public origin. Refused, with the reason:
+ * without a public origin; a value that is not a host name (a scheme, a path, an IP address); the public origin's own host (it
+ * would redirect to itself). A name may also be in QED_EXTRA_HOSTS: the probes then still answer there (server/api.ts).
+ */
+function redirectHostsOf(env: NodeJS.ProcessEnv, publicHost: string | null): string[] {
+  const fail = (why: string): never => { throw new Error(`Configuration: ${why}`) }
+  const listed = [...new Set((env.QED_REDIRECT_HOSTS ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean))]
+  if (!listed.length) return []
+  if (!publicHost) return fail('QED_REDIRECT_HOSTS needs QED_PUBLIC_ORIGIN: a host is redirected to the public origin, and there is none.')
+  for (const h of listed) {
+    if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*(:\d{1,5})?$/.test(h) || isIp(h.replace(/:\d+$/, ''))) fail(`QED_REDIRECT_HOSTS must list host names only, such as old.example.in (it had "${h}").`)
+    if (h === publicHost || h === publicHost.replace(/:\d+$/, '')) fail(`QED_REDIRECT_HOSTS lists ${h}, which is the public origin's own host: it would redirect to itself. List only the host names that are no longer the public origin.`)
+  }
+  return listed
+}
+
+/**
+ * QED_PREVIOUS_RP_IDS (R17 G-DEPLOY): comma-separated relying-party ids that passkeys were made under before the public origin
+ * moved. Refused, with the reason: without a public origin; a value that is not a bare host name (a scheme, a port, a path, an IP
+ * address); an id that is not also in QED_REDIRECT_HOSTS (its host must be QED's own and send every visitor on); the id passkeys
+ * are made under now.
+ */
+function previousRpIdsOf(env: NodeJS.ProcessEnv, rpId: string | null, redirectHosts: readonly string[]): string[] {
+  const fail = (why: string): never => { throw new Error(`Configuration: ${why}`) }
+  const listed = [...new Set((env.QED_PREVIOUS_RP_IDS ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean))]
+  if (!listed.length) return []
+  if (!rpId) return fail('QED_PREVIOUS_RP_IDS needs QED_PUBLIC_ORIGIN: an earlier relying-party id is kept beside the public origin\'s, and there is none.')
+  for (const h of listed) {
+    if (!/^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$/.test(h) || isIp(h)) fail(`QED_PREVIOUS_RP_IDS must list host names only, with no scheme or port, such as old.example.in (it had "${h}").`)
+    if (h === rpId) fail(`QED_PREVIOUS_RP_IDS lists ${h}, which is the relying-party id passkeys are made under now. List only the ids passkeys were made under before the move.`)
+    if (!redirectHosts.includes(h)) fail(`QED_PREVIOUS_RP_IDS lists ${h}, which is not in QED_REDIRECT_HOSTS. Its host must send every visitor to the public origin and answer /.well-known/webauthn: add it there too.`)
+  }
+  return listed
+}
+
 export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  // R17: the low-disk share is checked here, at the start, so a bad value stops the start with its reason (server/disk-space.ts reads it later)
+  const lowDisk = env.QED_LOW_DISK_PERCENT
+  if (lowDisk !== undefined && lowDisk !== '' && (!/^\d{1,2}$/.test(lowDisk) || Number(lowDisk) < 1 || Number(lowDisk) > 90)) throw new Error(`Configuration: QED_LOW_DISK_PERCENT must be a whole number from 1 to 90: the share of the disk that must stay free (it was "${lowDisk.slice(0, 20)}").`)
   const apiPort = Number(env.QED_API_PORT ?? 5175)
   const host = env.QED_HOST ?? '127.0.0.1'
+  // R17: an empty or padded QED_HOST is not a host. The server would listen(port, '') on every address while the deployment rule read it as loopback.
+  if (host === '') throw new Error('Configuration: QED_HOST is empty. Unset it to listen on 127.0.0.1, or give the address to listen on (for example 127.0.0.1).')
+  if (host !== host.trim()) throw new Error(`Configuration: QED_HOST has spaces around it ("${host.slice(0, 40)}"): give the address alone.`)
   const uiPorts = [apiPort, Number(env.QED_WEB_PORT ?? 5174)]
   const prod = productionSettings(env)
+  // R17 (ADR-1 decisions 1 and 3): the money mode, and every setting it does not allow here, each named: server/mode.ts is the one table
+  const moneyMode = parseMoneyMode(env)
   // Secure by default when reachable (NIST SSDF PW.9): the local build's settings (plain HTTP, localhost names) are only
   // safe on this QED installation, because its Host check stops browsers, not a client that sends "Host: localhost" itself.
   if (!['127.0.0.1', '::1', 'localhost'].includes(host) && !prod.publicOrigin) {
@@ -726,8 +836,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   const extraHosts = (env.QED_EXTRA_HOSTS ?? '').split(',').map((h) => h.trim().toLowerCase()).filter(Boolean)
   const allowedHosts = prod.host ? [prod.host, ...extraHosts] : uiPorts.flatMap((p) => [`127.0.0.1:${p}`, `localhost:${p}`])
   const provider = (env.QED_AI_PROVIDER ?? 'auto') as Config['aiProvider']
-  return {
+  const config: Config = {
     dbPath: env.QED_DB ?? join(APP_ROOT, 'data', 'qed.db'),
+    settleUp: (env.QED_SETTLE_UP ?? 'on').trim().toLowerCase() !== 'off',
     host,
     apiPort,
     webDist: env.QED_WEB_DIST ?? join(APP_ROOT, 'dist'),
@@ -737,6 +848,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     aiScript: env.QED_AI_SCRIPT ?? null,
     askModels: askModelsConfig(env),
     presentation: env.QED_PRESENTATION === '1',
+    moneyMode,
     secureCookies: env.QED_SECURE_COOKIES === '1' || prod.https,
     publicOrigin: prod.publicOrigin,
     rpId: prod.rpId,
@@ -754,9 +866,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     postmark: env.QED_DELIVERY === 'postmark' ? postmarkConfig(env, prod.publicOrigin) : null,
     linkOrigin: linkOriginOf(env, prod.publicOrigin, uiPorts[1]!, prod.publicOrigin ? [prod.publicOrigin] : allowedHosts.map((h) => `http://${h}`)),
     probeHosts: prod.host ? extraHosts.filter((h) => h !== prod.host) : [],
+    redirectHosts: redirectHostsOf(env, prod.host),
+    previousRpIds: previousRpIdsOf(env, prod.rpId, redirectHostsOf(env, prod.host)),
     readyRequiresWallet: env.QED_READY_REQUIRES_WALLET === '1',
+    operators: [...new Set((env.QED_OPERATORS ?? '').split(',').map((h) => h.trim()).filter(Boolean))],
     google: googleConfig(env, linkOriginOf(env, prod.publicOrigin, uiPorts[1]!, prod.publicOrigin ? [prod.publicOrigin] : allowedHosts.map((h) => `http://${h}`)), prod.publicOrigin),
   }
+  // checked last, so each older refusal still speaks first in its own words
+  assertModeAllowed(moneyMode, env, config)
+  assertCredentialsFit(moneyMode, env) // R17 stage 2 (A1): a money credential must belong to the mode's environment; no provider has an adapter yet, so nothing is registered
+  return config
 }
 
 /**

@@ -1,0 +1,295 @@
+{
+ "made": "2026-12-10 11:52 IST by ops-shots.ts (this folder) on claude/r17-ops, interface built from the tree of the commit that adds this file; installed Chrome through Playwright 1.64; axe-core 4.14 (WCAG 2.0, 2.1, 2.2, A and AA)",
+ "expected": "closed: the console's own request is refused (403) for a household, which Chrome logs as a console line; that is the page working",
+ "checkCanFail": "the same script on the build before the fix (one cell per element: components.css stack-table) flagged claims-375-light: 3 split cells; audit-375-light: 23 split cells; claims-375-dark: 3 split cells; audit-375-dark: 23 split cells",
+ "pictures": [
+  {
+   "name": "closed",
+   "width": 1440,
+   "theme": "light",
+   "file": "closed-1440-light.png (not kept)",
+   "axe": [],
+   "overflow": 0,
+   "split": [],
+   "errors": [
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+   ]
+  },
+  {
+   "name": "queue",
+   "width": 1440,
+   "theme": "light",
+   "file": "queue-1440-light.png (not kept)",
+   "axe": [],
+   "overflow": 0,
+   "split": [],
+   "errors": []
+  },
+  {
+   "name": "claims",
+   "width": 1440,
+   "theme": "light",
+   "file": "claims-1440-light.png (not kept)",
+   "axe": [],
+   "overflow": 0,
+   "split": [],
+   "errors": []
+  },
+  {
+   "name": "households",
+   "width": 1440,
+   "theme": "light",
+   "file": "households-1440-light.png (not kept)",
+   "axe": [],
+   "overflow": 0,
+   "split": [],
+   "errors": []
+  },
+  {
+   "name": "recovery",
+   "width": 1440,
+   "theme": "light",
+   "file": "recovery-1440-light.png (not kept)",
+   "axe": [],
+   "overflow": 0,
+   "split": [],
+   "errors": []
+  },
+  {
+   "name": "operators",
+   "width": 1440,
+   "theme": "light",
+   "file": "operators-1440-light.png (not kept)",
+   "axe": [],
+   "overflow": 0,
+   "split": [],
+   "errors": []
+  },
+  {
+   "name": "audit",
+   "width": 1440,
+   "theme": "light",
+   "file": "audit-1440-light.png (not kept)",
+   "axe": [],
+   "overflow": 0,
+   "split": [],
+   "errors": []
+  },
+  {
+   "name": "closed",
+   "width": 1440,
+   "theme": "dark",
+   "file": "closed-1440-dark.jpg",
+   "axe": [],
+   "overflow": 0,
+   "split": [],
+   "errors": [
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+   ]
+  },
+  {
+   "name": "queue",
+   "width": 1440,
+   "theme": "dark",
+   "file": "queue-1440-dark.jpg",
+   "axe": [],
+   "overflow": 0,
+   "split": [],
+   "errors": []
+  },
+  {
+   "name": "claims",
+   "width": 1440,
+   "theme": "dark",
+   "file": "claims-1440-dark.jpg",
+   "axe": [],
+   "overflow": 0,
+   "split": [],
+   "errors": []
+  },
+  {
+   "name": "households",
+   "width": 1440,
+   "theme": "dark",
+   "file": "households-1440-dark.jpg",
+   "axe": [],
+   "overflow": 0,
+   "split": [],
+   "errors": []
+  },
+  {
+   "name": "recovery",
+   "width": 1440,
+   "theme": "dark",
+   "file": "recovery-1440-dark.jpg",
+   "axe": [],
+   "overflow": 0,
+   "split": [],
+   "errors": []
+  },
+  {
+   "name": "operators",
+   "width": 1440,
+   "theme": "dark",
+   "file": "operators-1440-dark.jpg",
+   "axe": [],
+   "overflow": 0,
+   "split": [],
+   "errors": []
+  },
+  {
+   "name": "audit",
+   "width": 1440,
+   "theme": "dark",
+   "file": "audit-1440-dark.jpg",
+   "axe": [],
+   "overflow": 0,
+   "split": [],
+   "errors": []
+  },
+  {
+   "name": "closed",
+   "width": 375,
+   "theme": "light",
+   "file": "closed-375-light.jpg",
+   "axe": [],
+   "overflow": 0,
+   "split": [],
+   "errors": [
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+   ]
+  },
+  {
+   "name": "queue",
+   "width": 375,
+   "theme": "light",
+   "file": "queue-375-light.jpg",
+   "axe": [],
+   "overflow": 0,
+   "split": [],
+   "errors": []
+  },
+  {
+   "name": "claims",
+   "width": 375,
+   "theme": "light",
+   "file": "claims-375-light.jpg",
+   "axe": [],
+   "overflow": 0,
+   "split": [],
+   "errors": []
+  },
+  {
+   "name": "households",
+   "width": 375,
+   "theme": "light",
+   "file": "households-375-light.jpg",
+   "axe": [],
+   "overflow": 0,
+   "split": [],
+   "errors": []
+  },
+  {
+   "name": "recovery",
+   "width": 375,
+   "theme": "light",
+   "file": "recovery-375-light.jpg",
+   "axe": [],
+   "overflow": 0,
+   "split": [],
+   "errors": []
+  },
+  {
+   "name": "operators",
+   "width": 375,
+   "theme": "light",
+   "file": "operators-375-light.jpg",
+   "axe": [],
+   "overflow": 0,
+   "split": [],
+   "errors": []
+  },
+  {
+   "name": "audit",
+   "width": 375,
+   "theme": "light",
+   "file": "audit-375-light.jpg",
+   "axe": [],
+   "overflow": 0,
+   "split": [],
+   "errors": []
+  },
+  {
+   "name": "closed",
+   "width": 375,
+   "theme": "dark",
+   "file": "closed-375-dark.png (not kept)",
+   "axe": [],
+   "overflow": 0,
+   "split": [],
+   "errors": [
+    "Failed to load resource: the server responded with a status of 403 (Forbidden)"
+   ]
+  },
+  {
+   "name": "queue",
+   "width": 375,
+   "theme": "dark",
+   "file": "queue-375-dark.png (not kept)",
+   "axe": [],
+   "overflow": 0,
+   "split": [],
+   "errors": []
+  },
+  {
+   "name": "claims",
+   "width": 375,
+   "theme": "dark",
+   "file": "claims-375-dark.png (not kept)",
+   "axe": [],
+   "overflow": 0,
+   "split": [],
+   "errors": []
+  },
+  {
+   "name": "households",
+   "width": 375,
+   "theme": "dark",
+   "file": "households-375-dark.png (not kept)",
+   "axe": [],
+   "overflow": 0,
+   "split": [],
+   "errors": []
+  },
+  {
+   "name": "recovery",
+   "width": 375,
+   "theme": "dark",
+   "file": "recovery-375-dark.png (not kept)",
+   "axe": [],
+   "overflow": 0,
+   "split": [],
+   "errors": []
+  },
+  {
+   "name": "operators",
+   "width": 375,
+   "theme": "dark",
+   "file": "operators-375-dark.png (not kept)",
+   "axe": [],
+   "overflow": 0,
+   "split": [],
+   "errors": []
+  },
+  {
+   "name": "audit",
+   "width": 375,
+   "theme": "dark",
+   "file": "audit-375-dark.png (not kept)",
+   "axe": [],
+   "overflow": 0,
+   "split": [],
+   "errors": []
+  }
+ ]
+}

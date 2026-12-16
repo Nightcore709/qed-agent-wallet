@@ -1,0 +1,24 @@
+manifest /data/backups/bk-20261213T235301Z-d6009f.manifest.json
+{
+  "mode": "apply",
+  "quotes": 0,
+  "dailyValues": 0,
+  "quoteHistory": 1736,
+  "byTableAndProvider": [
+    {
+      "table": "quote_history",
+      "provider": "unknown (no provider recorded)",
+      "rows": 1736
+    }
+  ],
+  "notTouched": [
+    "ledger",
+    "receipts",
+    "evidence cases",
+    "orders and fills",
+    "dispute packs",
+    "Ask turns",
+    "order-book snapshots"
+  ]
+}
+Removed. Audit row written (backup manifest /data/backups/bk-20261213T235301Z-d6009f.manifest.json). The ledger, receipts, orders and fills were not touched.

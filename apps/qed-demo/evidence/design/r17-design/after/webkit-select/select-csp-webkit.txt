@@ -1,0 +1,11 @@
+webkit | select made by script, not attached | console errors 1 | reports 1 | {"type":"csp-violation","url":"http://csp.test/","csp-report":{"document-uri":"http://csp.test/","referrer":"","violated-directive":"style-src-attr","effective-directive":"style-src-attr","blocked-uri":"inline","status-code":200,"source-file":"http://csp.test/","line-number":1,"column-number":130}}
+webkit | select made by script, attached | console errors 1 | reports 1 | {"type":"csp-violation","url":"http://csp.test/","csp-report":{"document-uri":"http://csp.test/","referrer":"","violated-directive":"style-src-attr","effective-directive":"style-src-attr","blocked-uri":"inline","status-code":200,"source-file":"http://csp.test/","line-number":1,"column-number":151}}
+webkit | select with an option, attached | console errors 1 | reports 1 | {"type":"csp-violation","url":"http://csp.test/","csp-report":{"document-uri":"http://csp.test/","referrer":"","violated-directive":"style-src-attr","effective-directive":"style-src-attr","blocked-uri":"inline","status-code":200,"source-file":"http://csp.test/","line-number":1,"column-number":142}}
+webkit | select made in another document (createHTMLDocument) | console errors 0 | reports 0
+webkit | input made by script, attached | console errors 0 | reports 0
+webkit | textarea made by script, attached | console errors 0 | reports 0
+webkit | details made by script, attached | console errors 0 | reports 0
+webkit | input type=date, attached | console errors 0 | reports 0
+webkit | nothing (control) | console errors 0 | reports 0
+webkit | select parsed from the page | reports 1
+webkit version 27.2

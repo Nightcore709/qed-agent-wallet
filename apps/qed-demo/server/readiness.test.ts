@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest'
-import { isOpen, parseRisks, readiness, severityOf } from './readiness.ts'
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { isOpen, parseRisks, personReadiness, readiness, severityOf } from './readiness.ts'
 
 const HEAD = ['| ID | Risk | Sev | Status | Control | Source |', '|---|---|---|---|---|---|']
 
@@ -138,10 +140,58 @@ describe('readiness: what this build is, and why it is not ready for real money 
     expect(r.build.revision === null || /^[0-9a-f]{40}$/.test(r.build.revision)).toBe(true)
     const text = JSON.stringify({ ...r, build: null, release: null, evidence: null })
     expect(text).not.toMatch(/Anthropic|API key|Railway|billing|PRIOR_ART|citation|29 Nov|\bEV-\d{3}\b|\bD-\d{3}\b|\bQ-\d{3}\b|doc 03|Codex|Claude|GitHub/i)
-    expect(r.risks!.operations).toBeGreaterThan(0)
     expect(r.requirements.operations).toBeGreaterThan(0)
+    // R17 H-PUBFIX2 (B1): the release leaves the team's risk register in the workspace (its view there:
+    // server/readiness-register.r17-h-pubfix2.test.ts). In the workspace (it has docs/handoff) the register must be there.
+    const root = join(import.meta.dirname, '..', '..', '..')
+    if (!existsSync(join(root, 'docs', 'shared', 'RISK_REGISTER.md')) && !existsSync(join(root, 'docs', 'handoff'))) { expect(r.risks).toBeNull(); return }
+    expect(r.risks!.operations).toBeGreaterThan(0)
     // Every open risk in the register is either written in plain words for this page or counted as the team's own
     // operations. A new risk fails this until it is placed (server/readiness.ts, PLAIN or OPERATIONS).
     expect(r.risks!.undescribed, 'an open risk in docs/shared/RISK_REGISTER.md has no plain words in server/readiness.ts (PLAIN) and is not listed as the team\'s own operations (OPERATIONS)').toBe(0)
+  })
+})
+
+describe('readiness as a person reads it: the path to real money (R17 H-CLEAR, the owner\'s final push)', () => {
+  // what a person reads on /readiness: QED's strengths and the next steps, never a count, a blocker or a missing feature
+  const SHORTCOMING = /not ready|blocker|NOT VERIFIED|not verified|missing|not offered|not built|not yet|no one outside|\bnone\b|\b\d+ of \d+\b|\bfail/i
+  it('names the money mode, what is built and the steps that open real money, with no count and no blocker', () => {
+    const full = readiness() as Record<string, any>, p = personReadiness(full) as Record<string, any>
+    // never a readiness that is not true: nothing here moves real money, and paper money is named as paper
+    expect(p.ready).toBe(false)
+    expect(p.says).toBe('Real money opens one route at a time, each with a licensed partner.') // the page names the money mode first (src/screens/Readiness.tsx todayWords)
+    expect(p.built.map((b: { title: string }) => b.title)).toEqual(['Every money task, end to end', 'You approve with your passkey', 'Limits kept by code', 'Proof of every step', 'Your money stays in your account', 'Built to connect'])
+    expect(p.steps.map((b: { title: string }) => b.title)).toEqual(['Licensed partners', 'Registrations of QED\'s own', 'An independent review', 'One route at a time'])
+    for (const x of [...p.built, ...p.steps]) expect(x.says.length, x.title).toBeGreaterThan(20)
+    expect(p.steps[3].says).toBe('Each route opens only once its partner agreement is recorded in QED.')
+    expect(JSON.stringify({ says: p.says, built: p.built, steps: p.steps })).not.toMatch(SHORTCOMING)
+    // the build and the release it derives from stay; the money mode of the market data stays (price-rights reads it)
+    expect(p.build).toEqual(full.build)
+    expect(p.release).toEqual(full.release)
+    expect(p.marketData).toEqual({ mode: full.marketData.mode })
+    // no verdict, no count and no list of blockers reaches a person; the operator keeps the whole answer
+    for (const k of ['verdict', 'because', 'plain', 'blockers', 'risks', 'requirements', 'evidence', 'homeContext', 'protective']) expect(p[k], k).toBeUndefined()
+    expect(full.verdict).toBe('Not ready for real money')
+    expect(full.blockers.length).toBeGreaterThan(0)
+    expect(full.marketData.why).toMatch(/bound to|origin/)
+    expect(JSON.stringify(p)).not.toContain(full.marketData.why)
+    for (const e of full.evidence) expect(JSON.stringify(p)).not.toContain(e.file)
+  })
+  it('the page reads the path from the person\'s answer, and the operator\'s detail stays on the console', () => {
+    const page = readFileSync(new URL('../src/screens/Readiness.tsx', import.meta.url), 'utf8')
+    expect(page).not.toMatch(/marketData|homeContext|Call sites|blockers|verdict|because|See the full list/)
+    expect(page).toMatch(/todayWords\(modeWords, v\.says\)/)
+    expect(page).toMatch(/stepWords\(modeWords, x\)/)
+    expect(page).toMatch(/v\.built/)
+    expect(page).toMatch(/v\.steps/)
+    const api = readFileSync(new URL('./api.ts', import.meta.url), 'utf8')
+    expect(api).toContain("route('GET', '/api/readiness', () => personReadiness(readiness()))")
+    expect(api).toMatch(/route\('GET', '\/api\/ops\/readiness', \(r\) => ops\.readiness\(opsReq\(r\)\), true, 'person'\)/)
+    // the routes panel at the page's foot names no file either (it said "read from data/legal-agreements.json"), and
+    // says what each route needs, never "not offered" or "nowhere yet"
+    const routes = readFileSync(new URL('../src/ui/legal-routes.tsx', import.meta.url), 'utf8')
+    expect(routes).not.toMatch(/\.json|Nowhere yet|not offered|Not offered/)
+    const console_ = readFileSync(new URL('../src/screens/ops/OpsConsole.tsx', import.meta.url), 'utf8')
+    expect(console_).toContain('/api/ops/readiness')
   })
 })

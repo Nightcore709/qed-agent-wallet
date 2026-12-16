@@ -2,7 +2,7 @@
  * The investment idea's record as the server sends it and Grow draws it (R13, the central Grow journey). Money is in
  * paise; a per-rupee outcome is what one rupee put in would be worth at the end of a window, net of costs and modelled tax.
  */
-import type { IdeaPlan, Question } from './ideaParse.ts'
+import type { IdeaIntent, IdeaPlan, Question } from './ideaParse.ts'
 import type { Difference, Stress } from './ideaEval.ts'
 
 export type Verdict = 'yes' | 'no' | 'caution' | 'unknown'
@@ -12,7 +12,7 @@ export type JudgementKey = 'implementable' | 'affordable' | 'eligible' | 'compat
 export interface Judgement { key: JudgementKey; title: string; verdict: Verdict; says: string }
 
 export interface IdeaReadView {
-  reading: { plan: IdeaPlan; heard: string[]; questions: Question[]; refusal: string | null }
+  reading: { plan: IdeaPlan; heard: string[]; questions: Question[]; refusal: string | null; intent?: IdeaIntent }
   instrument: { id: string; name: string; kind: string } | null
   free: number
 }
@@ -33,6 +33,8 @@ export interface Evidence {
   /** recorded: published prices this app recorded; synthetic: generated on this QED installation; none: no record of the idea */
   basis: 'recorded' | 'synthetic' | 'none'
   source: string
+  /** The provider ids of every series used (shared/price-rights.ts): the page shows each one's required attribution. Absent on an idea saved before R15. */
+  sources?: string[]
   horizonDays: number; windows: number; firstStart: string | null; lastStart: string | null
   outcomes: Outcome[]
   claims: Claim[]
@@ -61,6 +63,54 @@ export interface Investigation {
   choices: Choice[]
   /** the run day and end of an instruction this would become, in words */
   schedule: string | null
+  /** R15: every field the words asked for, with the words it came from (absent on an idea saved before R15) */
+  intent?: IdeaIntent
+  /** R15: a request to split a sum across several securities: research only, nothing is placed or drafted by it */
+  allocation?: AllocationStudy
+}
+
+/** One way to split the sum, by a stated fixed rule (no model). Amounts in paise. */
+export interface AllocationCandidate {
+  id: 'equal' | 'riskparity' | 'minvar'
+  label: string
+  /** the rule, in words */
+  rule: string
+  built: boolean
+  /** why it could not be built, when it could not */
+  why: string | null
+  legs: { instrumentId: string; name: string; weightBps: number; amount: number; stamp: number }[]
+  /** stamp duty on the purchases, paise */
+  costs: number
+  checks: { free: { ok: boolean; says: string }; floor: { ok: boolean; worstAfter: number; says: string }; minimum: { ok: boolean; says: string } }
+  /** what the record shows on past windows of the horizon; null: cannot tell */
+  record: null | { windows: number; from: string; to: string; horizonDays: number; median: number; low: number; lostIn: number; medianValue: number; lowValue: number; cashValue: number | null; vsNothing: string }
+  /** the record's reason when it cannot tell */
+  recordSays: string
+  /** the engine's amount at risk on these parts (buyAtRisk: costs, rounding and each fund's limit fall), paise */
+  atRisk: number
+}
+export interface AllocationStudy {
+  asked: { amount: number; count: number; horizonMonths: number | null; risk: 'low' | 'moderate' | 'high' | null; cadence: 'once' | 'monthly'; market: string | null }
+  /** can QED build it: the exact reason when it cannot, and one useful next action */
+  can: { yes: boolean; says: string; next: { label: string; to: string } | null }
+  /** the universe the securities are chosen from, and the rule that chooses them */
+  universe: { rule: string; chosen: string[]; leftOut: string[] }
+  riskNote: string
+  /** true when the prices behind any figure are generated on this installation: then no past figure is shown */
+  generated: boolean
+  /** each chosen fund's limit fall (the one the floor check uses), from the engine */
+  falls: { instrumentId: string; name: string; fall: number }[]
+  /** what must stay in the bank for what is due, and by when (the engine's liquidity) */
+  mustStay: number
+  mustStayBy: string | null
+  free: number
+  floor: number
+  worstBefore: number
+  candidates: AllocationCandidate[]
+  basis: 'recorded' | 'synthetic' | 'none'
+  source: string
+  sources: string[]
+  notes: string[]
 }
 
 export interface IdeaSummary { id: string; text: string; title: string; createdAt: number; state: IdeaState; choice: ChoiceId | null; revises: string | null }

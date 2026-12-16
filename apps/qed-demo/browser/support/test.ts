@@ -24,12 +24,31 @@ import { appendFileSync, mkdirSync } from 'node:fs'
 import { loadavg } from 'node:os'
 import { join } from 'node:path'
 import { test as base } from '@playwright/test'
+import { attachRecorder, setWho } from '../coverage/record.ts'
 import { opensPageWithin } from './browser-check.ts'
 
 /** Opening a context and a blank page takes well under a second here, and some seconds at the heaviest load measured. */
 export const START_CHECK_MS = 60_000
 
-export const test = base.extend<{ closeContextsLeftOpen: void }>({
+/**
+ * R15 every-control coverage (browser/coverage/): with QED_COVERAGE set, every context a test opens records the controls its pages'
+ * events reach (browser/coverage/record.ts). Nothing changes when it is unset: no script is added to any page.
+ */
+const RECORD = (): boolean => !!process.env.QED_COVERAGE
+
+export const test = base.extend<{ closeContextsLeftOpen: void; coverageRecorder: void }>({
+  coverageRecorder: [async ({ browser }, use, testInfo) => {
+    if (!RECORD()) { await use(); return }
+    setWho(`${testInfo.file.split('/').pop()}: ${testInfo.title}`)
+    const original = browser.newContext.bind(browser)
+    browser.newContext = (async (...args: Parameters<typeof original>) => { const c = await original(...args); await attachRecorder(c); return c }) as typeof browser.newContext
+    const originalPage = browser.newPage.bind(browser)
+    browser.newPage = (async (...args: Parameters<typeof originalPage>) => { const p = await originalPage(...args); await attachRecorder(p.context()); return p }) as typeof browser.newPage
+    await use()
+    browser.newContext = original
+    browser.newPage = originalPage
+  }, { auto: true, title: 'record the controls the test operates (QED_COVERAGE)' }],
+
   browser: [async ({ browser, playwright, browserName }, use, workerInfo) => {
     if (await opensPageWithin(browser, START_CHECK_MS)) { await use(browser); return }
     const record = (line: string): void => {

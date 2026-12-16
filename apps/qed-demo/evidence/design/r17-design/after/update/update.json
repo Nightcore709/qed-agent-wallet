@@ -1,0 +1,62 @@
+[
+ {
+  "width": 1440,
+  "theme": "dark",
+  "once": 1,
+  "afterNav": 1,
+  "whileTyping": 0,
+  "afterEmpty": 1,
+  "whileSheet": -1,
+  "tabReachesReload": true,
+  "liveRegion": 1,
+  "reloadAsked": 1,
+  "afterLater": 0,
+  "againAfterLater": 0,
+  "signedOut": 1
+ },
+ {
+  "width": 1440,
+  "theme": "light",
+  "once": 1,
+  "afterNav": 1,
+  "whileTyping": 0,
+  "afterEmpty": 1,
+  "whileSheet": -1,
+  "tabReachesReload": true,
+  "liveRegion": 1,
+  "reloadAsked": 1,
+  "afterLater": 0,
+  "againAfterLater": 0,
+  "signedOut": 1
+ },
+ {
+  "width": 375,
+  "theme": "dark",
+  "once": 1,
+  "afterNav": 1,
+  "whileTyping": 0,
+  "afterEmpty": 1,
+  "whileSheet": 0,
+  "tabReachesReload": true,
+  "liveRegion": 1,
+  "reloadAsked": 1,
+  "afterLater": 0,
+  "againAfterLater": 0,
+  "signedOut": 1
+ },
+ {
+  "width": 375,
+  "theme": "light",
+  "once": 1,
+  "afterNav": 1,
+  "whileTyping": 0,
+  "afterEmpty": 1,
+  "whileSheet": 0,
+  "tabReachesReload": true,
+  "liveRegion": 1,
+  "reloadAsked": 1,
+  "afterLater": 0,
+  "againAfterLater": 0,
+  "signedOut": 1
+ }
+]

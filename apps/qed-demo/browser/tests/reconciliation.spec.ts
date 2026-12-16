@@ -8,6 +8,7 @@ import { expect, type Page, test } from '../support/test.ts'
 import { addAuthenticator } from '../support/passkey.ts'
 import { addPayeeOnSpend } from '../support/payee.ts'
 import { force, query } from '../support/stack.ts'
+import { fillHousehold } from '../support/household.ts' // R17 G-SETUP: every set-up field, typed
 
 const unique = (p: string) => `${p}${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`
 async function newOwner(page: Page): Promise<string> {
@@ -19,7 +20,7 @@ async function newOwner(page: Page): Promise<string> {
   await page.getByLabel('Name to sign with').fill(`Owner ${handle}`)
   await page.getByRole('button', { name: 'Create account with a passkey' }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
-  await page.getByRole('button', { name: 'Open the household' }).click()
+  await fillHousehold(page); await page.getByRole('button', { name: 'Open the household' }).click()
   await expect(page.getByRole('button', { name: 'Open the household' })).toHaveCount(0)
   return handle
 }
@@ -43,10 +44,15 @@ test('a finished payment whose rail record differs is shown as needing attention
   const row = page.getByRole('link', { name: /Pay ₹500 to Corner Shop/ }).locator('xpath=ancestor::li[1]')
   await expect(row).toContainText('Needs attention: the venue\'s record differs')
   await expect(row.getByText('Completed', { exact: true })).toHaveCount(0)
-  await page.goto('/activity?view=list') // R14: Activity opens on its folders; the day book is the list
+  await page.goto('/activity?view=list') // R14: Activity opens on its folders; the ledger is the list
   await expect(page.getByText('Needs attention: the venue\'s record differs').first()).toBeVisible()
   await page.goto(`/record/${a!.id}`)
   await expect(page.getByText('Needs attention: the venue\'s record differs').first()).toBeVisible()
-  await expect(page.getByText(/Finished, but it needs attention/)).toBeVisible()
+  // R16: the stages are a fold on the record (src/screens/Record.tsx), drawn only once it is opened; both checks below
+  // read the opened stages
+  const stages = page.locator('details', { has: page.getByRole('heading', { name: 'Every stage, with its time', exact: true }) })
+  await stages.locator(':scope > summary').click()
+  await expect(stages).toHaveAttribute('open', '')
+  await expect(stages.getByText(/Finished, but it needs attention/)).toBeVisible()
   await expect(page.getByText(/^Finished: done$/)).toHaveCount(0)
 })

@@ -9,8 +9,9 @@
  */
 import { BellRing, Inbox, Moon, Repeat } from 'lucide-react'
 import { type ReactNode, useEffect, useState } from 'react'
-import { api, fmt, useData } from '../lib/core.ts'
+import { api, fmt, getDisplayZone, useData } from '../lib/core.ts'
 import { KindTag } from '../ui/kinds.tsx'
+import { notifyClockWords } from '../ui/notify-clock.ts'
 import { Btn, Field, Loading, Note, Problem, Stamp, useAction, useMasonry, useSession } from '../ui/kit.tsx'
 import { withPasskeyIfAsked } from './Protect.tsx'
 
@@ -55,7 +56,7 @@ export function NotificationsScreen() {
   // A change to your security asks for a passkey when this session was opened with a password (server/api.ts).
   const ack = useAction(async (id: string) => { await withPasskeyIfAsked(() => api('POST', `/api/notices/${id}/ack`), session.hasPasskey); v.reload() })
   const save = useAction(async () => { if (prefs) { const r = await api<{ prefs: Prefs }>('POST', '/api/notify/prefs', prefs); setPrefs(r.prefs); v.reload() } })
-  const head = <header className="page-head"><div><h1>Notifications</h1><p>What QED tells you, and when. A notice is only a message: it moves no money and stops nothing. To stop QED, use Pause; to change what it may do, change a limit you signed. QED's checks run whether or not you read a notice.</p></div></header>
+  const head = <header className="page-head"><div><h1>Notifications</h1><p>What QED tells you, and when. A notice moves no money and stops nothing.</p></div></header>
   if (!v.data || !prefs) return <div className="pr pr-nt">{head}{v.error ? <Problem error={v.error} /> : <div className="page-wait"><Loading what="Opening notifications" /></div>}</div>
   const d = v.data
   const f = save.error?.fields ?? {}
@@ -106,7 +107,7 @@ export function NotificationsScreen() {
         </section> : null}
 
         <section data-col="1" className="panel pr-nt-set" aria-labelledby="nt-set-h">
-          <div className="pr-nt-head"><h2 id="nt-set-h">Settings</h2><KindTag kind="set" /><p>Indian time</p></div>
+          <div className="pr-nt-head"><h2 id="nt-set-h">Settings</h2><KindTag kind="set" /><p data-testid="notify-clock">{notifyClockWords(getDisplayZone())}</p></div>
           <form className="pr-nt-form" onSubmit={(e) => { e.preventDefault(); void save.run() }}>
             <div className="form-grid cols-2 fields">
             <Field label="Quiet hours from" error={f.quietFrom}>{(p) => <input {...p} type="time" className="input" value={prefs.quietFrom ?? ''} onChange={(e) => setPrefs({ ...prefs, quietFrom: e.target.value || null })} />}</Field>

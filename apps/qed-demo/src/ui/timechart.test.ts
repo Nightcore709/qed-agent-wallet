@@ -71,7 +71,8 @@ describe('a stretch with nothing recorded', () => {
   it('names both axes: what the values count, and whose clock the times are in', () => {
     const html = draw(360)
     expect(html).toContain('>₹ per BTC<')
-    expect(html).toContain('>India time<')
+    // R17 D-c: the clock is named by its zone: the household's (India's here, IST); a published value's day is its publisher's
+    expect(html).toContain('>IST<')
   })
   it('is said in words a person uses', () => {
     expect(duration(50_000)).toBe('50 s')

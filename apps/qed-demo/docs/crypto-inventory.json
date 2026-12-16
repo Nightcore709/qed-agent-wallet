@@ -6,26 +6,32 @@
   "@noble/curves/secp256k1": "secp256k1 public keys from candidate private keys, to recognise a published key by its address without storing the key (scripts/never-appear.ts). Never signs.",
   "@noble/hashes/scrypt": "scrypt in the browser (N=2^15, r=8, p=1, 48 bytes) turning a wallet's recovery code into its P-256 recovery key (src/lib/passkey.ts).",
   "@noble/hashes/sha2": "SHA-256 of the digest a wallet's recovery key signs, in the browser (src/lib/passkey.ts).",
-  "@noble/hashes/sha3": "Keccak-256: Ethereum addresses and instrument ids (shared/instrument.ts, scripts/never-appear.ts).",
-  "@simplewebauthn/browser": "The browser side of the WebAuthn ceremonies (src/lib/passkey.ts): the platform authenticator holds the private key; QED never sees it.",
+  "@noble/hashes/sha3": "Keccak-256: Ethereum addresses and instrument ids (shared/instrument.ts, scripts/never-appear.ts). R15 F-13: the Keccak-256 of an event's signature (its topic 0), to decode a receipt's logs with the contract's own ABI when an evidence case is checked against the chain (server/event-abis.ts); public data, no secret. D-245: the owner account's signer id of a passkey, keccak256(abi.encode(x, y)), to check that the passkey that signed is the approver the account recorded (server/evidence-verify.ts); public keys only.",
+  "@noble/hashes/utils": "Byte and hex encoding around that Keccak-256 (bytesToHex, utf8ToBytes; server/event-abis.ts, R15 F-13). Encoding only: no key, no secret, no randomness.",
+  "@simplewebauthn/browser": "The browser side of the WebAuthn ceremonies (src/lib/passkey.ts): the platform authenticator holds the private key; QED never sees it. R17 OPS: the operator console's prompt to sign a four-eyes proposal or approval over its hash (src/screens/ops/ops-sign.ts).",
   "@simplewebauthn/server": "WebAuthn ceremonies: passkey registration and assertion verification, ES256 (P-256) only, user verification required (server/passkeys.ts, recovery.ts); the software authenticator of the tests and scripts (server/softauthn.ts, scripts/security.ts).",
   "node:crypto.KeyObject": "Typed key handles for AES-GCM data keys and HMAC keys (server/keys.ts) and the software authenticator's P-256 key (server/softauthn.ts). R14: the RSA keys of an OpenID Connect issuer (server/google.ts, server/oidc-standin.ts).",
   "node:crypto.X509Certificate": "Reads a self-signed certificate a rehearsal makes for its own loopback TLS (scripts/prod-rehearsal.ts). No certificate is trusted from elsewhere.",
   "node:crypto.createCipheriv": "AES-256-GCM sealing (random 96-bit nonce, 128-bit tag): data-encryption keys and backups (server/keys.ts), a person's export key (server/records.ts). docs/ENCRYPTION.md section 3.",
   "node:crypto.createDecipheriv": "AES-256-GCM opening, the tag checked first (server/keys.ts, server/records.ts).",
-  "node:crypto.createHash": "SHA-256 only: session-token and link-token hashes at rest, approval and document hashes, receipt and decision hash chains, a dispute pack's digest and its offline re-check (server/dispute-pack-verify.ts), file and release fingerprints, the SHA-256 of a WebAuthn RP id; SHA-256 over pre-v3 recovery codes (layered under scrypt, server/core.ts layerLegacyCodes); the SHA-256 of a WebAuthn assertion's clientDataJSON, in the data a passkey signs over a workspace's currency configuration (chain/rail/webauthn.ts); and a one-way digest of a session's stored hash, naming the session in Ask's spending records (server/ask-models.ts). R14: the PKCE S256 challenge of a Google sign-in (server/google.ts pkceChallenge), and its check by the stand-in issuer.",
-  "node:crypto.createHmac": "HMAC-SHA-256: the keyring's metadata check (server/keys.ts) and AWS Signature V4 for the off-site copy (server/offsite.ts). R14: the per-address salt of a sign-in tag, HMAC-SHA-256 of the lower-cased address under the installation's own random salt (server/auth.ts emailTag).",
-  "node:crypto.createPublicKey": "P-256 public keys (JWK) to verify passkey signatures without the server (evidence re-verification, server/evidence-verify.ts; vault signers, server/rail-signers.ts, chain/rail/signers.ts, chain/rail/host.ts; a workspace's currency configuration, chain/rail/webauthn.ts; scripts/security.ts). R14: the RSA public keys of Google's JWKS, to verify ID tokens (server/google.ts); the stand-in issuer's public key in its tests.",
+  "node:crypto.createHash": "SHA-256 only: session-token and link-token hashes at rest, approval and document hashes, receipt and decision hash chains, a dispute pack's digest and its offline re-check (server/dispute-pack-verify.ts), file and release fingerprints, the SHA-256 of a WebAuthn RP id; SHA-256 over pre-v3 recovery codes (layered under scrypt, server/core.ts layerLegacyCodes); the SHA-256 of a WebAuthn assertion's clientDataJSON, in the data a passkey signs over a workspace's currency configuration (chain/rail/webauthn.ts); and a one-way digest of a session's stored hash, naming the session in Ask's spending records (server/ask-models.ts). R14: the PKCE S256 challenge of a Google sign-in (server/google.ts pkceChallenge), and its check by the stand-in issuer. R17: the SHA-256 of an outbox row's canonical request (server/outbox.ts), which the worker recomputes before every call to a provider. (ADR-6): SHA-256 of the signed checkpoints, of the sorted list of every chain's id, length and head, of household ids in chain ids (server/checkpoints.ts), and of key statements, whose hash is the fingerprint the owner keeps (server/signing-keys; R17 round 4: the SHA-256 of an operator resolution, which the second operator's passkey assertion is over (server/outbox-resolution.ts); R17 RISK: the hash chain of a case's evidence and the hash two operators approve (server/cases), the SHA-256 pin of the risk table (server/risk/table.ts), the hash of a notice version a consent was given for (server/risk/consent.ts) and a hash of a browser's user-agent in a device record, never the string (server/risk/devices.ts); R17 identity lane: a short SHA-256 fingerprint names a sanctions list file's content as its version (server/screening/engine.ts) and derives a screening's and a watch's id from QED's own key (server/screening/local-port.ts); neither is a secret; and the SHA-256 of each table's rows, as canonical text, that proves a move from SQLite to PostgreSQL moved whole (server/pg-move.ts). R14: the PKCE S256 challenge of a Google sign-in (server/google.ts pkceChallenge), and its check by the stand-in issuer. R17: the SHA-256 of an outbox row's canonical request (server/outbox.ts), which the worker recomputes before every call to a provider. (ADR-6): SHA-256 of the signed checkpoints, of the sorted list of every chain's id, length and head, of household ids in chain ids (server/checkpoints.ts), and of key statements, whose hash is the fingerprint the owner keeps (server/signing-keys; R17 round 4: the SHA-256 of an operator resolution, which the second operator's passkey assertion is over (server/outbox-resolution.ts).",
+  "node:crypto.createHmac": "HMAC-SHA-256: the keyring's metadata check (server/keys.ts) and AWS Signature V4 for the off-site copy (server/offsite.ts). R14: the per-address salt of a sign-in tag, HMAC-SHA-256 of the lower-cased address under the installation's own random salt (server/auth.ts emailTag). R17 OPS: the fingerprint of an identity check (server/ops/identity.ts), HMAC-SHA-256 of the verified legal name and date of birth under a random key made for this installation, so two checks can be told to be one person or not while no name or date is kept; and the signature of a checkpoint of the operators' audit chain (server/ops/audit-chain.ts), HMAC-SHA-256 over its row number and hash under a random key made for this installation, so a checkpoint written or edited by hand does not count (the key is in the same database: it stops a stray or stale checkpoint, not a writer who holds the database). R17 identity lane: Persona's documented webhook signature, HMAC-SHA-256 of \"<t>.<body>\" under the webhook secret (server/adapters/persona/hook.ts), and Sumsub's documented request signature, HMAC-SHA-256 of ts, method, URI and body under the app token's secret key (server/adapters/sumsub/index.ts); their simulators (sim/persona, sim/sumsub) compute the same signatures to test against.",
+  "node:crypto.createPrivateKey": "R15: the demo seed's software passkey is read back from the PEM the seed saved (scripts/lib/persistent-authenticator.ts), so a second run of the seed signs in with the passkey the first run made. A script's key for disposable demo accounts on a local installation, kept in the seed's git-ignored mode-600 file; no product path reads a private key this way.",
+  "node:crypto.createPublicKey": "P-256 public keys (JWK) to verify passkey signatures without the server (evidence re-verification, server/evidence-verify.ts; vault signers, server/rail-signers.ts, chain/rail/signers.ts, chain/rail/host.ts; a workspace's currency configuration, chain/rail/webauthn.ts; scripts/security.ts). R15: the stored passkey of each approval's signer (server/approval-proof.ts). R14: the RSA public keys of Google's JWKS, to verify ID tokens (server/google.ts); the stand-in issuer's public key in its tests.",
   "node:crypto.createSecretKey": "Wraps 32 random bytes as a secret KeyObject (server/keys.ts).",
   "node:crypto.createSign": "ECDSA P-256 signing by the software authenticator, for tests and scripts only (server/softauthn.ts); never a person's key. R14: RS256 signing of ID tokens by the local stand-in issuer, for tests only (server/oidc-standin.ts); never Google's key.",
-  "node:crypto.generateKeyPairSync": "Key pairs made for tests and rehearsals only: the software authenticator's P-256 credential, an Ed25519 key the security suite offers to prove it is refused, a rehearsal's TLS key. R14: the stand-in issuer's RSA-2048 key, made for each test run (server/oidc-standin.ts).",
+  "node:crypto.decapsulate": "R17 (ADR-6, decisions 4 and 13): ML-KEM-1024 decapsulation in the hand-off's key exchange (server/pq.ts) and in the start-up self-test's known answers (server/pq-selftest.ts).",
+  "node:crypto.diffieHellman": "R17 (ADR-6, decision 4): ECDH on P-384, the classical half of the hand-off's key exchange, joined with ML-KEM-1024 by SHA3-256 (server/pq.ts); and its known answer in the self-test (server/pq-selftest.ts). Never used alone.",
+  "node:crypto.encapsulate": "R17 (ADR-6, decision 4): ML-KEM-1024 encapsulation, the post-quantum half of the hand-off's key exchange id-MLKEM1024-ECDH-P384-SHA3-256 (server/pq.ts, the one hybrid module). Never used alone.",
+  "node:crypto.generateKeyPairSync": "Key pairs made for tests and rehearsals only: the software authenticator's P-256 credential, an Ed25519 key the security suite offers to prove it is refused, a rehearsal's TLS key. R14: the stand-in issuer's RSA-2048 key, made for each test run (server/oidc-standin.ts). R17 (ADR-6): the receiving key of the hand-off (ML-KEM-1024 and P-384), the ephemeral P-384 key of each hand-off, and QED's signing keys (ML-DSA-65 with Ed25519; SLH-DSA-SHA2-192s), one key for one purpose (server/pq.ts).",
   "node:crypto.hkdfSync": "HKDF-SHA-256: two keys from the KEK, one to wrap data keys and one for the keyring's HMAC (server/keys.ts); the vault host's per-purpose keys from its master secret (chain/rail/keys.ts).",
-  "node:crypto.randomBytes": "The CSPRNG for every secret and id: session tokens (256 bits), CSRF tokens (192), CSP nonces (144), approval nonces (128), recovery and contact codes (80 bits, stored with scrypt), link tokens, salts, data keys and KEKs (256), the vault service's bearer token and master secret (256), object ids (50 random bits: identifiers, not secrets). R14: the state, nonce, PKCE verifier and browser binding of a Google sign-in (256 bits each, server/google.ts); the digits that make a handle free (server/access.ts, not a secret).",
+  "node:crypto.randomBytes": "The CSPRNG for every secret and id: session tokens (256 bits), CSRF tokens (192), CSP nonces (144), approval nonces (128), recovery and contact codes (80 bits, stored with scrypt), link tokens, salts, data keys and KEKs (256), the vault service's bearer token and master secret (256), object ids (50 random bits: identifiers, not secrets). R14: the state, nonce, PKCE verifier and browser binding of a Google sign-in (256 bits each, server/google.ts); the digits that make a handle free (server/access.ts, not a secret). R17 (ADR-6): the installation's id (server/signing-keys.ts makeInstallation; OPS: that fingerprint's installation key (256 bits, server/ops/identity.ts), and the key that signs the operators' audit log's checkpoints (256 bits, server/ops/audit-chain.ts).",
   "node:crypto.randomUUID": "Identifiers that are not secrets (the vault service's request ids, chain/rail).",
   "node:crypto.scrypt": "Password hashing (N=2^17, r=8, p=1, 32-byte key, per-user 128-bit salt: server/auth.ts) and recovery-code checks off the event loop (N=2^14: server/passkeys.ts). R14: the sign-in tag of an address and a password, at the password hash's own cost, so a sign-in by address costs one derivation whoever uses the address (server/auth.ts emailTag).",
   "node:crypto.scryptSync": "Recovery and contact codes at rest (N=2^14, r=8, p=1: server/passkeys.ts) and the layering of pre-v3 codes (server/core.ts).",
-  "node:crypto.timingSafeEqual": "Constant-time comparison of every secret: password hashes, recovery codes, reference secrets, the CSRF token (since R13 hardening), the vault service's bearer token, the adviser's token, keyring checks. R14: sign-in tags, the nonce of an ID token and the browser binding of a Google sign-in.",
-  "node:crypto.verify": "ECDSA P-256 verification of stored passkey signatures without the server's own code path (server/evidence-verify.ts, server/rail-signers.ts, scripts/security.ts); and of the passkey assertions over a workspace's currency configuration, checked by the vault service before anything is deployed for it, as the owner account would check them (chain/rail/webauthn.ts verifyAssertionOffChain, money-model S5). R14: RS256 (RSASSA-PKCS1-v1_5 with SHA-256, keys of 2048 bits or more) verification of Google ID tokens (server/google.ts verifyIdToken).",
+  "node:crypto.timingSafeEqual": "Constant-time comparison of every secret: password hashes, recovery codes, reference secrets, the CSRF token (since R13 hardening), an operators' audit checkpoint's signature (server/ops/audit-chain.ts), the vault service's bearer token, the adviser's token, keyring checks. R14: sign-in tags, the nonce of an ID token and the browser binding of a Google sign-in. R17: Postmark's webhook credential, compared in constant time (server/adapters/postmark/hook.ts). R17 identity lane: Persona's webhook signature, compared in constant time (server/adapters/persona/hook.ts; its simulator and Sumsub's check theirs the same way).",
+  "node:crypto.verify": "ECDSA P-256 verification of stored passkey signatures without the server's own code path (server/evidence-verify.ts, server/rail-signers.ts, scripts/security.ts); and of the passkey assertions over a workspace's currency configuration, checked by the vault service before anything is deployed for it, as the owner account would check them (chain/rail/webauthn.ts verifyAssertionOffChain, money-model S5). R15 (review F-1): the passkey assertions stored with every approval, checked by the API when it accepts one and by the engine before it acts on one (server/approval-proof.ts). R14: RS256 (RSASSA-PKCS1-v1_5 with SHA-256, keys of 2048 bits or more) verification of Google ID tokens (server/google.ts verifyIdToken). R17 (ADR-6): ML-DSA-65, Ed25519 and SLH-DSA-SHA2-192s verification of QED's own signatures, always both halves of the composite (server/pq.ts), and the standards' verification vectors in the start-up self-test (server/pq-selftest.ts).",
+  "node:crypto.sign": "ECDSA P-256 over SHA-256 by the software authenticator and the recovery-code key, for tests, the seeded demonstration and the wallet recovery tool (chain/accounts/webauthn.ts, imported there as nodeSign); never a person's passkey. || R17 CUSTODY: signing by the key-custody custodians that hold a key in process: Ed25519, ECDSA P-256 under SHA-256 and ML-DSA-65 by the sealed-file custodian (server/custody/sealed-file.ts), and, for the SIMULATOR flavour only, the ES256 VAPID token signed with a throw-away in-memory key (server/adapters/web-push/index.ts). In live the VAPID key is a custody key: the worker registers a signer that calls key custody, and the adapter never holds the private key. The PKCS #11 and cloud custodians sign inside the token or the service.",
   "solidity.signatures-or-hashes": "On chain: QEDOwnerAccount verifies passkey (P-256, EIP-7951 precompile) signatures over EIP-712 digests; the bounty and dispute escrows hash and check signed terms (keccak256, ECDSA). Outside this app's runtime; Slither and Forge are their checks.",
   "viem.hashTypedData": "EIP-712 digests of the bounty board's terms (chain/rail/bounties.ts).",
   "viem.keccak256": "Keccak-256 for chain digests, ids and EIP-712 parts (chain/rail).",
@@ -33,16 +39,38 @@
   "viem.recoverAddress": "The co-signer recovers who signed a certificate (chain/rail/cosigner-engine.ts).",
   "viem.recoverMessageAddress": "As recoverAddress, for signed messages (chain/rail/cosigner.ts, cosigner-engine.ts; chain/rail/self-test.ts recovers the signer of the co-signer's self-test for the deployed image's isolation check).",
   "viem.sha256": "SHA-256 in the vault service (chain/rail).",
-  "viem.signMessage": "The vault service's own roles sign certificates and mandates on the test chain (chain/rail). No person's authority: the owner account checks the person's passkey. The co-signer also signs one fixed self-test text (EIP-191, never a certificate; chain/rail/cosigner.ts COSIGNER_SELF_TEST) so the deployed image's isolation check can see it still signs.",
+  "viem.signMessage": "The vault service's own roles sign certificates and mandates on the test chain (chain/rail). No person's authority: the owner account checks the person's passkey. The co-signer also signs one fixed self-test text (EIP-191, never a certificate; chain/rail/cosigner.ts COSIGNER_SELF_TEST) so the deployed image's isolation check can see it still signs. R15: chain/rail/clearing.ts calls the passkey owner's signMessage (named alike, not a service key): the household's passkey signs a clearing claim or its leaving through the owner account (ERC-1271), checked on chain.",
   "webcrypto.getRandomValues": "Browser-side random values: the wallet recovery code (130 bits, src/lib/passkey.ts).",
-  "webcrypto.randomUUID": "Idempotency keys the interface sends with a request (src/screens, src/ui): identifiers, not secrets."
+  "webcrypto.randomUUID": "Idempotency keys the interface sends with a request (src/screens, src/ui): identifiers, not secrets.",
+  "node:crypto.createECDH": "Derives the P-256 public point from a 32-byte scalar (the recovery-code key and the software authenticator) so the chain client can build the contract's public-key arguments (chain/accounts/webauthn.ts). No key agreement is made. || R17 CUSTODY: P-256 key agreement for Web Push message encryption (RFC 8291): QED's own ephemeral application-server key and the browser's subscription key give the shared secret that HKDF turns into the content key (server/adapters/web-push/index.ts). The VAPID signing key (RFC 8292) is the same curve; it is QED's own and is held through key custody, never sent."
  },
  "sites": {
+  "browser/support/r15.ts": [
+   "node:crypto.createPrivateKey"
+  ],
   "chain/accounts/src/QEDOwnerAccount.sol": [
    "solidity.signatures-or-hashes"
   ],
+  "chain/accounts/webauthn.ts": [
+   "node:crypto.KeyObject",
+   "node:crypto.createECDH",
+   "node:crypto.createHash",
+   "node:crypto.createPrivateKey",
+   "node:crypto.createPublicKey",
+   "node:crypto.generateKeyPairSync",
+   "node:crypto.randomBytes",
+   "node:crypto.scryptSync",
+   "node:crypto.sign",
+   "node:crypto.verify"
+  ],
+  "chain/bounties/scripts/export-artifacts.mjs": [
+   "node:crypto.createHash"
+  ],
   "chain/bounties/src/QEDBountyBoard.sol": [
    "solidity.signatures-or-hashes"
+  ],
+  "chain/disputes/scripts/export-artifacts.mjs": [
+   "node:crypto.createHash"
   ],
   "chain/disputes/src/QEDDisputeEscrow.sol": [
    "solidity.signatures-or-hashes"
@@ -51,6 +79,10 @@
    "node:crypto.randomBytes",
    "viem.hashTypedData",
    "viem.keccak256"
+  ],
+  "chain/rail/clearing.ts": [
+   "viem.keccak256",
+   "viem.signMessage"
   ],
   "chain/rail/cosigner-engine.ts": [
    "viem.keccak256",
@@ -143,6 +175,26 @@
    "viem.keccak256",
    "viem.sha256"
   ],
+  "chain/scripts/assemble-tree.mjs": [
+   "node:crypto.createHash"
+  ],
+  "chain/scripts/fork-cosigner.mjs": [
+   "viem.keccak256",
+   "viem.recoverAddress",
+   "viem.recoverMessageAddress"
+  ],
+  "chain/scripts/vendor.mjs": [
+   "node:crypto.createHash"
+  ],
+  "chain/scripts/verify-vendored.mjs": [
+   "node:crypto.createHash"
+  ],
+  "chain/terms.ts": [
+   "node:crypto.createHash"
+  ],
+  "chain/zk-optional/enable.mjs": [
+   "node:crypto.createHash"
+  ],
   "scripts/adversarial-ask.ts": [
    "node:crypto.createHash",
    "node:crypto.randomBytes"
@@ -150,21 +202,48 @@
   "scripts/away.ts": [
    "node:crypto.randomBytes"
   ],
-  "scripts/deploy/supervise.ts": [
+  "scripts/blocked-ports-check.ts": [
    "node:crypto.createHash"
+  ],
+  "scripts/demo-seed.ts": [
+   "node:crypto.randomBytes"
+  ],
+  "scripts/deploy/supervise.ts": [
+   "node:crypto.createHash",
+   "node:crypto.randomBytes"
   ],
   "scripts/design-onboarding.ts": [
    "node:crypto.randomBytes"
+  ],
+  "scripts/evidence-cases.ts": [
+   "node:crypto.randomBytes"
+  ],
+  "scripts/icons.ts": [
+   "node:crypto.createHash"
   ],
   "scripts/import-limits.ts": [
    "node:crypto.createHash"
   ],
   "scripts/judge-journey.ts": [
-   "node:crypto.createHash",
    "node:crypto.randomBytes"
   ],
   "scripts/lab-evidence.ts": [
    "node:crypto.createHash"
+  ],
+  "scripts/lib/journey-kit.ts": [
+   "node:crypto.createHash"
+  ],
+  "scripts/lib/persistent-authenticator.ts": [
+   "node:crypto.KeyObject",
+   "node:crypto.createPrivateKey",
+   "node:crypto.createPublicKey"
+  ],
+  "scripts/lib/stamp-sw.ts": [
+   "node:crypto.createHash"
+  ],
+  "scripts/load/seed.ts": [
+   "node:crypto.createHash",
+   "node:crypto.randomBytes"
   ],
   "scripts/migration-rehearsal.ts": [
    "node:crypto.createHash"
@@ -211,6 +290,71 @@
   "server/access.ts": [
    "node:crypto.randomBytes"
   ],
+  "server/adapters/airwallex/index.ts": [
+   "node:crypto.createHash"
+  ],
+  "server/adapters/aws-kms/index.ts": [
+   "node:crypto.createPublicKey"
+  ],
+  "server/adapters/aws-kms/sigv4.ts": [
+   "node:crypto.createHash",
+   "node:crypto.createHmac"
+  ],
+  "server/adapters/column-bank/hook.ts": [
+   "node:crypto.createHmac",
+   "node:crypto.timingSafeEqual"
+  ],
+  "server/adapters/gocardless/hook.ts": [
+   "node:crypto.createHash",
+   "node:crypto.createHmac",
+   "node:crypto.timingSafeEqual"
+  ],
+  "server/adapters/lithic/hook.ts": [
+   "node:crypto.createHmac",
+   "node:crypto.timingSafeEqual"
+  ],
+  "server/adapters/lithic/index.ts": [
+   "node:crypto.createHash"
+  ],
+  "server/adapters/persona/hook.ts": [
+   "node:crypto.createHmac",
+   "node:crypto.timingSafeEqual"
+  ],
+  "server/adapters/plaid/index.ts": [
+   "node:crypto.createHash"
+  ],
+  "server/adapters/postmark/hook.ts": [
+   "node:crypto.timingSafeEqual"
+  ],
+  "server/adapters/razorpay/hook.ts": [
+   "node:crypto.createHash",
+   "node:crypto.createHmac",
+   "node:crypto.timingSafeEqual"
+  ],
+  "server/adapters/razorpay/index.ts": [
+   "node:crypto.createHash"
+  ],
+  "server/adapters/setu-aa/index.ts": [
+   "node:crypto.createHmac",
+   "node:crypto.randomUUID"
+  ],
+  "server/adapters/sumsub/index.ts": [
+   "node:crypto.createHmac"
+  ],
+  "server/adapters/upstox/index.ts": [
+   "node:crypto.createHash"
+  ],
+  "server/adapters/web-push/index.ts": [
+   "node:crypto.createCipheriv",
+   "node:crypto.createECDH",
+   "node:crypto.createHmac",
+   "node:crypto.createPrivateKey",
+   "node:crypto.randomBytes",
+   "node:crypto.sign"
+  ],
+  "server/adapters/wise-platform/index.ts": [
+   "node:crypto.createHash"
+  ],
   "server/adviser.ts": [
    "node:crypto.createHash",
    "node:crypto.timingSafeEqual"
@@ -218,6 +362,11 @@
   "server/api.ts": [
    "node:crypto.randomBytes",
    "node:crypto.timingSafeEqual"
+  ],
+  "server/approval-proof.ts": [
+   "node:crypto.createHash",
+   "node:crypto.createPublicKey",
+   "node:crypto.verify"
   ],
   "server/approvals.ts": [
    "node:crypto.randomBytes"
@@ -235,6 +384,18 @@
    "node:crypto.createHash",
    "node:crypto.randomBytes"
   ],
+  "server/cases/cases.ts": [
+   "node:crypto.createHash"
+  ],
+  "server/cases/export.ts": [
+   "node:crypto.createHash"
+  ],
+  "server/cases/four-eyes.ts": [
+   "node:crypto.createHash"
+  ],
+  "server/checkpoints.ts": [
+   "node:crypto.createHash"
+  ],
   "server/commerce-sim.ts": [
    "node:crypto.randomBytes"
   ],
@@ -246,6 +407,45 @@
    "node:crypto.randomBytes",
    "node:crypto.scryptSync"
   ],
+  "server/custody/algorithms.ts": [
+   "node:crypto.KeyObject",
+   "node:crypto.createPublicKey",
+   "node:crypto.generateKeyPairSync",
+   "node:crypto.verify"
+  ],
+  "server/custody/connection-tokens.ts": [
+   "node:crypto.createHash"
+  ],
+  "server/custody/key-statement.ts": [
+   "node:crypto.KeyObject",
+   "node:crypto.createPublicKey",
+   "node:crypto.sign",
+   "node:crypto.verify"
+  ],
+  "server/custody/lock.ts": [
+   "node:crypto.randomBytes"
+  ],
+  "server/custody/pin-store.ts": [
+   "node:crypto.createHash",
+   "node:crypto.createPublicKey",
+   "node:crypto.verify"
+  ],
+  "server/custody/pin-writer.ts": [
+   "node:crypto.KeyObject",
+   "node:crypto.createPrivateKey",
+   "node:crypto.createPublicKey",
+   "node:crypto.sign"
+  ],
+  "server/custody/sealed-file.ts": [
+   "node:crypto.KeyObject",
+   "node:crypto.createHash",
+   "node:crypto.createPrivateKey",
+   "node:crypto.createPublicKey",
+   "node:crypto.sign"
+  ],
+  "server/custody/types.ts": [
+   "node:crypto.createHash"
+  ],
   "server/dispute-pack-verify.ts": [
    "node:crypto.createHash"
   ],
@@ -255,7 +455,13 @@
   "server/engine.ts": [
    "node:crypto.randomBytes"
   ],
+  "server/event-abis.ts": [
+   "@noble/hashes/sha3",
+   "@noble/hashes/utils"
+  ],
   "server/evidence-verify.ts": [
+   "@noble/hashes/sha3",
+   "@noble/hashes/utils",
    "node:crypto.createHash",
    "node:crypto.createPublicKey",
    "node:crypto.verify"
@@ -268,6 +474,9 @@
    "node:crypto.timingSafeEqual",
    "node:crypto.verify"
   ],
+  "server/judge.ts": [
+   "node:crypto.createHash"
+  ],
   "server/keys.ts": [
    "node:crypto.KeyObject",
    "node:crypto.createCipheriv",
@@ -277,6 +486,10 @@
    "node:crypto.createSecretKey",
    "node:crypto.hkdfSync",
    "node:crypto.randomBytes",
+   "node:crypto.timingSafeEqual"
+  ],
+  "server/metrics.ts": [
+   "node:crypto.createHash",
    "node:crypto.timingSafeEqual"
   ],
   "server/offsite.ts": [
@@ -290,6 +503,30 @@
    "node:crypto.generateKeyPairSync",
    "node:crypto.randomBytes"
   ],
+  "server/ops/audit-chain.ts": [
+   "node:crypto.createHmac",
+   "node:crypto.randomBytes",
+   "node:crypto.timingSafeEqual"
+  ],
+  "server/ops/identity.ts": [
+   "node:crypto.createHmac",
+   "node:crypto.randomBytes"
+  ],
+  "server/origin-switch.ts": [
+   "node:crypto.createHash"
+  ],
+  "server/outbox-resolution.ts": [
+   "node:crypto.createHash"
+  ],
+  "server/outbox.ts": [
+   "node:crypto.createHash"
+  ],
+  "server/paper/escrow-paper.ts": [
+   "node:crypto.createHash"
+  ],
+  "server/paper/paid-services-paper.ts": [
+   "node:crypto.createHash"
+  ],
   "server/passkeys.ts": [
    "@simplewebauthn/server",
    "node:crypto.createHash",
@@ -298,7 +535,42 @@
    "node:crypto.scryptSync",
    "node:crypto.timingSafeEqual"
   ],
+  "server/pg-move.ts": [
+   "node:crypto.createHash"
+  ],
   "server/plaintext-archive.ts": [
+   "node:crypto.randomBytes"
+  ],
+  "server/pq-selftest.ts": [
+   "node:crypto.KeyObject",
+   "node:crypto.createCipheriv",
+   "node:crypto.createDecipheriv",
+   "node:crypto.createHash",
+   "node:crypto.createPrivateKey",
+   "node:crypto.createPublicKey",
+   "node:crypto.decapsulate",
+   "node:crypto.diffieHellman",
+   "node:crypto.hkdfSync",
+   "node:crypto.sign",
+   "node:crypto.verify"
+  ],
+  "server/pq.ts": [
+   "node:crypto.KeyObject",
+   "node:crypto.createCipheriv",
+   "node:crypto.createDecipheriv",
+   "node:crypto.createHash",
+   "node:crypto.createPrivateKey",
+   "node:crypto.createPublicKey",
+   "node:crypto.decapsulate",
+   "node:crypto.diffieHellman",
+   "node:crypto.encapsulate",
+   "node:crypto.generateKeyPairSync",
+   "node:crypto.hkdfSync",
+   "node:crypto.randomBytes",
+   "node:crypto.sign",
+   "node:crypto.verify"
+  ],
+  "server/r15-review-ports.ts": [
    "node:crypto.randomBytes"
   ],
   "server/rail-fake.ts": [
@@ -332,7 +604,27 @@
   "server/release-integrity.ts": [
    "node:crypto.createHash"
   ],
+  "server/risk/consent.ts": [
+   "node:crypto.createHash"
+  ],
+  "server/risk/devices.ts": [
+   "node:crypto.createHash"
+  ],
+  "server/risk/table.ts": [
+   "node:crypto.createHash"
+  ],
+  "server/screening/engine.ts": [
+   "node:crypto.createHash"
+  ],
+  "server/screening/local-port.ts": [
+   "node:crypto.createHash"
+  ],
   "server/sealed.ts": [
+   "node:crypto.createHash",
+   "node:crypto.randomBytes"
+  ],
+  "server/signing-keys.ts": [
+   "node:crypto.KeyObject",
    "node:crypto.createHash",
    "node:crypto.randomBytes"
   ],
@@ -350,6 +642,47 @@
   "shared/instrument.ts": [
    "@noble/hashes/sha3"
   ],
+  "sim/aws-kms/index.ts": [
+   "node:crypto.KeyObject",
+   "node:crypto.createHash",
+   "node:crypto.createHmac",
+   "node:crypto.generateKeyPairSync",
+   "node:crypto.sign",
+   "node:crypto.timingSafeEqual"
+  ],
+  "sim/column-bank/index.ts": [
+   "node:crypto.createHmac"
+  ],
+  "sim/gocardless/index.ts": [
+   "node:crypto.createHmac"
+  ],
+  "sim/lithic/index.ts": [
+   "node:crypto.createHash",
+   "node:crypto.createHmac"
+  ],
+  "sim/persona/index.ts": [
+   "node:crypto.createHmac"
+  ],
+  "sim/razorpay/index.ts": [
+   "node:crypto.createHash",
+   "node:crypto.createHmac"
+  ],
+  "sim/setu-aa/index.ts": [
+   "node:crypto.createHmac",
+   "node:crypto.timingSafeEqual"
+  ],
+  "sim/sumsub/index.ts": [
+   "node:crypto.createHmac",
+   "node:crypto.timingSafeEqual"
+  ],
+  "sim/web-push/index.ts": [
+   "node:crypto.createDecipheriv",
+   "node:crypto.createECDH",
+   "node:crypto.createHmac",
+   "node:crypto.createPublicKey",
+   "node:crypto.randomBytes",
+   "node:crypto.verify"
+  ],
   "src/lib/passkey.ts": [
    "@noble/curves/p256",
    "@noble/hashes/scrypt",
@@ -366,8 +699,14 @@
   "src/screens/Security.tsx": [
    "webcrypto.randomUUID"
   ],
+  "src/screens/SettleUp.tsx": [
+   "webcrypto.randomUUID"
+  ],
   "src/screens/Vault.tsx": [
    "webcrypto.randomUUID"
+  ],
+  "src/screens/ops/ops-sign.ts": [
+   "@simplewebauthn/browser"
   ],
   "src/ui/earn-chain.tsx": [
    "webcrypto.randomUUID"

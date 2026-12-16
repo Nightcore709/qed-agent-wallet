@@ -14,7 +14,7 @@
 import { writeFileSync } from 'node:fs'
 import { performance } from 'node:perf_hooks'
 import { quoteLatency, summary } from '../shared/latency.ts'
-import { confirmApproval } from '../server/approvals.ts'
+import { approveWithPasskey } from '../server/test-passkey.ts'
 import { stepAllActions } from '../server/execute.ts'
 import { parseCoindcxTicker } from '../server/market.ts'
 import { previewAction, submitApprovedAction } from '../server/owner.ts'
@@ -44,7 +44,7 @@ for (let i = 0; i < decisions; i++) {
   k.btc(6_600_000)
   const t0 = performance.now()
   const pv = await previewAction(k.ctx, k.userId, { kind: 'order', instrumentId: 'coindcx:BTCINR', side: 'buy', amount: 100_000 })
-  confirmApproval(k.db, k.userId, pv.approvalId, { method: 'passkey', docHash: pv.docHash }, k.clock.now())
+  approveWithPasskey(k.db, k.userId, pv.approvalId, k.clock.now()) // R15: a real software-passkey signature, as the engine requires
   submitApprovedAction(k.ctx, k.userId, pv.approvalId)
   for (let r = 0; r < 3; r++) { await stepAllActions(k.ctx); await k.venues.crypto.tick(); k.clock.advance(1000) }
   decision.push(performance.now() - t0)

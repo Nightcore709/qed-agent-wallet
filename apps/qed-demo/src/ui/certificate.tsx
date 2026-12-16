@@ -46,7 +46,7 @@ const BASIS_WORD: Record<string, string> = { books: 'Your books', illustration: 
 export function minor(amount: number, ccy: string): string {
   if (ccy === 'INR') return fmt.money(amount, amount % 100 !== 0)
   const v = (amount / 100).toLocaleString('en-US', { minimumFractionDigits: amount % 100 === 0 ? 0 : 2, maximumFractionDigits: 2 })
-  return ccy === 'USD' ? `$${v}` : `${ccy} ${v}`
+  return ccy === 'USD' ? `$${v}` : `${ccy}\u00a0${v}`
 }
 /** The checker writes money as "INR 2,796.85"; the interface writes rupees the Indian way and dollars with $. */
 const prose = (t: string): string => t.replace(/\b(INR|USD) (-?)([\d,]+)(?:\.(\d{2}))?\b/g, (_m, c: string, neg: string, whole: string, frac?: string) => `${neg ? '−' : ''}${minor(Number(whole.replace(/,/g, '')) * 100 + Number(frac ?? '0'), c)}`)

@@ -5,6 +5,7 @@
  * receives a fingerprint, a face or a PIN, only a signature, and never promises one way of checking over another.
  */
 import { browserSupportsWebAuthn, browserSupportsWebAuthnAutofill, startAuthentication, startRegistration, WebAuthnAbortService, WebAuthnError } from '@simplewebauthn/browser'
+import { duringCeremony } from './update.ts'
 import { api, ApiError, setCsrf } from './core.ts'
 
 type Options = { challengeId: string; options: Record<string, unknown> }
@@ -23,8 +24,8 @@ export async function platformPasskeyAvailable(): Promise<boolean | null> {
 }
 
 /**
- * What this device can offer for the step "use your fingerprint, Face ID or device PIN" (R14):
- *   'this-device'   it has a built-in check that verifies the person (Touch ID, Face ID, Windows Hello, a screen lock):
+ * What this device can offer for the step "use your fingerprint, face or device PIN" (R14):
+ *   'this-device'   it has a built-in check that verifies the person (a fingerprint, face or screen-lock check):
  *                   PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable() answered true;
  *   'other-device'  the browser can use passkeys, but this device has no such check: a phone nearby or a security key works;
  *   'none'          the browser cannot use passkeys at all.
@@ -38,20 +39,14 @@ export async function deviceCheck(): Promise<DeviceCheck> {
 
 /**
  * What this device will ask for, so the button says what will happen. A passkey is unlocked by the device in whatever
- * way it is set up (R12: no promise of a particular biometric method): the platform's usual checks are named only as
- * examples, always with the one that is not a biometric (a passcode, a PIN, a password), because the device may have no
- * biometric, the person may not use it, or the passkey may live in a password manager or on a phone nearby that asks
- * its own way. QED never receives the face, the fingerprint or the PIN, only a signature. The words follow the platform
- * the browser reports; where it cannot tell, they name the general case.
+ * way it is set up (R12: no promise of a particular biometric method): the checks are named only as examples, always
+ * with one that is not a biometric, because the device may have no biometric, the person may not use it, or the passkey
+ * may live in a password manager or on a phone nearby that asks its own way. QED never receives the face, the
+ * fingerprint or the PIN, only a signature. R15 (owner, 28 Nov): the words are the same on every platform and name no
+ * one vendor's feature (Touch ID, Face ID, Windows Hello); the browser's own prompt names the device's check.
  */
 export function deviceWords(): string {
-  const ua = typeof navigator === 'undefined' ? '' : navigator.userAgent
-  const platform = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData?.platform ?? ''
-  if (/iPhone|iPad|iPod/.test(ua)) return 'its usual check, such as Face ID, Touch ID or its passcode'
-  if (/Android/.test(ua) || platform === 'Android') return 'its usual check, such as a fingerprint, face or screen lock'
-  if (/Mac OS X|Macintosh/.test(ua) || platform === 'macOS') return 'its usual check, such as Touch ID or your Mac\'s password, or a phone nearby'
-  if (/Windows/.test(ua) || platform === 'Windows') return 'its usual check, such as Windows Hello (face, fingerprint or PIN), or a phone nearby'
-  return 'its usual check, such as its screen lock, a phone nearby or a security key'
+  return 'its usual check, such as a fingerprint, face or screen-lock PIN, or a phone or security key nearby'
 }
 
 /** Whether this browser can offer the account's passkeys in the handle field's own suggestions (conditional mediation). */
@@ -67,17 +62,18 @@ export function stopAutofill(): void { try { WebAuthnAbortService.cancelCeremony
 export async function signInWithAutofill(): Promise<void> {
   const b = await api<Options>('POST', '/api/auth/passkey/login/begin')
   let response: unknown
-  try { response = await startAuthentication({ optionsJSON: b.options as never, useBrowserAutofill: true }) } catch (e) { explain(e) }
+  // R17 review: marked as a ceremony while it waits (lib/update.ts), so the offer of a new version never reloads a sign-in under way
+  try { response = await duringCeremony(() => startAuthentication({ optionsJSON: b.options as never, useBrowserAutofill: true })) } catch (e) { explain(e) }
   const r = await api<{ csrf: string }>('POST', '/api/auth/passkey/login/finish', { challengeId: b.challengeId, response })
   setCsrf(r.csrf)
 }
 
 /** Turn the authenticator's refusals into sentences. A cancelled prompt is not an error worth alarming anyone over. */
-function explain(e: unknown): never {
+export function explain(e: unknown): never {
   if (e instanceof ApiError) throw e
   if (e instanceof WebAuthnError) {
     if (e.code === 'ERROR_PASSTHROUGH_SEE_CAUSE_PROPERTY') throw new ApiError(0, 'passkey_cancelled', 'The passkey prompt was closed before it finished. Nothing was signed.')
-    if (e.code === 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED') throw new ApiError(0, 'passkey_exists', 'This device already holds a passkey for this account.')
+    if (e.code === 'ERROR_AUTHENTICATOR_PREVIOUSLY_REGISTERED') throw new ApiError(0, 'passkey_exists', 'This device already holds a passkey for this account, so nothing was added. To add another, use a different device: sign in to QED on it and add a passkey there, or, if this device\'s prompt offers a phone or a security key, choose that and follow its steps.')
     if (e.code === 'ERROR_CEREMONY_ABORTED') throw new ApiError(0, 'passkey_aborted', 'The passkey request was replaced by another.')
     // the rest in words a person can act on; the library's code stays at the end for whoever has to look into it
     const words: Partial<Record<string, string>> = {
@@ -94,11 +90,12 @@ function explain(e: unknown): never {
   throw new ApiError(0, 'passkey_failed', e instanceof Error ? e.message : 'The passkey could not be used.')
 }
 
+// each ceremony is marked while it runs (lib/update.ts), so the offer of a new version never reloads the page in the middle of one
 async function create(begin: Options): Promise<unknown> {
-  try { return await startRegistration({ optionsJSON: begin.options as never }) } catch (e) { explain(e) }
+  return duringCeremony(async () => { try { return await startRegistration({ optionsJSON: begin.options as never }) } catch (e) { explain(e) } })
 }
 async function use(begin: Options): Promise<unknown> {
-  try { return await startAuthentication({ optionsJSON: begin.options as never }) } catch (e) { explain(e) }
+  return duringCeremony(async () => { try { return await startAuthentication({ optionsJSON: begin.options as never }) } catch (e) { explain(e) } })
 }
 
 /**
@@ -170,9 +167,35 @@ export async function signIn(): Promise<void> {
   setCsrf(r.csrf)
 }
 
-/** Re-authenticate inside the session, so the next few minutes may change protections. */
-export async function confirmWithPasskey(): Promise<void> {
-  const b = await api<Options>('POST', '/api/auth/passkey/stepup/begin')
+/**
+ * R17 G-DEPLOY: sign in with a passkey made at the address QED had before its public address moved. A browser that supports
+ * WebAuthn Related Origin Requests uses it here (the old address names this one as allowed); one that does not refuses before any
+ * prompt, and the words say what works now. `addPasskeyHere`: every passkey of the person was made there, so one made here is offered.
+ */
+export async function signInWithEarlierPasskey(earlierAddress: string): Promise<{ addPasskeyHere: boolean }> {
+  const b = await api<Options>('POST', '/api/auth/passkey/login/begin', { passkeyMadeAt: 'previous' })
+  let response: unknown
+  try { response = await duringCeremony(() => startAuthentication({ optionsJSON: b.options as never })) } catch (e) {
+    if (e instanceof WebAuthnError && (e.code === 'ERROR_INVALID_RP_ID' || e.code === 'ERROR_INVALID_DOMAIN')) throw new ApiError(0, 'passkey_earlier_unsupported', `This browser cannot use a passkey made at ${earlierAddress}. Nothing was signed. Sign in with your password, or use a saved recovery code under "Recover your account", or open QED in another browser.`)
+    explain(e)
+  }
+  const r = await api<{ csrf: string; addPasskeyHere?: boolean }>('POST', '/api/auth/passkey/login/finish', { challengeId: b.challengeId, response })
+  setCsrf(r.csrf)
+  return { addPasskeyHere: r.addPasskeyHere === true }
+}
+
+/** R17 G-DEPLOY: a passkey made for this address, after confirming with one made at the earlier address (the device asks twice). */
+export async function addPasskeyAtThisAddress(): Promise<{ id: string; name: string; recoveryCodes?: string[]; replacedEarlier?: boolean }> {
+  await confirmWithPasskey()
+  return addPasskey()
+}
+
+/**
+ * Re-authenticate inside the session, so the next few minutes may change protections. `settled`: offer only the passkeys past
+ * their first 24 hours (R17 G-RESUME: the way a passkey in its cool-off is offered, server/resume-words.ts).
+ */
+export async function confirmWithPasskey(opts: { settled?: boolean } = {}): Promise<void> {
+  const b = await api<Options>('POST', '/api/auth/passkey/stepup/begin', opts.settled === true ? { settled: true } : undefined)
   const response = await use(b)
   await api('POST', '/api/auth/passkey/stepup/finish', { challengeId: b.challengeId, response })
 }
@@ -281,9 +304,9 @@ export async function requestAuthority(): Promise<{ changeId: string; effectiveA
   return api('POST', '/api/security/authority/finish', { challengeId: b.challengeId, response })
 }
 
-// ------------------------------------------------------------------------------------------------ the on-chain wallet's recovery key
+// ------------------------------------------------------------------------------------------------ the blockchain wallet's recovery key
 /*
- * A recovery key for the on-chain wallet (RISK-053): a raw P-256 key that can do one thing on the chain, start a
+ * A recovery key for the blockchain wallet (RISK-053): a raw P-256 key that can do one thing on the chain, start a
  * recovery that adds one passkey as a signer after the wallet's recovery delay, which any signer can cancel. It is made
  * here, on this device, from a code shown once: 130 random bits as 26 Crockford base-32 characters. The key is derived
  * exactly as chain/accounts/webauthn.ts RecoveryKey derives it (scrypt N 2^15, r 8, p 1, the fixed salt, 48 bytes,

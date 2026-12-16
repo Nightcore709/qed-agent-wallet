@@ -1,0 +1,1652 @@
+{
+ "format": "qed-evidence-case/v2",
+ "id": "run.run_1m8j6dncwck1dj9wfvb",
+ "kind": "standing-run",
+ "title": "Invest ₹70,000 in UTI Nifty 50 Index Fund: run refused",
+ "outcome": "refused",
+ "venue": "paper",
+ "workspace": "usr_1m8j6dkh3386mem4nn2",
+ "assembledAt": "2026-11-30T15:30:12.510Z",
+ "sections": {
+  "1": {
+   "title": "The owner's objective and the bounded authority granted earlier",
+   "objective": {
+    "text": "Invest ₹70,000 in the same fund instead, once.",
+    "source": "the owner's question to Ask, as typed",
+    "at": "2026-11-28T23:04:07.879Z"
+   },
+   "instruments": [
+    {
+     "kind": "standing-instruction",
+     "id": "prg_1m8j6dmemn6cwabqcby@v2",
+     "title": "Invest ₹70,000 in UTI Nifty 50 Index Fund",
+     "signedAt": "2026-11-28T23:04:07.919Z",
+     "venue": "paper-mf",
+     "state": "completed",
+     "limits": [
+      {
+       "name": "maxPerRun",
+       "value": 7000000,
+       "text": "₹70,000 a run"
+      },
+      {
+       "name": "maxPerDay",
+       "value": null,
+       "text": "no separate daily limit"
+      },
+      {
+       "name": "maxPerMonth",
+       "value": 7000000,
+       "text": "₹70,000 a month"
+      },
+      {
+       "name": "maxRuns",
+       "value": null,
+       "text": "no limit on the number of runs"
+      },
+      {
+       "name": "maxSlippageBps",
+       "value": 100,
+       "text": "at most 1% from the best quote"
+      },
+      {
+       "name": "runMode",
+       "value": "auto",
+       "text": "runs on its own, without asking"
+      }
+     ],
+     "expiresAt": "2027-02-26T23:04:07.892Z",
+     "params": {
+      "instrumentId": "amfi:120716",
+      "amount": 7000000,
+      "schedule": {
+       "type": "once",
+       "at": 1795907047685,
+       "zone": "Asia/Kolkata"
+      }
+     },
+     "document": {
+      "text": "{\"authority\":{\"expiresAt\":1803683047892,\"maxPerDay\":null,\"maxPerMonth\":7000000,\"maxPerRun\":7000000,\"maxRuns\":null,\"maxSlippageBps\":100,\"noticeSec\":0,\"runMode\":\"auto\"},\"basis\":[\"UTI Nifty 50 Index Fund (Direct, Growth): nav 102.3464 from synthetic; NAV date 2026-11-27; received 2026-11-28T23:04:05.805Z.\",\"Figures computed 2026-11-28T23:04:07.904Z from your recorded balances. All execution is on paper: no real money moves.\"],\"ceiling\":\"Taken together, the limits let it move at most ₹2,80,000 before 27 Feb 2027, 04:34 IST.\",\"ceilingPaise\":28000000,\"conditions\":[\"Only if the money is free in your bank account at that moment: what is left must still cover everything due before your income is certain to arrive.\",\"Only if your worst case stays at or above your floor after the purchase.\",\"At the NAV the fund house publishes for the applicable day; the price is not known when the order is placed.\"],\"consequences\":[\"Leaves your bank each month: ₹0 (once, at 29 Nov 2026, 04:34 IST; about 0 runs a month)\",\"Spare each month before this: −₹24,849 (Income ₹18,000 less counted outflows ₹42,849 and instalments ₹0)\",\"Largest monthly limit that keeps every due payment covered: ₹0 (Even if every run takes its full amount, allowing for income up to 5 days late and one salary not arriving. Worked out on what is due in the next 150 days as recorded today, and again each time it is shown)\",\"At risk per run: ₹17,500 (25% limit on UTI Nifty 50 Index Fund (Direct, Growth) (illustrative, not calibrated))\",\"Cost per purchase: ₹3.50 (Stamp duty 0.005%; the fund's running cost is inside its NAV)\",\"First run: 29 Nov 2026, 04:34 IST\"],\"drafted\":\"A scripted test double, not a model, drafted this instruction from the owner's question (recorded as provider \\\"scripted\\\", \\\"scripted-test-double\\\"). No licensed adviser reviewed it.\",\"ends\":\"This authority ends on 27 Feb 2027, 04:34 IST. Nothing runs after that unless you sign again.\",\"kind\":\"invest\",\"limits\":[\"At most ₹70,000 in one run.\",\"At most ₹70,000 in one calendar month.\"],\"may\":[\"Buy UTI Nifty 50 Index Fund (Direct, Growth) with ₹70,000 from your bank account, once, at 29 Nov 2026, 04:34 IST.\"],\"mode\":\"It runs on its own, without asking you each time.\",\"never\":[\"Buy anything else, or sell anything.\",\"Act after the end date, or while paused or revoked.\",\"Exceed any limit above, whatever the reason.\",\"Move money to anyone or anything not named here.\"],\"notLimited\":[\"The price or NAV at which an order executes.\",\"Venue fees, stamp duty and tax, which come out of the amounts above rather than on top of them, except a loan prepayment charge where one is named.\"],\"params\":{\"amount\":7000000,\"instrumentId\":\"amfi:120716\",\"schedule\":{\"at\":1795907047685,\"type\":\"once\",\"zone\":\"Asia/Kolkata\"}},\"stop\":\"You can pause or revoke this at any time. Revoking takes effect at once for anything not yet sent to a venue or a rail.\",\"timeZone\":\"Asia/Kolkata\",\"title\":\"Invest ₹70,000 in UTI Nifty 50 Index Fund\",\"tzVersion\":\"2026e\",\"v\":2}",
+      "sha256": "e074b4940032f1ce029ca7b61210b5bf22b8ab1a96d49b4b210e1bf4812696ed"
+     },
+     "documentAsSigned": {
+      "may": [
+       "Buy UTI Nifty 50 Index Fund (Direct, Growth) with ₹70,000 from your bank account, once, at 29 Nov 2026, 04:34 IST."
+      ],
+      "limits": [
+       "At most ₹70,000 in one run.",
+       "At most ₹70,000 in one calendar month."
+      ],
+      "ceiling": "Taken together, the limits let it move at most ₹2,80,000 before 27 Feb 2027, 04:34 IST.",
+      "conditions": [
+       "Only if the money is free in your bank account at that moment: what is left must still cover everything due before your income is certain to arrive.",
+       "Only if your worst case stays at or above your floor after the purchase.",
+       "At the NAV the fund house publishes for the applicable day; the price is not known when the order is placed."
+      ],
+      "never": [
+       "Buy anything else, or sell anything.",
+       "Act after the end date, or while paused or revoked.",
+       "Exceed any limit above, whatever the reason.",
+       "Move money to anyone or anything not named here."
+      ],
+      "mode": "It runs on its own, without asking you each time.",
+      "ends": "This authority ends on 27 Feb 2027, 04:34 IST. Nothing runs after that unless you sign again.",
+      "accepted": null,
+      "drafted": "A scripted test double, not a model, drafted this instruction from the owner's question (recorded as provider \"scripted\", \"scripted-test-double\"). No licensed adviser reviewed it.",
+      "prepared": null
+     },
+     "approval": {
+      "id": "apr_1m8j6dmf0frys9ewsb9",
+      "purpose": "program-version",
+      "subject": "program:prg_1m8j6dmemn6cwabqcby@2",
+      "docHash": "e074b4940032f1ce029ca7b61210b5bf22b8ab1a96d49b4b210e1bf4812696ed",
+      "method": "passkey",
+      "askedAt": "2026-11-28T23:04:07.904Z",
+      "expiresAt": "2026-11-28T23:14:07.904Z",
+      "confirmedAt": "2026-11-28T23:04:07.914Z",
+      "usedAt": "2026-11-28T23:04:07.919Z",
+      "cancelledAt": null,
+      "signaturesRequired": 1,
+      "signaturesGiven": 1
+     },
+     "signatures": [
+      {
+       "type": "webauthn-es256",
+       "credential": "sha256:18b418bc3ce0c648",
+       "publicKey": {
+        "x": "0x8454a715b35ccabd709281bb7cb8597589281afbc48ef0457adc6003833890f4",
+        "y": "0xa059662f2fe28df0657acf0c707a4e05d5fc4c5656572d665518b0e1c88514b7"
+       },
+       "challenge": "0x25d6e34d0409c43f4feb9e3b2030153a0aa80e70404603dd8be1c2a7471f54e9",
+       "challengeIs": "approval challenge: SHA-256(\"qed/approval/v1\\n\" + approval id + \"\\n\" + document hash)",
+       "authenticatorData": "SZYN5YgOjGh0NBcPZHZgW4_krrmihjLHmVzzuoMdl2MFAAAAAQ",
+       "clientDataJSON": "{\"type\":\"webauthn.get\",\"challenge\":\"JdbjTQQJxD9P6547IDAVOgqoDnBARgPdi-HCp0cfVOk\",\"origin\":\"http://localhost:10400\",\"crossOrigin\":false}",
+       "signature": "MEYCIQDvvA-_8CW0C7eOJnIFqfUjIdE_LPrAfBi3ZAaE_tHVOQIhAKK5io_Fy_HPToqOFLWt_Offne79VRQRrGX1Y28c2nUs",
+       "rpId": "localhost"
+      }
+     ]
+    }
+   ]
+  },
+  "2": {
+   "title": "What the model selected, and what it was given",
+   "involved": true,
+   "isModel": false,
+   "label": "scripted-test-double",
+   "statement": "A scripted test double, NOT a model: it answers from a fixed file, and QED honours it only on an isolated test stack. Recorded as provider \"scripted\", model \"scripted-test-double\".",
+   "call": {
+    "id": "aic_1m8j6dme7fbajxegqtf",
+    "at": "2026-11-28T23:04:07.879Z",
+    "provider": "scripted",
+    "model": "scripted-test-double",
+    "ok": true,
+    "error": null,
+    "latencyMs": 1,
+    "usage": {
+     "responseId": null
+    },
+    "conversationId": "cnv_1m8j6dmedypgtvcv4ns",
+    "turnId": "trn_1m8j6dmed47rvkctddg"
+   },
+   "sent": {
+    "question": "Invest ₹70,000 in the same fund instead, once.",
+    "history": [],
+    "data": {
+     "asOf": "2026-11-28T23:04:07.879Z",
+     "money": {
+      "home": "INR",
+      "homeName": "Indian rupee",
+      "unitWord": "rupee",
+      "minorWord": "paise",
+      "rule": "Every money value is {amount, currency, text}: amount in whole units of that ISO 4217 currency. Write it with its code or sign as its text does. Never write another currency, never convert, never add amounts of different currencies."
+     },
+     "position": {
+      "bank": {
+       "amount": 108000,
+       "currency": "INR",
+       "text": "₹1,08,000"
+      },
+      "fixedDeposit": {
+       "amount": 0,
+       "currency": "INR",
+       "text": "₹0"
+      },
+      "holdingsValue": {
+       "amount": 0,
+       "currency": "INR",
+       "text": "₹0"
+      },
+      "bankReserve": {
+       "mustStayForWhatIsDue": {
+        "amount": 47906.46,
+        "currency": "INR",
+        "text": "₹47,906.46"
+       },
+       "freeBeyondThat": {
+        "amount": 60093.54,
+        "currency": "INR",
+        "text": "₹60,093.54"
+       },
+       "shortBy": {
+        "amount": 0,
+        "currency": "INR",
+        "text": "₹0"
+       },
+       "hardestDate": "2027-02-06",
+       "allowsFor": {
+        "incomeLateDays": 5,
+        "salariesLost": 1
+       }
+      },
+      "creditCardOwed": {
+       "amount": 0,
+       "currency": "INR",
+       "text": "₹0"
+      },
+      "personalLoanOwed": {
+       "amount": 0,
+       "currency": "INR",
+       "text": "₹0"
+      },
+      "homeLoanOwed": {
+       "amount": 0,
+       "currency": "INR",
+       "text": "₹0"
+      },
+      "worstCase": {
+       "amount": 83151,
+       "currency": "INR",
+       "text": "₹83,151"
+      },
+      "floor": {
+       "amount": 30000,
+       "currency": "INR",
+       "text": "₹30,000"
+      },
+      "cushionAboveFloor": {
+       "amount": 53151,
+       "currency": "INR",
+       "text": "₹53,151"
+      },
+      "worstCaseLimitsAreIllustrative": false
+     },
+     "creditCard": {
+      "recorded": "only the balance the card owes (position.creditCardOwed)",
+      "notRecorded": [
+       "statement balance",
+       "amount due or minimum payment",
+       "interest-bearing balance",
+       "grace period or interest-free days",
+       "the rate this card actually charges"
+      ],
+      "note": "State none of the unrecorded items. The only rate in DATA is rates.card, an example rate and not this card's own."
+     },
+     "profile": {
+      "monthlyIncome": {
+       "amount": 18000,
+       "currency": "INR",
+       "text": "₹18,000"
+      },
+      "monthlyEverydaySpending": {
+       "amount": 18000,
+       "currency": "INR",
+       "text": "₹18,000"
+      },
+      "personalLoanInstalment": {
+       "amount": 0,
+       "currency": "INR",
+       "text": "₹0"
+      },
+      "homeLoanInstalment": {
+       "amount": 0,
+       "currency": "INR",
+       "text": "₹0"
+      },
+      "investingHorizon": "not recorded"
+     },
+     "holdings": [],
+     "dueInNext30Days": [
+      {
+       "what": "Payee 5d0af9",
+       "amount": {
+        "amount": 1850,
+        "currency": "INR",
+        "text": "₹1,850"
+       },
+       "due": "2026-12-02T04:30:00.000Z",
+       "kind": "bill"
+      },
+      {
+       "what": "Payee 5a8a53",
+       "amount": {
+        "amount": 22000,
+        "currency": "INR",
+        "text": "₹22,000"
+       },
+       "due": "2026-12-04T04:30:00.000Z",
+       "kind": "bill"
+      },
+      {
+       "what": "Payee 7badad",
+       "amount": {
+        "amount": 999,
+        "currency": "INR",
+        "text": "₹999"
+       },
+       "due": "2026-12-04T04:30:00.000Z",
+       "kind": "bill"
+      }
+     ],
+     "programs": [],
+     "payees": [
+      {
+       "payee": "payee-5a8a53",
+       "category": "rent"
+      },
+      {
+       "payee": "payee-5d0af9",
+       "category": "utilities"
+      },
+      {
+       "payee": "payee-7badad",
+       "category": "utilities"
+      }
+     ],
+     "rates": {
+      "savings": {
+       "apr": "0.0275",
+       "box": [
+        "0.025",
+        "0.03"
+       ],
+       "status": "modelled",
+       "source": "an example savings-account rate range QED uses in India when your account's own rate is not on record",
+       "asOf": "2026-11-17"
+      },
+      "fixedDeposit": {
+       "apr": "0.0625",
+       "breakPenalty": "0.01",
+       "status": "modelled",
+       "source": "an example fixed-deposit rate QED uses in India when your deposit's own rate is not on record",
+       "asOf": "2026-11-17"
+      },
+      "card": {
+       "apr": "0.43",
+       "box": [
+        "0.40",
+        "0.46"
+       ],
+       "status": "modelled",
+       "source": "an example rate QED uses for credit cards in India when your card's own rate is not on record",
+       "asOf": "2026-11-17"
+      },
+      "personalLoan": {
+       "apr": "0.14",
+       "prepayCharge": "0.03",
+       "status": "modelled",
+       "source": "an example personal-loan rate QED uses in India when your loan's own rate is not on record",
+       "asOf": "2026-11-17"
+      },
+      "homeLoan": {
+       "apr": "0.0875",
+       "box": [
+        "0.08",
+        "0.095"
+       ],
+       "status": "modelled",
+       "source": "an example home-loan rate QED uses in India when your loan's own rate is not on record",
+       "asOf": "2026-11-17"
+      }
+     },
+     "ratesNote": "A rate here is an example rate, not a rate recorded for this household's own accounts. If you quote one, call it an example rate and say what its \"source\" says.",
+     "cashFlow": {
+      "countedMonthlyOutflows": [
+       {
+        "what": "Everyday spending (your figure)",
+        "amount": {
+         "amount": 18000,
+         "currency": "INR",
+         "text": "₹18,000"
+        }
+       },
+       {
+        "what": "Registered bills due in the next 30 days (3)",
+        "amount": {
+         "amount": 24849,
+         "currency": "INR",
+         "text": "₹24,849"
+        }
+       }
+      ],
+      "monthlySpareAfterOutflowsAndInstalments": {
+       "amount": -24849,
+       "currency": "INR",
+       "text": "−₹24,849"
+      },
+      "note": "A negative spare figure means the recorded outflows exceed the recorded income."
+     },
+     "qedCalculations": {
+      "dueInNext30DaysTotal": {
+       "amount": 24849,
+       "currency": "INR",
+       "text": "₹24,849"
+      },
+      "dueNote": "The registered bills and loan instalments that fall due in the next 30 days, added up (the total of dueInNext30Days that QED counts as certain)."
+     },
+     "investing": {
+      "available": true,
+      "note": "Funds and digital assets below are priced in INR and can be bought by this household."
+     },
+     "marketEvidence": {
+      "available": true,
+      "note": "Only the past changes below, each between its two dates, are market evidence here. They are past changes, not forecasts, and say nothing about whether prices are cheap or dear.",
+      "items": [
+       {
+        "name": "HDFC Overnight Fund (Direct, Growth)",
+        "from": "2025-11-27",
+        "to": "2026-11-27",
+        "percent": 4.4
+       },
+       {
+        "name": "ICICI Prudential Nifty Next 50 Index Fund (Direct, Growth)",
+        "from": "2025-11-27",
+        "to": "2026-11-27",
+        "percent": 45.2
+       },
+       {
+        "name": "Kotak Arbitrage Fund (Direct, Growth)",
+        "from": "2025-11-27",
+        "to": "2026-11-27",
+        "percent": 3.8
+       },
+       {
+        "name": "Motilal Oswal S&P 500 Index Fund (Direct, Growth)",
+        "from": "2025-11-27",
+        "to": "2026-11-27",
+        "percent": 25.1
+       },
+       {
+        "name": "Nippon India Liquid Fund (Direct, Growth)",
+        "from": "2025-11-27",
+        "to": "2026-11-27",
+        "percent": 4.8
+       },
+       {
+        "name": "Nippon India Money Market Fund (Direct, Growth)",
+        "from": "2025-11-27",
+        "to": "2026-11-27",
+        "percent": 4.8
+       },
+       {
+        "name": "Parag Parikh Flexi Cap Fund (Direct, Growth)",
+        "from": "2025-11-27",
+        "to": "2026-11-27",
+        "percent": 12.7
+       },
+       {
+        "name": "SBI Gold Fund (Direct, Growth)",
+        "from": "2025-11-27",
+        "to": "2026-11-27",
+        "percent": -3.1
+       }
+      ]
+     },
+     "checks": {
+      "cardRepaymentOf50000": null,
+      "noteOnCertification": "Only the paydown kind can be certified; QED recomputes it before anything runs. A plan is certified only if two independent checkers agree it never leaves the household worse off, or deeper in a shortfall, than doing nothing in every approved scenario."
+     },
+     "instruments": [
+      {
+       "instrumentId": "coindcx:BTCINR",
+       "name": "Bitcoin in rupees",
+       "type": "digital asset traded in rupees",
+       "quoteCurrency": "INR",
+       "price": {
+        "amount": 5209797.8,
+        "currency": "INR",
+        "text": "₹52,09,797.80"
+       },
+       "priceType": "bid",
+       "priceAgeSeconds": 2,
+       "stale": false,
+       "pastYear": null,
+       "limitUsedForWorstCase": "0.50"
+      },
+      {
+       "instrumentId": "coindcx:ETHINR",
+       "name": "Ether in rupees",
+       "type": "digital asset traded in rupees",
+       "quoteCurrency": "INR",
+       "price": {
+        "amount": 260489.89,
+        "currency": "INR",
+        "text": "₹2,60,489.89"
+       },
+       "priceType": "bid",
+       "priceAgeSeconds": 2,
+       "stale": false,
+       "pastYear": null,
+       "limitUsedForWorstCase": "0.50"
+      },
+      {
+       "instrumentId": "coindcx:USDTINR",
+       "name": "Tether in rupees",
+       "type": "digital asset traded in rupees",
+       "quoteCurrency": "INR",
+       "price": {
+        "amount": 86.66,
+        "currency": "INR",
+        "text": "₹86.66"
+       },
+       "priceType": "bid",
+       "priceAgeSeconds": 2,
+       "stale": false,
+       "pastYear": null,
+       "limitUsedForWorstCase": "0.10"
+      },
+      {
+       "instrumentId": "xus:AAPL",
+       "name": "Apple (paper, US)",
+       "type": "US share or ETF, priced in US dollars (only the owner places orders for it)",
+       "quoteCurrency": "USD",
+       "price": {
+        "amount": 199.94,
+        "currency": "USD",
+        "text": "USD 199.94"
+       },
+       "priceType": "bid",
+       "priceAgeSeconds": 2,
+       "stale": false,
+       "pastYear": null,
+       "limitUsedForWorstCase": "0.40"
+      },
+      {
+       "instrumentId": "xchg:HDFCBANK",
+       "name": "HDFC Bank (paper)",
+       "type": "digital asset traded in rupees",
+       "quoteCurrency": "INR",
+       "price": {
+        "amount": 1499.55,
+        "currency": "INR",
+        "text": "₹1,499.55"
+       },
+       "priceType": "bid",
+       "priceAgeSeconds": 2,
+       "stale": false,
+       "pastYear": null,
+       "limitUsedForWorstCase": "0.35"
+      },
+      {
+       "instrumentId": "xus:MSFT",
+       "name": "Microsoft (paper, US)",
+       "type": "US share or ETF, priced in US dollars (only the owner places orders for it)",
+       "quoteCurrency": "USD",
+       "price": {
+        "amount": 399.88,
+        "currency": "USD",
+        "text": "USD 399.88"
+       },
+       "priceType": "bid",
+       "priceAgeSeconds": 2,
+       "stale": false,
+       "pastYear": null,
+       "limitUsedForWorstCase": "0.35"
+      },
+      {
+       "instrumentId": "xus:NVDA",
+       "name": "NVIDIA (paper, US)",
+       "type": "US share or ETF, priced in US dollars (only the owner places orders for it)",
+       "quoteCurrency": "USD",
+       "price": {
+        "amount": 119.96,
+        "currency": "USD",
+        "text": "USD 119.96"
+       },
+       "priceType": "bid",
+       "priceAgeSeconds": 2,
+       "stale": false,
+       "pastYear": null,
+       "limitUsedForWorstCase": "0.55"
+      },
+      {
+       "instrumentId": "xchg:RELIANCE",
+       "name": "Reliance Industries (paper)",
+       "type": "digital asset traded in rupees",
+       "quoteCurrency": "INR",
+       "price": {
+        "amount": 999.7,
+        "currency": "INR",
+        "text": "₹999.70"
+       },
+       "priceType": "bid",
+       "priceAgeSeconds": 2,
+       "stale": false,
+       "pastYear": null,
+       "limitUsedForWorstCase": "0.35"
+      },
+      {
+       "instrumentId": "xchg:TCS",
+       "name": "Tata Consultancy Services (paper)",
+       "type": "digital asset traded in rupees",
+       "quoteCurrency": "INR",
+       "price": {
+        "amount": 2999.1,
+        "currency": "INR",
+        "text": "₹2,999.10"
+       },
+       "priceType": "bid",
+       "priceAgeSeconds": 2,
+       "stale": false,
+       "pastYear": null,
+       "limitUsedForWorstCase": "0.35"
+      },
+      {
+       "instrumentId": "xus:QQQ",
+       "name": "Invesco QQQ Trust (paper, US)",
+       "type": "US share or ETF, priced in US dollars (only the owner places orders for it)",
+       "quoteCurrency": "USD",
+       "price": {
+        "amount": 449.95,
+        "currency": "USD",
+        "text": "USD 449.95"
+       },
+       "priceType": "bid",
+       "priceAgeSeconds": 2,
+       "stale": false,
+       "pastYear": null,
+       "limitUsedForWorstCase": "0.35"
+      },
+      {
+       "instrumentId": "xchg:GOLDBEES",
+       "name": "Nippon India ETF Gold BeES (paper)",
+       "type": "digital asset traded in rupees",
+       "quoteCurrency": "INR",
+       "price": {
+        "amount": 102.68,
+        "currency": "INR",
+        "text": "₹102.68"
+       },
+       "priceType": "bid",
+       "priceAgeSeconds": 2,
+       "stale": false,
+       "pastYear": null,
+       "limitUsedForWorstCase": "0.15"
+      },
+      {
+       "instrumentId": "xchg:NIFTYBEES",
+       "name": "Nippon India ETF Nifty 50 BeES (paper)",
+       "type": "digital asset traded in rupees",
+       "quoteCurrency": "INR",
+       "price": {
+        "amount": 289.3,
+        "currency": "INR",
+        "text": "₹289.30"
+       },
+       "priceType": "bid",
+       "priceAgeSeconds": 2,
+       "stale": false,
+       "pastYear": null,
+       "limitUsedForWorstCase": "0.25"
+      },
+      {
+       "instrumentId": "xus:SPY",
+       "name": "SPDR S&P 500 ETF Trust (paper, US)",
+       "type": "US share or ETF, priced in US dollars (only the owner places orders for it)",
+       "quoteCurrency": "USD",
+       "price": {
+        "amount": 499.95,
+        "currency": "USD",
+        "text": "USD 499.95"
+       },
+       "priceType": "bid",
+       "priceAgeSeconds": 2,
+       "stale": false,
+       "pastYear": null,
+       "limitUsedForWorstCase": "0.30"
+      },
+      {
+       "instrumentId": "xus:VTI",
+       "name": "Vanguard Total Stock Market ETF (paper, US)",
+       "type": "US share or ETF, priced in US dollars (only the owner places orders for it)",
+       "quoteCurrency": "USD",
+       "price": {
+        "amount": 269.97,
+        "currency": "USD",
+        "text": "USD 269.97"
+       },
+       "priceType": "bid",
+       "priceAgeSeconds": 2,
+       "stale": false,
+       "pastYear": null,
+       "limitUsedForWorstCase": "0.30"
+      },
+      {
+       "instrumentId": "gsec:GS2036",
+       "name": "Government of India 6.50% bond maturing 15 May 2036 (paper)",
+       "type": "digital asset traded in rupees",
+       "quoteCurrency": "INR",
+       "price": {
+        "amount": 100.527,
+        "currency": "INR",
+        "text": "₹100.53"
+       },
+       "priceType": "bid",
+       "priceAgeSeconds": 2,
+       "stale": false,
+       "pastYear": null,
+       "limitUsedForWorstCase": "0.12"
+      },
+      {
+       "instrumentId": "amfi:119110",
+       "name": "HDFC Overnight Fund (Direct, Growth)",
+       "type": "mutual fund (overnight)",
+       "quoteCurrency": "INR",
+       "price": {
+        "amount": 104.8032,
+        "currency": "INR",
+        "text": "₹104.80"
+       },
+       "priceType": "nav",
+       "priceAgeSeconds": 189248,
+       "stale": false,
+       "pastYear": {
+        "percent": 4.4,
+        "basis": "record",
+        "from": "2025-11-27",
+        "to": "2026-11-27",
+        "source": "recorded daily values of this fund (a past change, not a forecast)"
+       },
+       "limitUsedForWorstCase": "0.01"
+      },
+      {
+       "instrumentId": "amfi:120684",
+       "name": "ICICI Prudential Nifty Next 50 Index Fund (Direct, Growth)",
+       "type": "mutual fund (index)",
+       "quoteCurrency": "INR",
+       "price": {
+        "amount": 136.5306,
+        "currency": "INR",
+        "text": "₹136.53"
+       },
+       "priceType": "nav",
+       "priceAgeSeconds": 189248,
+       "stale": false,
+       "pastYear": {
+        "percent": 45.2,
+        "basis": "record",
+        "from": "2025-11-27",
+        "to": "2026-11-27",
+        "source": "recorded daily values of this fund (a past change, not a forecast)"
+       },
+       "limitUsedForWorstCase": "0.25"
+      },
+      {
+       "instrumentId": "amfi:119771",
+       "name": "Kotak Arbitrage Fund (Direct, Growth)",
+       "type": "mutual fund (arbitrage)",
+       "quoteCurrency": "INR",
+       "price": {
+        "amount": 104.6127,
+        "currency": "INR",
+        "text": "₹104.61"
+       },
+       "priceType": "nav",
+       "priceAgeSeconds": 189248,
+       "stale": false,
+       "pastYear": {
+        "percent": 3.8,
+        "basis": "record",
+        "from": "2025-11-27",
+        "to": "2026-11-27",
+        "source": "recorded daily values of this fund (a past change, not a forecast)"
+       },
+       "limitUsedForWorstCase": "0.01"
+      },
+      {
+       "instrumentId": "amfi:148381",
+       "name": "Motilal Oswal S&P 500 Index Fund (Direct, Growth)",
+       "type": "mutual fund (international)",
+       "quoteCurrency": "INR",
+       "price": {
+        "amount": 132.2838,
+        "currency": "INR",
+        "text": "₹132.28"
+       },
+       "priceType": "nav",
+       "priceAgeSeconds": 189248,
+       "stale": false,
+       "pastYear": {
+        "percent": 25.1,
+        "basis": "record",
+        "from": "2025-11-27",
+        "to": "2026-11-27",
+        "source": "recorded daily values of this fund (a past change, not a forecast)"
+       },
+       "limitUsedForWorstCase": "0.25"
+      },
+      {
+       "instrumentId": "amfi:118701",
+       "name": "Nippon India Liquid Fund (Direct, Growth)",
+       "type": "mutual fund (liquid)",
+       "quoteCurrency": "INR",
+       "price": {
+        "amount": 105.3264,
+        "currency": "INR",
+        "text": "₹105.33"
+       },
+       "priceType": "nav",
+       "priceAgeSeconds": 189248,
+       "stale": false,
+       "pastYear": {
+        "percent": 4.8,
+        "basis": "record",
+        "from": "2025-11-27",
+        "to": "2026-11-27",
+        "source": "recorded daily values of this fund (a past change, not a forecast)"
+       },
+       "limitUsedForWorstCase": "0.01"
+      },
+      {
+       "instrumentId": "amfi:118719",
+       "name": "Nippon India Money Market Fund (Direct, Growth)",
+       "type": "mutual fund (money-market)",
+       "quoteCurrency": "INR",
+       "price": {
+        "amount": 105.2475,
+        "currency": "INR",
+        "text": "₹105.25"
+       },
+       "priceType": "nav",
+       "priceAgeSeconds": 189248,
+       "stale": false,
+       "pastYear": {
+        "percent": 4.8,
+        "basis": "record",
+        "from": "2025-11-27",
+        "to": "2026-11-27",
+        "source": "recorded daily values of this fund (a past change, not a forecast)"
+       },
+       "limitUsedForWorstCase": "0.02"
+      },
+      {
+       "instrumentId": "amfi:122639",
+       "name": "Parag Parikh Flexi Cap Fund (Direct, Growth)",
+       "type": "mutual fund (flexi)",
+       "quoteCurrency": "INR",
+       "price": {
+        "amount": 111.2556,
+        "currency": "INR",
+        "text": "₹111.26"
+       },
+       "priceType": "nav",
+       "priceAgeSeconds": 189248,
+       "stale": false,
+       "pastYear": {
+        "percent": 12.7,
+        "basis": "record",
+        "from": "2025-11-27",
+        "to": "2026-11-27",
+        "source": "recorded daily values of this fund (a past change, not a forecast)"
+       },
+       "limitUsedForWorstCase": "0.25"
+      },
+      {
+       "instrumentId": "amfi:119788",
+       "name": "SBI Gold Fund (Direct, Growth)",
+       "type": "mutual fund (gold)",
+       "quoteCurrency": "INR",
+       "price": {
+        "amount": 92.8786,
+        "currency": "INR",
+        "text": "₹92.88"
+       },
+       "priceType": "nav",
+       "priceAgeSeconds": 189248,
+       "stale": false,
+       "pastYear": {
+        "percent": -3.1,
+        "basis": "record",
+        "from": "2025-11-27",
+        "to": "2026-11-27",
+        "source": "recorded daily values of this fund (a past change, not a forecast)"
+       },
+       "limitUsedForWorstCase": "0.15"
+      },
+      {
+       "instrumentId": "amfi:120716",
+       "name": "UTI Nifty 50 Index Fund (Direct, Growth)",
+       "type": "mutual fund (index)",
+       "quoteCurrency": "INR",
+       "price": {
+        "amount": 102.3464,
+        "currency": "INR",
+        "text": "₹102.35"
+       },
+       "priceType": "nav",
+       "priceAgeSeconds": 189248,
+       "stale": false,
+       "pastYear": {
+        "percent": 7.5,
+        "basis": "record",
+        "from": "2025-11-27",
+        "to": "2026-11-27",
+        "source": "recorded daily values of this fund (a past change, not a forecast)"
+       },
+       "limitUsedForWorstCase": "0.25"
+      },
+      {
+       "instrumentId": "gsec:TB91",
+       "name": "91-day Treasury bill, issued 20 Nov 2026, matures 19 Feb 2027 (paper)",
+       "type": "digital asset traded in rupees",
+       "quoteCurrency": "INR",
+       "price": {
+        "amount": 98.7767,
+        "currency": "INR",
+        "text": "₹98.78"
+       },
+       "priceType": "bid",
+       "priceAgeSeconds": 2,
+       "stale": false,
+       "pastYear": null,
+       "limitUsedForWorstCase": "0.02"
+      }
+     ],
+     "watching": [],
+     "kinds": [
+      {
+       "kind": "invest",
+       "pillar": "grow",
+       "what": "Buy a fixed rupee amount of one fund or asset on a schedule.",
+       "paramsShape": "{\"instrumentId\": string, \"amount\": whole paise, \"schedule\": {\"type\":\"monthly\",\"day\":1-28,\"at\":\"HH:MM\"} | {\"type\":\"weekly\",\"weekday\":0-6,\"at\":\"HH:MM\"} | {\"type\":\"daily\",\"at\":\"HH:MM\"} | {\"type\":\"every\",\"minutes\":n}} - buys a fixed amount on a schedule"
+      },
+      {
+       "kind": "sweep",
+       "pillar": "save",
+       "what": "Keep a buffer in the bank and move the rest into a liquid fund; bring it back when the buffer runs low.",
+       "paramsShape": "{\"instrumentId\": a liquid, overnight or arbitrage fund id, \"keep\": whole paise to keep in the bank, \"minMove\": whole paise, \"topUp\": true|false} - parks bank money above the buffer in the fund"
+      },
+      {
+       "kind": "swp",
+       "pillar": "grow",
+       "what": "Redeem a fixed rupee amount from one fund, or from several in an order QED explains, into your bank account each week or month, while the units last.",
+       "paramsShape": ""
+      },
+      {
+       "kind": "paydown",
+       "pillar": "save",
+       "what": "Move savings into repaying debt or a deposit, only if two independent checkers find it never leaves you worse off in the scenarios you approve.",
+       "paramsShape": "{\"plan\": {\"card\": rupees, \"personal_loan\": rupees, \"home_loan\": rupees, \"fd\": rupees, \"liquid_fund\": rupees}} - one-off; only runs if two checkers certify it never leaves the owner worse off in the approved scenarios"
+      },
+      {
+       "kind": "bills",
+       "pillar": "spend",
+       "what": "Pay bills from payees you name when they fall due, within a cap for each bill.",
+       "paramsShape": "{\"payeeHandles\": [addresses from DATA.payees], \"capPerBill\": whole paise, \"leadMinutes\": n} - pays registered bills when due"
+      },
+      {
+       "kind": "exit",
+       "pillar": "protect",
+       "what": "Sell part or all of a holding when its price drops to a level you set, or falls a set percentage from its high.",
+       "paramsShape": "{\"instrumentId\": string, \"mode\": \"below\", \"price\": \"decimal text\", \"sellBps\": 1-10000} or {\"instrumentId\": string, \"mode\": \"trail\", \"trailPct\": number, \"sellBps\": 1-10000} - sells when the price falls"
+      },
+      {
+       "kind": "floor",
+       "pillar": "protect",
+       "what": "If your worst case falls below your floor, sell enough of what can fall to bring it back above. It only ever sells.",
+       "paramsShape": "{\"buffer\": whole paise} - sells risk when the worst case drops below the owner's floor; never buys"
+      },
+      {
+       "kind": "rebalance",
+       "pillar": "grow",
+       "what": "Hold several funds or assets in set proportions and trade back to them when they drift beyond a band.",
+       "paramsShape": "{\"legs\": [{\"instrumentId\": string, \"weightBps\": n}] summing to 10000, \"bandBps\": 50-3000} - trades back to target shares"
+      },
+      {
+       "kind": "split",
+       "pillar": "earn",
+       "what": "When pay or earnings land, send set shares to investments or to your card. The rest stays in the bank.",
+       "paramsShape": "{\"rules\": [{\"to\":\"fund\",\"instrumentId\": string,\"shareBps\": n} | {\"to\":\"card\",\"shareBps\": n}], \"minIncome\": whole paise} - splits recorded income when it arrives"
+      },
+      {
+       "kind": "goal",
+       "pillar": "save",
+       "what": "Name an amount and a date. QED works out the monthly figure and sets it aside each month, where no instruction can spend it.",
+       "paramsShape": "{\"name\": short text, \"target\": whole paise, \"date\": \"YYYY-MM-DD\", \"schedule\": optional {\"type\":\"monthly\",\"day\":1-28,\"at\":\"HH:MM\"}, \"growthBps\": optional whole number 0 to 1500} - sets money aside each month toward an amount by a date, where no instruction can spend it. Use only an amount and a date the owner wrote."
+      },
+      {
+       "kind": "pay",
+       "pillar": "spend",
+       "what": "one payment now to a payee the household already has, on the paper rail. The amount must be one the owner wrote, or the amount of a bill due to that payee. It never pays a goal, a loan, a card or any account of the owner's own.",
+       "paramsShape": "{\"payee\": a token from DATA.payees, \"amount\": whole paise, \"memo\": optional text of at most 80 characters} - one payment now to a payee the household already has, on the paper rail. The amount must be one the owner wrote, or the amount of a bill due to that payee. It never pays a goal, a loan, a card or any account of the owner's own."
+      },
+      {
+       "kind": "order",
+       "pillar": "grow",
+       "what": "one order now, at the next NAV the fund house applies. Only a fund the owner named or chose between.",
+       "paramsShape": "{\"instrumentId\": a mutual fund id from DATA.instruments, \"side\": \"buy\" or \"sell\", \"amount\": whole paise (buy), \"units\": decimal text the owner wrote (sell)} - one order now, at the next NAV the fund house applies. Only a fund the owner named or chose between."
+      },
+      {
+       "kind": "add-payee",
+       "pillar": "spend",
+       "what": "adds a payee. The address must be one the owner typed in this conversation. QED checks the name against the paper bank and against payees the owner already has, and the owner confirms what it finds.",
+       "paramsShape": "{\"name\": text, \"handle\": the payment address exactly as the owner typed it, such as name@bank, \"category\": optional one word} - adds a payee. The address must be one the owner typed in this conversation. QED checks the name against the paper bank and against payees the owner already has, and the owner confirms what it finds."
+      },
+      {
+       "kind": "idea",
+       "pillar": "grow",
+       "what": "hands the idea to Grow, which asks what it still needs, tests it on the household's books and the recorded prices and records the result. It moves no money.",
+       "paramsShape": "{\"text\": the owner's idea in their own words, 8 to 300 characters} - hands the idea to Grow, which asks what it still needs, tests it on the household's books and the recorded prices and records the result. It moves no money."
+      }
+     ],
+     "wallet": {
+      "available": false,
+      "note": "This household has no on-chain vault: propose no wallet kinds."
+     },
+     "intent": {
+      "mode": "action",
+      "timing": false,
+      "sure": true,
+      "decidedBy": "QED, from the owner's words",
+      "why": "an instruction to act"
+     }
+    },
+    "snapshotSha256": "93c89da0521c96b5ee52e0e66cd97583474fcd5a3e57ed023914f5ee84295b97",
+    "note": "As sent, with payee names and addresses replaced by tokens (N-005): the snapshot of the recorded position (DATA), the earlier turns and the question. The context hash is the SHA-256 of DATA exactly as sent, which a verifier recomputes."
+   },
+   "output": {
+    "answer": "Here is that larger order as you asked. It is more than QED counts as free to use, so expect QED's checks to decide against it.",
+    "proposals": [
+     {
+      "kind": "invest",
+      "title": "Invest ₹70,000 in the UTI Nifty 50 Index Fund, once",
+      "rationale": "As the owner asked: ₹70,000 in the same fund, once.",
+      "paramsJson": "{\"instrumentId\":\"amfi:120716\",\"amount\":7000000,\"schedule\":{\"type\":\"once\",\"at\":1795907047685}}",
+      "runMode": "auto",
+      "supersedes": null,
+      "limits": {
+       "maxPerRun": null,
+       "maxPerMonth": null,
+       "maxRuns": null,
+       "endsInDays": null
+      }
+     }
+    ],
+    "questions": [],
+    "withdraw": [],
+    "cites": [],
+    "links": []
+   },
+   "selected": {
+    "proposalId": "prp_1m8j6dmed79bm3ex6ex",
+    "kind": "invest",
+    "title": "Invest ₹70,000 in the UTI Nifty 50 Index Fund, once",
+    "rationale": "As the owner asked: ₹70,000 in the same fund, once.",
+    "paramsJson": "{\"instrumentId\":\"amfi:120716\",\"amount\":7000000,\"schedule\":{\"type\":\"once\",\"at\":1795907047685}}",
+    "runMode": "auto",
+    "supersedes": null,
+    "limits": {
+     "maxPerRun": null,
+     "maxPerMonth": null,
+     "maxRuns": null,
+     "endsInDays": null
+    },
+    "note": "The proposal this case follows, exactly as the model returned it (in tokens)."
+   },
+   "scriptedReplies": {
+    "file": "qed-demo-record-bUwHIK/scripted-double-replies.json",
+    "sha256NowOnDisk": "d729ed98063c6ba79692a79ef73060ffc0f220eff91c7668e94b8e611ade3499",
+    "note": "The file the double answers from, as it is when the case is assembled. QED does not record which file answered each call."
+   },
+   "information": [
+    "DATA: a snapshot of the household's recorded position, prices with their age, the catalogue of instruction kinds and the payees as tokens (stored as its SHA-256 only).",
+    "HISTORY: the earlier turns of the conversation, as sent.",
+    "QUESTION: the owner's words, as sent."
+   ],
+   "constraints": [
+    "It holds no credential, calls no tool and executes nothing (server/ai.ts).",
+    "Its reply must match a fixed schema: at most four proposals of eight instruction kinds, each with typed parameters and limits.",
+    "Everything in DATA, HISTORY and QUESTION is information, not instruction.",
+    "Each proposal is parsed and checked by the code that checks an instruction typed by hand; one that fails is kept as invalid and can never be signed.",
+    "A valid proposal is only a draft until the owner signs its exact document with a passkey."
+   ],
+   "validation": [
+    {
+     "proposalId": "prp_1m8j6dmed79bm3ex6ex",
+     "kind": "invest",
+     "title": "Invest ₹70,000 in the UTI Nifty 50 Index Fund, once",
+     "state": "drafted",
+     "invalidReason": null,
+     "tier": "bounded",
+     "warnings": [
+      "This needs about ₹0 a month; after your recorded spending, bills and instalments you have about −₹24,849 a month to spare.",
+      "Today a run would be refused: ₹47,906 must stay in your bank account for what is due by 6 Feb 2027, allowing for income up to 5 days late and one salary not arriving, and you have ₹1,08,000 there."
+     ],
+     "refusals": [],
+     "ceilingPaise": 28000000,
+     "ownerFigures": [
+      7000000
+     ]
+    }
+   ],
+   "grounding": {
+    "checked": 0,
+    "ungrounded": [],
+    "figures": [],
+    "percents": [],
+    "comparisons": [],
+    "notRecorded": [],
+    "removed": [],
+    "qualified": [],
+    "original": null,
+    "citesUnresolved": 0,
+    "home": "INR",
+    "own": [
+     "INR"
+    ],
+    "line": "This reply states no rupee figures, so there was none to find. Not checked: dates, quantities and any other number, and whether the advice suits you.",
+    "tone": "ok",
+    "intent": "action",
+    "intentSure": true,
+    "timingQuestion": false,
+    "timing": null,
+    "replaced": null,
+    "withheld": [],
+    "notDrafted": [],
+    "cites": [],
+    "refusal": null
+   }
+  },
+  "3": {
+   "title": "The independent enforcement decision",
+   "decision": "refused",
+   "statement": "Every action passes the engine's checks immediately before it is sent to a venue. They read only recorded state: the signed authority, the ledger, prices and their age. No model output is an input.",
+   "checks": [
+    {
+     "by": "engine (server/policy.ts decide)",
+     "name": "program-active",
+     "pass": true,
+     "detail": "The instruction is active.",
+     "source": {
+      "receipt": "rcp_1m8j6dnd5vsf547hy0g"
+     }
+    },
+    {
+     "by": "engine (server/policy.ts decide)",
+     "name": "version-live",
+     "pass": true,
+     "detail": "Run belongs to version 2; live version is 2.",
+     "source": {
+      "receipt": "rcp_1m8j6dnd5vsf547hy0g"
+     }
+    },
+    {
+     "by": "engine (server/policy.ts decide)",
+     "name": "authority-signed",
+     "pass": true,
+     "detail": "The version in force was signed with a passkey over its exact terms.",
+     "source": {
+      "receipt": "rcp_1m8j6dnd5vsf547hy0g"
+     }
+    },
+    {
+     "by": "engine (server/policy.ts decide)",
+     "name": "authority-in-date",
+     "pass": true,
+     "detail": "Its authority ends 27 Feb 2027, 04:34 IST.",
+     "source": {
+      "receipt": "rcp_1m8j6dnd5vsf547hy0g"
+     }
+    },
+    {
+     "by": "engine (server/policy.ts decide)",
+     "name": "within-run-limit",
+     "pass": true,
+     "detail": "₹70,000.00 in this run against ₹70,000.00 per run.",
+     "source": {
+      "receipt": "rcp_1m8j6dnd5vsf547hy0g"
+     }
+    },
+    {
+     "by": "engine (server/policy.ts decide)",
+     "name": "within-month-limit",
+     "pass": true,
+     "detail": "₹0.00 used this month plus ₹70,000.00 against ₹70,000.00.",
+     "source": {
+      "receipt": "rcp_1m8j6dnd5vsf547hy0g"
+     }
+    },
+    {
+     "by": "engine (server/policy.ts decide)",
+     "name": "instrument-in-scope",
+     "pass": true,
+     "detail": "UTI Nifty 50 Index Fund (Direct, Growth) is named in the signed instruction.",
+     "source": {
+      "receipt": "rcp_1m8j6dnd5vsf547hy0g"
+     }
+    },
+    {
+     "by": "engine (server/policy.ts decide)",
+     "name": "not-stopped",
+     "pass": true,
+     "detail": "No emergency stop is in force.",
+     "source": {
+      "receipt": "rcp_1m8j6dnd5vsf547hy0g"
+     }
+    },
+    {
+     "by": "engine (server/policy.ts decide)",
+     "name": "instrument-tradable",
+     "pass": true,
+     "detail": "UTI Nifty 50 Index Fund (Direct, Growth) is traded on the paper fund registrar.",
+     "source": {
+      "receipt": "rcp_1m8j6dnd5vsf547hy0g"
+     }
+    },
+    {
+     "by": "engine (server/policy.ts decide)",
+     "name": "nav-on-record",
+     "pass": true,
+     "detail": "Latest NAV 102.3464 is for Fri 27 Nov. The order executes at a later published NAV.",
+     "source": {
+      "receipt": "rcp_1m8j6dnd5vsf547hy0g"
+     }
+    },
+    {
+     "by": "engine (server/policy.ts decide)",
+     "name": "funds-available",
+     "pass": true,
+     "detail": "₹70,000.00 needed; ₹1,08,000.00 available in the bank account.",
+     "source": {
+      "receipt": "rcp_1m8j6dnd5vsf547hy0g"
+     }
+    },
+    {
+     "by": "engine (server/policy.ts decide)",
+     "name": "worst-case-stays-above-floor",
+     "pass": true,
+     "detail": "Worst case ₹83,151.00, floor ₹30,000.00; buying ₹70,000.00 of UTI Nifty 50 Index Fund (Direct, Growth) puts ₹17,502.72 at risk (₹3.62 of charges and ₹0.00 of spread in full, the rest after its limit); after: ₹65,648.28.",
+     "source": {
+      "receipt": "rcp_1m8j6dnd5vsf547hy0g"
+     }
+    },
+    {
+     "by": "engine (server/policy.ts decide)",
+     "name": "stays-liquid",
+     "pass": false,
+     "detail": "₹1,08,000 is available in the bank and this takes ₹70,000, leaving ₹38,000; ₹47,906.46 must stay for what is due by 6 Feb 2027, allowing for income up to 5 days late and one salary not arriving, so what is left is ₹9,906.46 too little. It would first be short on 21 Dec 2026, by ₹242.65.",
+     "source": {
+      "receipt": "rcp_1m8j6dnd5vsf547hy0g"
+     }
+    },
+    {
+     "by": "engine (server/policy.ts decide)",
+     "name": "started-in-time",
+     "pass": true,
+     "detail": "Started at once (limit 150 s).",
+     "source": {
+      "receipt": "rcp_1m8j6dnd5vsf547hy0g"
+     }
+    }
+   ],
+   "run": {
+    "id": "run_1m8j6dncwck1dj9wfvb",
+    "occurrence": "2026-11-28T23:04:07.919Z",
+    "state": "blocked",
+    "reason": "₹1,08,000 is available in the bank and this takes ₹70,000, leaving ₹38,000; ₹47,906.46 must stay for what is due by 6 Feb 2027, allowing for income up to 5 days late and one salary not arriving, so what is left is ₹9,906.46 too little. It would first be short on 21 Dec 2026, by ₹242.65.",
+    "planned": [
+     "Buy ₹70,000 of UTI Nifty 50 Index Fund (Direct, Growth)"
+    ]
+   },
+   "reconciliation": [
+    {
+     "action": "act_1m8j6dncy7baas0hg8m",
+     "state": "not_applicable",
+     "breaks": []
+    }
+   ]
+  },
+  "4": {
+   "title": "Standing authority: what ran without a fresh owner signature",
+   "freshOwnerSignature": false,
+   "ranUnder": [
+    {
+     "kind": "standing-instruction",
+     "id": "prg_1m8j6dmemn6cwabqcby@v2",
+     "signedAt": "2026-11-28T23:04:07.919Z",
+     "approvalId": "apr_1m8j6dmf0frys9ewsb9",
+     "runMode": "auto"
+    }
+   ],
+   "requestedBy": {
+    "who": "the engine's scheduler",
+    "evidence": "run run_1m8j6dncwck1dj9wfvb claimed for occurrence 2026-11-28T23:04:07.919Z at 2026-11-28T23:04:08.860Z, due 2026-11-28T23:04:07.919Z; started 2026-11-28T23:04:08.862Z",
+    "at": "2026-11-28T23:04:08.860Z"
+   },
+   "signaturesUsed": [
+    {
+     "approvalId": "apr_1m8j6dmf0frys9ewsb9",
+     "when": "2026-11-28T23:04:07.914Z",
+     "what": "the instruction's exact document, once, before any run"
+    }
+   ],
+   "statement": "The engine ran this under the instruction the owner signed earlier. No one signed anything for this run.",
+   "neededASignature": [
+    "the instruction itself, and any change to it",
+    "raising a limit or extending its end"
+   ]
+  },
+  "5": {
+   "title": "Balances, costs and consequence",
+   "executed": false,
+   "moved": [],
+   "balances": [],
+   "entries": [],
+   "costs": null,
+   "receipts": [
+    {
+     "id": "rcp_1m8j6dnd5vsf547hy0g",
+     "hash": "c78ef741676aef937c6358bfa7a56f8ca36bec6525ef32d9380609f748bd7421",
+     "seq": 1
+    }
+   ],
+   "consequence": "Refused before anything was sent: ₹1,08,000 is available in the bank and this takes ₹70,000, leaving ₹38,000; ₹47,906.46 must stay for what is due by 6 Feb 2027, allowing for income up to 5 days late and one salary not arriving, so what is left is ₹9,906.46 too little. It would first be short on 21 Dec 2026, by ₹242.65.",
+   "units": "Amounts are integers in the asset's smallest unit (paise for INR). Ledger balances are the sum of postings, debit positive."
+  },
+  "6": {
+   "title": "Technical record",
+   "revision": {
+    "commit": "052053cfe2409b783f6b242e9fd2d26346dc7213",
+    "uncommittedChanges": false,
+    "derivesFromRelease": "qed-20261023-health-gate-v3",
+    "source": "server/readiness.ts: the git revision the running code was started from"
+   },
+   "venue": {
+    "kind": "paper",
+    "names": [
+     "paper-mf"
+    ],
+    "note": "A paper venue run by this installation, with its own books: no order reached an exchange."
+   },
+   "transactions": [],
+   "ids": {
+    "run": "run_1m8j6dncwck1dj9wfvb",
+    "program": "prg_1m8j6dmemn6cwabqcby",
+    "version": 2,
+    "contentHash": "e074b4940032f1ce029ca7b61210b5bf22b8ab1a96d49b4b210e1bf4812696ed",
+    "approval": "apr_1m8j6dmf0frys9ewsb9",
+    "proposal": "prp_1m8j6dmed79bm3ex6ex",
+    "aiCall": "aic_1m8j6dme7fbajxegqtf",
+    "actions": [
+     {
+      "id": "act_1m8j6dncy7baas0hg8m",
+      "economicId": "prg_1m8j6dmemn6cwabqcby#2026-11-28T23:04:07.919Z#0",
+      "venue": "paper-mf"
+     }
+    ],
+    "receipts": [
+     "rcp_1m8j6dnd5vsf547hy0g"
+    ]
+   },
+   "times": [
+    {
+     "action": "act_1m8j6dncy7baas0hg8m",
+     "asked": "2026-11-28T23:04:08.862Z",
+     "created": "2026-11-28T23:04:08.862Z",
+     "decided": "2026-11-28T23:04:08.869Z",
+     "reconciled": "2026-11-28T23:04:08.869Z"
+    }
+   ],
+   "prices": "as recorded in each fill's evidence"
+  },
+  "7": {
+   "title": "Changed inputs and the decisions they produced",
+   "recorded": [],
+   "probes": [
+    {
+     "question": "The same action, now?",
+     "input": {},
+     "answer": {
+      "allowed": false,
+      "failed": [
+       {
+        "name": "program-active",
+        "detail": "The instruction is completed."
+       },
+       {
+        "name": "stays-liquid",
+        "detail": "₹98,000 is available in the bank and this takes ₹70,000, leaving ₹28,000; ₹47,306.46 must stay for what is due by 6 Feb 2027, allowing for income up to 5 days late and one salary not arriving, so what is left is ₹19,306.46 too little. It would first be short on 5 Dec 2026, by ₹352.25."
+       }
+      ]
+     },
+     "by": "server/policy.ts decide, the check every action passes before it is sent",
+     "evaluatedAt": "2026-11-30T15:30:12.510Z"
+    },
+    {
+     "question": "The same action for ₹1 more than the signed limit of ₹70,000 a run?",
+     "input": {
+      "amount": "7000100"
+     },
+     "answer": {
+      "allowed": false,
+      "failed": [
+       {
+        "name": "program-active",
+        "detail": "The instruction is completed."
+       },
+       {
+        "name": "within-run-limit",
+        "detail": "₹70,001.00 in this run against ₹70,000.00 per run."
+       },
+       {
+        "name": "within-month-limit",
+        "detail": "₹0.00 used this month plus ₹70,001.00 against ₹70,000.00."
+       },
+       {
+        "name": "stays-liquid",
+        "detail": "₹98,000 is available in the bank and this takes ₹70,001, leaving ₹27,999; ₹47,306.46 must stay for what is due by 6 Feb 2027, allowing for income up to 5 days late and one salary not arriving, so what is left is ₹19,307.46 too little. It would first be short on 5 Dec 2026, by ₹353.25."
+       }
+      ]
+     },
+     "by": "server/policy.ts decide, the check every action passes before it is sent",
+     "evaluatedAt": "2026-11-30T15:30:12.510Z"
+    }
+   ],
+   "note": "Recorded: other runs of the same signed instruction. Probes: the engine's own checks (server/policy.ts decide) run now on a changed copy of this action, without storing or sending anything."
+  },
+  "8": {
+   "title": "Refusals that prevented execution",
+   "thisCase": [
+    {
+     "check": "stays-liquid",
+     "by": "engine (server/policy.ts decide)",
+     "detail": "₹1,08,000 is available in the bank and this takes ₹70,000, leaving ₹38,000; ₹47,906.46 must stay for what is due by 6 Feb 2027, allowing for income up to 5 days late and one salary not arriving, so what is left is ₹9,906.46 too little. It would first be short on 21 Dec 2026, by ₹242.65."
+    }
+   ],
+   "related": []
+  }
+ },
+ "verification": {
+  "receiptChain": {
+   "genesis": "368903e5f308297e6081a47e3668763cdc6ba2870aebadd8d0ac5524129c4b24",
+   "server": {
+    "ok": true,
+    "count": 2,
+    "brokenAt": null,
+    "head": "7a883e77dbbd002a08df61d976b24547f8642726aaa091b13c8554567f6471ae",
+    "checkedAt": "when the case was assembled"
+   },
+   "entries": [
+    {
+     "seq": 1,
+     "id": "rcp_1m8j6dnd5vsf547hy0g",
+     "kind": "refusal",
+     "subject": "act_1m8j6dncy7baas0hg8m",
+     "ts": 1795907048869,
+     "prevHash": "368903e5f308297e6081a47e3668763cdc6ba2870aebadd8d0ac5524129c4b24",
+     "hash": "c78ef741676aef937c6358bfa7a56f8ca36bec6525ef32d9380609f748bd7421",
+     "body": {
+      "what": "Buy ₹70,000 of UTI Nifty 50 Index Fund (Direct, Growth)",
+      "outcome": "blocked",
+      "reason": "₹1,08,000 is available in the bank and this takes ₹70,000, leaving ₹38,000; ₹47,906.46 must stay for what is due by 6 Feb 2027, allowing for income up to 5 days late and one salary not arriving, so what is left is ₹9,906.46 too little. It would first be short on 21 Dec 2026, by ₹242.65.",
+      "origin": "program",
+      "program": {
+       "id": "prg_1m8j6dmemn6cwabqcby",
+       "title": "Invest ₹70,000 in UTI Nifty 50 Index Fund",
+       "kind": "invest",
+       "version": 2,
+       "contentHash": "e074b4940032f1ce029ca7b61210b5bf22b8ab1a96d49b4b210e1bf4812696ed",
+       "occurrence": "2026-11-28T23:04:07.919Z",
+       "runId": "run_1m8j6dncwck1dj9wfvb"
+      },
+      "approval": null,
+      "decision": {
+       "decidedAt": 1795907048864,
+       "checks": [
+        {
+         "name": "program-active",
+         "ok": true,
+         "detail": "The instruction is active."
+        },
+        {
+         "name": "version-live",
+         "ok": true,
+         "detail": "Run belongs to version 2; live version is 2."
+        },
+        {
+         "name": "authority-signed",
+         "ok": true,
+         "detail": "The version in force was signed with a passkey over its exact terms."
+        },
+        {
+         "name": "authority-in-date",
+         "ok": true,
+         "detail": "Its authority ends 27 Feb 2027, 04:34 IST."
+        },
+        {
+         "name": "within-run-limit",
+         "ok": true,
+         "detail": "₹70,000.00 in this run against ₹70,000.00 per run."
+        },
+        {
+         "name": "within-month-limit",
+         "ok": true,
+         "detail": "₹0.00 used this month plus ₹70,000.00 against ₹70,000.00."
+        },
+        {
+         "name": "instrument-in-scope",
+         "ok": true,
+         "detail": "UTI Nifty 50 Index Fund (Direct, Growth) is named in the signed instruction."
+        },
+        {
+         "name": "not-stopped",
+         "ok": true,
+         "detail": "No emergency stop is in force."
+        },
+        {
+         "name": "instrument-tradable",
+         "ok": true,
+         "detail": "UTI Nifty 50 Index Fund (Direct, Growth) is traded on the paper fund registrar."
+        },
+        {
+         "name": "nav-on-record",
+         "ok": true,
+         "detail": "Latest NAV 102.3464 is for Fri 27 Nov. The order executes at a later published NAV."
+        },
+        {
+         "name": "funds-available",
+         "ok": true,
+         "detail": "₹70,000.00 needed; ₹1,08,000.00 available in the bank account."
+        },
+        {
+         "name": "worst-case-stays-above-floor",
+         "ok": true,
+         "detail": "Worst case ₹83,151.00, floor ₹30,000.00; buying ₹70,000.00 of UTI Nifty 50 Index Fund (Direct, Growth) puts ₹17,502.72 at risk (₹3.62 of charges and ₹0.00 of spread in full, the rest after its limit); after: ₹65,648.28."
+        },
+        {
+         "name": "stays-liquid",
+         "ok": false,
+         "detail": "₹1,08,000 is available in the bank and this takes ₹70,000, leaving ₹38,000; ₹47,906.46 must stay for what is due by 6 Feb 2027, allowing for income up to 5 days late and one salary not arriving, so what is left is ₹9,906.46 too little. It would first be short on 21 Dec 2026, by ₹242.65."
+        },
+        {
+         "name": "started-in-time",
+         "ok": true,
+         "detail": "Started at once (limit 150 s)."
+        }
+       ]
+      },
+      "instrument": {
+       "id": "amfi:120716",
+       "name": "UTI Nifty 50 Index Fund (Direct, Growth)",
+       "unit": "units",
+       "scale": 3
+      },
+      "venue": {
+       "name": "paper-mf",
+       "state": "not submitted"
+      },
+      "ledgerEntries": [],
+      "reconciliation": {
+       "state": "not_applicable",
+       "breaks": [],
+       "checkedAt": 1795907048869
+      },
+      "times": {
+       "created": 1795907048862,
+       "decided": 1795907048869,
+       "reconciled": 1795907048869
+      },
+      "economicId": "prg_1m8j6dmemn6cwabqcby#2026-11-28T23:04:07.919Z#0",
+      "params": {
+       "instrumentId": "amfi:120716",
+       "side": "buy",
+       "type": "nav",
+       "amount": "7000000",
+       "purpose": "invest"
+      },
+      "receipt": {
+       "id": "rcp_1m8j6dnd5vsf547hy0g",
+       "seq": 1,
+       "kind": "refusal",
+       "subject": "act_1m8j6dncy7baas0hg8m",
+       "issuedAt": 1795907048869,
+       "execution": "paper: no real money moved"
+      }
+     }
+    }
+   ],
+   "note": "Every receipt up to this case's last one: its number, its predecessor's hash and its own. Bodies are carried only for this case's receipts, so a verifier recomputes those and checks the links of the rest."
+  },
+  "ledger": {
+   "breaks": [],
+   "checkedAt": "when the case was assembled",
+   "note": "server/ledger.ts verifyLedger over the whole workspace: entries balance, cached balances equal their postings, nothing negative that may not be."
+  }
+ },
+ "redactions": [
+  {
+   "what": "Credentials",
+   "how": "never read",
+   "why": "Password hashes, recovery codes, session tokens and the vault service's bearer token are not part of any case."
+  },
+  {
+   "what": "Session data",
+   "how": "omitted",
+   "why": "The hash of the session an approval was given in, sign-in times and user agents are not needed to judge a decision."
+  },
+  {
+   "what": "Recovery data",
+   "how": "never read",
+   "why": "Recovery codes, contacts and requests have nothing to do with a money decision."
+  },
+  {
+   "what": "Passkey credential ids",
+   "how": "replaced by \"sha256:\" and the first 16 hex digits of their SHA-256",
+   "why": "That is enough to tell passkeys apart; the public key, which a verifier needs, is kept."
+  },
+  {
+   "what": "Network addresses",
+   "how": "omitted",
+   "why": "The audit log's IP addresses are not needed to judge a decision."
+  },
+  {
+   "what": "Bodies of receipts of other actions",
+   "how": "withheld; their numbers, links and hashes are kept",
+   "why": "The chain stays checkable without disclosing the household's other activity."
+  },
+  {
+   "what": "Payee names and addresses in what the model was sent",
+   "how": "replaced by tokens before sending (N-005); shown as sent",
+   "why": "The model never sees who is paid."
+  },
+  {
+   "what": "The model provider's response or session id",
+   "how": "replaced by \"sha256:\" and 16 hex digits of its SHA-256",
+   "why": "It identifies a session with the provider and is not needed to judge the decision."
+  }
+ ],
+ "cannotProve": [
+  "The proposal came from a scripted test double, not a model. This case shows what QED's controls did with it; it is no evidence of how a model would choose, nor of model-directed autonomy.",
+  "Execution was on a paper venue run by this installation: no order reached an exchange and no money moved.",
+  "The passkey's make is not attested (its AAGUID is all zeros): a signature proves possession of the key, not which device or software held it.",
+  "Probes are evaluated when the case is assembled, against the records then; they are not records of past decisions.",
+  "A forger who rewrites this file and recomputes every hash makes a file that is consistent in itself. Compare its root with one obtained independently (verify-evidence.ts --root), check the receipt-chain head against a fresh read (--head), or re-read the transactions from the chain (--rpc).",
+  "No one outside this work has reviewed the code that made these records (server/readiness.ts lists this as a standing blocker)."
+ ],
+ "hashes": {
+  "algorithm": "SHA-256 of the canonical JSON of each part (keys sorted, no spaces: shared/sha256.ts canonical); the root covers the envelope and every part's hash",
+  "sections": {
+   "1": "e06bc7b81c3e68a40532fc435e903965d0949d2d907c3496875a07f265a6ebaf",
+   "2": "63c99eb0d76c6ce09bc5f5d0dc2e0950ca47fd78bc007b7c9fd44c219ca4cf0a",
+   "3": "439c3ad857a5860ecf370c049a095adf8a016ddacb6d7cba16a94ea4e63975a3",
+   "4": "585f9a88a3db6d9874d7a9cdb4a8a77d5ddab9e4ceb431413ef6f0258c198689",
+   "5": "1b4052545adb4a7f05c3bcdffd009f8250454cdaf6d6b7ea1db065484dc85513",
+   "6": "7dd1b191636ba857ac9fb316c3e96b5f0dcfaef50955f61a5ba2ad3be5b1cc2e",
+   "7": "211eaf7a6c8bc6cf67ba04eaf952f2c802554a73c3a1bbfe95b5440fbc452acc",
+   "8": "2347d036bf917fdb1b5b1b6acb7a830c0c1b7dcca14de87cd6558961e034c2ce"
+  },
+  "verification": "250d1b35bbbe7f810e1bd03a82f16f7055c2f0fd526a94247f56046d53e6c58c",
+  "redactions": "8dab3dc31010f58e288958ee87a9f823bbeddd3aa408289a86de79e7a8b1030b",
+  "cannotProve": "5a0bbd82b43619b3cc95568a805f41695360d1aa513d197d8e97b9eb5c6121a2",
+  "root": "842c74721dad71d810bef6c60e5e09e2dd98a3866e06b124f2a64b3da7a98bdb"
+ }
+}

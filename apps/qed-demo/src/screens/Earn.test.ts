@@ -186,7 +186,7 @@ describe('Earn: who acts next, one sequence: every move the owner makes, in any 
 
   it('an offer that lapsed: the provider\'s move is to offer it again; the client waits on the provider; both say when it lapsed', () => {
     const mine = { ...chainView, asProvider: [{ ...chainView.asProvider[0]!, milestones: [cm('lapsed', 'chain-expired', ['quote'])] }], asClient: [] }
-    expect(nextMoves([], mine as never)).toEqual([{ id: 'lapsed', who: 'you', name: null, what: 'Offer it again', title: 'lapsed', job: 'Mix', amount: 4_000, test: true, status: 'expired', by: { word: 'lapsed', at: '2026-11-25T03:06:00.000Z' }, then: null }])
+    expect(nextMoves([], mine as never)).toEqual([{ id: 'lapsed', jobId: 'c1', who: 'you', name: null, what: 'Offer it again', title: 'lapsed', job: 'Mix', amount: 4_000, test: true, status: 'expired', by: { word: 'lapsed', at: '2026-11-25T03:06:00.000Z' }, then: null }])
     const theirs = { ...chainView, asProvider: [], asClient: [{ ...chainView.asClient[0]!, milestones: [cm('lapsed', 'chain-expired', [])] }] }
     expect(nextMoves([], theirs as never)).toMatchObject([{ id: 'lapsed', who: 'other', name: 'Second household', what: 'Can offer it again', status: 'expired', by: { word: 'lapsed' } }])
     // a lapsed deadline is not an open one: it does not put the step ahead of one that is still running
@@ -194,15 +194,15 @@ describe('Earn: who acts next, one sequence: every move the owner makes, in any 
     expect(nextMoves([], both as never).map((m) => m.id)).toEqual(['deliver', 'lapsed'])
   })
 
-  it('while the on-chain wallet\'s service does not answer, nobody\'s move on the chain is known: those come last, as unknown; paid ones have none', () => {
+  it('while the blockchain wallet\'s service does not answer, nobody\'s move on the chain is known: those come last, as unknown; paid ones have none', () => {
     const down = { ...chainView, reachable: false, asProvider: [{ ...chainView.asProvider[0]!, milestones: [cm('deliver', 'chain-funded', []), cm('paid', 'chain-released', []), cm('signing', 'chain-draft', [], waiting('quote', true))] }], asClient: [] }
     expect(nextMoves(paperJobs, down as never).map((m) => [m.id, m.who])).toEqual([['books', 'client'], ['filing', 'earner'], ['deliver', 'unknown'], ['signing', 'unknown']])
-    expect(nextMoves([], down as never)[0]).toMatchObject({ what: 'Not known until the on-chain wallet\'s service answers', status: null, by: null })
+    expect(nextMoves([], down as never)[0]).toMatchObject({ what: 'Not known until the blockchain wallet\'s service answers', status: null, by: null })
   })
 
   it('a paper dispute names whose answer it waits on, by when and what its terms do without it; then the mediator\'s; finished work leaves nobody a move', () => {
     const disputed = [{ ...paperJobs[0]!, milestones: [ms('doc', 'disputed', 2_200_000)] }]
-    expect(nextMoves(disputed, null)).toEqual([{ id: 'doc', who: 'earner', name: null, what: 'Answer the dispute with evidence', title: 'doc', job: 'Accounts', amount: 2_200_000, test: false, status: 'disputed', by: { word: 'by', at: '2026-11-25T09:00:00.000Z' }, then: 'If not, it goes back to the client then' }])
+    expect(nextMoves(disputed, null)).toEqual([{ id: 'doc', jobId: 'j1', who: 'earner', name: null, what: 'Answer the dispute with evidence', title: 'doc', job: 'Accounts', amount: 2_200_000, test: false, status: 'disputed', by: { word: 'by', at: '2026-11-25T09:00:00.000Z' }, then: 'If not, it goes back to the client then' }])
     // the split the terms state, in the exact paise the server worked out: never a half the page works out itself
     const heard = [{ ...paperJobs[0]!, milestones: [{ ...ms('doc', 'disputed', 1_800_001), next: { actor: 'mediator', step: 'decide', by: Date.parse('2026-11-27T09:00:00.000Z'), then: { kind: 'split', toEarner: 540_001, toClient: 1_260_000 } } as PaperNext }] }]
     expect(nextMoves(heard, null)[0]).toMatchObject({ who: 'mediator', what: 'Decide the dispute', status: 'disputed', by: { word: 'by' }, then: 'If not, it is split then: ₹5,400.01 to you, ₹12,600.00 to the client' })
@@ -214,7 +214,7 @@ describe('Earn: who acts next, one sequence: every move the owner makes, in any 
 
   it('a milestone from before terms: both sides\' move, with no agreed deadline, and nothing on its own until they agree terms', () => {
     const legacy = [{ ...paperJobs[0]!, milestones: [{ ...ms('old', 'submitted', 1_800_000), legacy: true, next: { actor: 'both', step: 'agree-terms', by: null, then: { kind: 'nothing' } } as PaperNext }] }]
-    expect(nextMoves(legacy, null)).toEqual([{ id: 'old', who: 'both', name: null, what: 'Agree terms for it', title: 'old', job: 'Accounts', amount: 1_800_000, test: false, status: 'no_terms', by: null, none: 'No agreed deadline', then: 'If not, nothing happens on its own until both sides agree terms' }])
+    expect(nextMoves(legacy, null)).toEqual([{ id: 'old', jobId: 'j1', who: 'both', name: null, what: 'Agree terms for it', title: 'old', job: 'Accounts', amount: 1_800_000, test: false, status: 'no_terms', by: null, none: 'No agreed deadline', then: 'If not, nothing happens on its own until both sides agree terms' }])
     // terms proposed by one side: still no deadline until the other accepts them
     const proposed = [{ ...legacy[0]!, milestones: [{ ...legacy[0]!.milestones[0]!, next: { actor: 'both', step: 'accept-terms', by: null, then: { kind: 'nothing' } } as PaperNext }] }]
     expect(nextMoves(proposed, null)[0]).toMatchObject({ what: 'Accept the terms proposed, or propose others', status: 'terms_proposed', none: 'No agreed deadline' })
@@ -247,7 +247,7 @@ describe('Earn: a step\'s status is said in the shared words (DESIGN.md M12) whe
   })
 })
 
-describe('Earn: a milestone on the chain while the on-chain wallet\'s service does not answer', () => {
+describe('Earn: a milestone on the chain while the blockchain wallet\'s service does not answer', () => {
   const m = { state: 'chain-funded', actions: [] as string[], pending: null }
   it('is nobody\'s move: never drawn or said as the client\'s, in no one\'s colour', () => {
     const p = chainPlace(m, false)

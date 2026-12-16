@@ -17,7 +17,7 @@ const account = JSON.parse(readFileSync(file, 'utf8')) as { handle: string; pass
 const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789'
 const password = Array.from(randomBytes(24), (b) => alphabet[b % alphabet.length]).join('')
 const db = openDb(cfg.dbPath)
-const r = db.run('UPDATE users SET pw_hash = ?, failed_logins = 0, locked_until = NULL WHERE handle = ?', await hashPassword(password), account.handle)
+const r = db.run('UPDATE users SET pw_hash = ?, failed_logins = 0, locked_until = NULL WHERE LOWER(handle) = LOWER(?)', await hashPassword(password), account.handle)
 if (Number(r.changes) !== 1) throw new Error(`No account with the handle in ${file}; nothing was changed.`)
 writeFileSync(file, `${JSON.stringify({ ...account, password, rotatedAt: new Date().toISOString() }, null, 2)}\n`, { mode: 0o600 })
 chmodSync(file, 0o600)

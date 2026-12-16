@@ -1,5 +1,5 @@
 /**
- * What the owner is told about their on-chain wallet that only the wallet service knows (R13). The engine runs it every
+ * What the owner is told about their blockchain wallet that only the wallet service knows (R13). The engine runs it every
  * half minute (engine.ts), beside the books' comparison; each vault is read once.
  *
  *   A reorganised job (R7-036). The wallet service reports a job "reorged" when a chain reorganisation replaced the block
@@ -36,7 +36,7 @@ export function reorgNotices(db: Db, ws: string, jobs: JobBrief[], now: number):
       const before = db.get<{ n: number }>('SELECT COUNT(*) n FROM notices WHERE user_id = ? AND dedupe = ?', ws, dedupe)!.n
       notice(db, ws, {
         level: 'action', kind: 'vault-job-reorged', subject: j.id, dedupe,
-        title: `${words(j.kind)} on your on-chain wallet is not done`,
+        title: `${words(j.kind)} on your blockchain wallet is not done`,
         body: `A reorganisation of the local test chain replaced the block that held its transaction, so it did not happen there. ${j.error ? `${j.error} ` : ''}Nothing was sent again. Check the wallet, and if you still want it, ask for it again. These are valueless test tokens on a local chain.`,
       }, now)
       if (!before) raised++
@@ -51,7 +51,7 @@ interface CapsView { inForce?: Record<string, string>; pending?: { cap: string; 
 /** One vault: raises whose delay has ended. Told once if in force; forgotten if a lower cap dropped them. Returns how many were told. */
 export function capsRaiseNotices(db: Db, ws: string, caps: CapsView | null, now: number): number {
   let told = 0
-  for (const r of db.all<{ key: string; value: string }>(`SELECT key, value FROM meta WHERE key LIKE ?`, `vault.caps-raise:${ws}:%`)) {
+  for (const r of db.all<{ key: string; value: string }>(`SELECT key, value FROM meta WHERE LOWER(key) LIKE LOWER(?)`, `vault.caps-raise:${ws}:%`)) {
     const raise = parse<CapsRaise | null>(r.value, null)
     if (!raise || raise.effectiveAt > now || !caps) continue
     // still waiting by the service's own clock: asked again at the next pass
@@ -71,14 +71,14 @@ export function capsRaiseNotices(db: Db, ws: string, caps: CapsView | null, now:
 /** Every vault: its recent jobs and its caps, read from the wallet service; the notices above. For the engine's record. */
 export async function vaultWatch(cfg: RailCfg, db: Db, now: number): Promise<string> {
   if (!railToken(cfg)) return 'no vault service'
-  const vaults = db.all<{ key: string; value: string }>(`SELECT key, value FROM meta WHERE key LIKE 'vault.workspace:%' ORDER BY key`)
+  const vaults = db.all<{ key: string; value: string }>(`SELECT key, value FROM meta WHERE LOWER(key) LIKE LOWER('vault.workspace:%') ORDER BY key`)
     .map((r) => ({ ws: r.key.slice('vault.workspace:'.length), v: parse<VaultRecord | null>(r.value, null) })).filter((x): x is { ws: string; v: VaultRecord } => !!x.v)
   let reorged = 0, raised = 0
   for (const { ws, v } of vaults) {
     if (!db.get('SELECT 1 x FROM users WHERE id = ?', ws)) continue
     const jobs = await rail(cfg, 'GET', at(v, '/jobs?limit=50')).catch(() => null)
     if (jobs?.status === 200) reorged += reorgNotices(db, ws, (jobs.json.jobs ?? []) as JobBrief[], now)
-    if (db.get(`SELECT 1 x FROM meta WHERE key LIKE ? AND CAST(json_extract(value, '$.effectiveAt') AS INTEGER) <= ?`, `vault.caps-raise:${ws}:%`, now)) {
+    if (db.get(`SELECT 1 x FROM meta WHERE LOWER(key) LIKE LOWER(?) AND CAST(json_extract(value, '$.effectiveAt') AS BIGINT) <= ?`, `vault.caps-raise:${ws}:%`, now)) {
       const lim = await rail(cfg, 'GET', at(v, '/payments/limits')).catch(() => null)
       const caps = lim?.status === 200 ? ((lim.json.authority as { earnedCaps?: CapsView } | null)?.earnedCaps ?? null) : null
       raised += capsRaiseNotices(db, ws, caps, now)

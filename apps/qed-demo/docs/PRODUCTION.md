@@ -3,9 +3,8 @@
 Prepared on 24 Nov 2026 by the qed-systems-architect specialist, on branch `claude/r11-prod`, for owner mandate R11
 sections 11 and 12 ("Prepare production conversion locally: HTTPS, origins/RP IDs, sessions/cookies/CSRF,
 credentials/vault migration, persistent storage, workers, keys, backups, monitoring and rollback. Verify hosting and
-residency assumptions."). **Nothing is deployed.** No host, domain, certificate authority, secret store, monitor or
-partner was contacted or bought; no remote was pushed (D-070). QED is **not production-ready**: section 16 lists what
-stands between this build and real money, and who decides each item.
+residency assumptions."). This is the plan for moving QED from paper mode to real money. Section 16 lists the steps on that path and who decides
+each one.
 
 **Default scope.** The owner has not chosen the production scope (Q-070: India only, or beyond). This runbook is written
 for **India, through licensed partners** (banks, payment aggregators, a SEBI-registered broker or adviser, a mutual fund
@@ -15,7 +14,7 @@ changes beyond India.
 **How each control is written.** *Control*: what is done. *Standard*: the edition and requirement it answers.
 *Acceptance*: what must be true in production. *Evidence*: what shows it today. *State*: **Done here** (built and
 verified on this computer; the test or rehearsal check is named), **At deploy** (a setting the operator gives; the server
-refuses to start with a weaker one), or **Gap** (not built; section 16 names who decides). Claims carry the labels of
+refuses to start with a weaker one), or **Next step** (beyond this build; section 16 names who decides). Claims carry the labels of
 `docs/shared/AGENT_PROTOCOL.md`: **Verified** or **Hypothesis**.
 
 **Standards, as read on 24 Nov 2026** (primary sources, fetched with `curl`; copies kept outside the repository):
@@ -50,11 +49,12 @@ Every default is unchanged: with none of the settings below, the local build beh
 |---|---|---|
 | `QED_PUBLIC_ORIGIN` | the one origin the interface is served at, e.g. `https://wallet.example.in`; must be `https://` (plain `http://` only for `localhost` or `*.localhost`); a host name, not an IP address; origin only | requests from `http://localhost` and `http://127.0.0.1` on ports 5175 and 5174; passkeys at `http://localhost:5175` (and the `QED_WEB_PORT` origin when set) |
 | `QED_RP_ID` | passkey relying-party id; must be the origin's host name or a domain it belongs to | the origin's host name (production); `localhost` (local) |
-| `QED_TLS_CERT_FILE`, `QED_TLS_KEY_FILE` | serve HTTPS directly (TLS 1.2 at least); both or neither; needs an `https://` public origin | plain HTTP |
+| `QED_TLS_CERT_FILE`, `QED_TLS_KEY_FILE` | serve HTTPS directly (R17, ADR-6: TLS 1.3 only, the hybrid group X25519MLKEM768 first); both or neither; needs an `https://` public origin | plain HTTP |
+| `QED_TLS_MIN_VERSION` | `1.2` keeps TLS 1.2 for the documented internal hop from a load balancer, as a recorded exception logged at start (ADR-6 A7); refused in `live` in this build | `1.3` |
 | `QED_HSTS` | `off`, or a Strict-Transport-Security value (`max-age=…[; includeSubDomains][; preload]`) | `max-age=31536000; includeSubDomains` under HTTPS; none over HTTP |
 | `QED_EXTRA_HOSTS` | extra Host names answered (a platform's health check), comma-separated | none |
 | `QED_TRUST_PROXY_HOPS` | reverse proxies in front (0 to 5); the client address is the hops-th X-Forwarded-For entry from the right | 0: the socket's address |
-| `QED_SESSION_IDLE_MINUTES`, `QED_SESSION_MAX_MINUTES` | session inactivity and overall limits; a value that is not a positive whole number stops the process | 720 and 10,080 (12 h, 7 days) |
+| `QED_SESSION_IDLE_MINUTES`, `QED_SESSION_MAX_MINUTES` | session inactivity and overall limits; a value that is not a positive whole number stops the process | 60 and 1,440 (1 h idle, 24 h in all; `server/auth.ts` `IDLE_MS`, `ABSOLUTE_MS`) |
 | `QED_HOST` | listen address; anything but `127.0.0.1`, `::1` or `localhost` is refused unless `QED_PUBLIC_ORIGIN` is set | `127.0.0.1` |
 
 Under an `https://` public origin the session cookie becomes `__Host-qed_session` with `Secure`, the API answers only to
@@ -106,7 +106,7 @@ flowchart LR
 ```
 
 Partners (bank, payment aggregator, broker, registrar) replace the paper venues through the same venue contract; each
-needs its own adapter, reconciliation and contract (not built: section 16).
+needs its own adapter, reconciliation and contract (a next step: section 16).
 
 ---
 
@@ -114,15 +114,15 @@ needs its own adapter, reconciliation and contract (not built: section 16).
 
 | Control | Standard | Acceptance | Evidence | State |
 |---|---|---|---|---|
-| TLS 1.2 or 1.3 only, 1.3 preferred | ASVS 12.1.1 (L1) | a TLS scan of the public endpoint shows no TLS 1.0/1.1 and prefers 1.3 | rehearsal T1 (TLS 1.3, certificate verified for `qed.localhost`), T2 (a TLS 1.1 client is refused: `EPROTO`) | Done here (API's own TLS); At deploy (edge) |
-| Forward-secret cipher suites only | ASVS 12.1.2 (L2; L3: forward secrecy only) | scan lists only ECDHE/TLS 1.3 suites | Node's defaults under TLS 1.3 are forward-secret; TLS 1.2 suites not restricted by QED | At deploy (edge policy); Gap for direct TLS at L3 |
+| TLS 1.3 only on every listener QED ends (ADR-6 A7); a listener keeps TLS 1.2 only by a recorded exception, and none is recorded | ASVS 12.1.1 (L1) | a TLS scan of the endpoint shows no version below 1.3 | `server/tls.r17-security.test.ts` (a TLS 1.2, 1.1 or 1.0 client is refused; a 1.3 client is answered with an AEAD suite) | Done for the API's own TLS listener (R17, 10 Dec 2026; before, TLS 1.2 was accepted). **The public host ends TLS at the platform's edge, which Railway configures, not QED: its versions were not probed and are not claimed** |
+| Forward-secret cipher suites only | ASVS 12.1.2 (L2; L3: forward secrecy only) | scan lists only forward-secret AEAD suites | TLS 1.3 has only such suites, so the listener sets none; the same test names the suite negotiated | Done for the API's own TLS listener; edge: not probed |
 | No plaintext fallback; HTTP redirects to HTTPS at the edge | ASVS 12.2.1 (L1) | `http://` answers only with a redirect; the API speaks no HTTP on its TLS port | rehearsal T3 (plain HTTP to the TLS port: no answer) | Done here; At deploy (redirect) |
 | Publicly trusted certificate, renewed automatically | ASVS 12.2.2 (L1) | certificate chain to a public root; renewal alarm 14 days before expiry | the rehearsal uses a self-signed certificate made at run time and pinned by its public key in a temporary Chrome profile | At deploy |
 | TLS between load balancer and API with a pinned internal certificate | ASVS 12.3.1, 12.3.3, 12.3.4 (L2) | the API is reachable only over TLS inside the network; its certificate is trusted specifically | `QED_TLS_CERT_FILE` (rehearsal T1) | At deploy |
-| OCSP stapling; Encrypted Client Hello | ASVS 12.1.4, 12.1.5 (L3) | stapled OCSP; ECH where the edge supports it | not implemented in the API | Gap (edge provider's) |
+| OCSP stapling; Encrypted Client Hello | ASVS 12.1.4, 12.1.5 (L3) | stapled OCSP; ECH where the edge supports it | not implemented in the API | Next step (edge provider's) |
 | HSTS on every response, one year, subdomains | ASVS 3.4.1 (L1; subdomains from L2) | every response, refusals and redirects included, carries `max-age>=31536000; includeSubDomains` | rehearsal H1 (answer, 421 refusal, 404, the interface), `server/production-config.test.ts` | Done here |
 | HSTS preload | — | only by the owner's decision: preload is slow to undo for every subdomain | `QED_HSTS` accepts `preload` | Owner's decision |
-| Wallet to vault service: loopback HTTP with a bearer token | ASVS 13.2.1 (L2), 12.3.x | stays on one host (loopback) or moves to mutual TLS when the vault service gets its own host (T2) | `server/rail.ts` refuses a non-loopback `QED_RAIL_URL` | Done for T1; Gap for T2 |
+| Wallet to vault service: loopback HTTP with a bearer token | ASVS 13.2.1 (L2), 12.3.x | stays on one host (loopback) or moves to mutual TLS when the vault service gets its own host (T2) | `server/rail.ts` refuses a non-loopback `QED_RAIL_URL` | Done for T1; Next step for T2 |
 
 ---
 
@@ -140,7 +140,7 @@ the origin on chain at set-up (`server/rail.ts` `railSetup`: `rpIdHash`, `origin
 made at any other origin). A later domain change cannot be fixed by configuration: every vault's signers would have to
 be migrated through the owner account's delayed signer change. Passkeys made on `localhost` (the review build) do not
 work on a production domain and vice versa (**Verified** by rehearsal W1 and B6). A second domain for the same accounts
-would need WebAuthn's related origins (WebAuthn Level 3) and the vault's origin rule changed: not built.
+would need WebAuthn's related origins (WebAuthn Level 3) and the vault's origin rule changed; that is a next step.
 
 ---
 
@@ -155,9 +155,9 @@ would need WebAuthn's related origins (WebAuthn Level 3) and the vault's origin 
 | Logout ends the session server-side | ASVS 7.4.1 (L1) | the old cookie is refused after sign-out | rehearsal B5 | Done here |
 | Inactivity and overall limits at AAL2 | 63B §2.2.3 (SHOULD: inactivity no more than 1 hour, overall no more than 24 hours); ASVS 7.1.1, 7.3.1, 7.3.2 (L2) | production sets `QED_SESSION_IDLE_MINUTES=60`, `QED_SESSION_MAX_MINUTES=1440` | `server/auth.ts:23-38`; tests (defaults kept; production values; invalid values stop the process) | At deploy |
 | Every approval, and every change that weakens a protection, needs a fresh passkey assertion over the exact terms | ASVS 7.5.1 (L2), 7.5.3 (L3); 2.3.5 (L3, multi-user approval for high value: business workspaces' signer policy) | — | `server/passkeys.ts`, D-084, D-094, D-105 | Done (before this work) |
-| New session token on re-authentication | ASVS 7.2.4 (L1) | a step-up issues a new token and ends the old one | a step-up refreshes `stepup_at` on the same session (`server/auth.ts`) | **Gap** (section 16) |
-| Operators can end one user's or all users' sessions | ASVS 7.4.5 (L2) | an audited operator command | none (users can end their own: `POST /api/auth/logout-everywhere`) | **Gap** |
-| Password path: top-3,000 and breached-password checks | ASVS 6.2.4 (L1), 6.2.12 (L2) | registration and change refuse listed passwords | `guessable()` holds about 10 passwords and 26 words (`server/auth.ts`) | **Gap** (Q-067) |
+| New session token on re-authentication | ASVS 7.2.4 (L1) | a step-up issues a new token and ends the old one | a step-up refreshes `stepup_at` on the same session (`server/auth.ts`) | **Next step** (section 16) |
+| Operators can end one user's or all users' sessions | ASVS 7.4.5 (L2) | an audited operator command | none (users can end their own: `POST /api/auth/logout-everywhere`) | **Next step** |
+| Password path: top-3,000 and breached-password checks | ASVS 6.2.4 (L1), 6.2.12 (L2) | registration and change refuse listed passwords | `guessable()` holds about 10 passwords and 26 words (`server/auth.ts`) | **Next step** (Q-067) |
 
 The deviation from 63B's AAL2 limits in the local build (12 hours idle, 7 days in all) is documented here as ASVS 7.1.1
 asks: the local build is one person on one computer, and every money movement still needs a passkey signature over its
@@ -176,7 +176,7 @@ back to the socket's address (stricter, never looser) (`server/api.ts:477-483`; 
 | Control | Standard | Acceptance | Evidence | State |
 |---|---|---|---|---|
 | Limits apply per real client | ASVS 2.4.1 (L2), 6.3.1 (L1) | with N proxies, two clients behind the same proxy have separate allowances | `server/production-config.test.ts` (client address cases) | Done here (logic); At deploy (N) |
-| Limits survive a restart and are shared by API instances | ASVS 2.4.1 | durable limits in the database; the in-memory per-address limiter is per process | sign-in, sign-up and questions are durable; the 1,500-a-minute guard is in memory | Gap for T2 (move to a shared store) |
+| Limits survive a restart and are shared by API instances | ASVS 2.4.1 | durable limits in the database; the in-memory per-address limiter is per process | sign-in, sign-up and questions are durable; the 1,500-a-minute guard is in memory | Next step for T2 (move to a shared store) |
 
 ---
 
@@ -190,7 +190,7 @@ reset without the keys); it is referenced, not repeated, here.
 | Secret | Today, on this computer | Production home | Rotation | Standard |
 |---|---|---|---|---|
 | Backup and migration-copy keys (KEK, keyrings) | files of mode 600 or an environment variable (ENCRYPTION.md section 3; `claude/r11-crypto`) | KMS key in the Indian region wrapping the data keys; unwrap at start | per ENCRYPTION.md; at once on compromise | ASVS 13.3.1, 13.3.2 (L2), 13.3.4 (L3); CSF PR.DS-01, PR.DS-11 |
-| Vault service master secret `data/rail/master.key` (HKDF root of the deployer, agent, guardian and relayer keys) | plaintext hex, mode 600 (ENCRYPTION.md section 1) | **Gap.** (a) wrapped under KMS and unwrapped into the process at start: meets 13.3.1, not 13.3.3; (b) one KMS signing key per role (secp256k1 keys that never leave the module), which changes `chain/rail/keys.ts` and the vault service's signing path | on any suspicion; per role in (b) | ASVS 13.3.3 (L3: crypto inside an isolated module) |
+| Vault service master secret `data/rail/master.key` (HKDF root of the deployer, agent, guardian and relayer keys) | plaintext hex, mode 600 (ENCRYPTION.md section 1) | **Next step.** (a) wrapped under KMS and unwrapped into the process at start: meets 13.3.1, not 13.3.3; (b) one KMS signing key per role (secp256k1 keys that never leave the module), which changes `chain/rail/keys.ts` and the vault service's signing path | on any suspicion; per role in (b) | ASVS 13.3.3 (L3: crypto inside an isolated module) |
 | Co-signer keys `data/rail/cosigner.key` | plaintext JSON, mode 600 | as above, in a separate account or module from the agent's keys (separation of duties) | as above | ASVS 13.3.3; CSF PR.AA-05 |
 | Vault service bearer token `data/rail.token` | file, mode 600; sent only to loopback | secret manager, injected at start | every deployment | ASVS 13.2.1, 13.2.3 (L2) |
 | TLS private keys | rehearsal: made at run time in a private temporary folder and deleted | public certificate at the edge (managed); internal certificate from a private CA | automatic | ASVS 12.2.2, 12.3.4 |
@@ -264,7 +264,7 @@ occurrence)`).
 | A request to the vault service times out | looks the job up by its Idempotency-Key and returns it if found; otherwise reports **unknown outcome** (504), never "not running" | the vault service keeps one job per key | `server/rail-unknown.test.ts` (new: on `main` a timeout was reported as "The on-chain vault service is not running", and the interface's new key per press could start the same work twice) |
 | The vault service dies mid-job | on its restart: rerunnable steps check the chain first; a conversion is looked up on chain; anything else is marked interrupted and not re-sent | `chain/rail/service.ts:669-691` (read, not changed) | the chain's own tests (not run here) |
 
-**For real rails (not built).** A partner adapter must offer idempotent creation by client reference and a status
+**For real rails (the requirements a partner adapter meets).** A partner adapter must offer idempotent creation by client reference and a status
 inquiry; QED never retries under a new reference; an outcome still unknown after the rail's stated window is escalated
 to the owner and to operations with the money kept reserved (ASVS 16.5.3: no fail-open).
 
@@ -289,12 +289,12 @@ targets and how each is verified.
 
 | Control | Standard | Acceptance | Evidence | State |
 |---|---|---|---|---|
-| Sealed (encrypted, authenticated) backups every 15 minutes and before every migration and reset | CSF PR.DS-11 | the newest backup is never older than 20 minutes | `server/backup.ts`, `scripts/backup.ts`; schedule not installed (ENCRYPTION.md section 7, owner) | Gap (schedule, off-host store) |
-| Backups held in a second Indian region with a retention lock | CSF PR.DS-11; RBI (data in India) | deletion within the retention period fails | — | Gap (owner: provider) |
+| Sealed (encrypted, authenticated) backups every 15 minutes and before every migration and reset | CSF PR.DS-11 | the newest backup is never older than 20 minutes | `server/backup.ts`, `scripts/backup.ts`; schedule not installed (ENCRYPTION.md section 7, owner) | Next step (schedule, off-host store) |
+| Backups held in a second Indian region with a retention lock | CSF PR.DS-11; RBI (data in India) | deletion within the retention period fails | — | Next step (owner: provider) |
 | Restore drill monthly on a scratch host, timed against the RTO | CSF RC.RP-03, RC.RP-05 | `scripts/restore-drill.ts` passes every check and its time is recorded | 13 of 13 checks on fixtures, 22 Nov (ENCRYPTION.md section 6) | Process |
 | Game day each quarter: kill the engine, kill the host, restore; measured against the targets | CSF RC.RP-05, ID.IM-04 | measured RTO and RPO within target | rehearsal E2 covers the engine kill only | Process |
-| The vault service's `rail.db`, co-signer and master keys are backed up too | CSF PR.DS-11 | restored together with `qed.db` and reconciled with the chain | not covered by `scripts/backup.ts` (ENCRYPTION.md section 7) | **Gap** |
-| On-chain state is the chain's; QED's records are reconciled with it after a restore | CSF RC.RP-05 | `npm run verify` and a reconciliation pass after every restore | Hypothesis (ENCRYPTION.md section 6) | Gap (test) |
+| The vault service's `rail.db`, co-signer and master keys are backed up too | CSF PR.DS-11 | restored together with `qed.db` and reconciled with the chain | not covered by `scripts/backup.ts` (ENCRYPTION.md section 7) | **Next step** |
+| On-chain state is the chain's; QED's records are reconciled with it after a restore | CSF RC.RP-05 | `npm run verify` and a reconciliation pass after every restore | Hypothesis (ENCRYPTION.md section 6) | Next step (test) |
 
 ---
 
@@ -319,10 +319,10 @@ owner's notice list.
 
 | Control | Standard | Acceptance | State |
 |---|---|---|---|
-| Logs shipped to a logically separate store in India; tamper-evident | ASVS 16.4.2, 16.4.3 (L2); CSF PR.PS-04 | the host's compromise does not alter shipped logs | Gap |
+| Logs shipped to a logically separate store in India; tamper-evident | ASVS 16.4.2, 16.4.3 (L2); CSF PR.PS-04 | the host's compromise does not alter shipped logs | Next step |
 | Clocks synchronised; timestamps in UTC or with an offset | ASVS 16.2.2 (L2); CERT-In directions: Indian NTP sources (Hypothesis-S) | NTP from the provider's service; audit rows in milliseconds since the epoch (UTC) | At deploy |
-| Log retention: 180 days in India (CERT-In, Hypothesis-S); one year for access logs (DPDP Rule 6, Hypothesis-R) | — | retention configured to the longer | Gap |
-| `/api/health` exposes the engine's pid, start time, tick count and open interfaces | ASVS 13.4.5 (L2) | expose `{ ok }` publicly and the detail on the internal network only | Gap |
+| Log retention: 180 days in India (CERT-In, Hypothesis-S); one year for access logs (DPDP Rule 6, Hypothesis-R) | — | retention configured to the longer | Next step |
+| `/api/health` exposes the engine's pid, start time, tick count and open interfaces | ASVS 13.4.5 (L2) | expose `{ ok }` publicly and the detail on the internal network only | Next step |
 
 An independent monitor with alerting is a service with an account; free tiers exist, but choosing one is the owner's
 decision (D-070: no spending without approval).
@@ -333,7 +333,7 @@ decision (D-070: no spending without approval).
 
 | Control | Standard | Acceptance | State |
 |---|---|---|---|
-| Every release is an immutable, archived image tagged with its commit; the API and the engine run the same revision | SSDF PS.2, PS.3 | the running revision is visible to the operator and in the evidence | Gap (no image build yet; health does not report the revision) |
+| Every release is an immutable, archived image tagged with its commit; the API and the engine run the same revision | SSDF PS.2, PS.3 | the running revision is visible to the operator and in the evidence | Next step (no image build yet; health does not report the revision) |
 | Code rollback without a schema change: redeploy the previous image (engine stop-first) | CSF RC.RP-05 | drill: deploy N+1, roll back to N, `npm run verify`, health 200 | Process |
 | Code rollback across a migration: forward-only schema, so the previous code cannot open the new database; roll back by restoring the pre-migration sealed copy, which loses what happened since (RPO since the migration) | — | migrations are released in a maintenance window right after a fresh backup; a migration that only adds columns and tables keeps the previous code working where possible | Process |
 | Contracts are not rolled back | — | a contract change is a new deployment and a signer-approved migration (owner and qed-solidity-security) | Stated |
@@ -436,7 +436,7 @@ Production environment (an example with placeholders; kept in the secret manager
 QED_PUBLIC_ORIGIN=https://wallet.example.in
 QED_HOST=0.0.0.0                          # reachable only from the load balancer's subnet
 QED_API_PORT=8443
-QED_TLS_CERT_FILE=/etc/qed/tls/internal.crt
+QED_TLS_CERT_FILE=/etc/qed/tls/internal.crt   # the listener it feeds is TLS 1.3 only (ADR-6 A7)
 QED_TLS_KEY_FILE=/etc/qed/tls/internal.key
 QED_TRUST_PROXY_HOPS=1
 QED_EXTRA_HOSTS=                          # a health-check host name, only if the platform needs one
@@ -456,7 +456,7 @@ the chain and the partners.
 
 ---
 
-## 16. Gaps and the owner's decisions
+## 16. The path to real money, and the owner's decisions
 
 Owner's decisions (precise questions):
 

@@ -21,16 +21,19 @@ interface Found { rule: string; cannotCancel: string; subscriptions: Sub[] }
 
 export function Subscriptions() {
   const { data, error, reload } = useData<Found>('/api/subscriptions', ['action', 'program'])
+  const [how, setHow] = useState(false)
   const [stopped, setStopped] = useState<{ handle: string; nothing: boolean; stopped: RevocationRecord[] } | null>(null)
   const stop = useAction(async (handle: string) => { const r = await api<{ nothing: boolean; stopped: RevocationRecord[] }>('POST', '/api/subscriptions/stop', { payeeHandle: handle }); setStopped({ handle, ...r }); reload() })
   const mine = useAction(async (handle: string) => { await api('POST', '/api/subscriptions/cancel-myself', { payeeHandle: handle }); reload() })
   return (
-    <section className="panel pay-subs" aria-labelledby="subs-h">
+    <section className="panel pay-subs" id="spend-subs" aria-labelledby="subs-h">
       <div className="pay-subs-in">
       <div className="pay-sec-head"><div><h2 id="subs-h">Subscriptions</h2><p>Payments that repeat on a schedule, found in what you have paid.{data?.subscriptions.length ? ` ${data.cannotCancel}` : ''}</p></div></div>
       <div className="pay-subs-body">
       {error ? <Problem error={error} /> : !data ? <Loading what="Reading your payments" /> : data.subscriptions.length === 0 ? (
-        <EmptyState across compact icon={<Repeat />} title="No subscription found in your payments yet" />
+        // R17 I-UX: what fills it (server/subscriptions.ts MIN_PAYMENTS and its cadences; the whole rule is under "How a subscription is
+        // found") and the step that leads to it: a payment that repeats, set up here on Spend
+        <EmptyState across compact icon={<Repeat />} title="No subscription found in your payments yet" action={<Link className="btn" to="/pay/repeat/new">Set up a repeating payment</Link>}>QED lists a payee here once you have paid it three times or more on a regular schedule.</EmptyState>
       ) : (
         <ul className="subs-list">
           {data.subscriptions.map((s) => (
@@ -59,7 +62,7 @@ export function Subscriptions() {
         </ul>
       )}
       <Problem error={stop.error ?? mine.error} />
-      {data ? <details className="disclose sub-rule"><summary>How a subscription is found</summary><p>{data.rule}</p>{data.subscriptions.length ? null : <p>{data.cannotCancel}</p>}</details> : null}
+      {data ? <details className="disclose sub-rule" onToggle={(e) => setHow(e.currentTarget.open)}><summary>How a subscription is found</summary>{how ? <><p>{data.rule}</p>{data.subscriptions.length ? null : <p>{data.cannotCancel}</p>}</> : null}</details> : null}
       </div>
       </div>
     </section>

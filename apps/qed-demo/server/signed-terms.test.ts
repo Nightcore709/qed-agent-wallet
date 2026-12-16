@@ -10,6 +10,7 @@ import { activateProgram, loadProgram, requestProgramApproval, saveDraft } from 
 import { sha256hex } from './receipts.ts'
 import { runTick, schedulerTick } from './runner.ts'
 import { makeKit } from './testkit.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 const DAY = 86_400_000
 
@@ -18,7 +19,7 @@ function signed(edit?: (k: ReturnType<typeof makeKit>, programId: string) => voi
   k.btc(6_600_000)
   const d = saveDraft(k.ctx, k.userId, { kind: 'invest', params: { instrumentId: 'coindcx:BTCINR', amount: 100_000, schedule: { type: 'daily', at: '10:00' } }, authority: { expiresAt: k.clock.now() + 30 * DAY } })
   const req = requestProgramApproval(k.ctx, k.userId, d.programId, ['schedule-over-limit'])
-  confirmApproval(k.db, k.userId, req.approvalId, { method: 'passkey', docHash: sha256hex(req.draft.document) }, k.clock.now())
+  approveWithPasskey(k.db, k.userId, req.approvalId, k.clock.now())
   activateProgram(k.ctx, k.userId, d.programId, req.approvalId)
   edit?.(k, d.programId)
   // the next run falls due (just after its time, so it is due, not missed)

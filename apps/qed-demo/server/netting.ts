@@ -4,8 +4,9 @@
  * position, once. This is QED's own record-keeping on one installation. What it is not:
  *
  *   - It is not a clearing house, a central counterparty or a payment system, and holds no licence as one. The chain's
- *     "certified multilateral clearing" (chain/rail/scenarios.ts) is a scripted economy on a throwaway chain and is not
- *     used here; this module has its own arithmetic and checks it again (verifyTerms).
+ *     proof-checked clearing (the release's QEDClearing) is a different thing: Settle up (server/clearing.ts,
+ *     chain/rail/clearing.ts), on the local test chain, where the contract checks every netting. It is not used here
+ *     and the two are not merged; this module has its own arithmetic and checks it again (verifyTerms).
  *   - The money moves between the workspaces' bank accounts in QED's paper bank: simulated, no real account is touched.
  *   - A debt is whatever both sides agreed to record. QED does not know whether it is owed in law.
  *
@@ -18,14 +19,21 @@
  *      signatures by amount band, each member's limit). A receiving workspace signs nothing.
  *   5. When every payment is signed and fresh, the cycle settles in one transaction: every payment posts, or none does.
  */
+import { DEBIT_HOLD_WORDS, refusesDebit } from './cases/debit-hold.ts' // R17 RISK hook
 import { createApproval, getApproval, consumeApproval } from './approvals.ts'
 import { AppError, audit, bad, type Db, j, newId, notFound, parse } from './core.ts'
+import { readApprovalDocument } from './document-versions.ts'
+import { householdHome } from './home-currency.ts'
+import { assertPart } from './parts-effect.ts'
+import { requireOpen } from './parts-table.ts'
 import { ensureAccount, post, type Line } from './ledger.ts'
 import { staysLiquid } from './liquidity.ts'
 import { sha256hex } from './receipts.ts'
 import { actor, canPrepare, canSign, type Role } from './workspaces.ts'
 import { inrExact } from '../shared/money.ts'
 import { canonical } from '../shared/sha256.ts'
+import { NOT_HOUSE } from './owners.ts'
+import { toNum } from '../shared/fixed.ts'
 
 export const CYCLE_OPEN_MS = 7 * 86_400_000
 export const MAX_PARTICIPANTS = 6
@@ -49,9 +57,15 @@ export interface Terms {
 /** A workspace's name and code, for the screen and the documents. */
 const nameOf = (db: Db, ws: string): string => db.get<{ display_name: string }>('SELECT display_name FROM users WHERE id = ?', ws)?.display_name ?? ws
 
+/**
+ * R15-FA-12: netting books rupee paise to each participant's bank and spending accounts, so every participant must keep its
+ * books in rupees. Checked here, before anything is prepared, and not left to the API's route rule (RUPEE_ONLY in api.ts).
+ */
+function rupeeBooks(db: Db, ...workspaces: string[]): void { for (const w of workspaces) requireOpen('desk.netting-books', householdHome(db, w)) }
+
 function workspaceByCode(db: Db, code: unknown): { id: string; name: string } {
   const h = typeof code === 'string' ? code.trim().toLowerCase() : ''
-  const u = h ? db.get<{ id: string; display_name: string }>('SELECT id, display_name FROM users WHERE handle = ?', h) : undefined
+  const u = h ? db.get<{ id: string; display_name: string }>(`SELECT id, display_name FROM users WHERE LOWER(handle) = LOWER(?) AND ${NOT_HOUSE} AND kind IN ('person', 'business')`, h) : undefined
   if (!u) throw new AppError(404, 'not_found', 'No workspace has that code.', { counterparty: 'No workspace has that code.' })
   if (!db.get(`SELECT 1 FROM accounts WHERE user_id = ? AND code = 'bank'`, u.id)) throw new AppError(409, 'no_books', `${u.display_name} has not opened its books yet, so it cannot be paid or pay.`, { counterparty: 'Its books are not open.' })
   return { id: u.id, name: u.display_name }
@@ -59,16 +73,16 @@ function workspaceByCode(db: Db, code: unknown): { id: string; name: string } {
 
 /** Minimum-count settlement of net positions: the largest debtor pays the largest creditor, until every position is nil. */
 export function settlementPayments(positions: Record<string, number>): Payment[] {
-  const owe = Object.entries(positions).filter(([, v]) => v < 0).map(([k, v]) => ({ k, v: -v })).sort((a, b) => b.v - a.v || a.k.localeCompare(b.k))
-  const get = Object.entries(positions).filter(([, v]) => v > 0).map(([k, v]) => ({ k, v })).sort((a, b) => b.v - a.v || a.k.localeCompare(b.k))
+  const owe = Object.entries(positions).filter(([, v]) => v < 0).map(([k, v]) => ({ k, paise: -v })).sort((a, b) => b.paise - a.paise || a.k.localeCompare(b.k))
+  const get = Object.entries(positions).filter(([, v]) => v > 0).map(([k, v]) => ({ k, paise: v })).sort((a, b) => b.paise - a.paise || a.k.localeCompare(b.k))
   const out: Payment[] = []
   while (owe.length && get.length) {
     const d = owe[0]!, c = get[0]!
-    const x = Math.min(d.v, c.v)
+    const x = Math.min(d.paise, c.paise)
     out.push({ from: d.k, to: c.k, paise: x })
-    d.v -= x; c.v -= x
-    if (d.v === 0) owe.shift()
-    if (c.v === 0) get.shift()
+    d.paise -= x; c.paise -= x
+    if (d.paise === 0) owe.shift()
+    if (c.paise === 0) get.shift()
   }
   return out
 }
@@ -113,7 +127,9 @@ export function verifyTerms(t: Terms): string[] {
 // ------------------------------------------------------------------------------------------------ claims
 export function proposeClaim(db: Db, ws: string, by: Who, input: { counterparty?: unknown; direction?: unknown; amountPaise?: unknown; memo?: unknown }, now: number): Claim {
   if (!canPrepare(by.role)) throw new AppError(403, 'not_permitted', 'Your role in this workspace cannot record what is owed.')
+  rupeeBooks(db, ws)
   const other = workspaceByCode(db, input.counterparty)
+  rupeeBooks(db, other.id)
   if (other.id === ws) throw bad('A workspace cannot owe itself.', { counterparty: 'That is this workspace.' })
   const dir = input.direction === 'i-owe' ? 'i-owe' : input.direction === 'owed-to-me' ? 'owed-to-me' : null
   if (!dir) throw bad('Say who owes whom.', { direction: 'Choose one.' })
@@ -131,6 +147,7 @@ const claimOf = (db: Db, id: string): Claim | undefined => db.get<Claim>('SELECT
 
 /** The other workspace agrees to (or declines) a recorded claim. Only a member who may sign can agree to a debt. */
 export function answerClaim(db: Db, ws: string, by: Who, id: string, agree: boolean, now: number): Claim {
+  rupeeBooks(db, ws)
   const c = claimOf(db, id)
   if (!c || (c.creditor_ws !== ws && c.debtor_ws !== ws)) throw notFound('That claim')
   if (c.proposed_by_ws === ws) throw new AppError(403, 'not_permitted', 'The other workspace has to agree to this; you recorded it.')
@@ -158,10 +175,12 @@ interface PartRow { cycle_id: string; workspace_id: string; agreed_by: string | 
 /** Propose a cycle among this workspace and the others named (by code): every agreed claim among them, not yet in a cycle. */
 export function proposeCycle(db: Db, ws: string, by: Who, codes: unknown, now: number): NonNullable<ReturnType<typeof cycleView>> {
   if (!canPrepare(by.role)) throw new AppError(403, 'not_permitted', 'Your role in this workspace cannot propose a netting cycle.')
+  rupeeBooks(db, ws)
   const list = Array.isArray(codes) ? codes : []
   if (!list.length) throw bad('Name the workspace to net with.', { counterparties: 'Give at least one code.' })
   const others = [...new Set(list.map((c) => workspaceByCode(db, c).id))].filter((x) => x !== ws)
   const participants = [ws, ...others]
+  rupeeBooks(db, ...others)
   if (participants.length < 2) throw bad('A cycle needs at least two workspaces.', { counterparties: 'Name another workspace.' })
   if (participants.length > MAX_PARTICIPANTS) throw bad(`At most ${MAX_PARTICIPANTS} workspaces in one cycle.`, { counterparties: 'Too many.' })
   return db.tx(() => {
@@ -189,6 +208,7 @@ function cycleRow(db: Db, ws: string, id: string): CycleRow | undefined {
 
 /** Every workspace agrees to the same fingerprint before anything is signed. */
 export function agreeCycle(db: Db, ws: string, by: Who, id: string, fingerprint: unknown, now: number): NonNullable<ReturnType<typeof cycleView>> {
+  rupeeBooks(db, ws)
   const c = cycleRow(db, ws, id)
   if (!c) throw notFound('That netting cycle')
   if (!canSign(by.role)) throw new AppError(403, 'not_permitted', 'Only a member who may sign can agree to a netting cycle.')
@@ -222,11 +242,13 @@ const subjectOf = (cycleId: string, ws: string): string => `netting:${cycleId}:$
  * have agreed first, so no one signs terms the others have not accepted.
  */
 export function preparePayment(db: Db, ws: string, by: Who, id: string, now: number): { approvalId: string; docHash: string; expiresAt: number; required: number } {
+  rupeeBooks(db, ws)
   const c = cycleRow(db, ws, id)
   if (!c) throw notFound('That netting cycle')
   if (!canPrepare(by.role)) throw new AppError(403, 'not_permitted', 'Your role in this workspace cannot prepare a payment.')
   if (c.state !== 'open') throw new AppError(409, 'not_open', 'That cycle is closed.')
   if (now > c.expires_at) throw new AppError(409, 'expired', 'That cycle ran out of time. Propose it again.')
+  if (refusesDebit(db, ws)) throw new AppError(409, 'payment_not_sent', DEBIT_HOLD_WORDS) // R17 RISK round 3: the held household's own step
   const t = parse<Terms>(c.terms_json, null as never)
   const pay = t.payments.filter((p) => p.from === ws)
   if (!pay.length) throw new AppError(409, 'nothing_to_pay', 'This workspace pays nothing in this cycle.')
@@ -245,6 +267,9 @@ export function preparePayment(db: Db, ws: string, by: Who, id: string, now: num
   return { approvalId: a.id, docHash: a.doc_hash, expiresAt: a.expires_at, required: a.required_signers }
 }
 
+/** What a household that did not hold the debit hold reads when a cycle cannot settle: no check name, no payer. */
+const NETTING_NEUTRAL = 'This cycle could not be settled right now. Nothing has moved. Try again later.'
+
 const inr = (paise: number): string => inrExact(paise)
 
 /**
@@ -252,12 +277,15 @@ const inr = (paise: number): string => inrExact(paise)
  * payments post together or none does (one transaction). Returns why it did not, when it did not.
  */
 export function settleIfReady(db: Db, ws: string, id: string, now: number): { settled: boolean; reason: string | null } {
+  assertPart(db, 'desk', ws) // R17 ACCESS (M2): the part of the desk, for the household that settles, where the settlement happens (the person's route that led here is open to every household)
+  rupeeBooks(db, ws)
   const c = cycleRow(db, ws, id)
   if (!c) throw notFound('That netting cycle')
   if (c.state === 'settled') return { settled: true, reason: null }
   if (c.state !== 'open') return { settled: false, reason: 'The cycle is closed.' }
   if (now > c.expires_at) return { settled: false, reason: 'The cycle ran out of time.' }
   const t = parse<Terms>(c.terms_json, null as never)
+  rupeeBooks(db, ...t.participants) // every participant is posted to below, in rupee paise
   if (verifyTerms(t).length || sha256hex(canonical({ id, terms: t })) !== c.fingerprint) throw new AppError(500, 'terms_unverified', 'The stored terms no longer check out, so nothing was settled.')
   const parts = db.all<PartRow>('SELECT * FROM netting_participants WHERE cycle_id = ?', id)
   const waiting = parts.filter((p) => !p.agreed_at)
@@ -265,24 +293,31 @@ export function settleIfReady(db: Db, ws: string, id: string, now: number): { se
   const payers = [...new Set(t.payments.map((p) => p.from))]
   const unsigned = payers.filter((p) => { const a = parts.find((x) => x.workspace_id === p)?.approval_id; const ap = a ? getApproval(db, p, a) : undefined; return !ap || !ap.confirmed_at || ap.cancelled_at || ap.consumed_at })
   if (unsigned.length) return { settled: false, reason: `Waiting for ${unsigned.map((p) => nameOf(db, p)).join(', ')} to sign its payment.` }
+  // R17 RISK round 3 (item 2, no tipping off): a held payer's own steps (preparing, signing) are refused with its own sentence; whoever settles last may be the OTHER household, so here the outcome is neutral and names neither the hold nor the payer
+  if (payers.some((p) => refusesDebit(db, p))) return { settled: false, reason: NETTING_NEUTRAL }
   try {
     db.tx(() => {
       for (const p of payers) {
         const a = getApproval(db, p, parts.find((x) => x.workspace_id === p)!.approval_id!)!
-        const total = t.payments.filter((x) => x.from === p).reduce((s, x) => s + x.paise, 0)
+        const total = toNum(t.payments.filter((x) => x.from === p).reduce((s, x) => s + BigInt(x.paise), 0n)) // R17 LEDGER (ADR-2 decision 14): summed exactly; a figure a double cannot hold is refused
+        // R17 DOCV (review m6, m7): the row must be a netting payment, and is read (integrity, purpose, version) before it is spent
+        if (a.purpose !== 'netting') throw new AppError(409, 'approval_mismatch', 'That approval was given for something else.')
+        const signed = readApprovalDocument<{ fingerprint?: string }>(a).doc
         consumeApproval(db, p, a.id, subjectOf(id, p), a.doc_hash, now)
-        if ((JSON.parse(a.document) as { fingerprint?: string }).fingerprint !== c.fingerprint) throw new AppError(409, 'approval_stale', 'A signed payment was for other terms. Prepare it again.')
+        if (signed.fingerprint !== c.fingerprint) throw new AppError(409, 'approval_stale', 'A signed payment was for other terms. Prepare it again.')
         const live = staysLiquid(db, p, now, total)
         if (!live.ok) throw new AppError(409, 'would_break_reserve', `${nameOf(db, p)} cannot pay this without going below what it must keep in the bank. ${live.detail}`)
       }
       for (const w of t.participants) {
         ensureAccount(db, w, 'bank', 'asset', 'INR', 'Bank account', true)
         const out = t.payments.filter((x) => x.from === w), inn = t.payments.filter((x) => x.to === w)
+        if (out.length && refusesDebit(db, w)) throw new AppError(409, 'payment_not_sent', NETTING_NEUTRAL) // R17 RISK hook (M2): a debit hold stops this outward movement too
         const lines: Line[] = []
         for (const x of out) lines.push({ account: 'bank', amount: -BigInt(x.paise) }, { account: 'exp:spend', amount: BigInt(x.paise) })
         for (const x of inn) lines.push({ account: 'bank', amount: BigInt(x.paise) }, { account: 'inc:other', amount: -BigInt(x.paise) })
         if (!lines.length) continue
-        post(db, { userId: w, ts: now, kind: 'netting', ref: `netting:${id}`, memo: `Settled by netting with ${t.participants.filter((x) => x !== w).map((x) => nameOf(db, x)).join(', ')}: ${t.claims.length} agreed claims, ${inr(t.grossPaise)} gross, ${inr(t.paidPaise)} paid. Paper bank, simulated.`, meta: { cycleId: id, fingerprint: c.fingerprint, simulated: true, claims: t.claims.map((x) => x.id), payments: t.payments } , lines })
+        post(db, { userId: w, ts: now, kind: 'netting', ref: `netting:${id}`, memo: `Settled by netting with ${t.participants.filter((x) => x !== w).map((x) => nameOf(db, x)).join(', ')}: ${t.claims.length} agreed claims, ${inr(t.grossPaise)} gross, ${inr(t.paidPaise)} paid. Paper bank, simulated.`, meta: { cycleId: id, fingerprint: c.fingerprint, simulated: true, claims: t.claims.map((x) => x.id), payments: t.payments } , lines,
+          movement: { at: 'booked', source: 'route:netting', kind: 'netting', counterparty: 'household', rail: 'internal', legs: { bank: 'paper-bank' }, group: `netting:${id}` } })
       }
       db.run(`UPDATE netting_cycles SET state = 'settled', settled_at = ? WHERE id = ?`, now, id)
       db.run(`UPDATE netting_claims SET state = 'netted' WHERE cycle_id = ?`, id)

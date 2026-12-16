@@ -11,9 +11,9 @@
 name: qed-demo
 on:
   push:
-    paths: ["apps/qed-demo/**", ".github/workflows/qed-demo.yml", ".dockerignore", "docs/shared/RISK_REGISTER.md"]
+    paths: ["apps/qed-demo/**", ".github/workflows/qed-demo.yml", ".dockerignore"]
   pull_request:
-    paths: ["apps/qed-demo/**", ".github/workflows/qed-demo.yml", ".dockerignore", "docs/shared/RISK_REGISTER.md"]
+    paths: ["apps/qed-demo/**", ".github/workflows/qed-demo.yml", ".dockerignore"]
   workflow_dispatch:
 # Nothing is granted beyond reading the repository; each job restates it, so a later job cannot inherit more by accident.
 permissions: {}

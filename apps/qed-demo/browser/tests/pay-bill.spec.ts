@@ -10,6 +10,7 @@ import { expect, type Page, test } from '../support/test.ts'
 import { addAuthenticator } from '../support/passkey.ts'
 import { query } from '../support/stack.ts'
 import { AxeBuilder } from '@axe-core/playwright'
+import { fillHousehold } from '../support/household.ts' // R17 G-SETUP: every set-up field, typed
 
 async function accessible(page: Page, selector: string): Promise<void> {
   const r = await new AxeBuilder({ page: page as never }).include(selector).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
@@ -28,7 +29,7 @@ async function newOwner(page: Page): Promise<string> {
   await page.getByLabel('Name to sign with').fill(`Owner ${handle}`)
   await page.getByRole('button', { name: 'Create account with a passkey' }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
-  await page.getByRole('button', { name: 'Open the household' }).click()
+  await fillHousehold(page); await page.getByRole('button', { name: 'Open the household' }).click()
   await expect(page.getByRole('button', { name: 'Open the household' })).toHaveCount(0)
   return handle
 }

@@ -9,8 +9,8 @@
 > `test/workspaces.test.ts`, `test/workspaces-http.test.ts` and `test/owner-account-wiring.test.ts`. The text below is
 > kept as it was written.
 
-Status: **proposal only. Nothing in this note is built or tested.** Written 20 Nov 2026 for "Not finished" item 1 of
-`PARITY.md` (baseline F-014, weakness W-01: "signed with a key the server does not hold").
+Status: **proposal only. Nothing in this note is built or tested.** Written 20 Nov 2026 for item 1 of the parity
+register's open items (baseline F-014, weakness W-01: "signed with a key the server does not hold").
 
 ## What is wrong today
 

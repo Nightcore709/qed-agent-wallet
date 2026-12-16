@@ -22,6 +22,9 @@ import { seedRegistry } from './registry.ts'
 import { T0 } from './testkit.ts'
 import type { Ctx, OrderParams } from './types.ts'
 import { buildVenues } from './venues.ts'
+import { approveWithPasskey } from './test-passkey.ts'
+import { sqliteOnly } from './pg-sql.fixtures.ts'
+const only = sqliteOnly('it migrates a v7 SQLite store file; openDb\'s migration steps run on a SQLite file only')
 
 const folders: string[] = []
 const tempFolder = (prefix: string): string => { const d = mkdtempSync(join(tmpdir(), prefix)); folders.push(d); return d }
@@ -42,14 +45,16 @@ function contextOn(db: Db, at: number): Ctx & { clock: FakeClock } {
   return { db, clock, market, venues: buildVenues(db, market, clock) }
 }
 function nav(ctx: Ctx, date: string, value: string): void {
-  ctx.db.run('INSERT OR REPLACE INTO daily_values (instrument_id, value_date, value, recv_ts, source) VALUES (?, ?, ?, ?, ?)', 'amfi:120716', date, value, ctx.clock.now(), 'test')
+  ctx.db.run('INSERT INTO daily_values (instrument_id, value_date, value, recv_ts, source) VALUES (?, ?, ?, ?, ?) ON CONFLICT (instrument_id, value_date) DO UPDATE SET value = excluded.value, recv_ts = excluded.recv_ts, source = excluded.source', 'amfi:120716', date, value, ctx.clock.now(), 'test')
   ctx.market.update({ instrumentId: 'amfi:120716', type: 'nav', price: value, sourceTs: Date.parse(`${date}T00:00:00+05:30`), precision: 'day', recvTs: ctx.clock.now(), provider: 'test' })
 }
 function order(ctx: Ctx, eid: string, params: Omit<OrderParams, 'instrumentId' | 'type' | 'purpose'>) {
   const now = ctx.clock.now()
-  const ap = createApproval(ctx.db, USER, { purpose: 'action', subject: `action:${eid}`, document: `Test approval for ${eid}`, requiresStepUp: false }, now)
-  confirmApproval(ctx.db, USER, ap.id, { method: 'session', docHash: ap.doc_hash }, now)
-  return createAction(ctx, { userId: USER, origin: 'owner', kind: 'order', venue: 'paper-mf', economicId: eid, params: { instrumentId: 'amfi:120716', type: 'nav', purpose: 'manual', ...params } as OrderParams, approvalId: ap.id })
+  const p = { instrumentId: 'amfi:120716', type: 'nav', purpose: 'manual', ...params } as OrderParams
+  // R15 AUTHFIX: the approved document states this very order, and the owner's passkey signs it (the engine checks both)
+  const ap = createApproval(ctx.db, USER, { purpose: 'action', subject: `action:${eid}`, document: JSON.stringify({ v: 1, economicId: eid, action: { kind: 'order', venue: 'paper-mf', params: p } }), requiresStepUp: false }, now)
+  approveWithPasskey(ctx.db, USER, ap.id, now)
+  return createAction(ctx, { userId: USER, origin: 'owner', kind: 'order', venue: 'paper-mf', economicId: eid, params: p, approvalId: ap.id })
 }
 async function run(ctx: Ctx & { clock: FakeClock }, seconds = 6): Promise<void> {
   for (let i = 0; i < seconds; i++) { await stepAllActions(ctx); await ctx.venues.funds.tick(); await stepAllActions(ctx); ctx.clock.advance(1000) }
@@ -100,7 +105,7 @@ async function v7Database(alsoV8 = false): Promise<{ path: string; waiting: stri
   return { path, waiting: waiting.id, done: done.id }
 }
 
-describe('schema v8: a fund purchase\'s money received is a state of its own', () => {
+describe.skipIf(only.skip)('schema v8: a fund purchase\'s money received is a state of its own' + only.note, () => {
   it('a v7 database migrates after its copy is sealed: every fund order keeps its state and its NAV day, and each purchase gains the time its money was treated as received', async () => {
     // v8 is this file's step; the build migrates on past it (v9, R14 watchlist), so the version it ends at is SCHEMA_VERSION
     expect(Number(SCHEMA_VERSION)).toBeGreaterThanOrEqual(8)

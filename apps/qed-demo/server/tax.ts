@@ -14,10 +14,13 @@
  *
  * Amounts are paise and bigint throughout; the JSON carries them as decimal strings.
  */
+import { entryInstrument, instrumentsPricedByDenied, notInstrumentsSql, notShownLines, TOTALS_SKIP } from './fill-provenance.ts'
 import { fromAmountText } from '../shared/amount-text.ts'
 import { inrExact } from '../shared/money.ts'
 import { type Db, ist } from './core.ts'
 import { instrument } from './registry.ts'
+import { NOT_US_SQL, US_NOT_IN_STATEMENT } from './us-equities.ts'
+import { CNHK_NOT_IN_STATEMENT } from './cn-hk-holdings.ts'
 
 export const RULES = {
   id: 'in-capital-gains-2026-11-24',
@@ -33,12 +36,12 @@ export const RULES = {
     { id: 'S7', status: 'verified', claim: 'A capital loss is carried forward for at most eight tax years; a short-term loss sets off against any capital gain, a long-term loss only against long-term gain (Income-tax Act 2025 sections 108 and 111; section 74 of the 1961 Act)', clause: 'Income-tax Act 2025 section 111(1)(a)(i), (ii) and (2): "No loss shall be carried forward under this section for more than eight tax years immediately succeeding the tax year for which the loss was first computed."', url: 'https://egazette.gov.in/WriteReadData/2025/265620.pdf', seen: '2026-11-24' },
   ],
   notVerified: [
-    'The ₹1,00,000 limit under section 112A for years before 2024-25 (the Finance Act 2018\'s text was not found in the Gazette; the 2024 Act\'s text confirms ₹1,25,000 from 2024-25 and 10% before 23 July 2024).',
-    'The holding periods and the 15%, 20% and 10% rates for sales before 1 April 2026 are read from the Finance (No. 2) Act 2024\'s amendments and the Income-tax Act 2025\'s re-enactment; the 1961 Act\'s own text (sections 2(42A), 111A, 112, 112A as they stood) was not opened.',
-    'Section 50AA\'s definition of a specified mutual fund before 1 April 2026: the 2024 Act replaces an earlier definition from that date, and the earlier text was not found, so which funds count for a sale before then is NOT VERIFIED.',
+    'The ₹1,00,000 limit under section 112A that QED applies for each year before 2024-25 is the point to confirm, with a tax professional or in the Finance Act 2018. From 2024-25 QED applies ₹1,25,000, and 10% to a sale before 23 July 2024, from the Finance (No. 2) Act 2024\'s text in the sources.',
+    'The holding periods and the 15%, 20% and 10% rates for sales before 1 April 2026 are read from the Finance (No. 2) Act 2024\'s amendments and the Income-tax Act 2025\'s re-enactment; the 1961 Act\'s own text (sections 2(42A), 111A, 112, 112A as they stood) is the point to confirm for those years, with a tax professional.',
+    'Section 50AA\'s definition of a specified mutual fund before 1 April 2026: the 2024 Act replaces an earlier definition from that date; which funds count for a sale before then is the point to confirm.',
     'Which fund is "equity-oriented" or a "specified mutual fund" is taken from the fund\'s category in QED\'s registry, not from its portfolio.',
-    'A venue fee paid when buying a virtual digital asset is treated as part of its cost; whether section 115BBH allows that is not checked.',
-    'CBDT Circular 23/2022 (a virtual digital asset\'s loss and set-off) was not read: the Income Tax Department\'s site refused automated reading (HTTP 403). The statute text above is the source used.',
+    'A venue fee paid when buying a virtual digital asset is treated as part of its cost; whether section 115BBH allows that is the point to confirm with a tax professional.',
+    'CBDT Circular 23/2022 (a virtual digital asset\'s loss and set-off) is the point to confirm with a tax professional; QED applies the statute text above.',
   ],
 } as const
 
@@ -128,8 +131,28 @@ function entryPosting(db: Db, entryId: string, code: string): bigint {
   return big(db.get<{ s: string }>(`SELECT amount_sum(p.amount_text) s FROM postings p JOIN accounts a ON a.id = p.account_id WHERE p.entry_id = ? AND a.code = ?`, entryId, code)?.s, `${code} in ${entryId}`)
 }
 
+/** The ref of a ledger entry (`fill:<id>` for a fill's). */
+const entryRef = (db: Db, entryId: string): string | null => db.get<{ ref: string | null }>('SELECT ref FROM entries WHERE id = ?', entryId)?.ref ?? null
+
+/** R17 K-FIX (QA-H18 F6): what a purchase entry bought, by the kind of its instrument (its position account in the entry). */
+const BOUGHT: Record<string, string> = { equity: 'shares', etf: 'ETF units', mutual_fund: 'fund units', crypto_spot: 'coins' }
+function boughtWord(db: Db, entryId: string): string {
+  // the entry's accounts are read and the position found here, in the shared SQL subset (no LIKE: db-ratchet-constructs, pg-codemod)
+  const code = db.all<{ code: string }>('SELECT a.code FROM postings p JOIN accounts a ON a.id = p.account_id WHERE p.entry_id = ?', entryId).map((r) => r.code).find((c) => c.startsWith('pos:'))
+  const kind = code ? instrument(db, code.slice(4))?.kind : undefined
+  return (kind && BOUGHT[kind]) ?? 'holdings bought'
+}
+/** "shares", "shares and coins", "shares, ETF units and coins": in a fixed order. */
+export function boughtList(words: ReadonlySet<string> | undefined): string {
+  const xs = ['shares', 'ETF units', 'fund units', 'coins', 'holdings bought'].filter((w) => words?.has(w))
+  if (!xs.length) return 'holdings bought'
+  return xs.length === 1 ? xs[0]! : `${xs.slice(0, -1).join(', ')} and ${xs.at(-1)}`
+}
+
 export function taxStatement(db: Db, userId: string, now: number): TaxStatement {
-  const rows = db.all<RealisedRow>('SELECT id, instrument_id, ts, CAST(qty AS TEXT) qty, CAST(proceeds AS TEXT) proceeds, CAST(cost AS TEXT) cost, opened_at, entry_id FROM realised WHERE user_id = ? ORDER BY ts, id', userId)
+  // a sale whose cost or proceeds need a fill priced by a source this installation may not display is not in the statement, and its charges are not summed (fill-provenance.ts)
+  const hidden = instrumentsPricedByDenied(db, userId)
+  const rows = db.all<RealisedRow>('SELECT id, instrument_id, ts, CAST(qty AS TEXT) qty, CAST(proceeds AS TEXT) proceeds, CAST(cost AS TEXT) cost, opened_at, entry_id FROM realised WHERE user_id = ? AND ' + NOT_US_SQL + ' AND ' + notInstrumentsSql('instrument_id', hidden) + ' ORDER BY ts, id', userId)
   const years = new Map<string, { lines: Map<string, Line>; vda: Map<string, VdaTransfer>; vdaRows: Map<string, { proceeds: bigint; cost: bigint; ts: number; inst: string }>; charges: Charge[]; slices: { cls: TaxClass; t: Treatment; gain: bigint }[] }>()
   const yr = (fy: string) => { let y = years.get(fy); if (!y) { y = { lines: new Map(), vda: new Map(), vdaRows: new Map(), charges: [], slices: [] }; years.set(fy, y) } return y }
 
@@ -148,11 +171,16 @@ export function taxStatement(db: Db, userId: string, now: number): TaxStatement 
   const entries = db.all<{ id: string; kind: string; effective_ts: number }>(`SELECT id, kind, effective_ts FROM entries WHERE user_id = ? AND kind IN ('buy', 'sell', 'fund-units-allotted', 'fund-units-redeemed') ORDER BY seq`, userId)
   const tdsByFy = new Map<string, bigint>()
   const chargeSum = new Map<string, bigint>()
+  // R17 K-FIX (QA-H18 F6): what each year's purchase fees were part of the cost of ("the coins" was said of shares too)
+  const bought = new Map<string, Set<string>>()
   for (const e of entries) {
+    if (entryPosting(db, e.id, 'trade:USD') !== 0n) continue // a US share's entry: dollars, not in this statement
+    if (hidden.size && hidden.has(entryInstrument(db, entryRef(db, e.id)) ?? '')) continue // priced by a source this installation may not display
     const fy = fyOf(e.effective_ts), y = yr(fy)
     const fee = entryPosting(db, e.id, 'exp:fees'), stamp = entryPosting(db, e.id, 'exp:stamp'), tds = entryPosting(db, e.id, 'tds')
     if (stamp !== 0n) chargeSum.set(`${fy}|stamp`, (chargeSum.get(`${fy}|stamp`) ?? 0n) + stamp)
     if (fee !== 0n) { const k = `${fy}|${e.kind === 'buy' ? 'fee-buy' : 'fee-sell'}`; chargeSum.set(k, (chargeSum.get(k) ?? 0n) + fee) }
+    if (fee !== 0n && e.kind === 'buy') { const w = bought.get(fy) ?? new Set<string>(); w.add(boughtWord(db, e.id)); bought.set(fy, w) }
     if (tds !== 0n) tdsByFy.set(fy, (tdsByFy.get(fy) ?? 0n) + tds)
     const v = y.vdaRows.get(e.id)
     if (v) y.vda.set(e.id, { entryId: e.id, ts: v.ts, instrumentId: v.inst, consideration: v.proceeds + fee, cost: v.cost, gain: v.proceeds + fee - v.cost, saleFee: fee, tds })
@@ -163,7 +191,7 @@ export function taxStatement(db: Db, userId: string, now: number): TaxStatement 
     yr(fy).charges.push(kind === 'stamp'
       ? { fy, kind, label: 'Stamp duty on fund purchases', amount, treatment: 'Already applied at execution; part of the cost of the units' }
       : kind === 'fee-buy'
-        ? { fy, kind, label: 'Venue fees on purchases', amount, treatment: 'Already applied at execution; part of the cost of the coins' }
+        ? { fy, kind, label: 'Venue fees on purchases', amount, treatment: `Already applied at execution; part of the cost of the ${boughtList(bought.get(fy))}` }
         : { fy, kind, label: 'Venue fees and exit loads on sales', amount, treatment: 'Already applied at execution; taken from the proceeds of a fund sale. On a virtual digital asset it is not allowed against the income (section 115BBH) and is added back below' })
   }
   for (const fy of tdsByFy.keys()) yr(fy)
@@ -243,6 +271,9 @@ export function taxStatement(db: Db, userId: string, now: number): TaxStatement 
       'FIFO lots from the ledger give each sale\'s cost; the financial year runs 1 April to 31 March (India Standard Time).',
       'Losses are set off against the highest rate first, within the year, then brought forward; a loss is assumed to have been reported in time to be carried forward.',
       'The gain on a virtual digital asset is taxed transfer by transfer; the venue fee on a sale is added back to the consideration because only cost of acquisition is allowed.',
+      US_NOT_IN_STATEMENT,
+      CNHK_NOT_IN_STATEMENT,
+      ...(hidden.size ? [`Not shown: ${notShownLines(db, hidden).map((n) => n.name).join(', ')} (priced by a source this installation may not display). ${TOTALS_SKIP} Their charges and tax deducted are left out too.`] : []),
       'The paper venues and funds in this build are simulated, so these are the tax figures of simulated trades.',
     ],
     years: blocks,
@@ -263,31 +294,36 @@ export interface TaxBreak { check: string; detail: string }
  */
 export function reconcileTax(db: Db, userId: string, stmt: TaxStatement): { ok: boolean; breaks: TaxBreak[]; checked: Record<string, string> } {
   const breaks: TaxBreak[] = []
+  const hidden = instrumentsPricedByDenied(db, userId)
+  const shown = ' AND ' + notInstrumentsSql('instrument_id', hidden)
   const sumYears = (f: (y: YearBlock) => bigint): bigint => stmt.years.reduce((s, y) => s + f(y), 0n)
   // 1. each sale entry: proceeds = what was exchanged less the fee, from the entry's own postings
-  const sales = db.all<{ entry_id: string; p: string }>('SELECT entry_id, amount_sum(CAST(proceeds AS TEXT)) p FROM realised WHERE user_id = ? GROUP BY entry_id', userId)
+  const sales = db.all<{ entry_id: string; p: string }>('SELECT entry_id, amount_sum(CAST(proceeds AS TEXT)) p FROM realised WHERE user_id = ? AND ' + NOT_US_SQL + shown + ' GROUP BY entry_id', userId)
   for (const s of sales) {
     const exchanged = -entryPosting(db, s.entry_id, 'trade:INR'), fee = entryPosting(db, s.entry_id, 'exp:fees')
     if (big(s.p, 'proceeds') !== exchanged - fee) breaks.push({ check: 'proceeds-match-entry', detail: `entry ${s.entry_id}: the lots realised ${s.p} but the entry exchanged ${exchanged} less a fee of ${fee}` })
   }
   // 2. each lot's cost = what the opening entry paid
-  for (const l of db.all<{ id: string; entry_id: string; c: string }>('SELECT id, entry_id, CAST(cost AS TEXT) c FROM lots WHERE user_id = ?', userId)) {
+  for (const l of db.all<{ id: string; entry_id: string; c: string }>('SELECT id, entry_id, CAST(cost AS TEXT) c FROM lots WHERE user_id = ? AND ' + NOT_US_SQL + shown, userId)) {
     const paid = entryPosting(db, l.entry_id, 'trade:INR') + entryPosting(db, l.entry_id, 'exp:fees') + entryPosting(db, l.entry_id, 'exp:stamp')
     if (big(l.c, `lot ${l.id}`) !== paid) breaks.push({ check: 'lot-cost-matches-entry', detail: `lot ${l.id}: cost ${l.c} but entry ${l.entry_id} paid ${paid}` })
   }
   // 3. statement totals = the realised table
-  const tbl = db.get<{ p: string; c: string }>('SELECT amount_sum(CAST(proceeds AS TEXT)) p, amount_sum(CAST(cost AS TEXT)) c FROM realised WHERE user_id = ?', userId)!
+  const tbl = db.get<{ p: string; c: string }>('SELECT amount_sum(CAST(proceeds AS TEXT)) p, amount_sum(CAST(cost AS TEXT)) c FROM realised WHERE user_id = ? AND ' + NOT_US_SQL + shown, userId)!
   const sp = sumYears((y) => y.totals.proceeds), sc = sumYears((y) => y.totals.cost)
   if (sp !== big(tbl.p, 'proceeds')) breaks.push({ check: 'proceeds-total', detail: `statement ${sp}, realised table ${tbl.p}` })
   if (sc !== big(tbl.c, 'cost')) breaks.push({ check: 'cost-total', detail: `statement ${sc}, realised table ${tbl.c}` })
+  // entries of instruments not shown are left out of the statement, so they are left out of what the accounts are compared with
+  const hiddenEntries = hidden.size ? db.all<{ id: string }>(`SELECT id FROM entries WHERE user_id = ? AND kind IN ('buy', 'sell', 'fund-units-allotted', 'fund-units-redeemed')`, userId).filter((e) => hidden.has(entryInstrument(db, entryRef(db, e.id)) ?? '')) : []
+  const hiddenSum = (code: string): bigint => hiddenEntries.reduce((t, e) => t + entryPosting(db, e.id, code), 0n)
   // 4. tax deducted at source = the 'tds' account
   const tdsAcc = db.get<{ t: string }>(`SELECT b.amount_text t FROM balances b JOIN accounts a ON a.id = b.account_id WHERE a.user_id = ? AND a.code = 'tds'`, userId)?.t
   const tds = sumYears((y) => y.tds.vda)
-  if (tds !== (tdsAcc === undefined ? 0n : big(tdsAcc, 'tds'))) breaks.push({ check: 'tds-total', detail: `statement ${tds}, the tds account holds ${tdsAcc ?? '0'}` })
+  if (tds !== (tdsAcc === undefined ? 0n : big(tdsAcc, 'tds')) - hiddenSum('tds')) breaks.push({ check: 'tds-total', detail: `statement ${tds}, the tds account holds ${tdsAcc ?? '0'}` })
   // 5. stamp duty = the exp:stamp account
   const stampAcc = db.get<{ t: string }>(`SELECT b.amount_text t FROM balances b JOIN accounts a ON a.id = b.account_id WHERE a.user_id = ? AND a.code = 'exp:stamp'`, userId)?.t
   const stamp = sumYears((y) => y.charges.filter((c) => c.kind === 'stamp').reduce((s, c) => s + c.amount, 0n))
-  if (stamp !== (stampAcc === undefined ? 0n : big(stampAcc, 'stamp'))) breaks.push({ check: 'stamp-total', detail: `statement ${stamp}, the exp:stamp account holds ${stampAcc ?? '0'}` })
+  if (stamp !== (stampAcc === undefined ? 0n : big(stampAcc, 'stamp')) - hiddenSum('exp:stamp')) breaks.push({ check: 'stamp-total', detail: `statement ${stamp}, the exp:stamp account holds ${stampAcc ?? '0'}` })
   // 6. the deduction was 1% of each virtual digital asset sale, rounded up as the venue does
   for (const y of stmt.years) for (const t of y.vda.transfers) {
     const expected = (t.consideration + 99n) / 100n

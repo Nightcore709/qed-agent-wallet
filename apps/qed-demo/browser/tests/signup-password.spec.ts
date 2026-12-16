@@ -11,6 +11,7 @@ import { answered } from '../support/answer.ts'
 import { addAuthenticator } from '../support/passkey.ts'
 import { addPayeeOnSpend, choosePayeeOnSpend } from '../support/payee.ts'
 import { allowSignups, query } from '../support/stack.ts'
+import { fillHousehold } from '../support/household.ts' // R17 G-SETUP: every set-up field, typed
 
 const unique = (p: string) => `${p}${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`
 
@@ -31,7 +32,7 @@ test('a password account sets up, signs in again, and can approve nothing until 
   // the first-run step offers the passkey that approves payments; "Not now" is allowed and says what it leaves out
   await expect(page.getByRole('heading', { name: 'Faster, more secure access' })).toBeVisible()
   await page.getByRole('button', { name: 'Not now' }).click()
-  await page.getByRole('button', { name: 'Open the household' }).click()
+  await fillHousehold(page); await page.getByRole('button', { name: 'Open the household' }).click()
   await expect(page.getByRole('button', { name: 'Open the household' })).toHaveCount(0)
   await expect(page.getByRole('heading', { name: /Finish setting up/ })).toBeVisible()
   const [user] = query<{ pw_hash: string }>('SELECT pw_hash FROM users WHERE handle = ?', handle)

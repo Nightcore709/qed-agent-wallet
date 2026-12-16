@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { balance, verifyLedger } from './ledger.ts'
 import { account } from './ledger.ts'
 import { defaultsFor, DEFAULT_OPENING, getProfile, homeCurrencyOf, openHousehold, saveProfile, validateProfile } from './household.ts'
-import { basisWords, fromRupeeFigure, HOME_OFFERED, homeBasis, homeRefusal, inHomeCurrency, thresholdIn, withHome } from './home-currency.ts'
+import { basisWords, fromRupeeFigure, homeOffered, homeBasis, homeRefusal, inHomeCurrency, thresholdIn, withHome } from './home-currency.ts'
 import { dayStart, liquidity, monthStart } from './liquidity.ts'
 import { goalEnds, goalsView } from './goals.ts'
 import { flatten, runJourney, screenViews } from './screen-text-fixture.ts'
@@ -42,31 +42,36 @@ describe('choosing a home currency at set-up', () => {
     expect(p.homeCurrency).toBe('GBP')
     expect(account(k.db, k.userId, 'bank')!.asset_id).toBe('GBP')
     expect(account(k.db, k.userId, 'bank')!.instrument_id).toBe('iso4217:GBP')
-    // ₹8,00,000 at 123.1363 rupees to the pound is £6,497, rounded to two significant figures: £6,500
-    expect(balance(k.db, k.userId, 'bank')).toBe(650_000n)
-    expect(p.homeBasis).toMatchObject({ currency: 'GBP', rupeesPerUnit: '123.1363', label: 'historical' })
-    expect(p.homeBasis!.source).toContain('FBIL reference rate as at 1.00 pm IST on 18 Nov 2026')
-    expect(basisWords(p.homeBasis!)).toContain('123.1363 rupees to one Pound sterling')
+    // R17 G-RATES, the ECB's set of 9 Dec 2026: 100.6385 rupees to the euro / 0.8339 pounds to the euro = 120.684135 rupees to the pound.
+    // ₹8,00,000 at that is £6,628.87, rounded to two significant figures: £6,600 (£6,500 at the set before it)
+    expect(balance(k.db, k.userId, 'bank')).toBe(660_000n)
+    expect(p.homeBasis).toMatchObject({ currency: 'GBP', rupeesPerUnit: '120.684135', label: 'historical' })
+    expect(p.homeBasis!.source).toContain('European Central Bank euro foreign exchange reference rates of 9 Dec 2026')
+    expect(p.homeBasis!.source).not.toMatch(/FBIL/)
+    expect(basisWords(p.homeBasis!)).toContain('120.684135 rupees to one Pound sterling')
     expect(verifyLedger(k.db, k.userId)).toEqual([])
   })
   it('rounds figures to the nearest and thresholds down, to two significant figures', () => {
-    expect(fromRupeeFigure(80_000_000, 'GBP', 'nearest')).toBe(650_000)
-    expect(fromRupeeFigure(1_000_000, 'GBP', 'down')).toBe(8_100) // ₹10,000 is £81.21: £81, never above
-    expect(thresholdIn('GBP', 1_000_000)).toBe(8_100)
+    expect(fromRupeeFigure(80_000_000, 'GBP', 'nearest')).toBe(660_000)
+    expect(fromRupeeFigure(1_000_000, 'GBP', 'down')).toBe(8_200) // ₹10,000 is £82.86 at the ECB's set: £82, never above (the limit a household is held to is the protective table's, still £81)
+    expect(thresholdIn('GBP', 1_000_000)).toBe(8_200)
     expect(thresholdIn('INR', 1_000_000)).toBe(1_000_000)
     for (const c of PAPER_CURRENCIES.filter((x) => x !== 'INR')) expect(homeBasis(c)!.rupeesPerUnit).toMatch(/^\d/)
     expect(homeBasis('AED')!.label).toBe('synthetic')
   })
   it('offers the currencies counted in hundredths, and refuses the yen and the dinar with the reason', () => {
-    expect(HOME_OFFERED).toEqual(['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD'])
+    // CNY, CNH (synthetic rates, like AED and SGD) and HKD (HKMA cross) are counted in hundredths and have a rate: offered
+    expect(homeOffered()).toEqual(['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD', 'CNY', 'CNH', 'HKD'])
     expect(homeRefusal('JPY')).toMatch(/not one hundredth/)
     expect(validateProfile({ homeCurrency: 'BHD' }).homeCurrency).toMatch(/Bahraini dinar cannot be a home currency yet/)
     expect(validateProfile({ homeCurrency: 'XXX' as never }).homeCurrency).toMatch(/Choose one of/)
     expect(() => makeKit({ profile: { homeCurrency: 'JPY' } })).toThrow(/not valid/)
   })
   it('says what to enter in the currency\'s own words', () => {
-    expect(validateProfile({ income: -1 }, 'GBP').income).toBe('Enter monthly income as a whole number of pounds.')
-    expect(validateProfile({ income: -1 }).income).toBe('Enter monthly income as a whole number of rupees.')
+    // R17 K-FIX (QA-MONEY F6): a figure below zero now says so; a fraction of the smallest unit still asks for a whole number, in the currency's words
+    expect(validateProfile({ income: 12.5 }, 'GBP').income).toBe('Enter monthly income as a whole number of pounds.')
+    expect(validateProfile({ income: 12.5 }).income).toBe('Enter monthly income as a whole number of rupees.')
+    expect(validateProfile({ income: -1 }, 'GBP').income).toBe('Monthly income cannot be below zero.')
   })
   it('the home currency is not among the figures a person changes afterwards', () => {
     const k = gbp()
@@ -95,9 +100,9 @@ describe('a GBP household reads pounds, saves for a goal and pays', () => {
   it('the reserve, the floor and the profile figures are held in pounds', () => {
     const k = gbp()
     const l = liquidity(k.db, k.userId, k.clock.now())
-    expect(getProfile(k.db, k.userId).line).toBe(fromRupeeFigure(50_000_000, 'GBP', 'nearest')) // £4,100
+    expect(getProfile(k.db, k.userId).line).toBe(420_000) // £4,200: the protective table's default floor, version 2 (₹5,00,000 is £4,143.05 at the ECB's set, rounded UP so it is never below the rupee floor in value; £4,100 under version 1)
     expect(l.available).toBeGreaterThan(0)
-    expect(inHomeCurrency('GBP', () => homeMoney(getProfile(k.db, k.userId).line))).toBe('£4,100')
+    expect(inHomeCurrency('GBP', () => homeMoney(getProfile(k.db, k.userId).line))).toBe('£4,200')
   })
   it('a payment above the step-up threshold in pounds needs the passkey, below it does not', async () => {
     const k = gbp()

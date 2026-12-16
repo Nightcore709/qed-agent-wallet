@@ -66,6 +66,6 @@ describe('escalation and other places', () => {
     const ds = deadlinesFor('GB', { learnedAt: at('2026-11-24T09:00:00'), transactionAt: at('2026-11-24T08:00:00') })
     expect(ds).toHaveLength(1)
     expect(ds[0]).toMatchObject({ dueDate: null })
-    expect(ds[0]!.text).toContain('NOT VERIFIED')
+    expect(ds[0]!.text).toBe('Report to your account provider as soon as you can: its agreement and the law of your country set the time. QED gives exact dates for the United States and India.') // R17 H-WORDS3
   })
 })

@@ -29,7 +29,7 @@ export const SENSITIVE: string[] = Object.values(MARKERS)
 /** 2026-11-18 10:30 IST, the test kit's T0. */
 export const FIXTURE_T0 = Date.parse('2026-11-18T05:00:00Z')
 
-export interface FixtureOptions { households?: number; entries?: number; start?: number }
+export interface FixtureOptions { households?: number; entries?: number; start?: number; presentation?: boolean }
 export interface Fixture { path: string; users: string[]; entries: number; receipts: number }
 
 const hex = (n: number): string => randomBytes(n).toString('hex')
@@ -55,13 +55,20 @@ function household(db: Db, i: number, entries: number, t0: number): number {
   db.run('INSERT INTO conversations (id, user_id, person_id, title, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?)', `cnv_fx${i}`, id, id, 'Emergency fund', at, at)
   db.run(`INSERT INTO ai_calls (id, user_id, ts, provider, model, question, context_hash, output_json, ok, latency_ms, conversation_id, sent_json) VALUES (?, ?, ?, 'scripted', 'fixture', ?, ?, ?, 1, 900, ?, ?)`, `aic_fx${i}`, id, at, MARKERS.question, sha('ctx'), JSON.stringify({ answer: MARKERS.answer }), `cnv_fx${i}`, JSON.stringify({ turns: [], question: MARKERS.sentToModel }))
   db.run(`INSERT INTO conversation_turns (id, conversation_id, ts, question, kind, ai_call_id, answer) VALUES (?, ?, ?, ?, 'model', ?, ?)`, `trn_fx${i}`, `cnv_fx${i}`, at, MARKERS.question, `aic_fx${i}`, MARKERS.answer)
-  // The books: a salary every 30th entry, spending otherwise; one receipt per entry on the hash chain.
+  // The books: a salary every 30th entry, spending otherwise; one receipt per entry on the hash chain. Each entry states its
+  // register step as the product's do (R17, 12 Dec: without one the house books broke for every household of the load seed by
+  // exactly these entries' net, and the load test's verify read the seed, not the product).
   for (let k = 1; k <= entries; k++) {
     const ts = at + k * 60_000
     const salary = k % 30 === 1
     const amount = salary ? 18_000_000n : BigInt(10_000 + ((k * 7919) % 40_000))
     const ref = `fx-${i}-${k}`
-    post(db, { userId: id, ts, kind: salary ? 'income' : 'spend', ref, memo: k % 50 === 2 ? MARKERS.memo : salary ? 'Salary (paper)' : 'Spending (paper)', lines: salary ? [{ account: 'bank', amount }, { account: 'inc:salary', amount: -amount }] : [{ account: 'exp:spend', amount }, { account: 'bank', amount: -amount }] })
+    // a salary as the paper bank's own (server/bank.ts); a spend as a payment the paper bank made from the bank account (a transfer at
+    // the bank), booked in one step. Not the action engine's payment on the paper rail: the fixture writes no action, rail record or
+    // statement line, so nothing reconciles a fixture spend against the rail (server/recon.ts, server/statement-recon.ts DAILY).
+    post(db, { userId: id, ts, kind: salary ? 'income' : 'spend', ref, memo: k % 50 === 2 ? MARKERS.memo : salary ? 'Salary (paper)' : 'Spending (paper)',
+      movement: salary ? { at: 'booked', source: 'engine:bank', kind: 'salary', counterparty: 'paper-bank', rail: 'paper-bank', legs: { bank: 'paper-bank' } } : { at: 'booked', source: 'action', kind: 'payment', counterparty: 'paper-bank', rail: 'paper-bank', legs: { bank: 'paper-bank' } },
+      lines: salary ? [{ account: 'bank', amount }, { account: 'inc:salary', amount: -amount }] : [{ account: 'exp:spend', amount }, { account: 'bank', amount: -amount }] })
     issueReceipt(db, id, salary ? 'income' : 'payment', ref, { amount: Number(amount), payee: salary ? 'Employer' : MARKERS.payeeName, memo: 'paper' }, ts)
   }
   return entries
@@ -72,7 +79,7 @@ export function buildFixture(path: string, o: FixtureOptions = {}): Fixture {
   const n = o.households ?? 2, entries = o.entries ?? 12, t0 = o.start ?? FIXTURE_T0
   const db = openDb(path)
   try {
-    seedRegistry(db)
+    seedRegistry(db, { presentation: o.presentation === true })
     const users: string[] = []
     let total = 0
     // One transaction per household: the nested ledger and receipt transactions join it through savepoints.
@@ -86,7 +93,7 @@ export function buildFixture(path: string, o: FixtureOptions = {}): Fixture {
 /** One more entry and receipt in a household, as if the service kept running after a backup (data a restore will lack). */
 export function lateWrite(db: Db, userId: string, at: number, ref: string): void {
   db.tx(() => {
-    post(db, { userId, ts: at, kind: 'spend', ref, memo: 'Spending after the backup (paper)', lines: [{ account: 'exp:spend', amount: 12_345n }, { account: 'bank', amount: -12_345n }] })
+    post(db, { userId, ts: at, kind: 'spend', ref, memo: 'Spending after the backup (paper)', movement: { at: 'booked', source: 'action', kind: 'payment', counterparty: 'paper-bank', rail: 'paper-bank', legs: { bank: 'paper-bank' } }, lines: [{ account: 'exp:spend', amount: 12_345n }, { account: 'bank', amount: -12_345n }] })
     issueReceipt(db, userId, 'payment', ref, { amount: 12_345, memo: 'paper' }, at)
   })
 }

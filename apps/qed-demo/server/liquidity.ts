@@ -18,11 +18,13 @@ import { zonedInstant, zonedParts } from '../shared/zone.ts'
 import { getProfile, type Profile } from './household.ts'
 import { available, balance } from './ledger.ts'
 import { term } from './registry.ts'
+import { authorityOrNull, readAuthority, tryReadAuthority } from './document-versions.ts' // R17 EXCHANGE (review M2): the one door for an authority
 import { firstDue, nextDue } from './schedule.ts'
 import type { Authority, OrderParams, PaymentParams, Schedule } from './types.ts'
 import { type Caps, cumLower, cumUpper, type Income, incomeExceeded, largestMonthlyLimit, type Outflow, reserveFrom } from '../shared/envelope.ts'
 import { mulDiv, parseDec, pow10 } from '../shared/fixed.ts'
 import { homeMoneyExact } from '../shared/home-money.ts'
+import { toNum } from '../shared/fixed.ts'
 
 const DAY = 86_400_000
 /** How far ahead debits and income are laid out. Anything due later is not counted, and results say so. */
@@ -59,21 +61,73 @@ export const monthStart = (now: number): number => { const t = local(now); retur
  * their full size, whatever their state. Without `excludeActionId` (what a screen shows, what a new limit is sized
  * against) everything in flight counts.
  */
-const LATER_UNDECIDED = `AND NOT (state = 'planned' AND rowid > (SELECT rowid FROM actions WHERE id = ?))`
+// An action that is not stored (a preview of one, decided before it is written) is later than every stored one, so no stored
+// planned action is "after" it and all of them count: without the COALESCE the subquery is NULL, the comparison NULL, and
+// every planned row was dropped (R15 closing review).
+const LATER_UNDECIDED = `AND NOT (state = 'planned' AND rowid > COALESCE((SELECT rowid FROM actions WHERE id = ?), 9223372036854775807))`
 
-/** Paise this program has already moved, or has in flight, since `since`. Refused, failed and cancelled actions do not count. */
-export function programUsage(db: Db, programId: string, since: number, excludeActionId = ''): bigint {
+/**
+ * The instant an action was committed to be sent: the moment the limit check that let it through was made, inside the
+ * transaction that reserved its money (execute.ts plan saves that decision, and its `decidedAt`, in the same write). Older
+ * rows without one fall back to when the decision was written (times.decided), then to when the action was asked for.
+ */
+const COMMITTED_AT = `COALESCE(CAST(json_extract(policy_json, '$.decidedAt') AS BIGINT), CAST(json_extract(times_json, '$.decided') AS BIGINT), created_at)`
+/** States in which an action has not yet been decided: if it is committed at all, it is committed now or later. */
+const UNDECIDED = `('planned', 'awaiting_approval', 'held')`
+
+/**
+ * Paise this program has already moved, or has in flight, in the window from `since` (to `until`, when given; else to now).
+ * Refused, failed and cancelled actions do not count.
+ *
+ * R15-FA-02. A day's and a month's usage is windowed on the instant each action was committed (COMMITTED_AT), not the
+ * instant it was asked for: an action asked for at 23:59 and decided at 00:00:30 counts in the new day, the day its money
+ * left. It keeps counting in that window while in flight and, once done, at what it moved; it stops counting only when it
+ * is refused or definitely fails. An action not yet decided counts in every window that is still open (no `until`): it
+ * cannot be committed before now. With `until` (a past window, for the record scan) only committed actions count. The
+ * window's edges are the household's own zone's midnights (dayStart, monthStart), worked out by the caller.
+ */
+export function programUsage(db: Db, programId: string, since: number, excludeActionId = '', until?: number): bigint {
+  const windowed = until === undefined
+    ? `AND (state IN ${UNDECIDED} OR ${COMMITTED_AT} >= ?)`
+    : `AND state NOT IN ${UNDECIDED} AND ${COMMITTED_AT} >= ? AND ${COMMITTED_AT} < ?`
   const rows = db.all<{ kind: string; state: string; params_json: string; result_json: string }>(
-    `SELECT kind, state, params_json, result_json FROM actions WHERE program_id = ? AND created_at >= ? AND id != ? AND state NOT IN ('blocked', 'rejected', 'failed', 'cancelled', 'expired') ${excludeActionId ? LATER_UNDECIDED : ''}`, programId, since, excludeActionId, ...(excludeActionId ? [excludeActionId] : []))
+    `SELECT kind, state, params_json, result_json FROM actions WHERE program_id = ? AND id != ? AND state NOT IN ('blocked', 'rejected', 'failed', 'cancelled', 'expired') ${windowed} ${excludeActionId ? LATER_UNDECIDED : ''}`,
+    programId, excludeActionId, since, ...(until === undefined ? [] : [until]), ...(excludeActionId ? [excludeActionId] : []))
   let total = 0n
-  for (const r of rows) {
-    const p = parse<OrderParams & PaymentParams>(r.params_json, {} as OrderParams & PaymentParams)
-    // a withdrawal plan's sales are what its limits count (R13); every other kind's sales are not spending
-    if (r.kind === 'order' && p.side === 'sell' && !p.swpPaise) continue
-    const res = parse<{ movedPaise?: string }>(r.result_json, {})
-    total += (r.state === 'done' || r.state === 'partial') && res.movedPaise ? BigInt(res.movedPaise) : big(p.swpPaise) + big(p.amount) + big(p.charge)
-  }
+  for (const r of rows) total += usageOf(r)
   return total
+}
+
+/** What one action counts against a limit: what it moved once done or partly filled, else its full size; a sale only for a withdrawal plan. */
+function usageOf(r: { kind: string; state: string; params_json: string; result_json: string }): bigint {
+  const p = parse<OrderParams & PaymentParams>(r.params_json, {} as OrderParams & PaymentParams)
+  // a withdrawal plan's sales are what its limits count (R13); every other kind's sales are not spending
+  if (r.kind === 'order' && p.side === 'sell' && !p.swpPaise) return 0n
+  const res = parse<{ movedPaise?: string }>(r.result_json, {})
+  return (r.state === 'done' || r.state === 'partial') && res.movedPaise ? BigInt(res.movedPaise) : big(p.swpPaise) + big(p.amount) + big(p.charge)
+}
+
+/**
+ * Runs that count against "at most N runs in all" for a version of an instruction, in the given states, other than
+ * `exceptRunId`: the version's own runs, or, for a version signed with `carriesForward` (R15-FA-05), the runs of every
+ * version of the instruction. AR4-4: a version that signs the terms in force again (program event 'resign-drafted', the same
+ * terms byte for byte) also counts the runs of the version it signs again, and of that one's, so signing again starts nothing afresh.
+ */
+export function runsCounted(db: Db, programId: string, version: number, a: Pick<Authority, 'carriesForward'>, states: readonly string[], exceptRunId = ''): number {
+  const marks = states.map(() => '?').join(', ')
+  const versions = a.carriesForward === true ? [] : signedAgainChain(db, programId, version)
+  const vmarks = versions.map(() => '?').join(', ')
+  return db.get<{ n: number }>(`SELECT COUNT(*) n FROM runs WHERE program_id = ? AND (${a.carriesForward === true ? '1 = 1' : `version IN (${vmarks})`}) AND id <> ? AND state IN (${marks})`, programId, ...versions, exceptRunId, ...states)!.n
+}
+/** The version and every version it signs the same terms again of, back to the one first signed (AR4-4). */
+function signedAgainChain(db: Db, programId: string, version: number): number[] {
+  const out = [version]
+  for (let v: number | undefined = version; out.length < 1000;) {
+    const prev: number | undefined = db.get<{ s: number | null }>(`SELECT CAST(json_extract(detail_json, '$.sameTermsAs') AS BIGINT) s FROM program_events WHERE program_id = ? AND kind = 'resign-drafted' AND CAST(json_extract(detail_json, '$.version') AS BIGINT) = ? LIMIT 1`, programId, v)?.s ?? undefined
+    if (prev === undefined || out.includes(prev)) break
+    out.push(prev); v = prev
+  }
+  return out
 }
 
 /** Paise one run's actions have moved, or have in flight, other than `excludeActionId`; counted as programUsage counts. */
@@ -81,13 +135,8 @@ export function runUsage(db: Db, runId: string, excludeActionId = ''): bigint {
   const rows = db.all<{ kind: string; state: string; params_json: string; result_json: string }>(
     `SELECT kind, state, params_json, result_json FROM actions WHERE run_id = ? AND id != ? AND state NOT IN ('blocked', 'rejected', 'failed', 'cancelled', 'expired') ${excludeActionId ? LATER_UNDECIDED : ''}`, runId, excludeActionId, ...(excludeActionId ? [excludeActionId] : []))
   let total = 0n
-  for (const r of rows) {
-    const p = parse<OrderParams & PaymentParams>(r.params_json, {} as OrderParams & PaymentParams)
-    // a withdrawal plan's sales count against the run's limit, as programUsage counts them; every other kind's sales are not spending
-    if (r.kind === 'order' && p.side === 'sell' && !p.swpPaise) continue
-    const res = parse<{ movedPaise?: string }>(r.result_json, {})
-    total += (r.state === 'done' || r.state === 'partial') && res.movedPaise ? BigInt(res.movedPaise) : big(p.swpPaise) + big(p.amount) + big(p.charge)
-  }
+  // a withdrawal plan's sales count against the run's limit, as programUsage counts them; every other kind's sales are not spending
+  for (const r of rows) total += usageOf(r)
   return total
 }
 
@@ -99,39 +148,59 @@ export interface LiquidityOpts {
   paysBillId?: string
   /** A loan prepayment the action being judged makes: later instalments are worked out on the smaller balance. */
   prepays?: { code: 'loan:personal' | 'loan:home'; amount: number }
+  /** D-236 (b): money set aside for the very order being decided again at its fill, counted back as free bank money for the judgment. */
+  addBack?: number
 }
 interface Flows { today: string; committed: Outflow[]; inflows: Income[]; dues: Due[] }
 
 const LOANS = [['loan:personal', 'personalLoanEmi', 'rate.loan.personal', '0.14', 'Personal loan instalment'], ['loan:home', 'homeLoanEmi', 'rate.loan.home', '0.0875', 'Home loan instalment']] as const
 
+/** One loan instalment the paper bank has still to take: on which month's day, and how much it will take then. */
+export interface Instalment { code: 'loan:personal' | 'loan:home'; label: string; month: string; at: number; amount: number }
+
+/**
+ * The loan instalments not yet taken, as the paper bank takes them (bank.ts): the month's interest on what is then owed, the rest off
+ * the principal. One that has fallen due and has not been taken is listed whichever month it was due in (the bank keeps trying, oldest
+ * first, for up to a year); then those to come, through six months after this one; none once the loan is repaid. `zone` is where
+ * "09:00 on the instalment day" is read: the reserve reads it in the zone of the household it is working for (flows, below); the worst
+ * case reads it in the household's own (valuation.ts commitments and dueLater, R17), which is where the paper bank reads it.
+ */
+export function instalmentsNotTaken(db: Db, userId: string, now: number, profile: Profile, zone: string, prepays?: LiquidityOpts['prepays']): Instalment[] {
+  const createdAt = db.get<{ created_at: number }>('SELECT created_at FROM users WHERE id = ?', userId)?.created_at ?? 0
+  const posted = (ref: string): boolean => !!db.get('SELECT 1 FROM entries WHERE user_id = ? AND ref = ?', userId, ref)
+  const months = monthsFrom(zonedParts(now, zone).date, 7)
+  const out: Instalment[] = []
+  for (const [code, field, rateId, fallback, label] of LOANS) {
+    const emi = BigInt(profile[field])
+    let owed = balance(db, userId, code) - (prepays?.code === code ? BigInt(prepays.amount) : 0n)
+    if (emi <= 0n || owed <= 0n) continue
+    const apr = parseDec(String(term(db, rateId)?.value.apr ?? fallback), 12)
+    for (const ym of [...instalmentMonths(months[0]!).slice(0, -1), ...months]) {
+      const at = zonedInstant(`${ym}-${p2(profile.emiDay)}`, '09:00', zone)
+      if (at < createdAt || posted(`emi:${code}:${ym}`)) continue
+      const interest = mulDiv(owed, apr, pow10(12) * 12n, 'up')
+      let principal = emi - interest
+      if (principal < 0n) principal = 0n
+      if (principal > owed) principal = owed
+      out.push({ code, label, month: ym, at, amount: Number(principal + interest) })
+      owed -= principal
+      if (owed <= 0n) break
+    }
+  }
+  return out
+}
+
 function flows(db: Db, userId: string, now: number, profile: Profile, opts: LiquidityOpts): Flows {
   const today = local(now).date
   const createdAt = db.get<{ created_at: number }>('SELECT created_at FROM users WHERE id = ?', userId)?.created_at ?? 0
   const posted = (ref: string): boolean => !!db.get('SELECT 1 FROM entries WHERE user_id = ? AND ref = ?', userId, ref)
-  const months = monthsFrom(today, 7)
   const dues: Due[] = []
   const due = (step: number, kind: Due['kind'], label: string, amount: number): void => { if (amount > 0 && step < HORIZON_DAYS) dues.push({ step, date: addDays(today, step), kind, label, amount }) }
 
   // Loan instalments, as the paper bank takes them: the month's interest on what is owed, the rest off the principal.
   // One that has fallen due and has not been taken is owed today, whichever month it was due in: the bank keeps
   // trying, oldest first, for up to a year.
-  for (const [code, field, rateId, fallback, label] of LOANS) {
-    const emi = BigInt(profile[field])
-    let owed = balance(db, userId, code) - (opts.prepays?.code === code ? BigInt(opts.prepays.amount) : 0n)
-    if (emi <= 0n || owed <= 0n) continue
-    const apr = parseDec(String(term(db, rateId)?.value.apr ?? fallback), 12)
-    for (const ym of [...instalmentMonths(months[0]!).slice(0, -1), ...months]) {
-      const at = localInstant(`${ym}-${p2(profile.emiDay)}`, '09:00')
-      if (at < createdAt || posted(`emi:${code}:${ym}`)) continue
-      const interest = mulDiv(owed, apr, pow10(12) * 12n, 'up')
-      let principal = emi - interest
-      if (principal < 0n) principal = 0n
-      if (principal > owed) principal = owed
-      due(Math.max(0, stepOf(today, at)), 'emi', label, Number(principal + interest))
-      owed -= principal
-      if (owed <= 0n) break
-    }
-  }
+  for (const i of instalmentsNotTaken(db, userId, now, profile, homeZone(), opts.prepays)) due(Math.max(0, stepOf(today, i.at)), 'emi', i.label, i.amount)
 
   // Registered bills that are still owed. A bill whose payment has already been sent is not counted twice, nor one whose
   // payment waits with its money set aside in the bank ('held', new-payee.ts): that money is already out of what is free.
@@ -215,7 +284,7 @@ export function liquidity(db: Db, userId: string, now: number, opts: LiquidityOp
   const cumOut = sum(f.committed.map((c) => cumUpper(c, 0, HORIZON_DAYS)))
   const cumIn = sum(f.inflows.map((c) => cumLower(c, 0, HORIZON_DAYS)))
   const r = reserveFrom(cumOut, cumIn, 0)
-  const bank = Number(available(db, userId, 'bank'))
+  const bank = toNum(available(db, userId, 'bank')) + (opts.addBack ?? 0) // R17 LEDGER (ADR-2 decision 14): exact or refused
   let binding: Liquidity['binding'] = null
   if (r.bindingStep !== null) {
     const upTo = f.dues.filter((d) => d.step <= r.bindingStep!)
@@ -259,7 +328,7 @@ export function liquidity(db: Db, userId: string, now: number, opts: LiquidityOp
  */
 export function staysLiquid(db: Db, userId: string, now: number, out: number, opts: LiquidityOpts = {}): { ok: boolean; before: Liquidity; needAfter: number; leftAfter: number; detail: string; firstWorse: { date: string; shortBefore: number; shortAfter: number } | null } {
   const profile = getProfile(db, userId)
-  const before = liquidity(db, userId, now, {}, profile)
+  const before = liquidity(db, userId, now, opts.addBack ? { addBack: opts.addBack } : {}, profile)
   const changes = !!(opts.paysBillId || opts.prepays)
   const after = changes ? liquidity(db, userId, now, opts, profile) : before
   const termsBefore = requirementByDay(db, userId, now, {}, profile)
@@ -271,10 +340,23 @@ export function staysLiquid(db: Db, userId: string, now: number, out: number, op
     if (shortAfter > shortBefore) firstWorse = { date: addDays(before.today, k), shortBefore, shortAfter }
   }
   const ok = firstWorse === null
+  // The sentence (R15, from a reading of the judge page): at most two sentences, every figure exact. The shortfall is said once,
+  // beside the figure it is measured against (what must stay, on its day), so that what must stay less what is left is the
+  // figure named; a second date appears only with its own figure. When the action pays a bill or prepays, what must stay is
+  // said as it stands once that is done. No rule is changed here: ok, firstWorse, needAfter and leftAfter are as computed above.
   const b = after.binding
-  const why = b ? `${homeMoneyExact(after.need)} must stay for what is due by ${dateText(b.date)}${after.assumptions.lostSalaries > 0 || after.assumptions.lateDays > 0 ? `, allowing for ${hardshipText(after.assumptions)}` : ''}` : 'nothing is due before income arrives'
-  const worse = firstWorse ? (firstWorse.shortBefore > 0 ? ` That would take what is missing for what is due by ${dateText(firstWorse.date)} from ${homeMoneyExact(firstWorse.shortBefore)} to ${homeMoneyExact(firstWorse.shortAfter)}.` : ` That would leave ${homeMoneyExact(firstWorse.shortAfter)} too little for what is due by ${dateText(firstWorse.date)}.`) : ''
-  return { ok, before, needAfter: after.need, leftAfter, detail: `${homeMoneyExact(before.available)} is available in the bank and this takes ${homeMoneyExact(out)}, leaving ${homeMoneyExact(leftAfter)}; ${why}.${worse}`, firstWorse }
+  const once = opts.paysBillId ? 'once this bill is paid, ' : opts.prepays ? 'once this prepayment is made, ' : ''
+  const assumed = after.assumptions.lostSalaries > 0 || after.assumptions.lateDays > 0 ? `, allowing for ${hardshipText(after.assumptions)}` : ''
+  const shortAtNeed = after.need - leftAfter
+  const first = b
+    ? `${once}${homeMoneyExact(after.need)} must stay for what is due by ${dateText(b.date)}${assumed}, so what is left ${shortAtNeed > 0 ? `is ${homeMoneyExact(shortAtNeed)} too little` : 'covers it'}`
+    : 'nothing is due before income arrives'
+  const second = firstWorse
+    ? (firstWorse.shortBefore > 0
+      ? ` The bank is already short: what is missing for what is due by ${dateText(firstWorse.date)} would grow from ${homeMoneyExact(firstWorse.shortBefore)} to ${homeMoneyExact(firstWorse.shortAfter)}.`
+      : b && firstWorse.date === b.date && firstWorse.shortAfter === shortAtNeed ? '' : ` It would first be short on ${dateText(firstWorse.date)}, by ${homeMoneyExact(firstWorse.shortAfter)}.`)
+    : shortAtNeed > 0 && b ? ' No day ahead is left worse covered than it already was.' : ''
+  return { ok, before, needAfter: after.need, leftAfter, detail: `${homeMoneyExact(before.available)} is available in the bank and this takes ${homeMoneyExact(out)}, leaving ${homeMoneyExact(leftAfter)}; ${first}.${second}`, firstWorse }
 }
 
 /**
@@ -338,11 +420,11 @@ export function instructionCaps(db: Db, userId: string, now: number): Instructio
   const out: InstructionLimits[] = []
   for (const r of rows) {
     if (!TAKES_BANK_MONEY.has(r.kind)) continue
-    const a = parse<Authority | null>(r.authority_json, null)
+    const a = authorityOrNull(r.authority_json)
     if (!a || a.expiresAt <= now) continue
     const schedule = parse<{ schedule?: Schedule }>(r.params_json, {}).schedule ?? null
     // Runs in progress have used one of the signed runs already, exactly as the engine counts them when it decides.
-    const runsDone = a.maxRuns === null ? 0 : db.get<{ n: number }>(`SELECT COUNT(*) n FROM runs WHERE program_id = ? AND version = ? AND state IN ('done', 'partial', 'executing')`, r.id, r.live_version)!.n
+    const runsDone = a.maxRuns === null || r.live_version === null ? 0 : runsCounted(db, r.id, r.live_version, a, ['done', 'partial', 'executing'])
     out.push({ id: r.id, title: r.title, kind: r.kind, caps: capsOf(today, a, schedule, r.next_due_at, Number(programUsage(db, r.id, monthStart(now))), a.maxRuns === null ? null : a.maxRuns - runsDone) })
   }
   return out
@@ -379,7 +461,7 @@ export function runCalendar(db: Db, userId: string, programId: string, now: numb
   const r = db.get<{ state: string; next_due_at: number | null; live_version: number | null; params_json: string; authority_json: string }>(
     `SELECT p.state, p.next_due_at, p.live_version, v.params_json, v.authority_json FROM programs p JOIN program_versions v ON v.program_id = p.id AND v.version = p.live_version WHERE p.id = ? AND p.user_id = ?`, programId, userId)
   if (!r || (r.state !== 'active' && r.state !== 'paused')) return null
-  const a = parse<Authority | null>(r.authority_json, null)
+  const a = authorityOrNull(r.authority_json)
   const prm = parse<{ schedule?: Schedule; amount?: number }>(r.params_json, {})
   if (!a || !prm.schedule) return null
   const today = local(now).date
@@ -400,7 +482,7 @@ export function runCalendar(db: Db, userId: string, programId: string, now: numb
   } else for (let i = 0; t !== null && t <= end && i < 400; i++) { const k = stepOf(today, t); if (k >= 0 && k < span && t >= now) count[k]! += 1; t = nextDue(prm.schedule, t) }
 
   const usedMonth = Number(programUsage(db, programId, monthStart(now))), usedDay = a.maxPerDay === null ? 0 : Number(programUsage(db, programId, dayStart(now)))
-  let runsLeft = a.maxRuns === null ? Number.POSITIVE_INFINITY : a.maxRuns - (db.get<{ n: number }>(`SELECT COUNT(*) n FROM runs WHERE program_id = ? AND version = ? AND state IN ('done', 'partial', 'executing')`, programId, r.live_version!)?.n ?? 0)
+  let runsLeft = a.maxRuns === null ? Number.POSITIVE_INFINITY : a.maxRuns - runsCounted(db, programId, r.live_version!, a, ['done', 'partial', 'executing'])
   const left = new Map<string, number>([[today.slice(0, 7), Math.max(0, a.maxPerMonth - usedMonth)]])
   const months = new Map<string, { month: string; limit: number; used: number; scheduled: number }>()
   const endsOn = local(a.expiresAt).date
@@ -447,7 +529,7 @@ export function limitAdvice(db: Db, userId: string, now: number, a: Authority, s
   const profile = getProfile(db, userId)
   const f = flows(db, userId, now, profile, {})
   const others = instructionCaps(db, userId, now).filter((i) => i.id !== exceptProgramId && SPENDS.has(i.kind))
-  const bank = Number(available(db, userId, 'bank'))
+  const bank = toNum(available(db, userId, 'bank')) // R17 LEDGER (ADR-2 decision 14): exact or refused
   const own = capsOf(f.today, { ...a, runMode: 'auto' }, schedule, firstDue(schedule, now), 0, a.maxRuns)
   const committed: Outflow[] = [...f.committed, ...others.map((o) => o.caps)]
   const runSteps = own.runSteps ?? Array.from({ length: Math.min(HORIZON_DAYS, Math.max(0, own.expires ?? HORIZON_DAYS)) }, (_, k) => k)

@@ -5,7 +5,6 @@
     "dockerfilePath": "apps/qed-demo/Dockerfile",
     "watchPatterns": [
       "apps/qed-demo/**",
-      "docs/shared/RISK_REGISTER.md",
       "docs/research/qed-fin-infra-compliance/20261123-jurisdiction-matrix.json",
       ".dockerignore",
       "docs/research/qed-qa-reliability/20261124-adversarial-ask-live-original30.json",

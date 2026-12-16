@@ -102,7 +102,7 @@ describe('files', () => {
 })
 
 describe('violation reports (V3.4.7)', () => {
-  it('takes both formats without the interface\'s headers, logs each, and limits an address', async () => {
+  it('takes both formats without the interface\'s headers, logs each, and limits an address: past the limit a report is answered 204 and dropped', async () => {
     const log = await import('./log.ts')
     const spy = vi.spyOn(log, 'log')
     const send = (type: string, body: unknown) => fetch(`${base}/api/csp-report`, { method: 'POST', headers: { 'content-type': type }, body: JSON.stringify(body) })
@@ -112,9 +112,17 @@ describe('violation reports (V3.4.7)', () => {
     const lines = spy.mock.calls.filter((c) => c[2] === 'csp-violation').map((c) => c[3] as Record<string, unknown>)
     expect(lines.map((l) => l.directive)).toEqual(['script-src', 'style-src-elem'])
     expect(api.ctx.db.get(`SELECT COUNT(*) n FROM audit`)).toEqual({ n: 0 })
-    let limited = 0
-    for (let i = 0; i < REPORTS_PER_IP_MINUTE + 3; i++) if ((await send('application/csp-report', { 'csp-report': {} })).status === 429) limited++
-    expect(limited).toBeGreaterThan(0)
+    // R17 FIX-STICKY: past the address's limit a report is answered 204, not 429, and dropped: WebKit reports one refused style
+    // for every native dropdown it draws (RISK-117), and a 429 is a console error in the browser. The limit is unchanged and
+    // still keeps the log: the three reports above count toward this address's minute (the refused kind too), so of the next
+    // thirty-three only the first twenty-seven are logged.
+    const logged = (): string[] => spy.mock.calls.filter((c) => c[2] === 'csp-violation').map((c) => (c[3] as Record<string, unknown>).directive as string)
+    const counted = 3
+    const before = logged().length
+    const statuses: number[] = []
+    for (let i = 0; i < REPORTS_PER_IP_MINUTE + 3; i++) statuses.push((await send('application/csp-report', { 'csp-report': { 'violated-directive': `style-src-attr ${i}` } })).status)
+    expect(statuses.filter((s) => s !== 204), 'every report is answered 204, inside the limit and past it').toEqual([])
+    expect(logged().slice(before), 'nothing past the limit reaches the log').toEqual(Array.from({ length: REPORTS_PER_IP_MINUTE - counted }, (_, i) => `style-src-attr ${i}`))
     spy.mockRestore()
   })
 })

@@ -1,0 +1,23 @@
+{
+ "page": "/accounts",
+ "rep": {
+  "empty-box caught": true,
+  "empty-chart caught": true,
+  "stuck-loading caught": true,
+  "correct empty state NOT reported": true
+ },
+ "findingsOnPlanted": [
+  {
+   "rule": "stuck-loading",
+   "selector": "div#pl-skel"
+  },
+  {
+   "rule": "empty-box",
+   "selector": "div#pl-box"
+  },
+  {
+   "rule": "empty-chart",
+   "selector": "svg#pl-chart"
+  }
+ ]
+}

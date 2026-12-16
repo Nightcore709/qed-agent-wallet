@@ -21,6 +21,8 @@ import { testKeys } from './key-fixture.ts'
 import { FileKekProvider, inside, KeyError, samePath } from './keys.ts'
 import { ArchiveError, archivePlaintext, removeOriginals, scanPlaintext } from './plaintext-archive.ts'
 import { BackupError } from './sealed.ts'
+import { sqliteOnly } from './pg-sql.fixtures.ts'
+const only = sqliteOnly('it links, copies and renames the SQLite store file to test the archive\'s path checks')
 
 const made: string[] = []
 afterAll(() => { for (const d of made) rmSync(d, { recursive: true, force: true }) })
@@ -64,7 +66,7 @@ describe('the volume', () => {
 })
 
 describe('samePath and inside', () => {
-  it('a file through a symbolic link or a hard link is the same file; a copy is not; a path not there yet is compared with links resolved', () => {
+  describe.skipIf(only.skip)('SQLite file' + only.note, () => { it('a file through a symbolic link or a hard link is the same file; a copy is not; a path not there yet is compared with links resolved', () => {
     const w = world()
     linkSync(w.live, join(w.root, 'hard.db'))
     expect(samePath(w.linkLive, w.live)).toBe(true)
@@ -74,7 +76,7 @@ describe('samePath and inside', () => {
     // Not there yet: compared by canonical path.
     expect(samePath(join(w.root, 'via-link', 'new.db'), join(w.data, 'new.db'))).toBe(true)
     expect(samePath(join(w.root, 'via-link', 'new.db'), join(w.data, 'other.db'))).toBe(false)
-  })
+  }) })
 
   inAnotherCase('a file in another letter case is the same file, and so is a path not there yet', () => {
     const w = world()
@@ -125,7 +127,7 @@ describe('the key file is never inside the database or backup folders (finding 2
   })
 })
 
-describe('the live database is never archived or removed (finding 2, p2)', () => {
+describe.skipIf(only.skip)('the live database is never archived or removed (finding 2, p2)' + only.note, () => {
   it('archive refuses the live database through a hard link, through a link to its folder, and in its folder', () => {
     const w = world()
     linkSync(w.live, join(w.root, 'hard.db'))
@@ -191,7 +193,7 @@ describe('the live database is never archived or removed (finding 2, p2)', () =>
   })
 })
 
-describe('one file named twice (finding 6, p6)', () => {
+describe.skipIf(only.skip)('one file named twice (finding 6, p6)' + only.note, () => {
   it('through a link to its folder is one entry; removal removes it once and records it', () => {
     const w = world()
     const old = join(w.data, 'old.bak')
@@ -227,7 +229,7 @@ describe('one file named twice (finding 6, p6)', () => {
   })
 })
 
-describe('a restore into the live path named another way (finding 2)', () => {
+describe.skipIf(only.skip)('a restore into the live path named another way (finding 2)' + only.note, () => {
   it('through a link to its folder needs --overwrite-live even when the live file does not exist yet', () => {
     const w = world()
     const b = createBackup({ db: w.live, outDir: join(w.root, 'backups'), keyring: w.ring })

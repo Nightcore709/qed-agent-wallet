@@ -1,8 +1,12 @@
 /**
- * Entry point.  node server/main.ts <engine | api | status | verify | reset>
+ * Entry point.  node server/main.ts <engine | api | migrate | status | verify | reset>
  *
  *   engine   the continuously running service (data, scheduling, execution, reconciliation)
  *   api      the authenticated HTTP service the interface talks to; it also serves the built interface
+ *   migrate  open the database, migrating it after its sealed copy if it is at an older schema (or creating it), record the
+ *            movement register's cut-over once (O-26), then close it: the container's supervisor runs it as the keys' user
+ *            before the engine starts, so that the engine and the API, which run as a user that holds no key, never need the
+ *            migration-copy key (R15), and never read every household's books on a request or a pass
  *   status   print what the database says about the engine, providers and clock
  *   verify   re-check every owner's ledger and receipt chain; exit code 1 if anything is broken
  *   reset    seal the database into an encrypted backup (the backup key, docs/ENCRYPTION.md), then remove its files, so
@@ -21,15 +25,34 @@ import { dirname } from 'node:path'
 import { createBackup } from './backup.ts'
 import { loadConfig, openDb } from './core.ts'
 import { Engine, engineStatus } from './engine.ts'
+import { livePreflightRefusal } from './live-preflight.ts'
+import { bindStoreMode, checkStoreMode } from './mode.ts'
 import { keyPaths, migrationCopyDir, openKeyring } from './key-config.ts'
 import { KeyError } from './keys.ts'
 import { verifyLedger } from './ledger.ts'
 import { log } from './log.ts'
 import { MigrationRefused } from './migration-copy.ts'
+import { pqSelfTest, selfTestRefusal } from './pq-selftest.ts'
 import { verifyChain } from './receipts.ts'
+import { ledgerOwners } from './owners.ts'
+import { registerChecks } from './register-tick.ts'
+import { recordCutover } from './cutover.ts'
 
 const cmd = process.argv[2] ?? 'status'
+// R17 (ADR-6, decision 13 and amendment A8): every command of every start, in every money mode, first proves the
+// post-quantum primitives against their known answers; a missing or wrong one stops the start by name. No fallback.
+{ const refusal = selfTestRefusal(pqSelfTest(), `node server/main.ts ${cmd}`); if (refusal) { console.error(refusal); process.exit(2) } }
 const cfg = loadConfig()
+// R17 (ADR-1 decision 8): a `live` start that is not complete stops, and its message names EVERY missing requirement (server/live-preflight.ts). Only the
+// services that can move money are held back; status, verify and the rest stay available to the operator.
+// R17 stage 2 item 6 (A5): the ENGINE of a live installation that is not complete never starts (it is what moves money). The API starts in PREFLIGHT-ONLY mode: it serves no money
+// route; operators can sign in, enrol and sign permits, and nothing else.
+let preflightOnly = false
+if (cmd === 'engine' || cmd === 'api') {
+  const refused = livePreflightRefusal(cfg.moneyMode, process.env)
+  if (refused && cmd === 'engine') { console.error(refused); process.exit(2) }
+  if (refused) { console.error(`${refused}\nStarting the API in PREFLIGHT-ONLY mode: it serves no money route.`); preflightOnly = true }
+}
 // A refused migration is an expected, explained stop: its message alone, not a stack trace. Anything else is printed as before.
 process.on('uncaughtException', (e) => {
   if (process.env.QED_LOG_FORMAT === 'json') log('qed', 'error', e instanceof MigrationRefused ? 'refused to start' : 'uncaught exception', { reason: e instanceof MigrationRefused ? e.reason : undefined, error: e instanceof Error ? e : String(e), stack: e instanceof Error && !(e instanceof MigrationRefused) ? e.stack?.split('\n').slice(1, 6).map((l) => l.trim()).join(' < ') : undefined })
@@ -70,14 +93,25 @@ if (cmd === 'engine') {
   })
 } else if (cmd === 'api') {
   const { startApi } = await import('./api.ts')
-  const api = startApi(cfg)
+  const api = startApi(cfg, { preflightOnly })
   log('api', 'info', 'listening', { url: `${cfg.tls ? 'https' : 'http'}://${cfg.host}:${cfg.apiPort}`, publicOrigin: cfg.publicOrigin ?? 'none (local build)', pid: process.pid })
   onSignals(async () => {
     const r = await api.drain(GRACE_MS)
     log('api', r.abandoned ? 'warn' : 'info', 'stopped', { waitedMs: r.waitedMs, abandonedRequests: r.abandoned, graceMs: GRACE_MS })
   })
+} else if (cmd === 'migrate') {
+  const db = openDb(cfg.dbPath)
+  bindStoreMode(db, cfg.moneyMode) // R17: a fresh database takes this start's money mode; a mismatch stops here
+  // R17 LEDGER (O-26): the register's cut-over and opening baseline, once, here and nowhere else that reads every household's books;
+  // its row is the mark the engine checks before a pass. A second migrate changes nothing.
+  const cut = recordCutover(db, Date.now())
+  const v = db.get<{ value: string }>('SELECT value FROM meta WHERE key = ?', 'schema_version')?.value ?? null
+  db.close()
+  log('qed', 'info', 'register cut-over', { recordedNow: cut.recorded, households: cut.households, baselineRows: cut.baselineRows, unmapped: cut.unmapped })
+  log('qed', 'info', 'database ready', { database: cfg.dbPath, schema: v })
 } else if (cmd === 'status') {
   const db = openDb(cfg.dbPath)
+  checkStoreMode(db, cfg.moneyMode)
   const now = Date.now()
   console.log(JSON.stringify({
     engine: engineStatus(db, now),
@@ -89,14 +123,19 @@ if (cmd === 'engine') {
   db.close()
 } else if (cmd === 'verify') {
   const db = openDb(cfg.dbPath)
+  checkStoreMode(db, cfg.moneyMode)
   let bad = 0
-  for (const u of db.all<{ id: string; handle: string }>('SELECT id, handle FROM users')) {
+  for (const u of ledgerOwners(db)) {
     const breaks = verifyLedger(db, u.id)
     const chain = verifyChain(db, u.id)
     console.log(`${u.handle}: ledger ${breaks.length ? `${breaks.length} break(s)` : 'consistent'}; receipts ${chain.ok ? `${chain.count} intact` : `broken at ${chain.brokenAt}`}`)
     for (const b of breaks) console.log(`  ${b.check}: ${b.detail}`)
     if (breaks.length || !chain.ok) bad++
   }
+  // R17 LEDGER (the review of stage 1, item 4): the movement register's checks and the house books', per household and per holder
+  const reg = registerChecks(db, Date.now())
+  for (const l of reg.lines) console.log(l)
+  if (!reg.ok) bad++
   db.close()
   process.exit(bad ? 1 : 0)
 } else if (cmd === 'reset') {
@@ -123,8 +162,9 @@ if (cmd === 'engine') {
   const [verb, who] = process.argv.slice(3)
   if (verb !== 'end' || !who) { console.error('Usage: node server/main.ts sessions end <handle> | --all'); process.exit(2) }
   const db = openDb(cfg.dbPath)
+  bindStoreMode(db, cfg.moneyMode)
   const now = Date.now()
-  const people = who === '--all' ? db.all<{ id: string; handle: string }>(`SELECT id, handle FROM users WHERE kind = 'person'`) : db.all<{ id: string; handle: string }>(`SELECT id, handle FROM users WHERE kind = 'person' AND handle = ?`, who.toLowerCase())
+  const people = who === '--all' ? db.all<{ id: string; handle: string }>(`SELECT id, handle FROM users WHERE kind = 'person'`) : db.all<{ id: string; handle: string }>(`SELECT id, handle FROM users WHERE kind = 'person' AND LOWER(handle) = LOWER(?)`, who.toLowerCase())
   if (!people.length) { console.error(`No person has the handle "${who}". Nothing was changed.`); db.close(); process.exit(1) }
   let ended = 0
   db.tx(() => {

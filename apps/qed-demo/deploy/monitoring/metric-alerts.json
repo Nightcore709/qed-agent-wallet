@@ -1,0 +1,21 @@
+{
+  "version": 1,
+  "about": "Alert rules over GET /api/metrics (server/metrics.ts). Each rule: a series, a comparison, a threshold and one plain sentence that says what is wrong and what it means for people. scripts/metrics-check.ts scrapes the endpoint and fails on a firing rule. A series that is not there is reported 'absent'; a rule with absent_fires true treats that as firing. The projection and outbox series appear when the ledger and adapters lanes register their collectors (registerCollector).",
+  "alerts": [
+    { "name": "engine-stalled", "series": "qed_engine_tick_lag_seconds", "op": ">", "threshold": 20, "severity": "page", "absent_fires": true, "sentence": "The engine has not reported for over 20 seconds, so scheduled payments, reconciliation and prices are not running." },
+    { "name": "engine-down", "series": "qed_engine_up", "op": "<", "threshold": 1, "severity": "page", "absent_fires": true, "sentence": "The engine is not running; nothing scheduled will happen until it is back." },
+    { "name": "backup-status-unreadable", "series": "qed_backup_status_readable", "op": "<", "threshold": 1, "severity": "page", "absent_fires": true, "sentence": "The service cannot read when the newest backup was made, so nothing is known about backups; the supervisor's status file is missing or unreadable." },
+    { "name": "backup-missing", "series": "qed_backup_present", "op": "<", "threshold": 1, "severity": "page", "absent_fires": true, "sentence": "No backup exists in the backup folder, so a lost disk would lose every household's records." },
+    { "name": "backup-stale", "series": "qed_backup_newest_age_seconds", "op": ">", "threshold": 10800, "severity": "page", "sentence": "The newest backup is over 3 hours old, so a failure now would lose more than 3 hours of records." },
+    { "name": "disk-low", "series": "qed_disk_free_ratio", "op": "<", "threshold": 0.2, "severity": "ticket", "sentence": "Less than a fifth of the disk is free; backups and the database need room to grow." },
+    { "name": "disk-critical", "series": "qed_disk_free_ratio", "op": "<", "threshold": 0.08, "severity": "page", "sentence": "Under 8 percent of the disk is free; writes may start to fail and the service would refuse changes." },
+    { "name": "incident-open", "series": "qed_incidents_open", "op": ">", "threshold": 0, "severity": "ticket", "sentence": "An incident is open on the operators' list; someone must read it and close it." },
+    { "name": "writer-wait-slow", "histogram": "qed_writer_wait_seconds", "quantile": 0.95, "op": ">", "threshold": 0.25, "severity": "page", "sentence": "Changes wait over a quarter of a second for the database's write lock at the 95th percentile, so people will see slow saves." },
+    { "name": "read-latency-slow", "histogram": "qed_http_request_duration_seconds", "labels": { "class": "read" }, "quantile": 0.95, "op": ">", "threshold": 0.4, "severity": "page", "sentence": "Pages and lists take over 0.4 seconds at the 95th percentile, above the owner's target." },
+    { "name": "write-latency-slow", "histogram": "qed_http_request_duration_seconds", "labels": { "class": "write" }, "quantile": 0.95, "op": ">", "threshold": 0.4, "severity": "page", "sentence": "Saving a change takes over 0.4 seconds at the 95th percentile, above the owner's target." },
+    { "name": "server-errors", "ratio": { "numerator": "qed_http_requests_total", "numeratorLabels": { "status": "5xx" }, "denominator": "qed_http_requests_total" }, "op": ">", "threshold": 0.01, "severity": "page", "minDenominator": 100, "sentence": "More than 1 request in 100 failed on the server, so people are meeting errors." },
+    { "name": "projection-lag", "series": "qed_projection_lag_seconds", "op": ">", "threshold": 300, "severity": "page", "sentence": "The books' projection is over 5 minutes behind the ledger, so balances shown may be out of date." },
+    { "name": "outbox-deep", "series": "qed_outbox_depth", "op": ">", "threshold": 1000, "severity": "page", "sentence": "Over 1000 instructions wait to be sent to providers, so payments are queuing faster than they leave." },
+    { "name": "outbox-old", "series": "qed_outbox_oldest_age_seconds", "op": ">", "threshold": 600, "severity": "page", "sentence": "An instruction has waited over 10 minutes to be sent to a provider; the worker may be stuck." }
+  ]
+}

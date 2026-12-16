@@ -162,10 +162,10 @@ function inexactSums(sql: string): { fn: string; arg: string }[] {
  * the paper venues' books) uses amount_sum, and TOTAL and AVG (floating point) are not used in SQL at all.
  */
 const NOT_AMOUNTS: Record<string, string> = {
-  "server/views.ts|SUM(state IN ('done', 'partial'))": 'counts runs by state (a boolean is 0 or 1)',
-  "server/views.ts|SUM(state = 'missed')": 'counts runs by state',
-  "server/views.ts|SUM(state IN ('blocked', 'failed'))": 'counts runs by state',
-  "server/views.ts|SUM(state IN ('awaiting_approval', 'objection_window'))": 'counts runs by state',
+  "server/views.ts|SUM(CASE WHEN state IN ('done', 'partial') THEN 1 ELSE 0 END)": 'counts runs by state (1 or 0 per run)',
+  "server/views.ts|SUM(CASE WHEN state = 'missed' THEN 1 ELSE 0 END)": 'counts runs by state',
+  "server/views.ts|SUM(CASE WHEN state IN ('blocked', 'failed') THEN 1 ELSE 0 END)": 'counts runs by state',
+  "server/views.ts|SUM(CASE WHEN state IN ('awaiting_approval', 'objection_window') THEN 1 ELSE 0 END)": 'counts runs by state',
   'server/views.ts|SUM(MIN(to_ts, ?) - MAX(from_ts, ?))': 'milliseconds of engine downtime',
   'server/views.ts|SUM(to_ts - MAX(from_ts, ?))': 'milliseconds of engine downtime',
   'scripts/design-compare.ts|TOTAL(light and dark)': 'words in a Markdown table of a design report, not SQL',

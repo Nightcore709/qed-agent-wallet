@@ -18,7 +18,7 @@ describe('a wallet operation a reorganisation undid', () => {
     expect(reorgNotices(k.db, k.userId, jobs, k.clock.now() + 30_000)).toBe(0)
     const n = open(k, 'vault-job-reorged')
     expect(n.map((x) => [x.subject, x.level])).toEqual([['job-a', 'action']])
-    expect(n[0]!.title).toBe('A conversion on your on-chain wallet is not done')
+    expect(n[0]!.title).toBe('A conversion on your blockchain wallet is not done')
     expect(n[0]!.body).toMatch(/Nothing was sent again/)
     expect(n[0]!.body).toMatch(/valueless test tokens/)
     // mined again and done after its confirmations: resolved
@@ -51,6 +51,6 @@ describe('a raise of the caps on earned authority', () => {
     remember(k, 'n-2', now + 60_000, { perWindow: '90000' })
     expect(capsRaiseNotices(k.db, k.userId, { inForce: { perWindow: '45000', perPayer: '10000' }, pending: [] }, now + 120_000)).toBe(0)
     expect(told(k)).toBe(1)
-    expect(k.db.get(`SELECT 1 x FROM meta WHERE key LIKE ?`, `vault.caps-raise:${k.userId}:%`)).toBeUndefined()
+    expect(k.db.get(`SELECT 1 x FROM meta WHERE LOWER(key) LIKE LOWER(?)`, `vault.caps-raise:${k.userId}:%`)).toBeUndefined()
   })
 })

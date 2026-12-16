@@ -69,7 +69,8 @@ describe('over HTTP', () => {
     process.env.QED_TEST_STACK = '1'
     const { startApi } = await import('./api.ts')
     const { loadConfig } = await import('./core.ts')
-    api = startApi(loadConfig({ QED_DB: join(dir, 'qed.db'), QED_API_PORT: String(PORT), QED_PRESENTATION: '1', QED_TRUST_PROXY_HOPS: '1', QED_TEST_STACK: '1', QED_REQUESTS_PER_MINUTE: '100000' }))
+    // R17: a proxy hop with no public origin is not a local installation and never qualifies for the reserved-name exception (server/mode.ts reservedTestContext), so loadConfig refuses QED_TEST_STACK beside it; the lifted request count a test stack may have is set on the configuration object instead
+    api = startApi({ ...loadConfig({ QED_DB: join(dir, 'qed.db'), QED_API_PORT: String(PORT), QED_PRESENTATION: '1', QED_TRUST_PROXY_HOPS: '1' }), requestsPerMinute: 100000 })
   })
   afterAll(() => { delete process.env.QED_COST_MS_PER_MINUTE; delete process.env.QED_TEST_STACK; api.close(); rmSync(dir, { recursive: true, force: true }) })
 

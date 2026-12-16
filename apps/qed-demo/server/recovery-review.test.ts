@@ -205,7 +205,7 @@ describe('M4: with no delivery adapter, nothing that needs a message pretends to
     configureDelivery({ delivery: 'none', linkOrigin: 'https://wallet.example.in' })
     try {
       for (const f of [() => requestPasswordReset(db, 'nodelivery', '198.18.7.1', T0 + 10_000), () => requestRecoveryLink(db, 'nodelivery', '198.18.7.2', T0 + 10_000), () => addAddress(db, a.s(), 'email', 'nodelivery@gmail.com', T0 + 10_000)]) {
-        expect(f).toThrow(expect.objectContaining({ code: 'delivery_unavailable', message: expect.stringMatching(/cannot send email or text messages.*saved recovery code/) }))
+        expect(f).toThrow(expect.objectContaining({ code: 'delivery_unavailable', message: expect.stringMatching(/^(?=.*QED sends no email or text message here)(?=.*saved recovery code)/) })) // R17 H-CLEAR: what works here, first
       }
     } finally { configureDelivery({ delivery: 'outbox', linkOrigin: 'http://localhost:5175' }) }
   })

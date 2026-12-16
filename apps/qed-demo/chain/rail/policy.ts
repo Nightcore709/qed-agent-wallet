@@ -54,7 +54,7 @@ export function installPolicy(rail: RailService) {
     const free = (await rail.read(rail.a.reserve, rail.v.abi.QEDVaultAbi, "freeBalance")) as bigint;
     const short = ap.policy.targetFree > free ? ap.policy.targetFree - free : 0n;
     const expired = (await rail.chainNow()) > ap.policy.validUntil;
-    return ser({ id: ap.id, status: expired ? "expired" : "active", enforcement: ap.enforcement, targetFree: ap.policy.targetFree, minTranche: ap.policy.minTranche, maxTranche: ap.policy.maxTranche, maxImpactBps: ap.policy.maxImpactBps, needSlackBps: ap.needSlackBps, validUntil: Number(ap.policy.validUntil), nonce: ap.policy.nonce, message: ap.row.message, signedAt: ap.row.signed_at, ticks: Number(ap.row.ticks), reserveFree: free, shortfall: short, targetMet: short === 0n, policyContract: ap.enforcement === "contract" ? rail.a.treasuryPolicy : null });
+    return ser({ id: ap.id, approvalId: (ap.row.approval_id as string | null) ?? null, status: expired ? "expired" : "active", enforcement: ap.enforcement, targetFree: ap.policy.targetFree, minTranche: ap.policy.minTranche, maxTranche: ap.policy.maxTranche, maxImpactBps: ap.policy.maxImpactBps, needSlackBps: ap.needSlackBps, validUntil: Number(ap.policy.validUntil), nonce: ap.policy.nonce, message: ap.row.message, signedAt: ap.row.signed_at, ticks: Number(ap.row.ticks), reserveFree: free, shortfall: short, targetMet: short === 0n, policyContract: ap.enforcement === "contract" ? rail.a.treasuryPolicy : null });
   };
 
   // ───────────── owner signs a policy ─────────────

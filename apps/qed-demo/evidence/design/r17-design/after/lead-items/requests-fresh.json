@@ -1,0 +1,32 @@
+[
+ {
+  "account": "fresh",
+  "route": "/pay/repeat/new",
+  "failed": [],
+  "consoleErrors": []
+ },
+ {
+  "account": "fresh",
+  "route": "/pay",
+  "failed": [],
+  "consoleErrors": []
+ },
+ {
+  "account": "fresh",
+  "route": "/evidence",
+  "failed": [],
+  "consoleErrors": []
+ },
+ {
+  "account": "fresh",
+  "route": "/holdings?tab=research",
+  "failed": [],
+  "consoleErrors": []
+ },
+ {
+  "account": "fresh",
+  "route": "/business/services",
+  "failed": [],
+  "consoleErrors": []
+ }
+]

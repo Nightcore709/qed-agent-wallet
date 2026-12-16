@@ -2,14 +2,17 @@
  * Read models for the interface. Everything here is derived from recorded state at the moment of the request;
  * nothing is cached in the API process, so two devices always see the same thing.
  */
+import { recoveryPrompt } from './passkeys.ts'
 import { packReason } from './dispute-pack.ts'
 import { fromAmountText, numberOrNull } from '../shared/amount-text.ts'
 import { homeMoneyExact } from '../shared/home-money.ts'
-import { type Db, parse } from './core.ts'
+import { type Db, parse, whenIst } from './core.ts'
+import { tryReadDocument } from './document-versions.ts'
 import { engineStatus } from './engine.ts'
 import { escrowNeeds } from './escrow.ts'
 import { heldIds } from './notify.ts'
-import { getProfile, nextMonthly, recordedSpending } from './household.ts'
+import { announceRateChanges } from './rate-announcements.ts'
+import { getProfile, nextMonthly, recordedSpending, zoneOf } from './household.ts'
 import { freshness, type Market, rowToTick } from './market.ts'
 import { ceilingPaise, describeSchedule, kindSpec, nextDue } from './programs.ts'
 import { monthStart, programUsage } from './liquidity.ts'
@@ -21,7 +24,16 @@ import { type Authority, type OrderParams, type PaymentParams, type Schedule } f
 import { withStories } from './performance.ts'
 import { billCover, commitments, overview } from './valuation.ts'
 import { goalNeeds } from './goals.ts'
-import { NOT_OFFERED } from './securities.ts'
+import { isSecurity, NOT_OFFERED, sessionOf } from './securities.ts'
+import { CALENDAR_STATUS, isUsVenue, usHoursText, usSession } from './us-equities.ts'
+import { usPriceState } from './us-prices.ts'
+import { boundaryContextFrom, registryView } from './price-boundary.ts'
+import { allowedSql } from './deployment.ts'
+import { attributionOf, providerRecord } from '../shared/price-rights.ts'
+import { unitsWord } from '../shared/unit-word.ts'
+import { authorityOrNull, readAuthority, tryReadAuthority } from './document-versions.ts' // R17 EXCHANGE (review M2): the one door for an authority
+import { money as moneyOf, moneyText } from '../shared/currency.ts'
+import { stoppedOf, unprovenAuthority } from './authority-rests.ts'
 
 type Row = Record<string, unknown>
 
@@ -31,9 +43,13 @@ export function describeAction(db: Db, kind: string, params: OrderParams | Payme
   const p = params as OrderParams
   const inst = instrument(db, p.instrumentId)
   const name = inst?.name ?? p.instrumentId
-  if (p.side === 'buy') return `Buy ${p.amount ? money(p.amount) + ' of' : ''} ${name}`.replace(/\s+/g, ' ')
-  const qty = p.qty && inst ? `${Number(p.qty) / 10 ** inst.baseScale} ${inst.kind === 'mutual_fund' ? 'units of' : inst.base_asset}` : 'all'
-  return inst?.kind === 'mutual_fund' ? `Redeem ${qty} ${name}` : `Sell ${qty}${p.type === 'stop' ? ` if the price falls to ${Number(p.stopPrice).toLocaleString('en-IN')}` : ''}`
+  // a US order's amount is in US dollars, never rupees
+  const amountText = (v?: string): string => (inst?.quote_asset === 'USD' && inst.venue === 'paper-us-exchange' ? moneyText(moneyOf('USD', BigInt(v ?? '0'))) : money(v))
+  if (p.side === 'buy') return `Buy ${p.amount ? amountText(p.amount) + ' of' : ''} ${name}`.replace(/\s+/g, ' ')
+  // a share, ETF or bill is named in words, not by its ticker code ("Sell 17 Nippon India ETF Nifty 50 BeES", not "Sell 17 EQ:NIFTYBEES")
+  const named = !!inst && (inst.kind === 'equity' || inst.kind === 'etf' || inst.kind === 'tbill' || inst.kind === 'gsec')
+  const qty = p.qty && inst ? `${Number(p.qty) / 10 ** inst.baseScale} ${inst.kind === 'mutual_fund' ? 'units of' : named ? `${unitsWord(inst.kind, '')} of` : inst.base_asset}` : 'all'
+  return inst?.kind === 'mutual_fund' ? `Redeem ${qty} ${name}` : `Sell ${qty}${named ? ` ${name}` : ''}${p.type === 'stop' ? ` if the price falls to ${Number(p.stopPrice).toLocaleString('en-IN')}` : ''}`
 }
 
 export function actionView(db: Db, r: Row): Row {
@@ -44,6 +60,8 @@ export function actionView(db: Db, r: Row): Row {
     what: describeAction(db, String(r.kind), params), params, instrument: inst ? { id: inst.id, name: inst.name, kind: inst.kind, baseAsset: inst.base_asset, baseScale: inst.baseScale } : null,
     decision: parse<Row>(r.policy_json, {}), result: parse<Row>(r.result_json, {}), times: parse<Row>(r.times_json, {}), reconState: r.recon_state, receiptId: r.receipt_id, approvalId: r.approval_id, error: r.error,
     createdAt: r.created_at, updatedAt: r.updated_at,
+    // what an order still has set aside (money for a purchase, units for a sale), in the minor units / atoms of what it sets aside; null when nothing is
+    ...(r.kind === 'order' && (r.state === 'working' || r.state === 'submitting') ? (() => { const t = db.get<{ t: string }>('SELECT amount_text t FROM holds WHERE user_id = ? AND ref = ? AND released_at IS NULL', String(r.user_id), `act:${String(r.id)}`)?.t; return t === undefined ? {} : { setAside: t } })() : {}),
   }
 }
 
@@ -89,28 +107,34 @@ export function runView(db: Db, r: Row, withActions = true): Row {
   }
 }
 
+/** The most a kind may move in all, whatever its limits allow (a goal's is the goal); none for a kind with no such bound. */
+const kindCap = (kind: string, params: Row): number => { try { return kindSpec(kind).cap?.(params) ?? Infinity } catch { return Infinity } }
 export function programSummary(db: Db, r: Row, now: number): Row {
   const version = (r.live_version as number | null) ?? db.get<{ v: number | null }>(`SELECT MAX(version) v FROM program_versions WHERE program_id = ? AND state = 'draft'`, String(r.id))?.v ?? null
   const v = version ? db.get<{ params_json: string; authority_json: string; analysis_json: string; content_hash: string; state: string; approved_at: number | null }>('SELECT params_json, authority_json, analysis_json, content_hash, state, approved_at FROM program_versions WHERE program_id = ? AND version = ?', String(r.id), version) : undefined
-  const authority = v ? parse<Authority | null>(v.authority_json, null) : null
+  const authority = v ? authorityOrNull(v.authority_json) : null
   const params = v ? parse<Row>(v.params_json, {}) : {}
   let schedule: Schedule | null = null
   try { schedule = v ? kindSpec(String(r.kind)).schedule(params) : null } catch { schedule = null }
   const analysis = v ? parse<{ tier?: string; tierReason?: string; headline?: string }>(v.analysis_json, {}) : {}
   const lastRun = db.get<Row>('SELECT * FROM runs WHERE program_id = ? ORDER BY created_at DESC LIMIT 1', String(r.id))
   const counts = db.get<{ done: number; missed: number; refused: number; waiting: number }>(
-    `SELECT SUM(state IN ('done', 'partial')) done, SUM(state = 'missed') missed, SUM(state IN ('blocked', 'failed')) refused, SUM(state IN ('awaiting_approval', 'objection_window')) waiting FROM runs WHERE program_id = ?`, String(r.id))
+    `SELECT SUM(CASE WHEN state IN ('done', 'partial') THEN 1 ELSE 0 END) done, SUM(CASE WHEN state = 'missed' THEN 1 ELSE 0 END) missed, SUM(CASE WHEN state IN ('blocked', 'failed') THEN 1 ELSE 0 END) refused, SUM(CASE WHEN state IN ('awaiting_approval', 'objection_window') THEN 1 ELSE 0 END) waiting FROM runs WHERE program_id = ?`, String(r.id))
   const memo = parse<Row>(r.memo_json, {})
   return {
     id: r.id, kind: r.kind, pillar: r.pillar, title: r.title, state: r.state, liveVersion: r.live_version, hasDraft: !!db.get(`SELECT 1 FROM program_versions WHERE program_id = ? AND state = 'draft'`, String(r.id)),
     nextDueAt: r.next_due_at, pausedReason: r.paused_reason, origin: r.origin, createdAt: r.created_at, updatedAt: r.updated_at,
     authority, params, schedule, scheduleText: schedule ? describeSchedule(schedule) : null, following: schedule && typeof r.next_due_at === 'number' ? [r.next_due_at, ...(() => { const out: number[] = []; let t = r.next_due_at as number; for (let i = 0; i < 2; i++) { const n = nextDue(schedule!, t); if (n === null) break; out.push(n); t = n } return out })()] : [],
-    ceiling: authority && r.kind !== 'exit' && r.kind !== 'floor' ? ceilingPaise(authority, now) : null,
+    // the household's own calendar, whoever asks (R15 review CE-2), and never more than the kind's own bound, as the signed document
+    // says (a goal's is the goal: programs.ts buildDraft, G-WALK W-11; R17 DELTA-G D-06)
+    ceiling: authority && r.kind !== 'exit' && r.kind !== 'floor' ? Math.min(ceilingPaise(authority, now, zoneOf(getProfile(db, String(r.user_id)))), kindCap(String(r.kind), params)) : null,
     // What this instruction has used of its monthly limit: the figure the policy check itself counts (policy.ts, within-month-limit).
     usedThisMonth: authority && r.kind !== 'exit' && r.kind !== 'floor' ? Number(programUsage(db, String(r.id), monthStart(now))) : null,
     tier: analysis.tier ?? null, tierReason: analysis.tierReason ?? null, headline: analysis.headline ?? null, contentHash: v?.content_hash ?? null, approvedAt: v?.approved_at ?? null,
     lastRun: lastRun ? runView(db, lastRun, false) : null, counts: { done: counts?.done ?? 0, missed: counts?.missed ?? 0, refused: counts?.refused ?? 0, waiting: counts?.waiting ?? 0 },
     watching: memo.blindSince ? { since: memo.blindSince, why: memo.blindWhy } : null, lastChecked: memo.lastChecked ?? null, lastBid: memo.lastBid ?? null, high: memo.high ?? null,
+    // R3A-5 (b): an instruction whose signature no longer counts is stopped, and says so with the reason (never "In force")
+    stopped: (r.state === 'active' || r.state === 'paused') && typeof r.live_version === 'number' ? stoppedOf(db, String(r.user_id), String(r.id), r.live_version) : null,
   }
 }
 
@@ -118,6 +142,11 @@ export function listPrograms(db: Db, userId: string, now: number): Row[] {
   return db.all<Row>(`SELECT * FROM programs WHERE user_id = ? ORDER BY CASE state WHEN 'active' THEN 0 WHEN 'paused' THEN 1 WHEN 'draft' THEN 2 ELSE 3 END, updated_at DESC`, userId).map((r) => programSummary(db, r, now))
 }
 
+/** An instruction version's own document, served only when this build reads it (R17 DOCV): otherwise `unreadable: true` and no document field. */
+function instructionDocument(text: unknown): { doc: Row; document: string } | { doc: Row; unreadable: true; reason: string } {
+  const r = tryReadDocument<Row>('instruction', text)
+  return 'problem' in r ? { doc: {}, unreadable: true, reason: r.problem } : { doc: r.doc, document: String(text) }
+}
 export function programDetail(db: Db, userId: string, id: string, now: number): Row | null {
   const r = db.get<Row>('SELECT * FROM programs WHERE id = ? AND user_id = ?', id, userId)
   if (!r) return null
@@ -125,7 +154,9 @@ export function programDetail(db: Db, userId: string, id: string, now: number): 
     version: v.version, state: v.state, createdAt: v.created_at, approvedAt: v.approved_at, approvalId: v.approval_id, contentHash: v.content_hash,
     // how the owner signed this version, as the approval recorded it (a passkey today; a password on accounts made before passkeys)
     approvalMethod: v.approval_id ? db.get<{ method: string | null }>('SELECT method FROM approvals WHERE id = ?', String(v.approval_id))?.method ?? null : null,
-    params: parse<Row>(v.params_json, {}), authority: parse<Row>(v.authority_json, {}), analysis: parse<Row>(v.analysis_json, {}), doc: parse<Row>(v.document, {}), document: v.document,
+    params: parse<Row>(v.params_json, {}), authority: (authorityOrNull(v.authority_json) ?? {}) as unknown as Row, analysis: parse<Row>(v.analysis_json, {}), ...instructionDocument(v.document),
+    // R3A-5: a draft made by "Sign it again" (the same terms as the version in force), not an amendment
+    resign: !!db.get(`SELECT 1 FROM program_events WHERE program_id = ? AND kind = 'resign-drafted' AND CAST(json_extract(detail_json, '$.version') AS BIGINT) = ?`, id, Number(v.version)),
   }))
   return {
     ...programSummary(db, r, now), versions,
@@ -135,15 +166,19 @@ export function programDetail(db: Db, userId: string, id: string, now: number): 
 }
 
 export function marketView(db: Db, market: Market, now: number): Row {
-  const quotes = db.all<Row>('SELECT * FROM quotes').map(rowToTick)
+  const quotes = db.all<Row>(`SELECT * FROM quotes WHERE ${allowedSql('provider')}`).map(rowToTick)
   return {
     asOf: now,
     instruments: instruments(db).map((i) => {
       const mine = quotes.filter((q) => q.instrumentId === i.id)
-      const q = Object.fromEntries(mine.map((t) => [t.type, { price: t.price, size: t.size ?? null, sourceTs: t.sourceTs, precision: t.precision, recvTs: t.recvTs, provider: t.provider, ...freshness(t, i, now) }]))
-      return { id: i.id, kind: i.kind, name: i.name, base: i.base_asset, quote: i.quote_asset, provider: i.provider, venue: i.venue, tradable: i.tradable === 1, baseScale: i.baseScale, meta: i.meta, quotes: q }
+      const q = Object.fromEntries(mine.map((t) => [t.type, { price: t.price, size: t.size ?? null, sourceTs: t.sourceTs, precision: t.precision, recvTs: t.recvTs, provider: t.provider, known: providerRecord(t.provider) !== null, synthetic: providerRecord(t.provider)?.class === 'synthetic', attribution: attributionOf(t.provider), ...freshness(t, i, now) }]))
+      return { id: i.id, kind: i.kind, name: i.name, base: i.base_asset, quote: i.quote_asset, provider: i.provider, venue: i.venue, tradable: i.tradable === 1, baseScale: i.baseScale, meta: i.meta, quotes: q,
+        // a US share's session as the server reckons it (New York hours and the holiday list), so the screen never guesses it
+        ...(isUsVenue(i) ? { session: { open: sessionOf(i, now).open, hours: usHoursText(), why: usSession(now).why, holiday: usSession(now).holiday, note: CALENDAR_STATUS }, usPrice: usPriceState(market, i.id, now) } : {}) }
     }),
     providers: db.all<Row>('SELECT provider, state, since, last_ok, last_error, last_error_at, messages, reconnects FROM provider_status ORDER BY provider'),
+    // the price boundary's register (shared/price-rights.ts): each provider's licence, source, coverage and cadence, and for each use whether a third party may be shown it here
+    rights: registryView(boundaryContextFrom(process.env)),
     clock: db.get<Row>('SELECT ts, reference, offset_ms, uncertainty_ms FROM clock_checks ORDER BY id DESC LIMIT 1') ?? null,
     terms: db.all<Row>('SELECT id, kind, name, value_json, source, source_url, as_of, status FROM terms ORDER BY kind, id').map((t) => ({ ...t, value: parse<Row>(t.value_json, {}), value_json: undefined })),
     // what the mandate names that QED does not trade yet, each with its reason (securities.ts)
@@ -163,6 +198,12 @@ export const DAILY_POINTS = 2000
 /** Most recorded samples a streamed series sends; a denser record is thinned evenly (every `step`-th sample, and the last). */
 export const RECORDED_POINTS = 600
 
+/** The price boundary's answer for a chart: the providers its points came from, each with its licence, coverage and attribution (shared/price-rights.ts). */
+function historyRights(sources: string[]): Row {
+  const bc = boundaryContextFrom(process.env), reg = registryView(bc)
+  return { sources, providers: Object.fromEntries(sources.map((id) => [id, reg[id] ?? { id, known: false }])) }
+}
+
 /** A price series for a chart. Daily instruments return published values; streamed ones return recorded samples. */
 export function history(db: Db, id: string, opts: { days?: number; hours?: number }): Row {
   const inst = instrument(db, id)
@@ -170,20 +211,25 @@ export function history(db: Db, id: string, opts: { days?: number; hours?: numbe
   if (inst.kind === 'mutual_fund' || inst.kind === 'fx_reference' || inst.kind === 'rate') {
     const days = Math.min(Math.max(opts.days ?? 365, 5), 5000)
     const from = new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10)
-    const rows = db.all<{ value_date: string; value: string; source: string }>('SELECT value_date, value, source FROM daily_values WHERE instrument_id = ? AND value_date >= ? ORDER BY value_date', id, from)
+    const rows = db.all<{ value_date: string; value: string; source: string }>(`SELECT value_date, value, source FROM daily_values WHERE instrument_id = ? AND value_date >= ? AND ${allowedSql('source')} ORDER BY value_date`, id, from)
     const step = Math.max(1, Math.ceil(rows.length / DAILY_POINTS))
     const pts = rows.filter((_, i) => i % step === 0 || i === rows.length - 1)
-    return { id, kind: 'daily', priceType: inst.kind === 'mutual_fund' ? 'nav' : inst.kind === 'rate' ? 'rate' : 'reference', points: pts.map((r) => ({ t: r.value_date, v: Number(r.value) })), observations: rows.length, step, from: rows[0]?.value_date ?? null, to: rows[rows.length - 1]?.value_date ?? null, note: 'Published values. History before this engine first ran was back-filled from the publisher\'s record and is historical, not live.' }
+    return { id, kind: 'daily', priceType: inst.kind === 'mutual_fund' ? 'nav' : inst.kind === 'rate' ? 'rate' : 'reference', points: pts.map((r) => ({ t: r.value_date, v: Number(r.value) })), observations: rows.length, step, from: rows[0]?.value_date ?? null, ...historyRights([...new Set(rows.map((r) => r.source))]), to: rows[rows.length - 1]?.value_date ?? null, note: 'Published values. History before this engine first ran was back-filled from the publisher\'s record and is historical, not live.' }
   }
   const hours = Math.min(Math.max(opts.hours ?? 6, 1), 24 * 14)
-  const type = inst.kind === 'crypto_spot' ? 'bid' : 'last'
-  const rows = db.all<{ recv_ts: number; price: string }>('SELECT recv_ts, price FROM quote_history WHERE instrument_id = ? AND price_type = ? AND recv_ts >= ? ORDER BY recv_ts', id, type, Date.now() - hours * 3600_000)
+  // what buyers offer: the price a holding is valued at and a sale fetches, and the one the chart says it draws ("the price buyers offer"); a share, ETF or bill chart used the last price, a mid-point the screen's quote never shows (R15)
+  const type = inst.kind === 'crypto_spot' || isSecurity(inst) ? 'bid' : 'last'
+  const rows = db.all<{ recv_ts: number; price: string; provider: string | null }>(`SELECT recv_ts, price, provider FROM quote_history WHERE instrument_id = ? AND price_type = ? AND recv_ts >= ? AND ${allowedSql('provider')} ORDER BY recv_ts`, id, type, Date.now() - hours * 3600_000)
   const step = Math.max(1, Math.ceil(rows.length / RECORDED_POINTS))
-  return { id, kind: 'recorded', priceType: type, points: rows.filter((_, i) => i % step === 0 || i === rows.length - 1).map((r) => ({ t: r.recv_ts, v: Number(r.price) })), observations: rows.length, step, from: rows[0]?.recv_ts ?? null, to: rows[rows.length - 1]?.recv_ts ?? null, note: 'Samples this engine recorded while it was running. Gaps are times it was not running or the source was silent.' }
+  return { id, kind: 'recorded', priceType: type, points: rows.filter((_, i) => i % step === 0 || i === rows.length - 1).map((r) => ({ t: r.recv_ts, v: Number(r.price) })), observations: rows.length, step, from: rows[0]?.recv_ts ?? null, to: rows[rows.length - 1]?.recv_ts ?? null, ...historyRights([...new Set(rows.map((r) => r.provider ?? 'unknown'))]), note: 'Samples this engine recorded while it was running. Gaps are times it was not running or the source was silent.' }
 }
 
 /** Open notices, most pressing first. Notices that say exactly the same thing are shown once, with how often it was said. */
 export function noticesView(db: Db, userId: string, now = Date.now()): Row[] {
+  // R17 G-RATES: the change of reference set and the measured haircuts are announced here, once (rate-announcements.ts): where a
+  // household's notices are read, so every household that existed before the change is told on its next visit
+  // an announcement never breaks reading: a store that refuses the write is logged, and the announcement is made on a later visit
+  try { announceRateChanges(db, userId, now) } catch (e) { console.error(`[notices] the rate announcements were not written household=${userId}: ${e instanceof Error ? e.message : String(e)}`) }
   // Held notices (a warning in the owner's quiet hours, info waiting for the digest) are left out until due (notify.ts).
   const held = heldIds(db, userId, now)
   const rows = db.all<Row>(`SELECT id, ts, level, kind, title, body, subject, read_at FROM notices WHERE user_id = ? AND resolved_at IS NULL ORDER BY CASE level WHEN 'action' THEN 0 WHEN 'warning' THEN 1 ELSE 2 END, ts DESC LIMIT 300`, userId).filter((r) => !held.has(String(r.id)))
@@ -218,7 +264,7 @@ export function sinceView(db: Db, userId: string, since: number, now: number): R
     by.set(e.id, e)
   }
   const gaps = db.get<{ n: number; ms: number | null }>('SELECT COUNT(*) n, SUM(MIN(to_ts, ?) - MAX(from_ts, ?)) ms FROM downtime WHERE to_ts > ? AND from_ts < ?', now, from, from, now)
-  const refused = db.all<{ reason: string | null; title: string }>(`SELECT r.reason, p.title FROM runs r JOIN programs p ON p.id = r.program_id WHERE r.user_id = ? AND r.state = 'blocked' AND r.finished_at > ? AND r.finished_at <= ? ORDER BY r.finished_at DESC LIMIT 3`, userId, from, now)
+  const refused = db.all<{ reason: string | null; title: string }>(`SELECT r.reason, p.title FROM runs r JOIN programs p ON p.id = r.program_id WHERE r.user_id = ? AND r.state = 'blocked' AND r.finished_at > ? AND r.finished_at <= ? ORDER BY r.finished_at DESC NULLS LAST LIMIT 3`, userId, from, now)
   return {
     from, to: now, done: count('done') + count('partial'), missed: count('missed'), refused: count('blocked'), failed: count('failed'), lapsed: count('expired'),
     byInstruction: [...by.values()].sort((a, b) => b.moved - a.moved), byHand, downtime: { gaps: gaps?.n ?? 0, ms: gaps?.ms ?? 0 }, refusedWhy: refused,
@@ -228,7 +274,16 @@ export function sinceView(db: Db, userId: string, since: number, now: number): R
 /** What is waiting on the owner: each item says why, by when, and what happens if they do nothing. */
 export function needsYou(db: Db, userId: string, now: number): Row[] {
   const out: Row[] = []
-  for (const r of db.all<Row>(`SELECT r.*, p.title FROM runs r JOIN programs p ON p.id = r.program_id WHERE r.user_id = ? AND r.state IN ('awaiting_approval', 'objection_window') ORDER BY r.deadline_at`, userId)) {
+  // D-225 and R-4 (R15): what is in force or waiting but no longer rests on a signature that counts (a passkey since
+  // suspended or removed; an approval from before 20 Nov by password; one signed under an origin since changed): it stops at
+  // its next use, so it is said here first, protective instructions first, with the one action, until the list is empty
+  for (const x of unprovenAuthority(db, userId)) {
+    out.push({ type: 'sign-again', kind: x.kind, id: x.id, href: x.href, title: x.kind === 'instruction' ? `${x.title}: sign it again${x.protective ? ' (it protects you)' : ''}` : `${x.title}: approve it again`, detail: String(x.reason ?? '').replace(/^The approval is not proven by a passkey: /, 'Its approval no longer counts: '), deadline: null, ifNothing: x.kind === 'instruction' ? `It does not run until you sign it again${x.protective ? ', and it protects you' : ''}.` : x.action })
+  }
+  // D-266: after a recovery, the question whether the old device is lost or stolen, until it is answered (at every sign-in)
+  const rec = recoveryPrompt(db, userId, now)
+  if (rec) out.push({ type: 'recovery-device', id: rec.requestId, href: '/security#recovery-device', title: 'Is the device you recovered from lost or stolen?', detail: `Your account was recovered on ${whenIst(rec.completedAt)}. The passkey${rec.passkeys.length === 1 ? '' : 's'} it had before still work${rec.passkeys.length === 1 ? 's' : ''}, and what ${rec.passkeys.length === 1 ? 'it' : 'they'} signed stays in force: ${rec.passkeys.map((p) => `${p.name} (${p.resting.length ? `${p.resting.length} thing${p.resting.length === 1 ? '' : 's'} rest on it` : 'nothing rests on it'})`).join('; ')}.`, deadline: null, ifNothing: 'They keep working, for whoever holds the device.' })
+  for (const r of db.all<Row>(`SELECT r.*, p.title FROM runs r JOIN programs p ON p.id = r.program_id WHERE r.user_id = ? AND r.state IN ('awaiting_approval', 'objection_window') ORDER BY r.deadline_at NULLS FIRST`, userId)) {
     const d = parse<{ summary?: string[] }>(r.decision_json, {})
     out.push(r.state === 'awaiting_approval'
       ? { type: 'approve-run', runId: r.id, programId: r.program_id, title: `${r.title}: approve this run?`, detail: (d.summary ?? []).join('; '), deadline: r.deadline_at, ifNothing: 'If you do nothing it lapses and nothing is done.' }
@@ -269,7 +324,7 @@ export function systemView(db: Db, userId: string, now: number): Row {
     clock: db.all<Row>('SELECT ts, reference, offset_ms, uncertainty_ms FROM clock_checks ORDER BY id DESC LIMIT 5'),
     downtime: db.all<{ id: number; service: string; from_ts: number; to_ts: number; note: string | null }>('SELECT id, service, from_ts, to_ts, note FROM downtime ORDER BY id DESC LIMIT 40').map((d) => ({ ...d, missed_runs: missedIn(d.from_ts, d.to_ts) })),
     downtimeDay: { gaps: day.gaps, ms: day.ms ?? 0, missed: db.get<{ n: number }>(`SELECT COUNT(*) n FROM runs WHERE user_id = ? AND state = 'missed' AND due_at > ?`, userId, dayAgo)!.n },
-    counts: db.get<Row>(`SELECT (SELECT COUNT(*) FROM quotes) quotes, (SELECT COUNT(*) FROM quote_history) samples, (SELECT COUNT(*) FROM daily_values) dailyValues, (SELECT COUNT(*) FROM entries WHERE user_id = ?) entries, (SELECT COUNT(*) FROM receipts WHERE user_id = ?) receipts`, userId, userId),
+    counts: db.get<Row>(`SELECT (SELECT COUNT(*) FROM quotes) quotes, (SELECT COUNT(*) FROM quote_history) samples, (SELECT COUNT(*) FROM daily_values) "dailyValues", (SELECT COUNT(*) FROM entries WHERE user_id = ?) entries, (SELECT COUNT(*) FROM receipts WHERE user_id = ?) receipts`, userId, userId),
   }
 }
 
@@ -285,14 +340,15 @@ export function homeView(db: Db, market: Market, userId: string, now: number): R
     programs: listPrograms(db, userId, now).filter((p) => p.state === 'active' || p.state === 'paused' || p.state === 'draft'),
     inFlight: listActions(db, userId, { open: true }),
     recon: lastRecon(db, userId), receipts: verifyChain(db, userId), engine: engineStatus(db, now), stop: user?.stop_at ? { at: user.stop_at, reason: user.stop_reason, protectiveContinues: user.stop_protective === 1 } : null,
-    // the on-chain wallet in the books: test tokens, kept apart from every rupee figure above (server/chain-books.ts)
+    // the blockchain wallet in the books: test tokens, kept apart from every rupee figure above (server/chain-books.ts)
     chainBooks: { comparison: lastChainComparison(db, userId), words: TEST_TOKEN_WORDS },
     spending: { recorded30d: spent30, assumedMonthly: profile.spending, exceeds: spent30 > profile.spending },
     downtime: db.all<Row>('SELECT from_ts, to_ts, missed_runs FROM downtime ORDER BY id DESC LIMIT 3'),
   }
 }
 
-const ACTOR_BY_KIND: Record<string, string> = { opening: 'bank', 'income-salary': 'employer', 'loan-instalment': 'bank', 'card-interest': 'bank', 'savings-interest': 'bank', 'paper-topup': 'you', 'payment-reversed': 'rail', 'dispute-refund': 'payee', 'payment-returned': 'rail', 'fund-redemption-paid': 'fund house', 'sale-settled': 'the paper desk', coupon: 'the government' }
+// R17 G-FX: a conversion at the paper desk is the owner's, approved with the passkey (it read "Your bank" on Home before)
+const ACTOR_BY_KIND: Record<string, string> = { 'fx-conversion': 'you', opening: 'bank', 'income-salary': 'employer', 'loan-instalment': 'bank', 'card-interest': 'bank', 'savings-interest': 'bank', 'paper-topup': 'you', 'payment-reversed': 'rail', 'dispute-refund': 'payee', 'payment-returned': 'rail', 'fund-redemption-paid': 'fund house', 'sale-settled': 'the paper desk', coupon: 'the government' }
 
 /** The bank account's id and its balance now (stage S3: a bigint from the ledger's text), or null before it is opened. */
 export function bankAccount(db: Db, userId: string): { id: string; balance: bigint } | null {
@@ -319,6 +375,8 @@ export function passbookLine(db: Db, e: Row, after: bigint): Row {
   const meta = parse<{ actionId?: string; recordedLate?: boolean; takenLate?: boolean; scheduledAt?: number; note?: string; enteredByOwner?: boolean; milestoneId?: string }>(e.meta_json, {})
   const act = meta.actionId ? db.get<{ origin: string; program_id: string | null; receipt_id: string | null; state: string }>('SELECT origin, program_id, receipt_id, state FROM actions WHERE id = ?', meta.actionId) : undefined
   const prog = act?.program_id ? db.get<{ title: string }>('SELECT title FROM programs WHERE id = ?', act.program_id) : undefined
+  // R17 G-FX (W-19): a conversion's line links its receipt, found through its fill (fx.ts conversionReceipt: the receipt's subject is the fill)
+  const conversionReceiptId = !act && e.kind === 'fx-conversion' ? db.get<{ id: string }>(`SELECT r.id FROM fx_fills f JOIN receipts r ON r.user_id = f.user_id AND r.kind = 'fx-conversion' AND r.subject = f.id WHERE f.entry_id = ? LIMIT 1`, String(e.id))?.id ?? null : null
   const actor = act ? (act.origin === 'owner' ? 'you' : 'qed') : meta.enteredByOwner ? 'you' : meta.milestoneId ? 'client' : ACTOR_BY_KIND[String(e.kind)] ?? 'bank'
   const delta = bankDelta(e)
   // why a line is late, as the ledger recorded it (R13): recorded late (QED was not running when it took effect, so its
@@ -326,7 +384,7 @@ export function passbookLine(db: Db, e: Row, after: bigint): Row {
   // came, so it is dated then); with the time it was due. Until R13 a line taken late carried no word of it.
   const late = meta.recordedLate || meta.takenLate
   return {
-    seq: e.seq, ts: e.ts, effectiveTs: e.effective_ts, kind: e.kind, memo: e.memo, amount: numberOrNull(delta), amount_text: delta.toString(), balance: numberOrNull(after), balance_text: after.toString(), actor, actionId: meta.actionId ?? null, receiptId: act?.receipt_id ?? null, programId: act?.program_id ?? null, programTitle: prog?.title ?? null,
+    seq: e.seq, ts: e.ts, effectiveTs: e.effective_ts, kind: e.kind, memo: e.memo, amount: numberOrNull(delta), amount_text: delta.toString(), balance: numberOrNull(after), balance_text: after.toString(), actor, actionId: meta.actionId ?? null, receiptId: act?.receipt_id ?? conversionReceiptId, programId: act?.program_id ?? null, programTitle: prog?.title ?? null,
     recordedLate: !!meta.recordedLate, takenLate: !!meta.takenLate, scheduledAt: late && typeof meta.scheduledAt === 'number' ? meta.scheduledAt : null, lateReason: late && typeof meta.note === 'string' ? meta.note : null,
   }
 }

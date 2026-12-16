@@ -14,6 +14,7 @@
  */
 import { expect, type Page, test } from '../support/test.ts'
 import { addAuthenticator } from '../support/passkey.ts'
+import { useSuggestionsIn } from '../support/compose.ts'
 import { query } from '../support/stack.ts'
 import { newOwner } from '../support/vault.ts'
 import { choose, focusInDialog, press, radio, sheetKeepsFocusAndEscapes, tabTo, type, walkPage } from '../support/keys.ts'
@@ -67,16 +68,21 @@ test('keyboard only: write an instruction whose schedule contradicts its limit, 
   await type(page, page.getByLabel('Minutes between runs'), '60')
   await type(page, page.getByLabel('Most in one month'), '2000')
   await radio(page, page.getByRole('radio', { name: /On its own/ }))
+  // R17 G-FORMS: QED's suggested most in one run and end date are used with the keyboard, as a person would
+  await press(page, page.getByRole('button', { name: 'Use it: QED\'s figure for one run' }))
+  await press(page, page.getByRole('button', { name: 'Use it: QED\'s end date' }))
   await press(page, page.getByRole('button', { name: 'Review and sign' }))
   const box = page.getByRole('checkbox', { name: /^I accept: The schedule asks for about/ })
   await expect(box).toBeVisible()
-  await expect(page.getByRole('button', { name: 'Accept and continue to signing' })).toBeDisabled()
+  // R17 G-FORMS: never disabled without a reason: pressed before the point is accepted, it says why by the button
+  await press(page, page.getByRole('button', { name: 'Accept and continue to signing' }))
+  await expect(page.getByTestId('submit-refusal')).toHaveText('Accept each point above, or change the instruction.')
   await press(page, box, 'Space')
   await expect(box).toBeChecked()
   await press(page, page.getByRole('button', { name: 'Accept and continue to signing' }))
   await focusInDialog(page)
   await press(page, page.getByRole('dialog').getByRole('button', { name: 'Sign and put in force with your passkey' }))
-  await page.waitForURL(/\/instructions\/prg_/)
+  await page.waitForURL(/\/(?:instructions|holdings\/regular|save\/auto|pay\/repeat)\/prg_/)
   expect(query<{ n: number }>("SELECT COUNT(*) n FROM programs WHERE user_id = ? AND state = 'active'", userId)[0]!.n).toBe(1)
   // the instruction's own page, drawn, before it is walked: in a full run of 25 Nov the walk began 52 ms after the address
   // changed, met the page's "Instructions" crumb twice at one place while the page drew, and counted one stop
@@ -88,15 +94,19 @@ test('keyboard only: holdings, a price chart and a buy ticket as far as its esti
   test.setTimeout(150_000)
   await addAuthenticator(page)
   const userId = userOf(await newOwner(page))
-  await page.goto('/holdings')
+  await page.goto('/holdings?tab=trade') // R15: Grow is four parts; the ticket, the fills and the price tables are under Trade
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
   await walkPage(page)
   // the chart's own buttons and the ticket, reached from the top
   const picks = page.locator('button.gr-pick')
   if (await picks.count()) { await press(page, picks.first()); await expect(picks.first()).toHaveAttribute('aria-pressed', 'true') }
+  // R17: the ticket asks for the market first, and "What" lists that market's names only (src/screens/Holdings.tsx, the
+  // ticket's Market field); Bitcoin is under "Digital assets"
+  await choose(page, page.getByLabel('Market', { exact: true }), 'Digital assets')
   await choose(page, page.getByLabel('What', { exact: true }), /Bitcoin/)
   await press(page, page.getByRole('group', { name: 'Buy or sell' }).getByRole('button', { name: 'Buy' }), 'Space')
   await type(page, page.getByLabel('With how much'), '500')
+  await choose(page, page.getByLabel('How', { exact: true }), /^Now/) // R17 H-FIX: how to place the order starts empty
   const go = page.getByRole('button', { name: 'See what this would do' })
   await press(page, go)
   await sheetKeepsFocusAndEscapes(page, go)
@@ -108,10 +118,10 @@ test('keyboard only: open a paper job in escrow on complete terms, read back and
   await addAuthenticator(page)
   const userId = userOf(await newOwner(page))
   await page.goto('/earn')
-  await expect(page.getByRole('region', { name: 'Work held in escrow on paper' }).getByRole('button', { name: 'Open a job' })).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Start a job' })).toBeVisible()
   await walkPage(page)
-  const paper = page.getByRole('region', { name: 'Work held in escrow on paper' })
-  await press(page, paper.getByRole('button', { name: 'Open a job' }))
+  const paper = page.getByRole('region', { name: 'Practice jobs' })
+  await press(page, page.getByRole('button', { name: 'Start a job' }))
   const form = paper.getByRole('form', { name: 'Open a job on paper' })
   const asEarner = form.getByLabel('As the earner, I accept these terms.')
   await expect(asEarner).toBeDisabled()
@@ -119,6 +129,7 @@ test('keyboard only: open a paper job in escrow on complete terms, read back and
   await type(page, form.getByLabel('The client', { exact: true }), 'Lakeview Studio')
   await type(page, form.getByLabel('Milestone 1'), 'Layout and type')
   await type(page, form.getByLabel('Paid on acceptance'), '15000')
+  await useSuggestionsIn(form) // the terms start empty; QED's usual stands beside each (R17 H-FIX)
   await choose(page, form.getByRole('group', { name: 'The client\'s review of submitted work' }).getByLabel('How long'), '3 days')
   await expect(form.locator('.er-terms-read')).toContainText('3 days, from each submission of the work')
   await expect(asEarner).toBeEnabled()

@@ -10,6 +10,8 @@ import { confirmApproval, createApproval, DEFAULT_TTL_MS, getApproval, RENEW_FOR
 import { actor } from './workspaces.ts'
 import { previewAction, submitApprovedAction } from './owner.ts'
 import { makeKit } from './testkit.ts'
+import { approveWithPasskey } from './test-passkey.ts'
+import { withoutForeignKeys } from './pg-sql.fixtures.ts'
 
 const MIN = 60_000
 /** When the first request of a test's payment was prepared: the kit's start. */
@@ -42,7 +44,7 @@ describe('keeping a request open', () => {
     expect(() => confirmApproval(k.db, k.userId, pv.approvalId, { method: 'passkey', docHash: pv.docHash }, k.clock.now())).toThrow(/replaced or withdrawn/)
     // past the first one's lapse, the fresh one is confirmed and the payment is made from the same document
     k.clock.advance(3 * MIN)
-    confirmApproval(k.db, k.userId, fresh.id, { method: 'passkey', docHash: fresh.doc_hash }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, fresh.id, k.clock.now())
     const act = submitApprovedAction(k.ctx, k.userId, fresh.id)
     expect(act.kind).toBe('payment')
     expect(k.db.get<{ n: number }>("SELECT COUNT(*) n FROM audit WHERE action = 'approval.renew' AND subject = ?", fresh.id)!.n).toBe(1)
@@ -63,7 +65,7 @@ describe('keeping a request open', () => {
 
   it('counts the hour from the unbroken run of identical requests, not from one that lapsed long ago (QA hand-back)', () => {
     const k = makeKit()
-    const make = () => createApproval(k.db, k.userId, { purpose: 'action', subject: 'action:same', document: JSON.stringify({ action: { kind: 'payment', params: { amount: '50000' } } }) }, k.clock.now())
+    const make = () => createApproval(k.db, k.userId, { purpose: 'action', subject: 'action:same', document: JSON.stringify({ v: 2, action: { kind: 'payment', params: { amount: '50000' } } }) }, k.clock.now())
     const lapsed = make()
     k.clock.advance(3 * 60 * MIN)   // three hours later the first lapsed long ago
     expect(lapsed.expires_at).toBeLessThan(k.clock.now())
@@ -82,8 +84,8 @@ describe('keeping a request open', () => {
   it('is not offered for terms whose figures were shown at a moment: a fund order (its NAV day), or one that accepted going below the floor or into what must stay (review M2)', () => {
     const k = makeKit()
     const now = k.clock.now()
-    const fund = createApproval(k.db, k.userId, { purpose: 'action', subject: 'action:f', document: JSON.stringify({ action: { kind: 'order', venue: 'x', params: { instrumentId: 'amfi:120716', side: 'buy', amount: '50000' } } }) }, now)
-    const waiver = createApproval(k.db, k.userId, { purpose: 'action', subject: 'action:w', document: JSON.stringify({ acknowledged: { belowFloor: false, intoReserve: true } }) }, now)
+    const fund = createApproval(k.db, k.userId, { purpose: 'action', subject: 'action:f', document: JSON.stringify({ v: 2, action: { kind: 'order', venue: 'x', params: { instrumentId: 'amfi:120716', side: 'buy', amount: '50000' } } }) }, now)
+    const waiver = createApproval(k.db, k.userId, { purpose: 'action', subject: 'action:w', document: JSON.stringify({ v: 2, acknowledged: { belowFloor: false, intoReserve: true } }) }, now)
     for (const a of [fund, waiver]) {
       expect(renewable(k.db, a, now)).toBe(false)
       expect(() => renewApproval(k.db, k.userId, a.id, now + 8 * MIN)).toThrow(/cannot be kept open longer/)
@@ -110,7 +112,7 @@ describe('keeping a request open', () => {
     k.clock.advance(DEFAULT_TTL_MS + 1)
     expect(() => renewApproval(k.db, k.userId, a.approvalId, k.clock.now())).toThrow(/expired/)
     const b = await previewAction(k.ctx, k.userId, { kind: 'payment', amount: 60_000, purpose: 'spend', payeeId: 'pay_m' })
-    confirmApproval(k.db, k.userId, b.approvalId, { method: 'passkey', docHash: b.docHash }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, b.approvalId, k.clock.now())
     expect(() => renewApproval(k.db, k.userId, b.approvalId, k.clock.now())).toThrow(/already confirmed/)
     const c = await previewAction(k.ctx, k.userId, { kind: 'payment', amount: 70_000, purpose: 'spend', payeeId: 'pay_m' })
     k.db.run('UPDATE approvals SET cancelled_at = ? WHERE id = ?', k.clock.now(), c.approvalId)
@@ -121,9 +123,9 @@ describe('keeping a request open', () => {
   it('is not offered where the time is part of the terms: a quote, the chain, several signers', () => {
     const k = makeKit()
     const now = k.clock.now()
-    const quoted = createApproval(k.db, k.userId, { purpose: 'action', subject: 'action:q', document: JSON.stringify({ quote: { validUntil: now + MIN } }), ttlMs: MIN }, now)
-    const chain = createApproval(k.db, k.userId, { purpose: 'rail', subject: 'rail:1', document: '{}' }, now)
-    const several = createApproval(k.db, k.userId, { purpose: 'action', subject: 'action:s', document: '{}', required: 2 }, now)
+    const quoted = createApproval(k.db, k.userId, { purpose: 'action', subject: 'action:q', document: JSON.stringify({ v: 2, quote: { validUntil: now + MIN } }), ttlMs: MIN }, now)
+    const chain = createApproval(k.db, k.userId, { purpose: 'rail', subject: 'rail:1', document: '{"v":2}' }, now)
+    const several = createApproval(k.db, k.userId, { purpose: 'action', subject: 'action:s', document: '{"v":2}', required: 2 }, now)
     for (const a of [quoted, chain, several]) {
       expect(renewable(k.db, a, now)).toBe(false)
       expect(renewTtl(k.db, a, now + 8 * MIN)).toBeNull()
@@ -134,13 +136,15 @@ describe('keeping a request open', () => {
   it('keeps a run inside its deadline, and is not offered when that gives less than a minute more', () => {
     const k = makeKit()
     const now = k.clock.now()
-    k.db.exec('PRAGMA foreign_keys = OFF') // a run row alone, without its instruction
+    // a run row alone, without its instruction
     const run = (id: string, deadline: number) => k.db.run(`INSERT INTO runs (id, program_id, user_id, version, occurrence, state, decision_json, due_at, created_at, deadline_at) VALUES (?, 'prg_x', ?, 1, ?, 'awaiting_approval', '{}', ?, ?, ?)`, id, k.userId, id, now, now, deadline)
-    run('run_far', now + 24 * 3600_000)
-    run('run_near', now + 5 * MIN)
-    run('run_over', now + 24 * 3600_000)
-    const far = createApproval(k.db, k.userId, { purpose: 'run', subject: 'run:run_far', document: '{}' }, now)
-    const near = createApproval(k.db, k.userId, { purpose: 'run', subject: 'run:run_near', document: '{}', ttlMs: 5 * MIN }, now)
+    withoutForeignKeys(k.db, ['runs'], () => {
+      run('run_far', now + 24 * 3600_000)
+      run('run_near', now + 5 * MIN)
+      run('run_over', now + 24 * 3600_000)
+    })
+    const far = createApproval(k.db, k.userId, { purpose: 'run', subject: 'run:run_far', document: '{"v":2}' }, now)
+    const near = createApproval(k.db, k.userId, { purpose: 'run', subject: 'run:run_near', document: '{"v":2}', ttlMs: 5 * MIN }, now)
     expect(renewable(k.db, far, now)).toBe(true)
     expect(renewTtl(k.db, far, now + 8 * MIN)).toBe(DEFAULT_TTL_MS)
     expect(renewable(k.db, near, now)).toBe(false)
@@ -148,7 +152,7 @@ describe('keeping a request open', () => {
     // another household's run of the same id is never read
     expect(renewTtl(k.db, { ...far, user_id: 'usr_other' }, now + 8 * MIN)).toBeNull()
     // a run that has ended (cancelled by a pause, say) is not waiting for approval: nothing to keep open (review L6)
-    const over = createApproval(k.db, k.userId, { purpose: 'run', subject: 'run:run_over', document: '{}' }, now)
+    const over = createApproval(k.db, k.userId, { purpose: 'run', subject: 'run:run_over', document: '{"v":2}' }, now)
     k.db.run(`UPDATE runs SET state = 'cancelled' WHERE id = 'run_over'`)
     expect(renewable(k.db, over, now)).toBe(false)
   })

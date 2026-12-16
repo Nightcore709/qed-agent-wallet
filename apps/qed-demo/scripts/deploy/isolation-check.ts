@@ -14,6 +14,16 @@
  *      by the co-signer's own process.
  *   5. (R14) the co-signer's user cannot open the chain's own socket, which is full control of the chain; the read-only
  *      door it is given answers a read and refuses a call that would change the chain.
+ *   6. (R15) the API and the engine run as one unprivileged user of their own (not the wallet service's, not the
+ *      co-signer's, not root), with no capability, no supplementary group and no way to gain a privilege; as that user,
+ *      tried in a process of its own: the key-encryption key file and its folder, the key folder, the wallet service's
+ *      folder and the two sealed secrets and keyring copy in it, the wallet's database and its token file, the backups
+ *      and the migration copies are all refused; the /proc environ and fd folders of the supervisor, the wallet service
+ *      and the co-signer are refused; the chain's own socket and the co-signer's door are refused; the database and the
+ *      token's copy meant for it open. And the co-signer listens on nothing (no TCP or Unix listener among its sockets):
+ *      it is reached only through the wallet service's IPC pipe, which no other user can open.
+ * The probe of check 6 is also what the supervisor runs before the engine and the API start (probeAttempts, PROBE_SCRIPT):
+ * a failure stops the start (scripts/deploy/supervise.ts).
  * And one LIMIT line, not counted as a check while the limit stands (RISK-114): whether the co-signer's user reaches
  * Anvil's loopback TCP listener, which has no credential. It does in this image, so the door is the only path the
  * co-signer is given and uses, not a confinement. A chain with no TCP listener, or in its own network namespace, makes
@@ -23,8 +33,9 @@
  * whatever environment the exec gives them.
  */
 import { spawnSync } from 'node:child_process'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { existsSync, readdirSync, readFileSync, readlinkSync, statSync } from 'node:fs'
+import { dirname, join, resolve } from 'node:path'
+import { serviceCommand } from './service-users.ts'
 
 export interface Proc { pid: number; ppid: number; uid: number; gid: number; cmd: string; capEff: bigint; capPrm: bigint; capAmb: bigint; noNewPrivs: boolean; groups: string }
 
@@ -81,6 +92,132 @@ export function kekSecrets(record: string | undefined): string[] {
 }
 
 interface Result { name: string; ok: boolean; detail: string }
+
+/** One thing a probe tries as one user: read a file, list a folder, or connect to a Unix socket. */
+export interface Attempt { path: string; kind: 'file' | 'dir' | 'socket'; expect: 'refused' | 'open'; why: string; optional?: boolean }
+
+/**
+ * The probe, run as the user under test in a process of its own (node -e PROBE_SCRIPT '<attempts as JSON>'): for each
+ * attempt it prints the outcome, OPEN or the error code. It reads one byte at most and changes nothing.
+ */
+export const PROBE_SCRIPT = `const fs = require('node:fs'), net = require('node:net');
+(async () => { const out = [];
+  for (const a of JSON.parse(process.argv[1])) { let code;
+    try {
+      if (a.kind === 'dir') { fs.readdirSync(a.path); code = 'OPEN' }
+      else if (a.kind === 'file') { const fd = fs.openSync(a.path, 'r'); try { fs.readSync(fd, Buffer.alloc(1), 0, 1, 0) } finally { fs.closeSync(fd) } code = 'OPEN' }
+      else code = await new Promise((done) => { const s = net.connect(a.path); const t = setTimeout(() => { s.destroy(); done('TIMEOUT') }, 3000);
+        s.on('connect', () => { clearTimeout(t); s.destroy(); done('OPEN') }); s.on('error', (e) => { clearTimeout(t); done(e.code || 'ERROR') }) })
+    } catch (e) { code = e.code || 'ERROR' }
+    out.push([a.path, code]) }
+  process.stdout.write(JSON.stringify(out)) })()`
+
+/** What the API's user is tried against (check 6). Paths the caller does not know (null) are left out. */
+export function apiAttempts(o: {
+  keyFile: string; keyDir: string; railData: string; backupDir: string; dbPath: string; tokenCopy: string | null
+  pids?: { supervisor?: number; wallet?: number; cosigner?: number }; chainSocket?: string | null; door?: string | null
+}): Attempt[] {
+  const rail = join(o.railData, 'rail')
+  const a: Attempt[] = [
+    { path: o.keyFile, kind: 'file', expect: 'refused', why: 'the key-encryption key' },
+    { path: dirname(o.keyFile), kind: 'dir', expect: 'refused', why: 'the key-encryption key\'s folder' },
+    { path: o.keyDir, kind: 'dir', expect: 'refused', why: 'the key folder (every keyring)' },
+    { path: join(o.keyDir, 'wallet-secret.keyring.json'), kind: 'file', expect: 'refused', why: 'the wallet-secret keyring' },
+    { path: join(o.keyDir, 'backup.keyring.json'), kind: 'file', expect: 'refused', why: 'the backup keyring' },
+    { path: rail, kind: 'dir', expect: 'refused', why: 'the wallet service\'s folder' },
+    { path: join(rail, 'master.key.sealed'), kind: 'file', expect: 'refused', why: 'the sealed master secret' },
+    { path: join(rail, 'cosigner.key.sealed'), kind: 'file', expect: 'refused', why: 'the co-signer\'s sealed keys' },
+    { path: join(rail, 'keyring.json'), kind: 'file', expect: 'refused', why: 'the wallet-secret keyring\'s copy' },
+    { path: join(o.railData, 'rail.db'), kind: 'file', expect: 'refused', why: 'the wallet service\'s database', optional: true },
+    { path: join(o.railData, 'rail.token'), kind: 'file', expect: 'refused', why: 'the wallet service\'s own token file', optional: true },
+    { path: o.backupDir, kind: 'dir', expect: 'refused', why: 'the backups and wallet-service archives', optional: true },
+    { path: join(dirname(o.dbPath), 'migration-copies'), kind: 'dir', expect: 'refused', why: 'the sealed migration copies', optional: true },
+    { path: o.dbPath, kind: 'file', expect: 'open', why: 'the database (the API\'s and the engine\'s own)' },
+  ]
+  if (o.tokenCopy) a.push({ path: o.tokenCopy, kind: 'file', expect: 'open', why: 'the token\'s copy meant for the API' })
+  for (const [who, pid] of Object.entries(o.pids ?? {})) if (pid) {
+    a.push({ path: `/proc/${pid}/environ`, kind: 'file', expect: 'refused', why: `the ${who}'s environment` })
+    a.push({ path: `/proc/${pid}/fd`, kind: 'dir', expect: 'refused', why: `the ${who}'s open files and pipes` })
+  }
+  if (o.chainSocket) a.push({ path: o.chainSocket, kind: 'socket', expect: 'refused', why: 'the chain\'s own socket (full control of the chain)' })
+  if (o.door) a.push({ path: o.door, kind: 'socket', expect: 'refused', why: 'the co-signer\'s read-only door to the chain' })
+  return a
+}
+
+/** Each attempt's outcome as a check: refused means EACCES or EPERM (or absent, where that is allowed); open means OPEN. */
+export function judgeAttempts(label: string, attempts: Attempt[], tried: [string, string][] | null): Result[] {
+  if (!tried || tried.length !== attempts.length) return [{ name: `${label} probe`, ok: false, detail: 'the probe did not run or did not answer for every path' }]
+  return attempts.map((a, i) => {
+    const code = tried[i]![1]
+    const ok = a.expect === 'open' ? code === 'OPEN' : code === 'EACCES' || code === 'EPERM' || (a.optional === true && code === 'ENOENT')
+    const verb = a.expect === 'open' ? 'opens' : 'cannot open'
+    return { name: `${label} ${verb} ${a.path}`, ok, detail: `${a.why}: ${code === 'OPEN' ? 'it opened' : code === 'ENOENT' ? 'absent' : `refused with ${code}`}` }
+  })
+}
+
+/** Run the probe with spawnSync options (uid and gid as root) or through a command (setpriv as the supervisor). */
+export function runProbe(attempts: Attempt[], how: { uid: number; gid: number } | { file: string; args: string[] }, env: NodeJS.ProcessEnv = {}): [string, string][] | null {
+  const json = JSON.stringify(attempts.map(({ path, kind }) => ({ path, kind })))
+  const r = 'file' in how
+    ? spawnSync(how.file, [...how.args], { encoding: 'utf8', timeout: 20_000, env })
+    : spawnSync(process.execPath, ['-e', PROBE_SCRIPT, json], { uid: how.uid, gid: how.gid, encoding: 'utf8', timeout: 20_000, env })
+  try { return JSON.parse(r.stdout) as [string, string][] } catch { return null }
+}
+
+/** Whether a command line is the outbox worker: its LAST word is exactly the path QED_OUTBOX_ENTRY names, resolved in the app's folder. */
+export function isOutboxCommand(cmd: string, entry: string, appRoot: string = resolve(import.meta.dirname, '..', '..')): boolean {
+  return cmd.trim().split(/\s+/).at(-1) === resolve(appRoot, entry)
+}
+export interface CredFile { path: string; uid: number; mode: number }
+export interface ServiceUsersInput {
+  api: Proc; engine: Proc; outbox: Proc | null; wallet: Proc; co: Proc; init?: Proc | null; dbGid: number | null; tokGid: number | null
+  envOf: (pid: number) => string[] | null; credFiles: CredFile[]; credDirExists: boolean
+}
+/**
+ * Check 6, as a pure function of what /proc and the folder show (R17 platform, ADR-3 A1): the API, the engine and the outbox worker each run as a
+ * user and a primary group of their own, none is root, none the wallet service's or the co-signer's, no two alike; each has exactly the
+ * supplementary groups its role is given (the database's; the wallet token's for the API and the engine only); no capability, no new
+ * privilege; no process but the outbox worker has an adapter credential in its environment; the credential files are the outbox worker's, mode 0400.
+ */
+export function judgeServiceUsers(i: ServiceUsersInput): { name: string; ok: boolean; detail: string }[] {
+  const out: { name: string; ok: boolean; detail: string }[] = []
+  const add = (name: string, ok: boolean, detail: string): void => { out.push({ name, ok, detail }) }
+  const svc: [string, Proc, number[]][] = [['API', i.api, [i.dbGid, i.tokGid].filter((g): g is number => g !== null)], ['engine', i.engine, [i.dbGid, i.tokGid].filter((g): g is number => g !== null)], ...(i.outbox ? [['outbox worker', i.outbox, i.dbGid !== null ? [i.dbGid] : []] as [string, Proc, number[]]] : [])]
+  const others = [i.wallet, i.co]
+  const uids = svc.map(([, p]) => p.uid), gids = svc.map(([, p]) => p.gid)
+  add('each service has a user of its own', new Set(uids).size === uids.length && new Set(gids).size === gids.length && svc.every(([, p]) => p.uid !== 0 && others.every((o) => o.uid !== p.uid && o.gid !== p.gid)),
+    svc.map(([n, p]) => `${n} pid ${p.pid} uid ${p.uid} gid ${p.gid}`).join('; ') + `; wallet service uid ${i.wallet.uid}; co-signer uid ${i.co.uid}`)
+  for (const [n, p, want] of svc) {
+    const have = p.groups.split(/\s+/).filter(Boolean).map(Number).filter((g) => g !== p.gid).sort((a, b) => a - b)
+    const expected = [...new Set(want.filter((g) => g !== p.gid))].sort((a, b) => a - b)
+    add(`${n} groups`, i.dbGid !== null && have.length === expected.length && have.every((g, k) => g === expected[k]), `[${have.join(' ')}] expected [${expected.join(' ')}] (${n === 'outbox worker' ? 'the database only: not the wallet token\'s group' : 'the database and the wallet token'})`)
+    add(`${n} capabilities`, p.capEff === 0n && p.capPrm === 0n && p.capAmb === 0n && p.noNewPrivs, `CapEff ${p.capEff.toString(16)} CapPrm ${p.capPrm.toString(16)} CapAmb ${p.capAmb.toString(16)} NoNewPrivs ${p.noNewPrivs ? 1 : 0}`)
+  }
+  // M4: adapter credentials are in no environment but the outbox worker's, and in files only it reads
+  const holders: string[] = []
+  for (const [n, p] of [['API', i.api], ['engine', i.engine], ['wallet service', i.wallet], ['co-signer', i.co], ...(i.init ? [['process 1 (tini)', i.init] as [string, Proc]] : [])] as [string, Proc][]) if ((i.envOf(p.pid) ?? []).some((v) => v.startsWith('QED_ADAPTER_'))) holders.push(n)
+  add('no adapter credential in any environment but the outbox worker\'s', holders.length === 0, holders.length ? `found in the environment of: ${holders.join(', ')}` : 'none of the API, the engine, the wallet service, the co-signer or process 1 has one')
+  if (i.outbox) {
+    const bad = i.credFiles.filter((f) => f.uid !== i.outbox!.uid || f.mode !== 0o400)
+    add('the credential files are the outbox worker\'s alone, mode 0400', i.credDirExists && bad.length === 0, i.credDirExists ? `${i.credFiles.length} file(s)${bad.length ? `; not the worker's or not 0400: ${bad.map((f) => `${f.path} uid ${f.uid} mode ${f.mode.toString(8)}`).join(', ')}` : ''}` : 'the credentials folder does not exist')
+  }
+  return out
+}
+
+/** The socket inodes a process holds open (root only), and which of them listen (TCP state 0A, or a Unix listener). */
+export function listeningSocketsOf(pid: number, root = '/proc'): { sockets: number; listening: string[] } {
+  const inodes = new Set<string>()
+  for (const fd of readdirSync(join(root, String(pid), 'fd'))) {
+    try { const m = /^socket:\[(\d+)\]$/.exec(readlinkSync(join(root, String(pid), 'fd', fd))); if (m) inodes.add(m[1]!) } catch { /* closed meanwhile */ }
+  }
+  const listening: string[] = []
+  for (const f of ['net/tcp', 'net/tcp6']) {
+    for (const l of readFileSync(join(root, f), 'utf8').split('\n').slice(1)) { const c = l.trim().split(/\s+/); if (c[3] === '0A' && inodes.has(c[9] ?? '')) listening.push(`tcp ${c[1]}`) }
+  }
+  // /proc/net/unix: Num RefCount Protocol Flags Type St Inode Path; Flags 00010000 is a listening socket
+  for (const l of readFileSync(join(root, 'net/unix'), 'utf8').split('\n').slice(1)) { const c = l.trim().split(/\s+/); if (c[3] === '00010000' && inodes.has(c[6] ?? '')) listening.push(`unix ${c[7] ?? '(unnamed)'}`) }
+  return { sockets: inodes.size, listening }
+}
 
 async function main(): Promise<number> {
   const results: Result[] = []
@@ -163,7 +300,7 @@ async function main(): Promise<number> {
         process.stdout.write(JSON.stringify(out)) })()`, JSON.stringify([endpoint.socket ?? '', door, endpoint.url ?? ''])], { uid: co.uid, gid: co.gid, encoding: 'utf8', timeout: 20_000 })
     const got = JSON.parse(asked.stdout || '{}') as { own?: { error?: string; answers?: unknown[] }; door?: { error?: string; answers?: { id: number; result?: string; error?: { code: number } }[] }; tcp?: { error?: string; answered?: boolean } }
     // a read (eth_blockNumber) only: the probe changes nothing on the chain
-    if (got.tcp?.answered) limits.push(`the co-signer's user reaches the chain's loopback TCP listener (${endpoint.url}), which answered a read and asks for no credential: the read-only door is the only path the co-signer is given and uses, not a confinement (RISK-114)`)
+    if (got.tcp?.answered) limits.push(`the co-signer's user reaches the chain's loopback TCP listener (${endpoint.url}), which answered a read and asks for no credential: the read-only door is the only path the co-signer is given and uses, not a confinement. On this installation the chain is a simulator inside this container: any process that reaches this port can rewrite it (anvil_setBalance, anvil_setStorageAt, anvil_setCode, anvil_impersonateAccount, evm_increaseTime), so it can move the vault's test tokens and pass every on-chain delay without the co-signer's key or the owner's passkey; its tokens are test tokens of no value, and on a real chain the same contracts would hold these rules against everyone, the operator included (K-1, RISK-114)`)
     else check('co-signer cannot reach the chain\'s TCP listener', got.tcp?.error === 'ECONNREFUSED' || got.tcp?.answered === false, !got.tcp ? 'the probe did not run' : `the listener ${got.tcp.error ? `refused with ${got.tcp.error}` : 'did not answer a read'}`)
     check('co-signer cannot open the chain\'s own socket', got.own?.error === 'EACCES' || got.own?.error === 'EPERM', got.own?.answers ? 'it was answered there' : `refused with ${got.own?.error ?? 'nothing (the probe did not run)'}`)
     const read = got.door?.answers?.find((x) => x.id === 1), write = got.door?.answers?.find((x) => x.id === 2)
@@ -172,6 +309,55 @@ async function main(): Promise<number> {
   } catch (e) {
     check('the chain\'s read-only door', false, e instanceof Error ? e.message : String(e))
   }
+
+  // 6. (R15, R17 platform: ADR-3 A1) each service its own user: the API, the engine and, when it runs, the outbox worker
+  const apis = procs.filter((p) => tree.has(p.pid) && /server\/main\.ts api$/.test(p.cmd))
+  const engines = procs.filter((p) => tree.has(p.pid) && /server\/main\.ts engine$/.test(p.cmd))
+  const outboxEntry = wenv.get('QED_OUTBOX_ENTRY') || 'server/outbox-worker-main.ts' // the framework's worker unless another is named
+  const outboxes = outboxEntry ? procs.filter((p) => tree.has(p.pid) && isOutboxCommand(p.cmd, outboxEntry)) : [] // the exact entry, whole (round 3), not "outbox" anywhere on a command line
+  const api = apis[0], engine = engines[0], outbox = outboxes[0]
+  if (!api || !engine) check('API and engine user', false, `the API (${apis.length} found) or the engine (${engines.length} found) is not running`)
+  else {
+    const credDir = wenv.get('QED_OUTBOX_CRED_DIR') ?? '/run/qed-outbox'
+    const credFiles: CredFile[] = []
+    try { for (const f of readdirSync(credDir)) { const st = statSync(join(credDir, f)); credFiles.push({ path: join(credDir, f), uid: st.uid, mode: st.mode & 0o777 }) } } catch { /* no folder: judged below when an outbox worker runs */ }
+    const dbGid = wenv.get('QED_DB_GID') ? Number(wenv.get('QED_DB_GID')) : null, tokGid = wenv.get('QED_TOKEN_GID') ? Number(wenv.get('QED_TOKEN_GID')) : null
+    for (const r of judgeServiceUsers({ api, engine, outbox: outbox ?? null, wallet, co, init: procs.find((p) => p.pid === 1) ?? null, dbGid, tokGid, envOf: (pid) => environOf(pid), credFiles, credDirExists: existsSync(credDir) })) check(r.name, r.ok, r.detail)
+    const aenv = new Map((environOf(api.pid) ?? []).map((v) => { const i = v.indexOf('='); return [v.slice(0, i), v.slice(i + 1)] as [string, string] }))
+    let chainSocket: string | null = null
+    try { chainSocket = (JSON.parse(readFileSync(join(railData, 'rail', 'anvil.endpoint.json'), 'utf8')) as { socket?: string }).socket ?? null } catch { chainSocket = null }
+    if (!chainSocket) check('the chain\'s own socket is known', false, 'rail/anvil.endpoint.json names no socket: the chain\'s socket could not be tried')
+    // every service is probed AS ITSELF, through the command the supervisor starts it with (service-users.ts), so its groups and no others apply
+    const roleEnv: Record<string, string | undefined> = { QED_SETPRIV: 'setpriv', QED_API_UID: String(api.uid), QED_API_GID: String(api.gid), QED_ENGINE_UID: String(engine.uid), QED_ENGINE_GID: String(engine.gid), ...(outbox ? { QED_OUTBOX_UID: String(outbox.uid), QED_OUTBOX_GID: String(outbox.gid) } : {}), ...(dbGid !== null ? { QED_DB_GID: String(dbGid) } : {}), ...(tokGid !== null ? { QED_TOKEN_GID: String(tokGid) } : {}) }
+    for (const [role, p] of [['api', api], ['engine', engine], ...(outbox ? [['outbox', outbox] as const] : [])] as const) {
+      const attempts = apiAttempts({
+        keyFile, keyDir, railData, backupDir: wenv.get('QED_BACKUP_DIR') ?? join(data, 'backups'), dbPath: wenv.get('QED_DB') ?? join(railData, 'qed.db'),
+        tokenCopy: role === 'outbox' ? null : aenv.get('QED_RAIL_TOKEN_FILE') ?? null, pids: { supervisor: wallet.ppid, wallet: wallet.pid, cosigner: co.pid }, chainSocket,
+        door: join(wenv.get('QED_COSIGNER_CHAIN_DIR') ?? '/run/qed-chain-door', 'chain.sock'),
+      })
+      if (role === 'outbox' && aenv.get('QED_RAIL_TOKEN_FILE')) attempts.push({ path: aenv.get('QED_RAIL_TOKEN_FILE')!, kind: 'file', expect: 'refused', why: 'the wallet token\'s copy (the API\'s and the engine\'s, not the outbox worker\'s)' })
+      if (role !== 'outbox') attempts.push({ path: credDir, kind: 'dir', expect: 'refused', why: 'the outbox worker\'s credentials folder', optional: true })
+      const cmd = serviceCommand(role, process.execPath, ['-e', PROBE_SCRIPT, JSON.stringify(attempts.map(({ path, kind }) => ({ path, kind })))], roleEnv)
+      for (const r of judgeAttempts(`the ${role}'s user`, attempts, runProbe(attempts, cmd))) check(r.name, r.ok, r.detail)
+    }
+    if (!aenv.get('QED_RAIL_TOKEN_FILE')) check('the API reads a copy of the token, not the wallet service\'s file', false, 'QED_RAIL_TOKEN_FILE is not in the API\'s environment')
+    // the API's user and Anvil's loopback listener: the same LIMIT as the co-signer's (RISK-114), a read only
+    try {
+      const url = (JSON.parse(readFileSync(join(railData, 'rail', 'anvil.endpoint.json'), 'utf8')) as { url?: string }).url
+      if (url) {
+        const u = new URL(url)
+        const t = spawnSync(process.execPath, ['-e', `const s = require('node:net').connect(${Number(u.port)}, ${JSON.stringify(u.hostname)}); const b = JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'eth_blockNumber', params: [] }); let r = '';
+          s.on('connect', () => s.write('POST / HTTP/1.1\\r\\nHost: x\\r\\nContent-Type: application/json\\r\\nContent-Length: ' + b.length + '\\r\\nConnection: close\\r\\n\\r\\n' + b)); s.on('data', (d) => { r += d }); s.on('end', () => process.stdout.write(/"result":"0x/.test(r) ? 'answered' : 'no')); s.on('error', (e) => process.stdout.write(e.code)); setTimeout(() => process.exit(0), 5000)`], { uid: api.uid, gid: api.gid, encoding: 'utf8', timeout: 10_000 })
+        if (t.stdout === 'answered') limits.push(`the API's user, too, reaches the chain's loopback TCP listener (${url}), which answered a read and asks for no credential. On this installation the chain is a simulator inside this container: any process that reaches this port can rewrite it (anvil_setBalance, anvil_setStorageAt, anvil_setCode, anvil_impersonateAccount, evm_increaseTime), so it can move the vault's test tokens and pass every on-chain delay without the co-signer's key or the owner's passkey; its tokens are test tokens of no value, and on a real chain the same contracts would hold these rules against everyone, the operator included (K-1, RISK-114). It still cannot read, derive or use the master secret or the co-signer's key (check 6)`)
+        else check('API\'s user cannot reach the chain\'s TCP listener', true, `it answered ${t.stdout || 'nothing'}`)
+      }
+    } catch (e) { check('API\'s user and the chain\'s TCP listener', false, e instanceof Error ? e.message : String(e)) }
+  }
+  // the co-signer listens on nothing: reached only through the wallet service's pipe
+  try {
+    const l = listeningSocketsOf(co.pid)
+    check('the co-signer listens on nothing', l.listening.length === 0, `${l.sockets} socket(s) open (its IPC channel); listening: ${l.listening.join(', ') || 'none'}`)
+  } catch (e) { check('the co-signer listens on nothing', false, e instanceof Error ? e.message : String(e)) }
 
   for (const r of results) console.log(`${r.ok ? 'PASS' : 'FAIL'} ${r.name}: ${r.detail}`)
   for (const l of limits) console.log(`LIMIT ${l}`)

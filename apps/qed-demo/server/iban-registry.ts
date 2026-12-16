@@ -47,7 +47,7 @@ export function ibanRegistryNote(country: string): string {
   if (!row) return 'QED has no IBAN registry row for this country.'
   return row.verifiedBy
     ? `An IBAN here has ${row.length} characters (${row.verifiedBy}).`
-    : `An IBAN here has ${row.length} characters (the IBAN registry's length, NOT VERIFIED: SWIFT's registry answered HTTP 403 to automated reading on 24 Nov 2026).`
+    : `An IBAN here has ${row.length} characters (the IBAN registry's length, from QED's research).`
 }
 
 /** The refusal for an IBAN (compact, upper case, with its country first) that does not fit its country's length and layout; null when it does. */

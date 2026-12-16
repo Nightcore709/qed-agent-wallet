@@ -1,0 +1,171 @@
+{
+ "at": "2026-12-14T00:31:28.590Z",
+ "schema": "11",
+ "users": [
+  {
+   "id": "qed_house",
+   "handle": "~house",
+   "kind": "house"
+  },
+  {
+   "id": "usr_1m9ryyz2pgkcqr0b7tn",
+   "handle": "ownermxmj5g7n",
+   "kind": "person"
+  },
+  {
+   "id": "usr_1m9ryz4gasttd1xjr7h",
+   "handle": "ownermxmj5ki1",
+   "kind": "person"
+  },
+  {
+   "id": "usr_1m9ryz62r10y6qq8wdh",
+   "handle": "ownermxmj5lqu",
+   "kind": "person"
+  },
+  {
+   "id": "usr_1m9rz6r8y8y6z89gw41",
+   "handle": "ownermxmjax3y",
+   "kind": "person"
+  }
+ ],
+ "actions": [
+  {
+   "id": "act_1m9ryyzjwjhqr6ydzc9",
+   "user_id": "usr_1m9ryyz2pgkcqr0b7tn",
+   "state": "done"
+  },
+  {
+   "id": "act_1m9ryz4vd5g03cr5ex0",
+   "user_id": "usr_1m9ryz4gasttd1xjr7h",
+   "state": "done"
+  },
+  {
+   "id": "act_1m9rz6rrwefydy2eze4",
+   "user_id": "usr_1m9rz6r8y8y6z89gw41",
+   "state": "done"
+  },
+  {
+   "id": "act_1m9rz6wkmya7cjcafwr",
+   "user_id": "usr_1m9rz6r8y8y6z89gw41",
+   "state": "done"
+  }
+ ],
+ "receipts": 4,
+ "credentials": 4,
+ "quotesByProvider": {
+  "synthetic": 34,
+  "synthetic-markets": 41
+ },
+ "dailyBySource": {
+  "synthetic": 2565,
+  "synthetic-markets": 3302
+ },
+ "providerStatus": [
+  {
+   "provider": "synthetic",
+   "state": "live",
+   "messages": 50,
+   "last_ok": 1797208286859,
+   "last_error_at": null
+  },
+  {
+   "provider": "synthetic-markets",
+   "state": "live",
+   "messages": 50,
+   "last_ok": 1797208286873,
+   "last_error_at": null
+  }
+ ],
+ "holdings": [
+  {
+   "user_id": "usr_1m9rz6r8y8y6z89gw41",
+   "id": "coindcx:BTCINR",
+   "provider": "coindcx"
+  }
+ ],
+ "standIns": {
+  "coindcx": 9
+ },
+ "heldFills": {
+  "usr_1m9rz6r8y8y6z89gw41 coindcx:BTCINR": [
+   "synthetic"
+  ]
+ },
+ "chainBooks": [
+  {
+   "user_id": "usr_1m9ryyz2pgkcqr0b7tn",
+   "rail_workspace": "qed-82c742201a89cb1169eaf2e4"
+  }
+ ],
+ "boundary": {
+  "public": true,
+  "denied": [
+   "alpaca-market-data",
+   "amfi",
+   "binance",
+   "bis",
+   "cbb-recorded",
+   "coinbase",
+   "coindcx",
+   "ecb-eurofxref",
+   "fbil-recorded",
+   "fed-h10",
+   "fed-h15",
+   "finnhub",
+   "frankfurter",
+   "french-data-library",
+   "hkma-recorded",
+   "mfapi-history",
+   "nyfed"
+  ],
+  "stored": {
+   "total": 0,
+   "rows": []
+  },
+  "heldDenied": {
+   "households": 0,
+   "instruments": [],
+   "mixed": []
+  }
+ },
+ "migrationCopies": [],
+ "backups": [],
+ "secrets": {
+  "master.key": {
+   "plaintext": false,
+   "sealed": true
+  },
+  "cosigner.key": {
+   "plaintext": false,
+   "sealed": true
+  }
+ },
+ "wallet": {
+  "qed-82c742201a89cb1169eaf2e4": {
+   "status": 200,
+   "treasury": "9999700",
+   "contracts": {
+    "vault": "0x177997B3C754e794e90912b776b8AB8f89EaB533",
+    "reserve": "0xE47044542F502C8C1F1f92c9Fc41BAa65ad7fE85",
+    "execution": "0xb4dB5c24c38a506fDD39F78e0234072ad991A096",
+    "lens": "0xa43B03B63D22641Eefe4c549a689DA310A9A674B",
+    "tUSD": "0xAd67d8565Bd9eC7C20dcE96C718CdAF202d0db6E",
+    "tEUR": "0x8B5AC85b6B97adE5B9560B59366184B4895af1c9",
+    "tETH": "0xAdbe16e0A8788C7fDAD3129e11E7a28D9479C4bA",
+    "pools": [
+     "0x5DdA4252997Fa68573cec697A4dd16602819A259",
+     "0xF0c08bbc9e4dF4BbFE0e6beC3f0F79AF4328ED73",
+     "0x51AD431382e7E0cF4e6F1f5d6EBAe4D6F6E135ba",
+     "0x899993FaEd4A8F1dd603ABF8168F77a185676171",
+     "0xDf57C2CBcdb09e9b5b6976396C706D69FABd79E9"
+    ],
+    "treasuryPolicy": "0xA98c56c683b552e1AF793Ba324C459FBcc1c9a31",
+    "asset": "0x7B2F0EF57D188d4e629bCaAD204F4e80A89ff58e",
+    "reserveAsset": "0xAd67d8565Bd9eC7C20dcE96C718CdAF202d0db6E",
+    "ownerAccount": "0x13ff69Dde60829ffa0da03875494Fe110Df0198C"
+   },
+   "mandate": "active"
+  }
+ },
+ "chainBlock": 75
+}

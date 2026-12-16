@@ -1,0 +1,70 @@
+{
+ "record": {
+  "status": 200,
+  "revision": {
+   "commit": "052053cfe2409b783f6b242e9fd2d26346dc7213",
+   "dirty": false,
+   "untracked": [],
+   "final": true
+  },
+  "final": true,
+  "cases": [
+   "ask.aic_1m8j6dm87rbhrxae6gk",
+   "ask.aic_1m8j6dmcw6gkmp5kd07",
+   "ask.aic_1m8j6dme7fbajxegqtf",
+   "run.run_1m8j6dpc3c28a8c62jy",
+   "run.run_1m8j6dncwck1dj9wfvb",
+   "vault.df6896e4-8975-4f6c-932d-67c1fe106f04",
+   "vault.c889126f-5af1-4fc4-87a3-38ed07958e80",
+   "vault.3a985027-0bf0-4fdd-8bec-2581f23aa6da"
+  ]
+ },
+ "case": {
+  "id": "ask.aic_1m8j6dm87rbhrxae6gk",
+  "status": 200,
+  "verify": {
+   "ok": true,
+   "checks": 14,
+   "failed": []
+  }
+ },
+ "unknownCase": {
+  "status": 404
+ },
+ "page": {
+  "status": 200,
+  "html": true
+ },
+ "adversarial": {
+  "status": 200,
+  "evaluation": 30,
+  "rerun": 23,
+  "keys": [
+   "evaluation",
+   "rerun"
+  ]
+ },
+ "october": {
+  "status": 200,
+  "keys": [
+   "format",
+   "label",
+   "network",
+   "explorer",
+   "note",
+   "transactions",
+   "contracts",
+   "counts"
+  ],
+  "entries": 161
+ },
+ "recorded": {
+  "status": 200,
+  "runs": [
+   {
+    "id": "20261122-judge-journey-live",
+    "cases": 0
+   }
+  ]
+ }
+}

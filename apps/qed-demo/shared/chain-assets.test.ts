@@ -7,30 +7,34 @@
  */
 import fc from 'fast-check'
 import { describe, expect, it } from 'vitest'
-import { minorUnit, PAPER_CURRENCIES, type Currency } from './currency.ts'
+import { minorUnit, PAPER_CURRENCIES } from './currency.ts'
 import {
-  AssetSetError, assetSetDigest, assetSetDocument, CHAIN_CURRENCIES, CHAIN_TOKENS, checkAssetSet, convertAtGenesis, convertRaw, DEFAULT_ASSET_SET, fromInr, genesisRaw, isDefaultSet,
+  AssetSetError, assetSetDigest, assetSetDocument, type Currency, CHAIN_CURRENCIES, CHAIN_TOKENS, checkAssetSet, convertAtGenesis, convertRaw, DEFAULT_ASSET_SET, fromInr, genesisRaw, isDefaultSet,
   parseUnits, referenceBandOf, tokenBySymbol, unitsText, venuePlan,
 } from './chain-assets.ts'
 
 const DECIMALS = [0, 2, 3, 6, 18] as const
-const currency = fc.constantFrom(...PAPER_CURRENCIES)
+const currency = fc.constantFrom(...CHAIN_CURRENCIES)
 const raw = fc.bigInt({ min: 0n, max: 10n ** 30n })
 /** A token of any of the tested decimals at a synthetic rate per tUSD between 0.001 and 100,000. */
 const spec = fc.record({ decimals: fc.constantFrom(...DECIMALS), perUsd: fc.tuple(fc.integer({ min: 1, max: 100_000_000 }), fc.constantFrom(1, 10, 100, 1000)).map(([n, d]) => `${n / d}`) })
 const set = fc.uniqueArray(currency, { minLength: 3, maxLength: 3 }).map(([treasury, reserve, route]) => ({ treasury: treasury!, reserve: reserve!, route: route! }))
 
-describe('the chain\'s test tokens for the eight currencies', () => {
-  it('has one test token per currency: tINR, tUSD and tEUR keep their decimals, the five added take their ISO 4217 minor unit', () => {
-    expect([...CHAIN_CURRENCIES]).toEqual([...PAPER_CURRENCIES])
-    expect(Object.keys(CHAIN_TOKENS)).toEqual([...PAPER_CURRENCIES])
+describe('the chain\'s test tokens for the eleven currencies', () => {
+  it('has one test token per currency: tINR, tUSD and tEUR keep their decimals, the eight added take their ISO 4217 minor unit (tCNH: that of CNY, by reference)', () => {
+    expect([...CHAIN_CURRENCIES]).toEqual([...PAPER_CURRENCIES]) // R15: and CNY, CNH and HKD each have a labelled test token of their own
+    expect(Object.keys(CHAIN_TOKENS)).toEqual([...CHAIN_CURRENCIES])
     expect(Object.values(CHAIN_TOKENS).map((t) => [t.symbol, t.decimals, t.origin])).toEqual([
       ['tINR', 2, 'wallet'], ['tUSD', 6, 'release'], ['tEUR', 6, 'release'], ['tGBP', 2, 'added'], ['tAED', 2, 'added'], ['tSGD', 2, 'added'], ['tJPY', 0, 'added'], ['tBHD', 3, 'added'],
+      ['tCNY', 2, 'added'], ['tCNH', 2, 'added'], ['tHKD', 2, 'added'],
     ])
     for (const t of Object.values(CHAIN_TOKENS).filter((x) => x.origin === 'added')) expect(t.decimals).toBe(minorUnit(t.currency))
     // what a person reads is the currency's minor unit, whatever the token's decimals (tUSD and tEUR carry six)
     for (const t of Object.values(CHAIN_TOKENS)) expect(t.minor, t.symbol).toBe(minorUnit(t.currency))
-    expect(new Set(Object.values(CHAIN_TOKENS).map((t) => t.symbol)).size).toBe(8)
+    expect(new Set(Object.values(CHAIN_TOKENS).map((t) => t.symbol)).size).toBe(11)
+    // tCNY and tCNH are two tokens: two symbols, two names, and CNH is a convention, not an ISO code
+    expect([CHAIN_TOKENS.CNY.symbol, CHAIN_TOKENS.CNH.symbol, CHAIN_TOKENS.CNY.name === CHAIN_TOKENS.CNH.name]).toEqual(['tCNY', 'tCNH', false])
+    expect(tokenBySymbol('tCNH')).toMatchObject({ currency: 'CNH', decimals: 2 })
     // the release's tETH is a venue token only: known by symbol for display, never a workspace's currency
     expect(tokenBySymbol('tETH')).toMatchObject({ decimals: 18, currency: null })
     expect(tokenBySymbol('tJPY')).toMatchObject({ decimals: 0, currency: 'JPY', many: 'test yen' })

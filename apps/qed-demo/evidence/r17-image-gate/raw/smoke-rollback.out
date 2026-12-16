@@ -1,0 +1,15 @@
+     9 ms  ready  {"status":200,"ready":true,"checks":{"database":true,"schema":true,"engine":true,"accepting":true,"wallet":true}}
+    11 ms  live  {"status":200}
+   448 ms  signed up with a passkey  {"handle":"ownermxgzmhq9","userId":"usr_1m9ezbnkf8s76twb81x","cookie":"qed_session","recoveryCodes":10,"rpId":"qed.localhost"}
+   471 ms  paper household opened  {}
+   503 ms  payee added  {"payeeId":"pye_1m9ezbp2c7gqt4shcd7","nameCheck":"unknown"}
+   626 ms  payment approved with the passkey  {"approvalId":"apr_1m9ezbp31q8e7bbwv2g","amountPaise":123400,"method":"passkey","complete":true}
+   632 ms  payment submitted to the engine  {"actionId":"act_1m9ezbp6q338sfvt7k7","state":"planned"}
+  4468 ms  payment as the engine left it  {"state":"done","economicId":"man_1m9ezbp31wzkwxcsvh9","receipt":"rcp_1m9ezbsrndw55tcsmf2","rail":"settled"}
+  4472 ms  receipts  {"count":1,"chain":{"ok":true,"count":1,"brokenAt":null,"head":"b36a9ca12620129e076be3b1bdcaae7cfb82bfa3ead93bd71de975e2f7fb6604"}}
+  5091 ms  wallet created, owned by the passkey  {"status":"awaiting-acceptance","signers":1,"threshold":1}
+  5441 ms  wallet: provision  {"job":"5182084b-c8e1-4c28-9493-53649e982b1c","status":"done","outcome":"executed","summary":"The owner account accepted ownership of the treasury and reserve vaults; the opening grant of 100,000.00 test tINR arrived in the vault. No mandate is signed ye","error":null}
+  5533 ms  wallet accepted: the opening grant arrived  {"provisioned":true,"treasury":"10000000","cosigner":"separate-process"}
+  5878 ms  wallet: mandate  {"job":"010bfe04-69d4-486d-9788-25f4bad1911b","status":"done","outcome":"executed","summary":"Owner signed mandate v1: ≤ 2,500.00 tINR per conversion, ≤ 10,000.00 a day, payees unchanged","error":null}
+  6266 ms  wallet: pay  {"job":"555d974c-fc24-41b6-a5e9-7d39ea04a649","status":"done","outcome":"executed","summary":"Paid 3.00 tINR to CloudCo; treasury now 99,997.00 tINR.","error":null}
+  6298 ms  wallet after the payment  {"treasury":"9999700","mandate":"active"}

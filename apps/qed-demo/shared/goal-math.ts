@@ -7,8 +7,9 @@
  * by default none is counted. A contribution is the monthly figure, except the last, which takes only what is left, so
  * the set-aside never goes past its target.
  *
- * Every figure QED offers is a whole rupee rounded so that following it reaches the target: the monthly figure, and,
- * when a goal is behind, the remedies (that much more a month, a later date the schedule reaches it on, or a sum now).
+ * Every figure QED offers is a whole unit of the goal's currency (`unit` smallest units: 100 for the rupee and every currency
+ * with two decimals, 1 for the yen, 1,000 for the dinar; R17) rounded so that following it reaches the target: the monthly
+ * figure, and, when a goal is behind, the remedies (that much more a month, a later date the schedule reaches it on, or a sum now).
  * Each is searched for with the same projection that decides "on track", so a remedy and the rule cannot disagree.
  * Without growth the arithmetic is exact and each figure is the least that works; with growth it still reaches the
  * target (shared/goal-math.test.ts, properties over random goals).
@@ -35,6 +36,11 @@ export interface GoalInputs {
   day: number
   /** The latest date the goal may be moved to: its instruction's authority lasts at most 400 days. */
   latest: string
+  /**
+   * The currency's smallest units in ONE whole unit (shared/home-money.ts minorPerUnit): the step of every figure offered. A
+   * hundred when not named, as it was when every goal was in a currency of two decimals.
+   */
+  unit?: number
 }
 export interface Projection {
   contributions: { date: string; amount: number }[]
@@ -56,13 +62,15 @@ export interface Remedies {
   now: { amount: number } | null
 }
 
-const RUPEE = 100
+/** One whole unit of a two-decimal currency, in its smallest units: the step when a goal does not name its own. */
+const HUNDRED = 100
+const unitOf = (i: { unit?: number }): number => { const u = i.unit ?? HUNDRED; if (!Number.isSafeInteger(u) || u < 1) throw new RangeError(`a goal's unit is a whole number of smallest units, at least 1: ${u}`); return u }
 const p2 = (n: number): string => String(n).padStart(2, '0')
 const parts = (date: string): [number, number, number] => date.split('-').map(Number) as [number, number, number]
 const daysIn = (y: number, m: number): number => new Date(Date.UTC(y, m, 0)).getUTCDate()
 const nextDay = (date: string): string => new Date(Date.parse(`${date}T00:00:00Z`) + 86_400_000).toISOString().slice(0, 10)
-/** Rounded up to a whole rupee. */
-const upToRupee = (paise: number): number => Math.ceil(paise / RUPEE) * RUPEE
+/** Rounded up to a whole unit. */
+const upToUnit = (minor: number, unit: number): number => Math.ceil(minor / unit) * unit
 
 /** Whole calendar months from one date to another (on or before the same day of the month), never negative. */
 export function monthsBetween(from: string, to: string): number {
@@ -118,35 +126,37 @@ export function project(i: GoalInputs): Projection {
   return { contributions, scheduled: Number(scheduled), growth: Number(growth), projected, onTrack: projected >= i.target, shortfall: Math.max(0, i.target - projected) }
 }
 
-/** The least whole number of rupees, from `lo` to `hi` (both in rupees), for which `ok` holds; `hi` must hold. */
-function least(lo: number, hi: number, ok: (rupees: number) => boolean): number {
+/** The least whole number of units, from `lo` to `hi` (both in whole units), for which `ok` holds; `hi` must hold. */
+function least(lo: number, hi: number, ok: (units: number) => boolean): number {
   while (lo < hi) { const mid = Math.floor((lo + hi) / 2); if (ok(mid)) hi = mid; else lo = mid + 1 }
   return hi
 }
 
 /**
- * The monthly figure: the least whole number of rupees a month that reaches the target by the date, with the
+ * The monthly figure: the least whole number of units a month that reaches the target by the date, with the
  * contributions scheduled. Null when no contribution falls before the date (only a sum now, or a later date, can help).
  */
 export function monthlyFor(i: Omit<GoalInputs, 'monthly'>): number | null {
+  const unit = unitOf(i)
   const need = i.target - i.balance
   if (need <= 0) return 0
   const open = i.runs.filter((r) => r.amount === undefined).length
   if (open === 0) return project({ ...i, monthly: 0 }).onTrack ? 0 : null
   // every open contribution at this much reaches the target with no growth at all, whatever is already planned
-  const hi = upToRupee(Math.ceil(need / open)) / RUPEE
-  return least(0, hi, (r) => project({ ...i, monthly: r * RUPEE }).onTrack) * RUPEE
+  const hi = upToUnit(Math.ceil(need / open), unit) / unit
+  return least(0, hi, (r) => project({ ...i, monthly: r * unit }).onTrack) * unit
 }
 
 /** When a goal is behind: what more a month, which later date, or what sum now brings it back on track. */
 export function remedies(i: GoalInputs): Remedies {
   if (project(i).onTrack) return { more: null, later: null, now: null }
+  const unit = unitOf(i)
   const need = i.target - i.balance
   // more a month: the first open contribution alone would carry everything that is missing at `need` more
   const open = i.runs.some((r) => r.amount === undefined)
-  const extra = open ? least(1, upToRupee(need) / RUPEE, (r) => project({ ...i, monthly: i.monthly + r * RUPEE }).onTrack) * RUPEE : null
+  const extra = open ? least(1, upToUnit(need, unit) / unit, (r) => project({ ...i, monthly: i.monthly + r * unit }).onTrack) * unit : null
   // a sum now: everything that is missing, set aside today, is enough
-  const now = least(1, upToRupee(need) / RUPEE, (r) => project({ ...i, balance: i.balance + r * RUPEE }).onTrack) * RUPEE
+  const now = least(1, upToUnit(need, unit) / unit, (r) => project({ ...i, balance: i.balance + r * unit }).onTrack) * unit
   // a later date: the schedule carried on past the date, contribution by contribution, up to the latest date allowed
   let later: Remedies['later'] = null
   const after = runDates(i.day, nextDay(i.date), i.latest)

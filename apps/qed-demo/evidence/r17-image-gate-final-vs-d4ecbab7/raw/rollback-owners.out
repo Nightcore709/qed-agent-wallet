@@ -1,0 +1,4 @@
+root:node 1771 /data
+node:qedapp 3770 /data/app
+node:qedapp 660 /data/app/qed.db
+node:node 700 /data/app/rail

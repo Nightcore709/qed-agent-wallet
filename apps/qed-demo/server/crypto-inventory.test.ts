@@ -26,4 +26,31 @@ describe('the cryptographic inventory', () => {
     expect(primitivesIn(`import { createHash, randomBytes as rb, type KeyObject } from "node:crypto"\nconst x = crypto.subtle.digest\nimport { p256 } from '@noble/curves/p256'\nimport { startRegistration } from '@simplewebauthn/browser'`))
       .toEqual(['@noble/curves/p256', '@simplewebauthn/browser', 'node:crypto.KeyObject', 'node:crypto.createHash', 'node:crypto.randomBytes', 'webcrypto.subtle'])
   })
+
+  // R17 (security lane): the inventory's roots missed chain/accounts/webauthn.ts, chain/terms.ts and the scripts under chain/,
+  // and its patterns knew only the static `from "node:crypto"` form.
+  it('looks at the whole application, so no folder can fall outside it (chain/accounts, chain/terms.ts, chain/scripts)', () => {
+    const found = discover(app)
+    for (const f of ['chain/accounts/webauthn.ts', 'chain/terms.ts', 'chain/scripts/verify-vendored.mjs', 'chain/scripts/fork-cosigner.mjs', 'chain/zk-optional/enable.mjs', 'browser/support/r15.ts']) expect(Object.keys(found), f).toContain(f)
+    expect(Object.keys(found).filter((f) => /^chain\/(vendor|third-party-source)\/|node_modules|\.test\.|\.t\.sol$/.test(f))).toEqual([])
+  })
+
+  it('reads every way of reaching node:crypto: dynamic import(), require, the bare name, export-from, a default import', () => {
+    expect(primitivesIn(`const { createHash, randomBytes: rb } = await import('node:crypto')`)).toEqual(['node:crypto.createHash', 'node:crypto.randomBytes'])
+    expect(primitivesIn(`const { createHmac } = require("node:crypto")`)).toEqual(['node:crypto.createHmac'])
+    expect(primitivesIn(`const h = (await import('node:crypto')).createHash('sha256')`)).toEqual(['node:crypto.createHash'])
+    expect(primitivesIn(`const h = require('crypto').createHash('sha256')`)).toEqual(['node:crypto.createHash'])
+    expect(primitivesIn(`const c = require('node:crypto'); c.sign(null, d, k)`)).toEqual(['node:crypto.*'])
+    expect(primitivesIn(`const c = await import('crypto')`)).toEqual(['node:crypto.*'])
+    expect(primitivesIn(`import { createHash } from 'crypto'`)).toEqual(['node:crypto.createHash'])
+    expect(primitivesIn(`import crypto from 'node:crypto'`)).toEqual(['node:crypto.*'])
+    expect(primitivesIn(`import crypto, { createHash } from 'node:crypto'`)).toEqual(['node:crypto.*', 'node:crypto.createHash'])
+    expect(primitivesIn(`export { createHash } from 'node:crypto'`)).toEqual(['node:crypto.createHash'])
+    expect(primitivesIn(`import type { KeyObject } from 'node:crypto'`)).toEqual(['node:crypto.KeyObject'])
+    expect(primitivesIn(`const { privateKeyToAccount } = await import('viem/accounts')`)).toEqual(['viem.privateKeyToAccount'])
+    expect(primitivesIn(`const { p256 } = await import('@noble/curves/p256')`)).toEqual(['@noble/curves/p256'])
+    // an unrelated block before a destructuring must not be read as its names
+    expect(primitivesIn(`const p = person(key)\nconst s = p.passkey\nconst { createPrivateKey } = await import('node:crypto')`)).toEqual(['node:crypto.createPrivateKey'])
+    expect(primitivesIn(`import { thing } from './crypto-helpers.ts'\nconst x = require('./crypto')`)).toEqual([])
+  })
 })

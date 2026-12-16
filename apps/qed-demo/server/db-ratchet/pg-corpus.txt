@@ -1,0 +1,8 @@
+server/approval-proof.ts	bind: number-for-text	SELECT MIN(id) id FROM audit WHERE user_id = ? AND action = 'approval.	1
+server/core.ts	no such table: passkeys	SELECT COUNT(*) n FROM passkeys	1
+server/earn-chain.ts	bind: number-for-text	SELECT id, title, state, created_at, meta_json, user_id FROM earn_jobs	2
+server/engine.ts	bind: number-for-text	UPDATE heartbeats SET beat_at = ?, detail_json = ? WHERE service = 'en	1
+server/new-payee.ts	bind: number-for-text	SELECT 1 FROM actions WHERE user_id = ? AND kind = 'payment' AND state	1
+server/owner.ts	bind: number-for-text	SELECT id, state FROM actions WHERE user_id = ? AND kind = 'payment' A	1
+server/passkeys.ts	bind: number-for-text	SELECT 1 FROM security_events WHERE person_id = ? AND kind = 'recovery	1
+server/setaside.ts	bind: number-for-text	SELECT json_extract(params_json, '$.amount') a, json_extract(params_js	1

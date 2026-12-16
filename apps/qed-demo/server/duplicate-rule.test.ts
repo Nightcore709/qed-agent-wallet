@@ -8,6 +8,7 @@ import { addAbroadPayee, DUPLICATE_WINDOW_MS as ABROAD_WINDOW, payAbroad, prepar
 import { confirmApproval } from './approvals.ts'
 import { DUPLICATE_RULE, DUPLICATE_WINDOW_MS, repeatsEarlier } from './duplicates.ts'
 import { makeKit } from './testkit.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 const T1 = Date.parse('2026-11-25T05:00:00Z')
 const HOUR = 3_600_000
@@ -34,7 +35,7 @@ describe('a payment abroad held by the shared rule', () => {
     const k = makeKit({ start: T1 })
     const p = addAbroadPayee(k.db, k.userId, { name: 'Anita Rao', country: 'US', currency: 'USD', routing: '021000021', account: '123456789' }, k.clock.now())
     const ask = (extra: object = {}) => prepareAbroad(k.ctx, k.userId, { payeeId: p.id, amount: '100.00', purpose: 'gift', from: 'INR', ...extra })
-    const pay = (pv: { approvalId: string; docHash: string }) => { confirmApproval(k.db, k.userId, pv.approvalId, { method: 'passkey', docHash: pv.docHash }, k.clock.now()); return payAbroad(k.ctx, k.userId, pv.approvalId) }
+    const pay = (pv: { approvalId: string; docHash: string }) => { approveWithPasskey(k.db, k.userId, pv.approvalId, k.clock.now()); return payAbroad(k.ctx, k.userId, pv.approvalId) }
     return { k, p, ask, pay }
   }
   it('holds a payment exactly 24 hours later, as the domestic rule does (the edge counts); not one millisecond after', () => {

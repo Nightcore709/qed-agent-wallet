@@ -13,17 +13,20 @@ import { istInstant } from './core.ts'
 import { stepAllActions } from './execute.ts'
 import { DEFAULT_OPENING } from './household.ts'
 import { available, balance, post, verifyLedger } from './ledger.ts'
-import { liquidity } from './liquidity.ts'
+import { readFileSync } from 'node:fs'
+import { liquidity, programUsage } from './liquidity.ts'
 import { addPayee, previewAction, submitApprovedAction } from './owner.ts'
-import { activateProgram, buildDraft, kindSpec, loadProgram, pauseProgram, requestProgramApproval, resumeProgram, revokeProgram, saveDraft } from './programs.ts'
+import { activateProgram, buildDraft, discardDraft, kindSpec, loadProgram, pauseProgram, requestProgramApproval, resumeProgram, revokeProgram, saveDraft } from './programs.ts'
 import { sha256hex, verifyChain } from './receipts.ts'
 import { cancelRun, requestRunApproval, runTick, schedulerTick, triggerTick } from './runner.ts'
 import { defaultDay, goalNeeds, goalView, prepareRelease, releaseSetAside } from './goals.ts'
 import { goalAccount } from './setaside.ts'
 import { type Kit, makeKit, T0 } from './testkit.ts'
 import type { Authority } from './types.ts'
+import { listPrograms } from './views.ts'
 import { overview, worstCase } from './valuation.ts'
 import { needsYou } from './views.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 const DAY = 86_400_000
 const HOLIDAY = { name: 'Holiday in Goa', target: 5_000_000, date: '2027-03-31' }
@@ -41,7 +44,7 @@ async function at(k: Kit, when: number): Promise<void> { k.clock.advance(Math.ma
 function sign(k: Kit, programId: string): void {
   // a test instruction that runs every few minutes under a small monthly limit: the owner accepts that contradiction here
   const req = requestProgramApproval(k.ctx, k.userId, programId, ['schedule-over-limit'])
-  confirmApproval(k.db, k.userId, req.approvalId, { method: 'passkey', docHash: sha256hex(req.draft.document) }, k.clock.now())
+  approveWithPasskey(k.db, k.userId, req.approvalId, k.clock.now())
   activateProgram(k.ctx, k.userId, programId, req.approvalId)
 }
 function goal(k: Kit, params: Record<string, unknown> = HOLIDAY, authority: Partial<Authority> = {}): string {
@@ -52,7 +55,7 @@ function goal(k: Kit, params: Record<string, unknown> = HOLIDAY, authority: Part
 async function approveWaiting(k: Kit, programId: string): Promise<void> {
   const r = k.db.get<{ id: string }>(`SELECT id FROM runs WHERE program_id = ? AND state = 'awaiting_approval'`, programId)!
   const req = requestRunApproval(k.ctx, k.userId, r.id)
-  confirmApproval(k.db, k.userId, req.approvalId, { method: 'passkey', docHash: req.docHash }, k.clock.now())
+  approveWithPasskey(k.db, k.userId, req.approvalId, k.clock.now())
   await cycle(k); await cycle(k)
 }
 const setAside = (k: Kit, id: string): bigint => balance(k.db, k.userId, goalAccount(id))
@@ -62,6 +65,17 @@ const sound = (k: Kit) => { expect(verifyLedger(k.db, k.userId)).toEqual([]); ex
 const refusedFields = (fn: () => unknown): Record<string, string> => { try { fn() } catch (e) { return (e as { fields?: Record<string, string> }).fields ?? {} } throw new Error('expected a refusal') }
 
 describe('a goal becomes a standing instruction with QED\'s monthly figure', () => {
+  it('the signed limit in all never exceeds the goal, whatever the monthly figure rounds up to (G-WALK W-11)', () => {
+    const k = makeKit()
+    // six contributions of ₹8,334 (₹50,000 / 6, rounded up to the rupee) come to ₹50,004; the goal is ₹50,000
+    const d = buildDraft(k.ctx, k.userId, 'goal', { ...HOLIDAY, date: '2027-05-31' }, {}, T0)
+    expect(d.params).toMatchObject({ target: 5_000_000, amount: 833_400 })
+    expect((d.authority as Authority).maxRuns).toBe(6)
+    expect(d.doc.ceilingPaise).toBe(5_000_000)
+    expect(d.doc.ceiling).toContain('at most ₹50,000 before')
+    expect(d.doc.ceiling).not.toContain('50,004')
+    expect(d.doc.limits[0]).toBe('At most ₹50,000 in all, the goal itself: the last contribution is only what is still missing.')
+  })
   it('works out the monthly figure, asks first by default, and binds its limits and end to the goal', () => {
     const k = makeKit()
     const d = buildDraft(k.ctx, k.userId, 'goal', HOLIDAY, { maxPerRun: 99_000_000, maxPerMonth: 99_000_000, expiresAt: T0 + 300 * DAY }, T0)
@@ -162,11 +176,9 @@ describe('contributions, and the set-aside no instruction can spend', () => {
     const l = liquidity(k.db, k.userId, now)
     expect(l.available).toBe(Number(available(k.db, k.userId, 'bank')))
     // spend everything that is free by hand; then an instruction's run finds nothing it may take, though the set-aside holds ₹12,500
-    const payee = addPayee(k.db, k.userId, { name: 'Ravi Kumar', handle: 'ravi.kumar@upi', category: 'family' }, now)
-    const pv = await previewAction(k.ctx, k.userId, { kind: 'payment', purpose: 'spend', payeeId: payee.id, amount: l.free })
-    confirmApproval(k.db, k.userId, pv.approvalId, { method: 'passkey', docHash: pv.docHash }, k.clock.now())
-    submitApprovedAction(k.ctx, k.userId, pv.approvalId)
-    await cycle(k); k.clock.advance(3000); await cycle(k)
+    // R17 RISK (round 3): a payment over the 24-hour amount tier is refused in paper (O-32 applies to bills only), so the free money is spent by a ledger entry: the same effect, with no payment to check
+    // R17 (the floor lane, P8): the free money is moved into the fixed deposit, which the worst case counts, not spent. Old: ledger entry bank -> exp:spend. New: bank -> fd. Reason: spent, the worst case falls below the floor too, and the second floor check (whose words start "Counting the ₹1,20,000.00 on record") speaks before the reserve's; the test is about the reserve and the set-aside, so the worst case is kept as it was.
+    post(k.db, { userId: k.userId, ts: k.clock.now(), kind: 'spend', ref: 'goals-test-spend-free', memo: 'spent by hand', lines: [{ account: 'bank', amount: -BigInt(l.free) }, { account: 'fd', amount: BigInt(l.free) }] })
     k.nav('amfi:120716', '2026-12-01', '250.1234')
     const inv = saveDraft(k.ctx, k.userId, { kind: 'invest', params: { instrumentId: 'amfi:120716', amount: 100_000, schedule: { type: 'every', minutes: 5 } }, authority: { expiresAt: k.clock.now() + 10 * DAY, runMode: 'auto', maxPerRun: 100_000, maxPerMonth: 1_000_000 } })
     sign(k, inv.programId)
@@ -280,7 +292,7 @@ describe('on track, behind, and the remedies', () => {
     expect(pv.summary).toBe('Set aside ₹12,500 for Holiday in Goa')
     expect(pv.lines[0]).toMatchObject({ label: 'To', value: 'The set-aside for Holiday in Goa, inside your own bank' })
     expect(pv.worst.after).toBe(pv.worst.before) // moving money into one's own set-aside does not change the worst case
-    confirmApproval(k.db, k.userId, pv.approvalId, { method: 'passkey', docHash: pv.docHash }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, pv.approvalId, k.clock.now())
     submitApprovedAction(k.ctx, k.userId, pv.approvalId)
     await cycle(k); await cycle(k)
     expect(setAside(k, id)).toBe(1_250_000n)
@@ -309,7 +321,7 @@ describe('reached, date passed, stopped, and releasing the money', () => {
     const id = goal(k, HOLIDAY, { runMode: 'auto' })
     // ₹45,000 set aside by hand first: the December contribution then moves ₹5,000, not the monthly ₹12,500
     const pv = await previewAction(k.ctx, k.userId, { kind: 'payment', purpose: 'goal', goalId: id, amount: 4_500_000 })
-    confirmApproval(k.db, k.userId, pv.approvalId, { method: 'passkey', docHash: pv.docHash }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, pv.approvalId, k.clock.now())
     submitApprovedAction(k.ctx, k.userId, pv.approvalId)
     await cycle(k); await cycle(k)
     await at(k, DEC2 + 1000)
@@ -338,6 +350,48 @@ describe('reached, date passed, stopped, and releasing the money', () => {
     expect(goalNeeds(k.db, k.userId, k.clock.now())).toEqual([])
   })
 
+  it('composing the same goal again keeps one unsigned draft, never a silent second copy (G-WALK W-25)', () => {
+    const k = makeKit()
+    const drafts = () => k.db.all<{ id: string }>(`SELECT id FROM programs WHERE user_id = ? AND kind = 'goal' AND state = 'draft'`, k.userId).map((r) => r.id)
+    // "Review and sign" saves a draft; the sheet (or the tab) is closed; the same goal is composed and reviewed again
+    const first = saveDraft(k.ctx, k.userId, { kind: 'goal', params: HOLIDAY, authority: {} })
+    const again = saveDraft(k.ctx, k.userId, { kind: 'goal', params: HOLIDAY, authority: {} })
+    expect(again.programId).toBe(first.programId)
+    expect(again.version).toBe(first.version + 1)
+    expect(drafts()).toEqual([first.programId])
+    // one draft version is open: the earlier one is discarded, as when a draft is changed
+    expect(k.db.all<{ version: number; state: string }>('SELECT version, state FROM program_versions WHERE program_id = ? ORDER BY version', first.programId)).toEqual([{ version: 1, state: 'discarded' }, { version: 2, state: 'draft' }])
+    // the same name, amount and date with another day of the month is a draft of its own: nothing of the first is replaced
+    const otherDay = saveDraft(k.ctx, k.userId, { kind: 'goal', params: { ...HOLIDAY, schedule: { type: 'monthly', day: 9 } }, authority: {} })
+    expect(otherDay.programId).not.toBe(first.programId)
+    discardDraft(k.ctx, k.userId, otherDay.programId)
+    // another goal is another draft; so is the same goal once the first is signed (a signed instruction is never rewritten by a new one)
+    const other = saveDraft(k.ctx, k.userId, { kind: 'goal', params: { ...HOLIDAY, name: 'New laptop' }, authority: {} })
+    expect(other.programId).not.toBe(first.programId)
+    sign(k, first.programId)
+    expect(saveDraft(k.ctx, k.userId, { kind: 'goal', params: HOLIDAY, authority: {} }).programId).not.toBe(first.programId)
+    // and the draft's page says a draft was kept, with the way to delete it
+    const page = readFileSync(new URL('../src/screens/Instructions.tsx', import.meta.url), 'utf8')
+    expect(page).toContain('title="A draft was kept: it is not signed"')
+    expect(page).toMatch(/It does nothing until you sign it\..*Delete the draft/s)
+  })
+
+  it('in all it never moves more than the goal, even when money is taken back out on the way (G-WALK W-11)', async () => {
+    const k = makeKit()
+    const id = goal(k, { ...HOLIDAY, date: '2027-05-31' }, { runMode: 'auto' })
+    for (const day of ['2026-12-02', '2027-01-02', '2027-02-02', '2027-03-02', '2027-04-02']) await at(k, istInstant(day, '10:00') + 1000)
+    expect(setAside(k, id)).toBe(4_167_000n)
+    // the owner takes everything back out: the goal is as far away as at the start, and five of the six runs are used
+    const p = prepareRelease(k.ctx, k.userId, id, {})
+    approveWithPasskey(k.db, k.userId, p.approvalId, k.clock.now())
+    releaseSetAside(k.ctx, k.userId, id, p.approvalId)
+    await at(k, istInstant('2027-05-02', '10:00') + 1000)
+    // the sixth contribution is what is left of the goal's ₹50,000 (₹8,330), not the monthly ₹8,334
+    expect(setAside(k, id)).toBe(833_000n)
+    expect(programUsage(k.db, id, 0)).toBe(5_000_000n)
+    sound(k)
+  })
+
   it('releasing needs the owner\'s confirmed approval of the exact terms, moves the money back once, and is recorded', async () => {
     const k = makeKit()
     const id = goal(k, HOLIDAY, { runMode: 'auto' })
@@ -351,7 +405,7 @@ describe('reached, date passed, stopped, and releasing the money', () => {
     expect(p.requiresStepUp).toBe(true)
     // not confirmed: nothing moves
     expect(() => releaseSetAside(k.ctx, k.userId, id, p.approvalId)).toThrow(/Confirm the approval with your passkey first/)
-    confirmApproval(k.db, k.userId, p.approvalId, { method: 'passkey', docHash: p.docHash }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, p.approvalId, k.clock.now())
     const out = releaseSetAside(k.ctx, k.userId, id, p.approvalId)
     expect(out).toMatchObject({ released: 1_250_000, setAside: 0 })
     expect(setAside(k, id)).toBe(0n)
@@ -371,7 +425,7 @@ describe('reached, date passed, stopped, and releasing the money', () => {
     const id = goal(k, { name: 'School fees', target: 100_000, date: '2026-12-31' }, { runMode: 'auto' })
     await at(k, DEC2 + 1000) // reached: the instruction completes
     const p = prepareRelease(k.ctx, k.userId, id, {})
-    confirmApproval(k.db, k.userId, p.approvalId, { method: 'passkey', docHash: p.docHash }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, p.approvalId, k.clock.now())
     releaseSetAside(k.ctx, k.userId, id, p.approvalId)
     expect(goalView(k.db, k.userId, id, k.clock.now())).toMatchObject({ status: 'stopped', state: 'completed', ifNothing: 'Every contribution it was signed for has been made, and nothing is set aside. To save the rest, write a new goal.' })
   })
@@ -426,5 +480,14 @@ describe('gap 14: what a hand-written instruction assumes when the owner has not
     const short = makeKit({ opening: { ...DEFAULT_OPENING, bank: 5_000_000 } })
     short.nav('amfi:118701', '2026-11-17', '5400.12')
     expect(buildDraft(short.ctx, short.userId, 'sweep', { instrumentId: 'amfi:118701', keep: 1_000_000, minMove: 1_000_000 }, {}, T0).authority).toMatchObject({ maxPerRun: 1_000_000, maxPerMonth: 1_000_000 })
+  })
+})
+
+describe('R17 DELTA-G D-06: Your rules shows the limit the goal signed', () => {
+  it("a goal of ₹50,000 reads at most ₹50,000 in Your rules, the sheet's capped figure, not six rounded contributions' ₹50,004", () => {
+    const k = makeKit()
+    const id = goal(k, { ...HOLIDAY, date: '2027-05-31' })
+    const row = listPrograms(k.db, k.userId, k.clock.now()).find((p) => p.id === id)!
+    expect(row.ceiling).toBe(5_000_000)
   })
 })

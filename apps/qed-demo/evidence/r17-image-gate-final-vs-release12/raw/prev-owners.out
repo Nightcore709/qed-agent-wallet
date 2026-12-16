@@ -1,0 +1,4 @@
+node:node 711 /data
+node:node 700 /data/app
+node:node 600 /data/app/qed.db
+node:node 700 /data/app/rail

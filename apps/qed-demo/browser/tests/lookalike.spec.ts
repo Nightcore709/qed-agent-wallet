@@ -8,6 +8,7 @@
 import { expect, type Page, test } from '../support/test.ts'
 import { addAuthenticator } from '../support/passkey.ts'
 import { query } from '../support/stack.ts'
+import { fillHousehold } from '../support/household.ts' // R17 G-SETUP: every set-up field, typed
 
 const unique = (p: string) => `${p}${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`
 async function newOwner(page: Page): Promise<string> {
@@ -19,7 +20,7 @@ async function newOwner(page: Page): Promise<string> {
   await page.getByLabel('Name to sign with').fill(`Owner ${handle}`)
   await page.getByRole('button', { name: 'Create account with a passkey' }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
-  await page.getByRole('button', { name: 'Open the household' }).click()
+  await fillHousehold(page); await page.getByRole('button', { name: 'Open the household' }).click()
   await expect(page.getByRole('button', { name: 'Open the household' })).toHaveCount(0)
   return handle
 }
@@ -35,6 +36,7 @@ test('a look-alike payee is named as one before it is added and before a payment
   const name = page.getByLabel('Name', { exact: true }), address = page.getByLabel('Payment address')
   await name.fill('BESCOM Electricity')
   await address.fill('bescom.power@okaxis')
+  await page.locator('form.pay-add-form').getByLabel('Kind', { exact: true }).selectOption('utilities') // R17 G-FORMS2: a payee's kind is the person's to choose
   await page.getByRole('button', { name: 'Add this payee', exact: true }).click()
   await expect(page.getByRole('radiogroup', { name: 'To' }).getByRole('radio', { name: /^BESCOM Electricity \(/ })).toBeChecked()
 
@@ -44,6 +46,7 @@ test('a look-alike payee is named as one before it is added and before a payment
   // the look-alike: QED names the payee it imitates and why, and will not add it unconfirmed
   await name.fill('BЕSCOМ Electricity')
   await address.fill('bescom.power@okaxls')
+  await page.locator('form.pay-add-form').getByLabel('Kind', { exact: true }).selectOption('utilities')
   await page.getByRole('button', { name: 'Add this payee', exact: true }).click()
   const warning = page.getByText(/This payee looks like one you already have: BESCOM Electricity \(bescom\.power@okaxis\)/)
   await expect(warning).toBeVisible()
@@ -61,6 +64,7 @@ test('a look-alike payee is named as one before it is added and before a payment
   await expect(warning).toHaveCount(0)
   await expect(page.getByRole('button', { name: 'Add this payee', exact: true })).toBeEnabled()
   await address.fill('bescom.power@okaxls')
+  await page.locator('form.pay-add-form').getByLabel('Kind', { exact: true }).selectOption('utilities')
   await page.getByRole('button', { name: 'Add this payee', exact: true }).click()
   await expect(warning).toBeVisible()
   await expect(box).not.toBeChecked()

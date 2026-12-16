@@ -20,6 +20,7 @@ import { checkDates, dayStartIn, isDate, nextDay, type Period, PeriodError, type
 import { DEFAULT_ZONE } from '../shared/zone.ts'
 import { AppError, type Db } from './core.ts'
 import { BANK_ENTRIES, bankAccount, bankDelta, expectedLines, passbookLine } from './views.ts'
+import { homeMinor } from '../shared/home-money.ts'
 
 type Row = Record<string, unknown>
 const KINDS: PeriodKind[] = ['all', 'week', 'month', 'last-month', 'dates']
@@ -82,7 +83,7 @@ export function statement(db: Db, userId: string, now: number, period: Period, l
   const closing = opening + moneyIn - moneyOut
   // the same end read from the ledger directly: the two agree unless the book itself is broken, and then nothing is shown as if it added up
   const ledgerClosing = sumBefore(hi)
-  if (ledgerClosing !== closing) throw new AppError(500, 'ledger_broken', `This statement does not add up: its lines come to ${closing} paise and the ledger to ${ledgerClosing}. Nothing is shown as if it did.`)
+  if (ledgerClosing !== closing) throw new AppError(500, 'ledger_broken', `This statement does not add up: its lines come to ${closing} ${homeMinor()} and the ledger to ${ledgerClosing}. Nothing is shown as if it did.`)
 
   const take = Math.min(Math.max(limit, 1), 100_000)
   const rows = db.all<Row>(`${BANK_ENTRIES} AND e.seq >= ? AND e.seq < ? ORDER BY e.seq DESC LIMIT ?`, acc.id, userId, acc.id, lo, hi, take)

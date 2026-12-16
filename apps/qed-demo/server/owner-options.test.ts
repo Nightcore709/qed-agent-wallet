@@ -165,7 +165,7 @@ describe('R13 owner options on the wallet\'s side', () => {
     expect(done.jobId).toBeTruthy()
     const relayed = fake.seen.find((x) => x.path.endsWith('/recoveries'))!.body as { cosign: { publicKey: { x: string } }; signature: { r: string } }
     expect([relayed.cosign.publicKey.x, relayed.signature]).toEqual([g.x, codeSig]) // the guardian's key, and the code's signature as the person gave it
-    expect(db.get<{ n: number }>(`SELECT COUNT(*) n FROM notices WHERE user_id = ? AND kind = 'vault-recovery' AND title LIKE '%co-signed%'`, h.who.workspaceId)!.n).toBe(1)
+    expect(db.get<{ n: number }>(`SELECT COUNT(*) n FROM notices WHERE user_id = ? AND kind = 'vault-recovery' AND LOWER(title) LIKE LOWER('%co-signed%')`, h.who.workspaceId)!.n).toBe(1)
     // R13 review fix F1: the contact, misled, withdraws the co-signature: its own passkey only, over the cancel digest the vault
     // service gives for that recovery; the household is told; withdrawing twice is refused
     expect((guardianRequests(db, friend.who, T0 + 1050) as { cosigned: { requestId: string }[] }).cosigned.map((r) => r.requestId)).toEqual([begin.requestId])
@@ -178,7 +178,7 @@ describe('R13 owner options on the wallet\'s side', () => {
     const wd = await finishGuardianWithdraw(CFG, db, RP, friend.who, begin.requestId, { challengeId: wb.challengeId, response: friend.auth.get(wb.options as never) }, T0 + 1070) as { jobId: string }
     expect(fake.jobs.get(wd.jobId)!.result).toMatchObject({ outcome: 'executed' })
     expect((fake.sent(`/recoveries/${recId}/withdraw`)[0]!.body as { assertion: { publicKey: { x: string } } }).assertion.publicKey.x).toBe(g.x)
-    expect(db.get<{ n: number }>(`SELECT COUNT(*) n FROM notices WHERE user_id = ? AND kind = 'vault-recovery' AND title LIKE '%withdrew%'`, h.who.workspaceId)!.n).toBe(1)
+    expect(db.get<{ n: number }>(`SELECT COUNT(*) n FROM notices WHERE user_id = ? AND kind = 'vault-recovery' AND LOWER(title) LIKE LOWER('%withdrew%')`, h.who.workspaceId)!.n).toBe(1)
     expect((guardianRequests(db, friend.who, T0 + 1080) as { cosigned: unknown[] }).cosigned).toEqual([])
     await expect(beginGuardianWithdraw(CFG, db, RP, friend.who, begin.requestId, T0 + 1080)).rejects.toMatchObject({ code: 'already_withdrawn' })
     // a second recovery the contact declines: nothing is sent
@@ -212,7 +212,7 @@ describe('R13 owner options on the wallet\'s side', () => {
     const stopped = await stopVaultRecovery(CFG, db, confirmed(laptop), recId, T0 + 1040) as { jobId: string }
     expect(fake.jobs.get(stopped.jobId)!.result).toMatchObject({ outcome: 'executed', evidence: { recoveryId: recId } })
     expect(fake.sent(`/recoveries/${recId}/stop`).length).toBe(1)
-    expect(db.get<{ n: number }>(`SELECT COUNT(*) n FROM notices WHERE user_id = ? AND kind = 'vault-recovery' AND title LIKE '%stopped%'`, h.who.workspaceId)!.n).toBe(1)
+    expect(db.get<{ n: number }>(`SELECT COUNT(*) n FROM notices WHERE user_id = ? AND kind = 'vault-recovery' AND LOWER(title) LIKE LOWER('%stopped%')`, h.who.workspaceId)!.n).toBe(1)
     // not twice; never with a suspended passkey's confirmation, and never for someone else's vault
     await expect(stopVaultRecovery(CFG, db, confirmed(laptop), recId, T0 + 1050)).rejects.toMatchObject({ code: 'stop_refused' })
     // each attempt carries its own idempotency key, so a refused attempt is never replayed to a later one (re-check of H1)

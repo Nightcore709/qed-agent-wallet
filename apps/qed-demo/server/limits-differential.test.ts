@@ -16,6 +16,7 @@ import { sha256hex } from './receipts.ts'
 import { runTick, schedulerTick, triggerTick } from './runner.ts'
 import { type Kit, makeKit } from './testkit.ts'
 import type { Authority } from './types.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 const DAY = 86_400_000
 const PER = 100_000 // ₹1,000 a run
@@ -30,7 +31,7 @@ async function cycle(k: Kit): Promise<void> {
 function start(k: Kit, authority: Partial<Authority>): string {
   const d = saveDraft(k.ctx, k.userId, { kind: 'invest', params: { instrumentId: 'coindcx:BTCINR', amount: PER, schedule: { type: 'every', minutes: 1 } }, authority: { expiresAt: k.clock.now() + 30 * DAY, runMode: 'auto', ...authority } })
   const req = requestProgramApproval(k.ctx, k.userId, d.programId, ['schedule-over-limit'])
-  confirmApproval(k.db, k.userId, req.approvalId, { method: 'password', docHash: sha256hex(req.draft.document) }, k.clock.now())
+  approveWithPasskey(k.db, k.userId, req.approvalId, k.clock.now())
   activateProgram(k.ctx, k.userId, d.programId, req.approvalId)
   return d.programId
 }

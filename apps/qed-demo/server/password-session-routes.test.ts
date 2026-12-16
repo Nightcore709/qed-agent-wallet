@@ -17,6 +17,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { startApi } from './api.ts'
 import { loadConfig } from './core.ts'
 import { authenticatorFor, signUp, stepUp } from '../scripts/lib/passkey-client.ts'
+import { exampleSetup } from './household.ts' // R17 G-SETUP: set-up takes every field
 
 type J = Record<string, any>
 // A port of its own for each run: suites in other worktrees run the same files at the same time (a fixed port let one run's
@@ -45,7 +46,7 @@ describe('a session opened with a password', () => {
     await a.ok('POST', '/api/auth/signup', { handle: 'pwroutes', password: 'a long enough pass phrase', displayName: 'Password Person' })
     const me = await a.ok('GET', '/api/session')
     expect(me).toMatchObject({ authenticated: true, authMethod: 'password', stepUpFresh: false, hasPasskey: false })
-    const { profile } = await a.ok('POST', '/api/household', {})
+    const { profile } = await a.ok('POST', '/api/household', exampleSetup())
     // strengthening is allowed
     await a.ok('PATCH', '/api/profile', { line: profile.line + 1000 })
     const refused = async (m: string, p: string, b?: unknown) => { const r = await a.call(m, p, b); return [r.status, r.json.error?.code] }
@@ -142,7 +143,7 @@ describe('a session opened with a password', () => {
     await owner.ok('POST', '/api/security/passkeys/finish', { challengeId: a.challengeId, response: mine.create(a.options) })
     const second = await owner.call('POST', '/api/security/passkeys/finish', { challengeId: b.challengeId, response: theirs.create(b.options) })
     expect([second.status, second.json.error?.code]).toEqual([409, 'not_first'])
-    const keys = api.ctx.db.get<{ n: number }>("SELECT COUNT(*) n FROM webauthn_credentials c JOIN users u ON u.id = c.person_id WHERE u.handle = 'race-m2'")
+    const keys = api.ctx.db.get<{ n: number }>("SELECT COUNT(*) n FROM webauthn_credentials c JOIN users u ON u.id = c.person_id WHERE LOWER(u.handle) = LOWER('race-m2')")
     expect(keys?.n).toBe(1)
   })
 
@@ -151,7 +152,7 @@ describe('a session opened with a password', () => {
     const made = await owner.ok('POST', '/api/auth/signup', { handle: 'guard-m3', password: PW, displayName: 'Guarded Person' })
     const b = await owner.ok('POST', '/api/security/passkeys/begin')
     await owner.ok('POST', '/api/security/passkeys/finish', { challengeId: b.challengeId, response: key.create(b.options) })
-    await owner.ok('POST', '/api/household', {})
+    await owner.ok('POST', '/api/household', exampleSetup())
     // an instruction that holds the floor, as signed earlier with the passkey (written here directly: signing one is
     // covered by the instruction journeys)
     const now = Date.now()

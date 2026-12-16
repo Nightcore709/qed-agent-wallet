@@ -10,6 +10,8 @@
 .hz-frame { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) 3.5rem; gap: var(--s2); }
 .hz-axis { position: relative; order: 2; font-size: var(--t-micro); color: var(--ink-3); font-variant-numeric: tabular-nums lining-nums; }
 .hz-axis span { position: absolute; left: 0; transform: translateY(-50%); white-space: nowrap; }
+/* R17 review: the labels stand at the column's outer edge, so the last day's label, which runs a little past the plot, has room */
+.hz-axis span { left: auto; right: 0; }
 .hz-plot { position: relative; min-width: 0; cursor: crosshair; touch-action: pan-y; border-radius: var(--r-sm); }
 .hz-plot:focus-visible { outline-offset: 6px; }
 .hz-svg { display: block; overflow: visible; }
@@ -24,7 +26,7 @@
 .hz-glow { fill: none; stroke: var(--c2); stroke-width: 5; opacity: .22; }
 .hz-line { fill: none; stroke: var(--ink); stroke-width: 2.2; stroke-linejoin: round; stroke-linecap: round; }
 .hz-low-line { stroke: var(--due); stroke-width: 1; stroke-dasharray: 2 4; opacity: .8; }
-.hz-low-halo { fill: color-mix(in oklab, var(--due-mark) 26%, transparent); animation: halo 2.6s var(--ease-move) infinite; transform-box: fill-box; transform-origin: center; }
+.hz-low-halo { fill: none; stroke: var(--due-mark); stroke-width: 1.5; stroke-opacity: .55; animation: none; }
 .hz-low-dot { fill: var(--due-mark); stroke: var(--sheet); stroke-width: 2.5; }
 @keyframes halo { 50% { transform: scale(1.35); opacity: .4; } }
 .hz-svg .hz-today { fill: var(--ink-2); font-weight: 700; }
@@ -44,6 +46,9 @@
 .hz-tip li .in { color: var(--gain); }
 .hz-key { display: flex; flex-wrap: wrap; gap: var(--s2) var(--s5); font-size: var(--t-micro); color: var(--ink-3); }
 .hz-key span { display: inline-flex; align-items: center; gap: 6px; }
+/* R17 I-UX: an item that is text with a figure in it is one run of words, at every width: as a row of flex items the gap put a space
+   before the comma ("₹6,16,612.64 , Sat 6 Feb"). It was so only below 480 px. */
+.hz-key span span { display: block; }
 .hz-key b { color: var(--ink-2); font-weight: 650; }
 .hz-key i { display: inline-block; width: 14px; height: 10px; border-radius: 2px; }
 .hz-key .k-line { height: 2px; background: var(--ink); }
@@ -63,6 +68,4 @@
   .hz-tools .seg button { padding: 0 10px; }
   /* the axis labels are placed by their value, so they cannot wrap; they grow to 14 px and the column is wide enough for that */
   .hz-axis { font-size: min(var(--t-micro), 14px); }
-  /* the lowest-point item is text with a figure in it, not a row of flex items */
-  .hz-key span span { display: block; }
 }

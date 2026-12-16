@@ -12,6 +12,7 @@ import { expect, type Page, test } from '../support/test.ts'
 import { addAuthenticator } from '../support/passkey.ts'
 import { choosePayeeOnSpend } from '../support/payee.ts'
 import { extraPort, startExtraStack } from '../support/stack.ts'
+import { fillHousehold } from '../support/household.ts' // R17 G-SETUP: every set-up field, typed
 
 const PORT = Number(process.env.QED_NEW_PAYEE_PORT ?? extraPort(28))
 const HOLD_SEC = 40
@@ -34,7 +35,7 @@ async function newOwner(page: Page): Promise<string> {
   await page.getByLabel('Name to sign with').fill(`Owner ${handle}`)
   await page.getByRole('button', { name: 'Create account with a passkey' }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
-  await page.getByRole('button', { name: 'Open the household' }).click()
+  await fillHousehold(page); await page.getByRole('button', { name: 'Open the household' }).click()
   await expect(page.getByRole('button', { name: 'Open the household' })).toHaveCount(0)
   return handle
 }
@@ -63,6 +64,7 @@ test('a close match takes the registered name; a payment above the amount waits,
   await page.goto(`${s.base}/pay`)
   await page.getByLabel('Name', { exact: true }).fill('Ravi Kumaar')
   await page.getByLabel('Payment address').fill('ravi.kumar@upi')
+  await page.locator('form.pay-add-form').getByLabel('Kind', { exact: true }).selectOption('family') // R17 G-FORMS2: a payee's kind is the person's to choose
   await page.getByRole('button', { name: 'Add this payee' }).click()
   await expect(page.getByText('The paper bank holds a slightly different name', { exact: true })).toBeVisible()
   const names = page.locator('.pay-names')
@@ -74,9 +76,10 @@ test('a close match takes the registered name; a payment above the amount waits,
   const to = page.getByRole('radiogroup', { name: 'To' })
   await expect(to.getByRole('radio', { name: 'Ravi Kumar (ravi.kumar@upi)' })).toBeChecked()
   expect(s.query('SELECT name, name_check, registered_name FROM payees WHERE user_id = ?', person!.id)).toEqual([{ name: 'Ravi Kumar', name_check: 'match', registered_name: 'Ravi Kumar' }])
-  // the answer is shown with the payee before any payment
-  // with where the answer comes from and what it cannot tell (R13 section 4)
-  await expect(page.getByText(/^Name check: Matches the name the paper bank holds for this address: Ravi Kumar\. Made when the payee was added, against the paper bank's own directory on this QED installation; no real bank or NPCI was asked\. It can say only whether a name matches the one held for the address, not who controls the account or whether someone is pressing you to pay\.$/)).toBeVisible()
+  // the answer is shown with the payee before any payment; where the answer comes from and what it cannot tell (R13
+  // section 4) are in the terms the passkey signs, checked in the sheet below (R16 moved that note from the payee's line
+  // to the terms: src/screens/Pay.tsx, the payee's facts)
+  await expect(page.getByText(/^Name check: Matches the name the paper bank holds for this address: Ravi Kumar\.$/)).toBeVisible()
 
   /** Pay the chosen payee; the wait is said before the terms are asked for, and the sheet gives its time and reason. */
   async function payAndApprove(amount: string): Promise<void> {
@@ -88,7 +91,7 @@ test('a close match takes the registered name; a payment above the amount waits,
     await expect(sheet.getByText(new RegExp(`^It is sent at \\d+ \\w{3} \\d{4}, \\d\\d:\\d\\d IST, not before: Ravi Kumar was added today at \\d\\d:\\d\\d, and in a payee's first 24 hours what you send it above ₹5,000 waits ${HOLD_SEC} seconds \\(shortened on this test installation; set to 24 hours\\) before it is sent, as set in Safeguards\\. Until then you can cancel it on its record\\.$`))).toBeVisible()
     await expect(sheet.getByText(/^Not before \d+ \w{3} \d{4}, \d\d:\d\d IST$/)).toBeVisible()
     await expect(sheet.getByText('Matches the name the paper bank holds for this address: Ravi Kumar', { exact: true })).toBeVisible()
-    await expect(sheet.getByText(/against the paper bank's own directory on this QED installation; no real bank or NPCI was asked\./)).toBeVisible()
+    await expect(sheet.getByText(/against the paper bank's own directory on this QED installation; no real bank or NPCI was asked\. It can say only whether a name matches the one held for the address, not who controls the account or whether someone is pressing you to pay\./)).toBeVisible()
     await sheet.getByRole('button', { name: 'Approve and send with your passkey' }).click()
     await expect(sheet).toBeHidden()
   }
@@ -107,6 +110,8 @@ test('a close match takes the registered name; a payment above the amount waits,
   await expect(page.getByText('Approved and set aside: it leaves your bank when its wait ends')).toBeVisible()
   await expect(page.getByText(/^You approved it, and it waits before it is sent\. It is sent at \d\d:\d\d, not before\./)).toBeVisible()
   await expect(page.locator('.ac-hold-why')).toContainText('Ravi Kumar was added today at')
+  // R16: the record's stages are drawn once their fold, "Every stage, with its time", is opened (src/screens/Record.tsx)
+  await page.locator('details.ac-stages > summary').click()
   await expect(page.getByText(`Waits until ${dayTime(holdOf(first))}`, { exact: true })).toBeVisible()
   await page.getByRole('button', { name: 'Cancel this payment' }).click()
   await expect.poll(() => payments()[0]!.state).toBe('cancelled')
@@ -117,7 +122,10 @@ test('a close match takes the registered name; a payment above the amount waits,
   // Spend again: nobody is chosen on arrival, so nothing can be reviewed until the person chooses
   await page.goto(`${s.base}/pay`)
   await expect(to.getByRole('radio', { name: 'Ravi Kumar (ravi.kumar@upi)' })).not.toBeChecked()
-  await expect(page.getByRole('button', { name: 'See what this would do' })).toBeDisabled()
+  // R17 G-FORMS2: the button is never disabled without a reason: pressed, it says why by it, and focus moves to the payees
+  await page.getByRole('button', { name: 'See what this would do' }).click()
+  await expect(page.locator('#pay-review').getByTestId('submit-refusal')).toHaveText('Nothing was sent. Choose who to pay: it is marked above.')
+  await expect(to.getByRole('radio').first()).toBeFocused()
   await choosePayeeOnSpend(page, 'ravi.kumar@upi')
 
   // the second: it waits too, and the engine sends it when its wait ends, not before
@@ -132,6 +140,7 @@ test('a close match takes the registered name; a payment above the amount waits,
   const [setAside] = s.query<{ released_at: number }>('SELECT released_at FROM holds WHERE ref = ?', `act:${second.id}`)
   expect(setAside!.released_at).toBeGreaterThanOrEqual(holdOf(second))
   await page.goto(`${s.base}/record/${second.id}`)
+  await page.locator('details.ac-stages > summary').click()
   await expect(page.getByText('Its wait ended', { exact: true })).toBeVisible()
   await expect(page.getByText('Set aside to wait', { exact: true })).toBeVisible()
   await expect(page.getByText('Completed', { exact: true }).first()).toBeVisible()

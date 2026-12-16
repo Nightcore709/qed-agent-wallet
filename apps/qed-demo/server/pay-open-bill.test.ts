@@ -10,6 +10,7 @@ import { activateProgram, requestProgramApproval, saveDraft } from './programs.t
 import { sha256hex } from './receipts.ts'
 import { makeKit } from './testkit.ts'
 import { commitments } from './valuation.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 const DAY = 86_400_000
 
@@ -21,7 +22,7 @@ describe('a hand payment to a payee who has a bill on record (F20)', () => {
     if (covered) {
       const d = saveDraft(k.ctx, k.userId, { kind: 'bills', params: { payeeHandles: ['power@upi'], capPerBill: 300_000 }, authority: { expiresAt: k.clock.now() + 30 * DAY, maxPerRun: 300_000, maxPerMonth: 1_000_000, ...(runMode ? { runMode, ...(runMode === 'notify' ? { noticeSec: 3600 } : {}) } : {}) } })
       const req = requestProgramApproval(k.ctx, k.userId, d.programId, [])
-      confirmApproval(k.db, k.userId, req.approvalId, { method: 'passkey', docHash: sha256hex(req.draft.document) }, k.clock.now())
+      approveWithPasskey(k.db, k.userId, req.approvalId, k.clock.now())
       activateProgram(k.ctx, k.userId, d.programId, req.approvalId)
     }
     return { k, power, bill }
@@ -69,7 +70,7 @@ describe('one bill is paid once (R12 task comparison: ₹880 was paid twice)', (
     const terms = { kind: 'payment', amount: 88_000, purpose: 'bill', payeeId: power.id, billId: bill.id }
     // two sheets for the same bill, each approved: the first is sent, the second is refused when it is submitted
     const a = await previewAction(k.ctx, k.userId, terms), b = await previewAction(k.ctx, k.userId, terms)
-    for (const pv of [a, b]) confirmApproval(k.db, k.userId, pv.approvalId, { method: 'passkey', docHash: pv.docHash }, k.clock.now())
+    for (const pv of [a, b]) approveWithPasskey(k.db, k.userId, pv.approvalId, k.clock.now())
     const sent = submitApprovedAction(k.ctx, k.userId, a.approvalId)
     expect(() => submitApprovedAction(k.ctx, k.userId, b.approvalId)).toThrow(/already on its way or made/)
     expect(billPaymentUnderWay(k.db, k.userId, bill.id)).toMatchObject({ id: sent.id })

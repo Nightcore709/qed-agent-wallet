@@ -1,0 +1,3 @@
+strict: errors 3, s 110x18 inline-block auto; m 27x43 inline-block auto
+none:   errors 0, s 110x18 inline-block auto; m 27x43 inline-block auto
+pictures identical: true

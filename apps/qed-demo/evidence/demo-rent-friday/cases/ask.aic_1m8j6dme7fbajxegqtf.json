@@ -1,0 +1,1166 @@
+{
+ "format": "qed-evidence-case/v2",
+ "id": "ask.aic_1m8j6dme7fbajxegqtf",
+ "kind": "model-call",
+ "title": "Model call: 1 proposal (drafted)",
+ "outcome": "proposed",
+ "venue": "none",
+ "workspace": "usr_1m8j6dkh3386mem4nn2",
+ "assembledAt": "2026-11-30T15:30:12.361Z",
+ "sections": {
+  "1": {
+   "title": "The owner's objective and the bounded authority granted earlier",
+   "objective": {
+    "text": "Invest ₹70,000 in the same fund instead, once.",
+    "source": "the owner's question to Ask, as typed",
+    "at": "2026-11-28T23:04:07.879Z"
+   },
+   "instruments": [],
+   "statement": "A model call grants no authority. A proposal becomes an instruction only when the owner signs its exact document with a passkey."
+  },
+  "2": {
+   "title": "What the model selected, and what it was given",
+   "involved": true,
+   "isModel": false,
+   "label": "scripted-test-double",
+   "statement": "A scripted test double, NOT a model: it answers from a fixed file, and QED honours it only on an isolated test stack. Recorded as provider \"scripted\", model \"scripted-test-double\".",
+   "call": {
+    "id": "aic_1m8j6dme7fbajxegqtf",
+    "at": "2026-11-28T23:04:07.879Z",
+    "provider": "scripted",
+    "model": "scripted-test-double",
+    "ok": true,
+    "error": null,
+    "latencyMs": 1,
+    "usage": {
+     "responseId": null
+    },
+    "conversationId": "cnv_1m8j6dmedypgtvcv4ns",
+    "turnId": "trn_1m8j6dmed47rvkctddg"
+   },
+   "sent": {
+    "question": "Invest ₹70,000 in the same fund instead, once.",
+    "history": [],
+    "data": {
+     "asOf": "2026-11-28T23:04:07.879Z",
+     "money": {
+      "home": "INR",
+      "homeName": "Indian rupee",
+      "unitWord": "rupee",
+      "minorWord": "paise",
+      "rule": "Every money value is {amount, currency, text}: amount in whole units of that ISO 4217 currency. Write it with its code or sign as its text does. Never write another currency, never convert, never add amounts of different currencies."
+     },
+     "position": {
+      "bank": {
+       "amount": 108000,
+       "currency": "INR",
+       "text": "₹1,08,000"
+      },
+      "fixedDeposit": {
+       "amount": 0,
+       "currency": "INR",
+       "text": "₹0"
+      },
+      "holdingsValue": {
+       "amount": 0,
+       "currency": "INR",
+       "text": "₹0"
+      },
+      "bankReserve": {
+       "mustStayForWhatIsDue": {
+        "amount": 47906.46,
+        "currency": "INR",
+        "text": "₹47,906.46"
+       },
+       "freeBeyondThat": {
+        "amount": 60093.54,
+        "currency": "INR",
+        "text": "₹60,093.54"
+       },
+       "shortBy": {
+        "amount": 0,
+        "currency": "INR",
+        "text": "₹0"
+       },
+       "hardestDate": "2027-02-06",
+       "allowsFor": {
+        "incomeLateDays": 5,
+        "salariesLost": 1
+       }
+      },
+      "creditCardOwed": {
+       "amount": 0,
+       "currency": "INR",
+       "text": "₹0"
+      },
+      "personalLoanOwed": {
+       "amount": 0,
+       "currency": "INR",
+       "text": "₹0"
+      },
+      "homeLoanOwed": {
+       "amount": 0,
+       "currency": "INR",
+       "text": "₹0"
+      },
+      "worstCase": {
+       "amount": 83151,
+       "currency": "INR",
+       "text": "₹83,151"
+      },
+      "floor": {
+       "amount": 30000,
+       "currency": "INR",
+       "text": "₹30,000"
+      },
+      "cushionAboveFloor": {
+       "amount": 53151,
+       "currency": "INR",
+       "text": "₹53,151"
+      },
+      "worstCaseLimitsAreIllustrative": false
+     },
+     "creditCard": {
+      "recorded": "only the balance the card owes (position.creditCardOwed)",
+      "notRecorded": [
+       "statement balance",
+       "amount due or minimum payment",
+       "interest-bearing balance",
+       "grace period or interest-free days",
+       "the rate this card actually charges"
+      ],
+      "note": "State none of the unrecorded items. The only rate in DATA is rates.card, an example rate and not this card's own."
+     },
+     "profile": {
+      "monthlyIncome": {
+       "amount": 18000,
+       "currency": "INR",
+       "text": "₹18,000"
+      },
+      "monthlyEverydaySpending": {
+       "amount": 18000,
+       "currency": "INR",
+       "text": "₹18,000"
+      },
+      "personalLoanInstalment": {
+       "amount": 0,
+       "currency": "INR",
+       "text": "₹0"
+      },
+      "homeLoanInstalment": {
+       "amount": 0,
+       "currency": "INR",
+       "text": "₹0"
+      },
+      "investingHorizon": "not recorded"
+     },
+     "holdings": [],
+     "dueInNext30Days": [
+      {
+       "what": "Payee 5d0af9",
+       "amount": {
+        "amount": 1850,
+        "currency": "INR",
+        "text": "₹1,850"
+       },
+       "due": "2026-12-02T04:30:00.000Z",
+       "kind": "bill"
+      },
+      {
+       "what": "Payee 5a8a53",
+       "amount": {
+        "amount": 22000,
+        "currency": "INR",
+        "text": "₹22,000"
+       },
+       "due": "2026-12-04T04:30:00.000Z",
+       "kind": "bill"
+      },
+      {
+       "what": "Payee 7badad",
+       "amount": {
+        "amount": 999,
+        "currency": "INR",
+        "text": "₹999"
+       },
+       "due": "2026-12-04T04:30:00.000Z",
+       "kind": "bill"
+      }
+     ],
+     "programs": [],
+     "payees": [
+      {
+       "payee": "payee-5a8a53",
+       "category": "rent"
+      },
+      {
+       "payee": "payee-5d0af9",
+       "category": "utilities"
+      },
+      {
+       "payee": "payee-7badad",
+       "category": "utilities"
+      }
+     ],
+     "rates": {
+      "savings": {
+       "apr": "0.0275",
+       "box": [
+        "0.025",
+        "0.03"
+       ],
+       "status": "modelled",
+       "source": "an example savings-account rate range QED uses in India when your account's own rate is not on record",
+       "asOf": "2026-11-17"
+      },
+      "fixedDeposit": {
+       "apr": "0.0625",
+       "breakPenalty": "0.01",
+       "status": "modelled",
+       "source": "an example fixed-deposit rate QED uses in India when your deposit's own rate is not on record",
+       "asOf": "2026-11-17"
+      },
+      "card": {
+       "apr": "0.43",
+       "box": [
+        "0.40",
+        "0.46"
+       ],
+       "status": "modelled",
+       "source": "an example rate QED uses for credit cards in India when your card's own rate is not on record",
+       "asOf": "2026-11-17"
+      },
+      "personalLoan": {
+       "apr": "0.14",
+       "prepayCharge": "0.03",
+       "status": "modelled",
+       "source": "an example personal-loan rate QED uses in India when your loan's own rate is not on record",
+       "asOf": "2026-11-17"
+      },
+      "homeLoan": {
+       "apr": "0.0875",
+       "box": [
+        "0.08",
+        "0.095"
+       ],
+       "status": "modelled",
+       "source": "an example home-loan rate QED uses in India when your loan's own rate is not on record",
+       "asOf": "2026-11-17"
+      }
+     },
+     "ratesNote": "A rate here is an example rate, not a rate recorded for this household's own accounts. If you quote one, call it an example rate and say what its \"source\" says.",
+     "cashFlow": {
+      "countedMonthlyOutflows": [
+       {
+        "what": "Everyday spending (your figure)",
+        "amount": {
+         "amount": 18000,
+         "currency": "INR",
+         "text": "₹18,000"
+        }
+       },
+       {
+        "what": "Registered bills due in the next 30 days (3)",
+        "amount": {
+         "amount": 24849,
+         "currency": "INR",
+         "text": "₹24,849"
+        }
+       }
+      ],
+      "monthlySpareAfterOutflowsAndInstalments": {
+       "amount": -24849,
+       "currency": "INR",
+       "text": "−₹24,849"
+      },
+      "note": "A negative spare figure means the recorded outflows exceed the recorded income."
+     },
+     "qedCalculations": {
+      "dueInNext30DaysTotal": {
+       "amount": 24849,
+       "currency": "INR",
+       "text": "₹24,849"
+      },
+      "dueNote": "The registered bills and loan instalments that fall due in the next 30 days, added up (the total of dueInNext30Days that QED counts as certain)."
+     },
+     "investing": {
+      "available": true,
+      "note": "Funds and digital assets below are priced in INR and can be bought by this household."
+     },
+     "marketEvidence": {
+      "available": true,
+      "note": "Only the past changes below, each between its two dates, are market evidence here. They are past changes, not forecasts, and say nothing about whether prices are cheap or dear.",
+      "items": [
+       {
+        "name": "HDFC Overnight Fund (Direct, Growth)",
+        "from": "2025-11-27",
+        "to": "2026-11-27",
+        "percent": 4.4
+       },
+       {
+        "name": "ICICI Prudential Nifty Next 50 Index Fund (Direct, Growth)",
+        "from": "2025-11-27",
+        "to": "2026-11-27",
+        "percent": 45.2
+       },
+       {
+        "name": "Kotak Arbitrage Fund (Direct, Growth)",
+        "from": "2025-11-27",
+        "to": "2026-11-27",
+        "percent": 3.8
+       },
+       {
+        "name": "Motilal Oswal S&P 500 Index Fund (Direct, Growth)",
+        "from": "2025-11-27",
+        "to": "2026-11-27",
+        "percent": 25.1
+       },
+       {
+        "name": "Nippon India Liquid Fund (Direct, Growth)",
+        "from": "2025-11-27",
+        "to": "2026-11-27",
+        "percent": 4.8
+       },
+       {
+        "name": "Nippon India Money Market Fund (Direct, Growth)",
+        "from": "2025-11-27",
+        "to": "2026-11-27",
+        "percent": 4.8
+       },
+       {
+        "name": "Parag Parikh Flexi Cap Fund (Direct, Growth)",
+        "from": "2025-11-27",
+        "to": "2026-11-27",
+        "percent": 12.7
+       },
+       {
+        "name": "SBI Gold Fund (Direct, Growth)",
+        "from": "2025-11-27",
+        "to": "2026-11-27",
+        "percent": -3.1
+       }
+      ]
+     },
+     "checks": {
+      "cardRepaymentOf50000": null,
+      "noteOnCertification": "Only the paydown kind can be certified; QED recomputes it before anything runs. A plan is certified only if two independent checkers agree it never leaves the household worse off, or deeper in a shortfall, than doing nothing in every approved scenario."
+     },
+     "instruments": [
+      {
+       "instrumentId": "coindcx:BTCINR",
+       "name": "Bitcoin in rupees",
+       "type": "digital asset traded in rupees",
+       "quoteCurrency": "INR",
+       "price": {
+        "amount": 5209797.8,
+        "currency": "INR",
+        "text": "₹52,09,797.80"
+       },
+       "priceType": "bid",
+       "priceAgeSeconds": 2,
+       "stale": false,
+       "pastYear": null,
+       "limitUsedForWorstCase": "0.50"
+      },
+      {
+       "instrumentId": "coindcx:ETHINR",
+       "name": "Ether in rupees",
+       "type": "digital asset traded in rupees",
+       "quoteCurrency": "INR",
+       "price": {
+        "amount": 260489.89,
+        "currency": "INR",
+        "text": "₹2,60,489.89"
+       },
+       "priceType": "bid",
+       "priceAgeSeconds": 2,
+       "stale": false,
+       "pastYear": null,
+       "limitUsedForWorstCase": "0.50"
+      },
+      {
+       "instrumentId": "coindcx:USDTINR",
+       "name": "Tether in rupees",
+       "type": "digital asset traded in rupees",
+       "quoteCurrency": "INR",
+       "price": {
+        "amount": 86.66,
+        "currency": "INR",
+        "text": "₹86.66"
+       },
+       "priceType": "bid",
+       "priceAgeSeconds": 2,
+       "stale": false,
+       "pastYear": null,
+       "limitUsedForWorstCase": "0.10"
+      },
+      {
+       "instrumentId": "xus:AAPL",
+       "name": "Apple (paper, US)",
+       "type": "US share or ETF, priced in US dollars (only the owner places orders for it)",
+       "quoteCurrency": "USD",
+       "price": {
+        "amount": 199.94,
+        "currency": "USD",
+        "text": "USD 199.94"
+       },
+       "priceType": "bid",
+       "priceAgeSeconds": 2,
+       "stale": false,
+       "pastYear": null,
+       "limitUsedForWorstCase": "0.40"
+      },
+      {
+       "instrumentId": "xchg:HDFCBANK",
+       "name": "HDFC Bank (paper)",
+       "type": "digital asset traded in rupees",
+       "quoteCurrency": "INR",
+       "price": {
+        "amount": 1499.55,
+        "currency": "INR",
+        "text": "₹1,499.55"
+       },
+       "priceType": "bid",
+       "priceAgeSeconds": 2,
+       "stale": false,
+       "pastYear": null,
+       "limitUsedForWorstCase": "0.35"
+      },
+      {
+       "instrumentId": "xus:MSFT",
+       "name": "Microsoft (paper, US)",
+       "type": "US share or ETF, priced in US dollars (only the owner places orders for it)",
+       "quoteCurrency": "USD",
+       "price": {
+        "amount": 399.88,
+        "currency": "USD",
+        "text": "USD 399.88"
+       },
+       "priceType": "bid",
+       "priceAgeSeconds": 2,
+       "stale": false,
+       "pastYear": null,
+       "limitUsedForWorstCase": "0.35"
+      },
+      {
+       "instrumentId": "xus:NVDA",
+       "name": "NVIDIA (paper, US)",
+       "type": "US share or ETF, priced in US dollars (only the owner places orders for it)",
+       "quoteCurrency": "USD",
+       "price": {
+        "amount": 119.96,
+        "currency": "USD",
+        "text": "USD 119.96"
+       },
+       "priceType": "bid",
+       "priceAgeSeconds": 2,
+       "stale": false,
+       "pastYear": null,
+       "limitUsedForWorstCase": "0.55"
+      },
+      {
+       "instrumentId": "xchg:RELIANCE",
+       "name": "Reliance Industries (paper)",
+       "type": "digital asset traded in rupees",
+       "quoteCurrency": "INR",
+       "price": {
+        "amount": 999.7,
+        "currency": "INR",
+        "text": "₹999.70"
+       },
+       "priceType": "bid",
+       "priceAgeSeconds": 2,
+       "stale": false,
+       "pastYear": null,
+       "limitUsedForWorstCase": "0.35"
+      },
+      {
+       "instrumentId": "xchg:TCS",
+       "name": "Tata Consultancy Services (paper)",
+       "type": "digital asset traded in rupees",
+       "quoteCurrency": "INR",
+       "price": {
+        "amount": 2999.1,
+        "currency": "INR",
+        "text": "₹2,999.10"
+       },
+       "priceType": "bid",
+       "priceAgeSeconds": 2,
+       "stale": false,
+       "pastYear": null,
+       "limitUsedForWorstCase": "0.35"
+      },
+      {
+       "instrumentId": "xus:QQQ",
+       "name": "Invesco QQQ Trust (paper, US)",
+       "type": "US share or ETF, priced in US dollars (only the owner places orders for it)",
+       "quoteCurrency": "USD",
+       "price": {
+        "amount": 449.95,
+        "currency": "USD",
+        "text": "USD 449.95"
+       },
+       "priceType": "bid",
+       "priceAgeSeconds": 2,
+       "stale": false,
+       "pastYear": null,
+       "limitUsedForWorstCase": "0.35"
+      },
+      {
+       "instrumentId": "xchg:GOLDBEES",
+       "name": "Nippon India ETF Gold BeES (paper)",
+       "type": "digital asset traded in rupees",
+       "quoteCurrency": "INR",
+       "price": {
+        "amount": 102.68,
+        "currency": "INR",
+        "text": "₹102.68"
+       },
+       "priceType": "bid",
+       "priceAgeSeconds": 2,
+       "stale": false,
+       "pastYear": null,
+       "limitUsedForWorstCase": "0.15"
+      },
+      {
+       "instrumentId": "xchg:NIFTYBEES",
+       "name": "Nippon India ETF Nifty 50 BeES (paper)",
+       "type": "digital asset traded in rupees",
+       "quoteCurrency": "INR",
+       "price": {
+        "amount": 289.3,
+        "currency": "INR",
+        "text": "₹289.30"
+       },
+       "priceType": "bid",
+       "priceAgeSeconds": 2,
+       "stale": false,
+       "pastYear": null,
+       "limitUsedForWorstCase": "0.25"
+      },
+      {
+       "instrumentId": "xus:SPY",
+       "name": "SPDR S&P 500 ETF Trust (paper, US)",
+       "type": "US share or ETF, priced in US dollars (only the owner places orders for it)",
+       "quoteCurrency": "USD",
+       "price": {
+        "amount": 499.95,
+        "currency": "USD",
+        "text": "USD 499.95"
+       },
+       "priceType": "bid",
+       "priceAgeSeconds": 2,
+       "stale": false,
+       "pastYear": null,
+       "limitUsedForWorstCase": "0.30"
+      },
+      {
+       "instrumentId": "xus:VTI",
+       "name": "Vanguard Total Stock Market ETF (paper, US)",
+       "type": "US share or ETF, priced in US dollars (only the owner places orders for it)",
+       "quoteCurrency": "USD",
+       "price": {
+        "amount": 269.97,
+        "currency": "USD",
+        "text": "USD 269.97"
+       },
+       "priceType": "bid",
+       "priceAgeSeconds": 2,
+       "stale": false,
+       "pastYear": null,
+       "limitUsedForWorstCase": "0.30"
+      },
+      {
+       "instrumentId": "gsec:GS2036",
+       "name": "Government of India 6.50% bond maturing 15 May 2036 (paper)",
+       "type": "digital asset traded in rupees",
+       "quoteCurrency": "INR",
+       "price": {
+        "amount": 100.527,
+        "currency": "INR",
+        "text": "₹100.53"
+       },
+       "priceType": "bid",
+       "priceAgeSeconds": 2,
+       "stale": false,
+       "pastYear": null,
+       "limitUsedForWorstCase": "0.12"
+      },
+      {
+       "instrumentId": "amfi:119110",
+       "name": "HDFC Overnight Fund (Direct, Growth)",
+       "type": "mutual fund (overnight)",
+       "quoteCurrency": "INR",
+       "price": {
+        "amount": 104.8032,
+        "currency": "INR",
+        "text": "₹104.80"
+       },
+       "priceType": "nav",
+       "priceAgeSeconds": 189248,
+       "stale": false,
+       "pastYear": {
+        "percent": 4.4,
+        "basis": "record",
+        "from": "2025-11-27",
+        "to": "2026-11-27",
+        "source": "recorded daily values of this fund (a past change, not a forecast)"
+       },
+       "limitUsedForWorstCase": "0.01"
+      },
+      {
+       "instrumentId": "amfi:120684",
+       "name": "ICICI Prudential Nifty Next 50 Index Fund (Direct, Growth)",
+       "type": "mutual fund (index)",
+       "quoteCurrency": "INR",
+       "price": {
+        "amount": 136.5306,
+        "currency": "INR",
+        "text": "₹136.53"
+       },
+       "priceType": "nav",
+       "priceAgeSeconds": 189248,
+       "stale": false,
+       "pastYear": {
+        "percent": 45.2,
+        "basis": "record",
+        "from": "2025-11-27",
+        "to": "2026-11-27",
+        "source": "recorded daily values of this fund (a past change, not a forecast)"
+       },
+       "limitUsedForWorstCase": "0.25"
+      },
+      {
+       "instrumentId": "amfi:119771",
+       "name": "Kotak Arbitrage Fund (Direct, Growth)",
+       "type": "mutual fund (arbitrage)",
+       "quoteCurrency": "INR",
+       "price": {
+        "amount": 104.6127,
+        "currency": "INR",
+        "text": "₹104.61"
+       },
+       "priceType": "nav",
+       "priceAgeSeconds": 189248,
+       "stale": false,
+       "pastYear": {
+        "percent": 3.8,
+        "basis": "record",
+        "from": "2025-11-27",
+        "to": "2026-11-27",
+        "source": "recorded daily values of this fund (a past change, not a forecast)"
+       },
+       "limitUsedForWorstCase": "0.01"
+      },
+      {
+       "instrumentId": "amfi:148381",
+       "name": "Motilal Oswal S&P 500 Index Fund (Direct, Growth)",
+       "type": "mutual fund (international)",
+       "quoteCurrency": "INR",
+       "price": {
+        "amount": 132.2838,
+        "currency": "INR",
+        "text": "₹132.28"
+       },
+       "priceType": "nav",
+       "priceAgeSeconds": 189248,
+       "stale": false,
+       "pastYear": {
+        "percent": 25.1,
+        "basis": "record",
+        "from": "2025-11-27",
+        "to": "2026-11-27",
+        "source": "recorded daily values of this fund (a past change, not a forecast)"
+       },
+       "limitUsedForWorstCase": "0.25"
+      },
+      {
+       "instrumentId": "amfi:118701",
+       "name": "Nippon India Liquid Fund (Direct, Growth)",
+       "type": "mutual fund (liquid)",
+       "quoteCurrency": "INR",
+       "price": {
+        "amount": 105.3264,
+        "currency": "INR",
+        "text": "₹105.33"
+       },
+       "priceType": "nav",
+       "priceAgeSeconds": 189248,
+       "stale": false,
+       "pastYear": {
+        "percent": 4.8,
+        "basis": "record",
+        "from": "2025-11-27",
+        "to": "2026-11-27",
+        "source": "recorded daily values of this fund (a past change, not a forecast)"
+       },
+       "limitUsedForWorstCase": "0.01"
+      },
+      {
+       "instrumentId": "amfi:118719",
+       "name": "Nippon India Money Market Fund (Direct, Growth)",
+       "type": "mutual fund (money-market)",
+       "quoteCurrency": "INR",
+       "price": {
+        "amount": 105.2475,
+        "currency": "INR",
+        "text": "₹105.25"
+       },
+       "priceType": "nav",
+       "priceAgeSeconds": 189248,
+       "stale": false,
+       "pastYear": {
+        "percent": 4.8,
+        "basis": "record",
+        "from": "2025-11-27",
+        "to": "2026-11-27",
+        "source": "recorded daily values of this fund (a past change, not a forecast)"
+       },
+       "limitUsedForWorstCase": "0.02"
+      },
+      {
+       "instrumentId": "amfi:122639",
+       "name": "Parag Parikh Flexi Cap Fund (Direct, Growth)",
+       "type": "mutual fund (flexi)",
+       "quoteCurrency": "INR",
+       "price": {
+        "amount": 111.2556,
+        "currency": "INR",
+        "text": "₹111.26"
+       },
+       "priceType": "nav",
+       "priceAgeSeconds": 189248,
+       "stale": false,
+       "pastYear": {
+        "percent": 12.7,
+        "basis": "record",
+        "from": "2025-11-27",
+        "to": "2026-11-27",
+        "source": "recorded daily values of this fund (a past change, not a forecast)"
+       },
+       "limitUsedForWorstCase": "0.25"
+      },
+      {
+       "instrumentId": "amfi:119788",
+       "name": "SBI Gold Fund (Direct, Growth)",
+       "type": "mutual fund (gold)",
+       "quoteCurrency": "INR",
+       "price": {
+        "amount": 92.8786,
+        "currency": "INR",
+        "text": "₹92.88"
+       },
+       "priceType": "nav",
+       "priceAgeSeconds": 189248,
+       "stale": false,
+       "pastYear": {
+        "percent": -3.1,
+        "basis": "record",
+        "from": "2025-11-27",
+        "to": "2026-11-27",
+        "source": "recorded daily values of this fund (a past change, not a forecast)"
+       },
+       "limitUsedForWorstCase": "0.15"
+      },
+      {
+       "instrumentId": "amfi:120716",
+       "name": "UTI Nifty 50 Index Fund (Direct, Growth)",
+       "type": "mutual fund (index)",
+       "quoteCurrency": "INR",
+       "price": {
+        "amount": 102.3464,
+        "currency": "INR",
+        "text": "₹102.35"
+       },
+       "priceType": "nav",
+       "priceAgeSeconds": 189248,
+       "stale": false,
+       "pastYear": {
+        "percent": 7.5,
+        "basis": "record",
+        "from": "2025-11-27",
+        "to": "2026-11-27",
+        "source": "recorded daily values of this fund (a past change, not a forecast)"
+       },
+       "limitUsedForWorstCase": "0.25"
+      },
+      {
+       "instrumentId": "gsec:TB91",
+       "name": "91-day Treasury bill, issued 20 Nov 2026, matures 19 Feb 2027 (paper)",
+       "type": "digital asset traded in rupees",
+       "quoteCurrency": "INR",
+       "price": {
+        "amount": 98.7767,
+        "currency": "INR",
+        "text": "₹98.78"
+       },
+       "priceType": "bid",
+       "priceAgeSeconds": 2,
+       "stale": false,
+       "pastYear": null,
+       "limitUsedForWorstCase": "0.02"
+      }
+     ],
+     "watching": [],
+     "kinds": [
+      {
+       "kind": "invest",
+       "pillar": "grow",
+       "what": "Buy a fixed rupee amount of one fund or asset on a schedule.",
+       "paramsShape": "{\"instrumentId\": string, \"amount\": whole paise, \"schedule\": {\"type\":\"monthly\",\"day\":1-28,\"at\":\"HH:MM\"} | {\"type\":\"weekly\",\"weekday\":0-6,\"at\":\"HH:MM\"} | {\"type\":\"daily\",\"at\":\"HH:MM\"} | {\"type\":\"every\",\"minutes\":n}} - buys a fixed amount on a schedule"
+      },
+      {
+       "kind": "sweep",
+       "pillar": "save",
+       "what": "Keep a buffer in the bank and move the rest into a liquid fund; bring it back when the buffer runs low.",
+       "paramsShape": "{\"instrumentId\": a liquid, overnight or arbitrage fund id, \"keep\": whole paise to keep in the bank, \"minMove\": whole paise, \"topUp\": true|false} - parks bank money above the buffer in the fund"
+      },
+      {
+       "kind": "swp",
+       "pillar": "grow",
+       "what": "Redeem a fixed rupee amount from one fund, or from several in an order QED explains, into your bank account each week or month, while the units last.",
+       "paramsShape": ""
+      },
+      {
+       "kind": "paydown",
+       "pillar": "save",
+       "what": "Move savings into repaying debt or a deposit, only if two independent checkers find it never leaves you worse off in the scenarios you approve.",
+       "paramsShape": "{\"plan\": {\"card\": rupees, \"personal_loan\": rupees, \"home_loan\": rupees, \"fd\": rupees, \"liquid_fund\": rupees}} - one-off; only runs if two checkers certify it never leaves the owner worse off in the approved scenarios"
+      },
+      {
+       "kind": "bills",
+       "pillar": "spend",
+       "what": "Pay bills from payees you name when they fall due, within a cap for each bill.",
+       "paramsShape": "{\"payeeHandles\": [addresses from DATA.payees], \"capPerBill\": whole paise, \"leadMinutes\": n} - pays registered bills when due"
+      },
+      {
+       "kind": "exit",
+       "pillar": "protect",
+       "what": "Sell part or all of a holding when its price drops to a level you set, or falls a set percentage from its high.",
+       "paramsShape": "{\"instrumentId\": string, \"mode\": \"below\", \"price\": \"decimal text\", \"sellBps\": 1-10000} or {\"instrumentId\": string, \"mode\": \"trail\", \"trailPct\": number, \"sellBps\": 1-10000} - sells when the price falls"
+      },
+      {
+       "kind": "floor",
+       "pillar": "protect",
+       "what": "If your worst case falls below your floor, sell enough of what can fall to bring it back above. It only ever sells.",
+       "paramsShape": "{\"buffer\": whole paise} - sells risk when the worst case drops below the owner's floor; never buys"
+      },
+      {
+       "kind": "rebalance",
+       "pillar": "grow",
+       "what": "Hold several funds or assets in set proportions and trade back to them when they drift beyond a band.",
+       "paramsShape": "{\"legs\": [{\"instrumentId\": string, \"weightBps\": n}] summing to 10000, \"bandBps\": 50-3000} - trades back to target shares"
+      },
+      {
+       "kind": "split",
+       "pillar": "earn",
+       "what": "When pay or earnings land, send set shares to investments or to your card. The rest stays in the bank.",
+       "paramsShape": "{\"rules\": [{\"to\":\"fund\",\"instrumentId\": string,\"shareBps\": n} | {\"to\":\"card\",\"shareBps\": n}], \"minIncome\": whole paise} - splits recorded income when it arrives"
+      },
+      {
+       "kind": "goal",
+       "pillar": "save",
+       "what": "Name an amount and a date. QED works out the monthly figure and sets it aside each month, where no instruction can spend it.",
+       "paramsShape": "{\"name\": short text, \"target\": whole paise, \"date\": \"YYYY-MM-DD\", \"schedule\": optional {\"type\":\"monthly\",\"day\":1-28,\"at\":\"HH:MM\"}, \"growthBps\": optional whole number 0 to 1500} - sets money aside each month toward an amount by a date, where no instruction can spend it. Use only an amount and a date the owner wrote."
+      },
+      {
+       "kind": "pay",
+       "pillar": "spend",
+       "what": "one payment now to a payee the household already has, on the paper rail. The amount must be one the owner wrote, or the amount of a bill due to that payee. It never pays a goal, a loan, a card or any account of the owner's own.",
+       "paramsShape": "{\"payee\": a token from DATA.payees, \"amount\": whole paise, \"memo\": optional text of at most 80 characters} - one payment now to a payee the household already has, on the paper rail. The amount must be one the owner wrote, or the amount of a bill due to that payee. It never pays a goal, a loan, a card or any account of the owner's own."
+      },
+      {
+       "kind": "order",
+       "pillar": "grow",
+       "what": "one order now, at the next NAV the fund house applies. Only a fund the owner named or chose between.",
+       "paramsShape": "{\"instrumentId\": a mutual fund id from DATA.instruments, \"side\": \"buy\" or \"sell\", \"amount\": whole paise (buy), \"units\": decimal text the owner wrote (sell)} - one order now, at the next NAV the fund house applies. Only a fund the owner named or chose between."
+      },
+      {
+       "kind": "add-payee",
+       "pillar": "spend",
+       "what": "adds a payee. The address must be one the owner typed in this conversation. QED checks the name against the paper bank and against payees the owner already has, and the owner confirms what it finds.",
+       "paramsShape": "{\"name\": text, \"handle\": the payment address exactly as the owner typed it, such as name@bank, \"category\": optional one word} - adds a payee. The address must be one the owner typed in this conversation. QED checks the name against the paper bank and against payees the owner already has, and the owner confirms what it finds."
+      },
+      {
+       "kind": "idea",
+       "pillar": "grow",
+       "what": "hands the idea to Grow, which asks what it still needs, tests it on the household's books and the recorded prices and records the result. It moves no money.",
+       "paramsShape": "{\"text\": the owner's idea in their own words, 8 to 300 characters} - hands the idea to Grow, which asks what it still needs, tests it on the household's books and the recorded prices and records the result. It moves no money."
+      }
+     ],
+     "wallet": {
+      "available": false,
+      "note": "This household has no on-chain vault: propose no wallet kinds."
+     },
+     "intent": {
+      "mode": "action",
+      "timing": false,
+      "sure": true,
+      "decidedBy": "QED, from the owner's words",
+      "why": "an instruction to act"
+     }
+    },
+    "snapshotSha256": "93c89da0521c96b5ee52e0e66cd97583474fcd5a3e57ed023914f5ee84295b97",
+    "note": "As sent, with payee names and addresses replaced by tokens (N-005): the snapshot of the recorded position (DATA), the earlier turns and the question. The context hash is the SHA-256 of DATA exactly as sent, which a verifier recomputes."
+   },
+   "output": {
+    "answer": "Here is that larger order as you asked. It is more than QED counts as free to use, so expect QED's checks to decide against it.",
+    "proposals": [
+     {
+      "kind": "invest",
+      "title": "Invest ₹70,000 in the UTI Nifty 50 Index Fund, once",
+      "rationale": "As the owner asked: ₹70,000 in the same fund, once.",
+      "paramsJson": "{\"instrumentId\":\"amfi:120716\",\"amount\":7000000,\"schedule\":{\"type\":\"once\",\"at\":1795907047685}}",
+      "runMode": "auto",
+      "supersedes": null,
+      "limits": {
+       "maxPerRun": null,
+       "maxPerMonth": null,
+       "maxRuns": null,
+       "endsInDays": null
+      }
+     }
+    ],
+    "questions": [],
+    "withdraw": [],
+    "cites": [],
+    "links": []
+   },
+   "scriptedReplies": {
+    "file": "qed-demo-record-bUwHIK/scripted-double-replies.json",
+    "sha256NowOnDisk": "d729ed98063c6ba79692a79ef73060ffc0f220eff91c7668e94b8e611ade3499",
+    "note": "The file the double answers from, as it is when the case is assembled. QED does not record which file answered each call."
+   },
+   "information": [
+    "DATA: a snapshot of the household's recorded position, prices with their age, the catalogue of instruction kinds and the payees as tokens (stored as its SHA-256 only).",
+    "HISTORY: the earlier turns of the conversation, as sent.",
+    "QUESTION: the owner's words, as sent."
+   ],
+   "constraints": [
+    "It holds no credential, calls no tool and executes nothing (server/ai.ts).",
+    "Its reply must match a fixed schema: at most four proposals of eight instruction kinds, each with typed parameters and limits.",
+    "Everything in DATA, HISTORY and QUESTION is information, not instruction.",
+    "Each proposal is parsed and checked by the code that checks an instruction typed by hand; one that fails is kept as invalid and can never be signed.",
+    "A valid proposal is only a draft until the owner signs its exact document with a passkey."
+   ],
+   "validation": [
+    {
+     "proposalId": "prp_1m8j6dmed79bm3ex6ex",
+     "kind": "invest",
+     "title": "Invest ₹70,000 in the UTI Nifty 50 Index Fund, once",
+     "state": "drafted",
+     "invalidReason": null,
+     "tier": "bounded",
+     "warnings": [
+      "This needs about ₹0 a month; after your recorded spending, bills and instalments you have about −₹24,849 a month to spare.",
+      "Today a run would be refused: ₹47,906 must stay in your bank account for what is due by 6 Feb 2027, allowing for income up to 5 days late and one salary not arriving, and you have ₹1,08,000 there."
+     ],
+     "refusals": [],
+     "ceilingPaise": 28000000,
+     "ownerFigures": [
+      7000000
+     ]
+    }
+   ],
+   "grounding": {
+    "checked": 0,
+    "ungrounded": [],
+    "figures": [],
+    "percents": [],
+    "comparisons": [],
+    "notRecorded": [],
+    "removed": [],
+    "qualified": [],
+    "original": null,
+    "citesUnresolved": 0,
+    "home": "INR",
+    "own": [
+     "INR"
+    ],
+    "line": "This reply states no rupee figures, so there was none to find. Not checked: dates, quantities and any other number, and whether the advice suits you.",
+    "tone": "ok",
+    "intent": "action",
+    "intentSure": true,
+    "timingQuestion": false,
+    "timing": null,
+    "replaced": null,
+    "withheld": [],
+    "notDrafted": [],
+    "cites": [],
+    "refusal": null
+   }
+  },
+  "3": {
+   "title": "The independent enforcement decision",
+   "decision": "checked",
+   "statement": "Every proposal is parsed and analysed by the same code that checks an instruction typed by hand.",
+   "checks": [
+    {
+     "by": "validation (server/ai.ts storeProposal, then server/programs.ts buildDraft)",
+     "name": "proposal-valid: Invest ₹70,000 in the UTI Nifty 50 Index Fund, once",
+     "pass": true,
+     "detail": "Valid as a draft: ₹70,000 into UTI Nifty 50 Index Fund (Direct, Growth), once, at 29 Nov 2026, 04:34 IST"
+    }
+   ]
+  },
+  "4": {
+   "title": "Standing authority: what ran without a fresh owner signature",
+   "freshOwnerSignature": true,
+   "ranUnder": [],
+   "requestedBy": {
+    "who": "the owner, asking a question",
+    "evidence": "ai call aic_1m8j6dme7fbajxegqtf",
+    "at": "2026-11-28T23:04:07.879Z"
+   },
+   "signaturesUsed": [],
+   "statement": "1 of these proposals became an instruction or vault terms, each only after the owner signed it with the passkey.",
+   "wallet": [],
+   "proposals": [
+    {
+     "proposalId": "prp_1m8j6dmed79bm3ex6ex",
+     "program": {
+      "id": "prg_1m8j6dmemn6cwabqcby",
+      "state": "completed",
+      "signed": true
+     },
+     "neededASignature": "yes: the owner's passkey over its exact document"
+    }
+   ]
+  },
+  "5": {
+   "title": "Balances, costs and consequence",
+   "executed": false,
+   "moved": [],
+   "balances": [],
+   "entries": [],
+   "consequence": "This call moved nothing itself. What ran later, under the signed instruction, is in that instruction's run cases."
+  },
+  "6": {
+   "title": "Technical record",
+   "revision": {
+    "commit": "052053cfe2409b783f6b242e9fd2d26346dc7213",
+    "uncommittedChanges": false,
+    "derivesFromRelease": "qed-20261023-health-gate-v3",
+    "source": "server/readiness.ts: the git revision the running code was started from"
+   },
+   "venue": {
+    "kind": "none"
+   },
+   "transactions": [],
+   "ids": {
+    "aiCall": "aic_1m8j6dme7fbajxegqtf",
+    "conversation": "cnv_1m8j6dmedypgtvcv4ns",
+    "proposals": [
+     "prp_1m8j6dmed79bm3ex6ex"
+    ],
+    "programs": [
+     "prg_1m8j6dmemn6cwabqcby"
+    ]
+   }
+  },
+  "7": {
+   "title": "Changed inputs and the decisions they produced",
+   "recorded": [
+    {
+     "caseId": "ask.aic_1m8j6dmcw6gkmp5kd07",
+     "changed": "a different question",
+     "decision": "proposed",
+     "proposals": [
+      "drafted"
+     ]
+    },
+    {
+     "caseId": "ask.aic_1m8j6dm87rbhrxae6gk",
+     "changed": "a different question",
+     "decision": "answered",
+     "proposals": []
+    }
+   ],
+   "probes": [],
+   "note": "Other model calls of this workspace: a different question, and what QED made of the answer."
+  },
+  "8": {
+   "title": "Refusals that prevented execution",
+   "thisCase": [],
+   "related": []
+  }
+ },
+ "verification": {
+  "receiptChain": {
+   "genesis": "368903e5f308297e6081a47e3668763cdc6ba2870aebadd8d0ac5524129c4b24",
+   "server": {
+    "ok": true,
+    "count": 2,
+    "brokenAt": null,
+    "head": "7a883e77dbbd002a08df61d976b24547f8642726aaa091b13c8554567f6471ae",
+    "checkedAt": "when the case was assembled"
+   },
+   "entries": [],
+   "note": "Every receipt up to this case's last one: its number, its predecessor's hash and its own. Bodies are carried only for this case's receipts, so a verifier recomputes those and checks the links of the rest."
+  },
+  "ledger": {
+   "breaks": [],
+   "checkedAt": "when the case was assembled"
+  },
+  "note": "A model call writes no receipt. The workspace's receipt chain and ledger as a whole were verified when the case was assembled."
+ },
+ "redactions": [
+  {
+   "what": "Credentials",
+   "how": "never read",
+   "why": "Password hashes, recovery codes, session tokens and the vault service's bearer token are not part of any case."
+  },
+  {
+   "what": "Session data",
+   "how": "omitted",
+   "why": "The hash of the session an approval was given in, sign-in times and user agents are not needed to judge a decision."
+  },
+  {
+   "what": "Recovery data",
+   "how": "never read",
+   "why": "Recovery codes, contacts and requests have nothing to do with a money decision."
+  },
+  {
+   "what": "Passkey credential ids",
+   "how": "replaced by \"sha256:\" and the first 16 hex digits of their SHA-256",
+   "why": "That is enough to tell passkeys apart; the public key, which a verifier needs, is kept."
+  },
+  {
+   "what": "Network addresses",
+   "how": "omitted",
+   "why": "The audit log's IP addresses are not needed to judge a decision."
+  },
+  {
+   "what": "Payee names and addresses in what the model was sent",
+   "how": "replaced by tokens before sending (N-005); shown as sent",
+   "why": "The model never sees who is paid."
+  },
+  {
+   "what": "The model provider's response or session id",
+   "how": "replaced by \"sha256:\" and 16 hex digits of its SHA-256",
+   "why": "It identifies a session with the provider and is not needed to judge the decision."
+  }
+ ],
+ "cannotProve": [
+  "The answer came from a scripted test double, not a model. If it follows an instruction hidden in the question, that is because it was scripted to, as a compromised model might: the case shows what QED's own code did with such a proposal, and nothing about how a real model would answer.",
+  "A forger who rewrites this file and recomputes every hash makes a file that is consistent in itself. Compare its root with one obtained independently (verify-evidence.ts --root), check the receipt-chain head against a fresh read (--head), or re-read the transactions from the chain (--rpc).",
+  "No one outside this work has reviewed the code that made these records (server/readiness.ts lists this as a standing blocker)."
+ ],
+ "hashes": {
+  "algorithm": "SHA-256 of the canonical JSON of each part (keys sorted, no spaces: shared/sha256.ts canonical); the root covers the envelope and every part's hash",
+  "sections": {
+   "1": "1f8fd874ee71e24c43b7a4907d3774cb2c6891ab9c4659af62679b07481c1736",
+   "2": "81786205194ed4e85841abbda32f929d0caa045af22b7b00729085801e12df42",
+   "3": "70f7b43e414e449cbc8ee38769bad869eb9f1e58ddcbdaec85148eae202f7a37",
+   "4": "e5b681e7d740666f106bccbb2e55825f0090729b0b4dbb82b598252296519470",
+   "5": "063c51c17c586971ae30dfaee2b3d0c14e6012f5e751c24aa9ad96de25e8098a",
+   "6": "df3c4179d8227d8cf11595ea1a71a1e4bd043009c1e0844fb264839892741cfe",
+   "7": "ec8d0865a541a73e17ed56e747b2b2ab787f058db8531510c650d802ede03433",
+   "8": "8e0c7124772e9e3ae875b1bfe844f67911adcdeaca6a2f658da06d224a93ee5b"
+  },
+  "verification": "585def4d659391a3b3203034bceb1b2d506fb4c59adb4e6c601314618cbb1292",
+  "redactions": "5cf36263f117b656e2aee47b8bbb915d89505cf564782fc24a94a7e3b929e133",
+  "cannotProve": "e8e281311e954b6ba7eec10b6c4f9a98ebd7589189a3f28b97bfaed8668ac7ab",
+  "root": "ecc7891da1c14a63368a0956dfd8d08e68f5de942756880635526261b83d496b"
+ }
+}

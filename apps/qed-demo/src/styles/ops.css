@@ -1,0 +1,58 @@
+/* The operator console (R17 OPS; src/screens/ops/). Its own page, outside the household's shell: a plain header, its sections as links,
+   and the shared glass panels (components.css .panel) for every part. Layout only: every colour, size, radius and space is a token
+   (tokens.css), and nothing here is reached from a household's screen. */
+
+.ops { min-height: 100vh; max-width: 1180px; margin-inline: auto; padding: var(--s5) var(--s5) var(--s10); display: grid; gap: var(--s5); align-content: start; }
+
+.ops-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3) var(--s5); padding: var(--s3) var(--s4); border-radius: var(--r-pill); border: 1px solid var(--rim); background: var(--bar); box-shadow: var(--lift-1); }
+.ops-brand { display: inline-flex; align-items: center; gap: var(--s2); color: var(--ink); text-decoration: none; font-weight: 700; font-size: var(--t-h3); min-height: 44px; padding-inline: var(--s2); border-radius: var(--r-pill); }
+.ops-who { margin-inline-start: auto; display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--s1) var(--s3); font-size: var(--t-small); color: var(--ink-2); min-width: 0; }
+.ops-who .ops-roles { color: var(--ink); font-weight: 620; }
+
+.ops-tabs { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.ops-tabs a { display: inline-flex; align-items: center; min-height: 44px; padding: 0 var(--s4); border-radius: var(--r-pill); border: 1px solid var(--rim); color: var(--ink-2); text-decoration: none; font-weight: 600; background: var(--pane); }
+.ops-tabs a:hover { color: var(--ink); background: var(--pane-2); }
+.ops-tabs a[aria-current="page"] { color: var(--on-act); background: var(--act); border-color: transparent; }
+
+.ops-main { display: grid; gap: var(--s5); min-width: 0; }
+.ops-head h1 { font-size: var(--t-h1); letter-spacing: var(--track-h); line-height: 1.15; }
+.ops-head p { margin-top: var(--s2); max-width: 72ch; }
+
+.ops-panel { display: grid; gap: var(--s4); min-width: 0; }
+.ops-panel > h2 { font-size: var(--t-h2); display: flex; align-items: baseline; gap: var(--s2); }
+.ops-count { font-size: var(--t-small); color: var(--ink-2); font-weight: 600; }
+
+.ops-list { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--s4); }
+.ops-item { display: grid; gap: var(--s3); padding: var(--s4); border-radius: var(--r-md); border: 1px solid var(--rim); background: color-mix(in oklab, var(--pane-2) 70%, transparent); min-width: 0; }
+.ops-item-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--s2) var(--s4); }
+.ops-item-top h2, .ops-item-top h3 { font-size: var(--t-h3); }
+.ops-summary { font-size: var(--t-lead); color: var(--ink); }
+
+.ops-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr)); gap: var(--s3) var(--s5); margin: 0; }
+.ops-facts > div { min-width: 0; }
+.ops-facts dt { font-size: var(--t-small); color: var(--ink-2); font-weight: 600; }
+.ops-facts dd { margin: 2px 0 0; overflow-wrap: anywhere; }
+
+.ops-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s3); }
+.ops-form { display: grid; gap: var(--s4); max-width: 640px; }
+.ops-form-row { max-width: none; grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr)); align-items: end; }
+.ops-choice { border: 0; padding: 0; margin: 0; display: grid; gap: var(--s2); }
+.ops-choice legend { font-size: var(--t-small); font-weight: 620; color: var(--ink-2); margin-bottom: var(--s2); }
+
+.ops-table-wrap { overflow-x: auto; max-width: 100%; }
+.ops-table { width: 100%; border-collapse: collapse; font-size: var(--t-small); }
+.ops-table th, .ops-table td { text-align: start; padding: var(--s3) var(--s3); border-bottom: 1px solid var(--rule); vertical-align: top; }
+.ops-table th { color: var(--ink-2); font-weight: 620; }
+/* figures align to the end where the table is a table; on a phone it becomes labelled rows (components.css stack-table) and they read left */
+@media (min-width: 760px) { .ops-table td.num, .ops-table th.num { text-align: end; } }
+
+.ops-missing, .ops-steps, .ops-clocks { display: grid; gap: var(--s3); padding-inline-start: var(--s5); margin: 0; }
+.ops-clocks { list-style: none; padding: 0; }
+.ops-clocks li { display: grid; gap: var(--s1); padding-bottom: var(--s3); border-bottom: 1px solid var(--rule); }
+
+@media (max-width: 560px) {
+  .ops { padding: var(--s3) var(--s3) var(--s8); gap: var(--s4); }
+  .ops-top { border-radius: var(--r-lg); }
+  .ops-who { margin-inline-start: 0; width: 100%; }
+  .ops-tabs a { flex: 1 1 auto; justify-content: center; }
+}

@@ -15,13 +15,14 @@ import { reconcileUser } from './recon.ts'
 import { clearStop, runTick, schedulerTick, setStop, triggerTick } from './runner.ts'
 import { type Kit, makeKit, settle } from './testkit.ts'
 import type { PaymentParams } from './types.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 const H = 3600_000
 const onRail = (k: Kit) => k.db.get<{ n: number }>('SELECT COUNT(*) n FROM pv_payments')!.n
 const checkOf = (k: Kit, id: string) => (getAction(k.db, id)!.policy.checks ?? []).find((c) => c.name === 'new-payee-wait')
 async function approvedPayment(k: Kit, payeeId: string, amount: number, extra: Record<string, unknown> = {}) {
   const pv = await previewAction(k.ctx, k.userId, { kind: 'payment', purpose: 'spend', payeeId, amount, ...extra })
-  confirmApproval(k.db, k.userId, pv.approvalId, { method: 'passkey', docHash: pv.docHash }, k.clock.now())
+  approveWithPasskey(k.db, k.userId, pv.approvalId, k.clock.now())
   return { pv, act: submitApprovedAction(k.ctx, k.userId, pv.approvalId) }
 }
 function setup() {
@@ -153,7 +154,7 @@ describe('no path sends it early', () => {
   it('a payment made without the wait its payee calls for is refused by the engine and nothing is sent', async () => {
     const { k } = setup()
     const eid = 'forged-no-wait'
-    const a = createAction(k.ctx, { userId: k.userId, origin: 'owner', kind: 'payment', venue: 'paper-rail', economicId: eid, params: { payeeHandle: 'ravi.kumar@upi', payeeName: 'Ravi Kumar', amount: '1500000', purpose: 'spend' }, approvalId: k.approveOwner(`action:${eid}`) })
+    const a = k.ownerAction({ userId: k.userId, origin: 'owner', kind: 'payment', venue: 'paper-rail', economicId: eid, params: { payeeHandle: 'ravi.kumar@upi', payeeName: 'Ravi Kumar', amount: '1500000', purpose: 'spend' } })
     await settle(k)
     expect(getAction(k.db, a.id)).toMatchObject({ state: 'blocked', error: expect.stringMatching(/was added today at 10:30.*It did not wait, so it was not sent\./) })
     expect(checkOf(k, a.id)).toMatchObject({ ok: false })
@@ -176,7 +177,7 @@ describe('no path sends it early', () => {
     const bill = addBill(k.db, k.userId, { payeeId: y.id, amount: 1_200_000, dueAt: k.clock.now() + 60_000, memo: 'Deposit' }, k.clock.now())
     const d = saveDraft(k.ctx, k.userId, { kind: 'bills', params: { payeeHandles: ['ravi.kumar@upi'], capPerBill: 2_000_000 }, authority: { expiresAt: k.clock.now() + 30 * 24 * H, maxPerRun: 2_000_000, maxPerMonth: 5_000_000 } })
     const req = requestProgramApproval(k.ctx, k.userId, d.programId, [])
-    confirmApproval(k.db, k.userId, req.approvalId, { method: 'passkey', docHash: sha256hex(req.draft.document) }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, req.approvalId, k.clock.now())
     activateProgram(k.ctx, k.userId, d.programId, req.approvalId)
     k.clock.advance(2 * 60_000)
     for (let i = 0; i < 4; i++) { schedulerTick(k.ctx); triggerTick(k.ctx); runTick(k.ctx); await settle(k, 2); runTick(k.ctx) }
@@ -249,7 +250,7 @@ describe('what can happen while it waits (R13 section 4)', () => {
     const p1 = await previewAction(k.ctx, k.userId, { kind: 'payment', purpose: 'spend', payeeId: y.id, amount: 600_000 })
     const p2 = await previewAction(k.ctx, k.userId, { kind: 'payment', purpose: 'spend', payeeId: y.id, amount: 600_000 })
     for (const pv of [p1, p2]) expect((JSON.parse(pv.document) as { action: { params: PaymentParams } }).action.params.hold).toBeUndefined()
-    for (const pv of [p1, p2]) confirmApproval(k.db, k.userId, pv.approvalId, { method: 'passkey', docHash: pv.docHash }, k.clock.now())
+    for (const pv of [p1, p2]) approveWithPasskey(k.db, k.userId, pv.approvalId, k.clock.now())
     const a1 = submitApprovedAction(k.ctx, k.userId, p1.approvalId), a2 = submitApprovedAction(k.ctx, k.userId, p2.approvalId)
     await settle(k)
     const states = [getAction(k.db, a1.id)!, getAction(k.db, a2.id)!]
@@ -321,7 +322,7 @@ describe('the double-payment guard and pending states still hold', () => {
     const bill = addBill(k.db, k.userId, { payeeId: y.id, amount: 1_200_000, dueAt: k.clock.now() + 3 * 24 * H, memo: 'Deposit' }, k.clock.now())
     const terms = { kind: 'payment', purpose: 'spend', billId: bill.id, amount: 1_200_000 }
     const pv = await previewAction(k.ctx, k.userId, terms)
-    confirmApproval(k.db, k.userId, pv.approvalId, { method: 'passkey', docHash: pv.docHash }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, pv.approvalId, k.clock.now())
     const act = submitApprovedAction(k.ctx, k.userId, pv.approvalId)
     await stepAllActions(k.ctx)
     expect(getAction(k.db, act.id)!.state).toBe('held')

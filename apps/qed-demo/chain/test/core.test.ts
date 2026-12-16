@@ -223,6 +223,8 @@ test("mandate supersession: signing v2 revokes v1 on-chain, and the vault then r
   const p = await t.rail.propose({ kind: "mandate", params: { maxPerPayment: "12" } });
   assert.deepEqual(p.terms.supersedes, { version: 1, hash: v1.hash });
   assert.equal((p.terms.actions as { function: string }[])[0].function, "revokeMandate");
+  // R15-FA-05: the sheet says the new mandate's own limits start at zero and the vault's daily cap across mandates still binds
+  assert.match(p.summary, /Its own limits start at zero: what mandate v1 spent does not count against v2's day or lifetime limits\. The vault's daily cap of 100\.00 tUSD across every mandate still applies, and [0-9.]+ tUSD of it is used in the current window\./);
   const job = await t.rail.waitForJob(t.rail.execute(p.id, approve(p), key()).jobId);
   assert.equal(job.result?.outcome, "executed", job.error ?? "");
   assert.match(job.result!.tx!.hash, /^0x[0-9a-f]{64}$/);

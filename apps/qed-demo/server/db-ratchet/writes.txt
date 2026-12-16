@@ -1,0 +1,392 @@
+browser/support/r15.ts	exec	DELETE FROM rate_limits WHERE key LIKE 'signup:%'	1
+browser/support/r15.ts	exec	PRAGMA busy_timeout = 5000	1
+browser/support/stack.ts	exec	PRAGMA busy_timeout = 5000	1
+browser/support/stack.ts	prepare	(variable)	3
+chain/rail/service.ts	prepare	UPDATE jobs SET status = 'accepted' WHERE id = ?	1
+chain/rail/store.ts	all	PRAGMA table_info(attempts)	1
+chain/rail/store.ts	all	PRAGMA table_info(jobs)	1
+chain/rail/store.ts	all	PRAGMA table_info(receipts)	1
+chain/rail/store.ts	exec	(variable)	1
+chain/rail/store.ts	exec	ALTER TABLE attempts ADD COLUMN network TEXT	1
+chain/rail/store.ts	exec	ALTER TABLE jobs ADD COLUMN depth TEXT	1
+chain/rail/store.ts	exec	ALTER TABLE receipts ADD COLUMN network TEXT	1
+chain/rail/store.ts	exec	BEGIN IMMEDIATE	1
+chain/rail/store.ts	exec	COMMIT	1
+chain/rail/store.ts	exec	CREATE TRIGGER IF NOT EXISTS ${}_no_delete BEFORE DELETE ON ${} BEGIN 	1
+chain/rail/store.ts	exec	CREATE TRIGGER IF NOT EXISTS ${}_no_update BEFORE UPDATE ON ${} BEGIN 	1
+chain/rail/store.ts	exec	PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_k	1
+chain/rail/store.ts	exec	ROLLBACK	1
+chain/rail/store.ts	exec	UPDATE attempts SET network = COALESCE((SELECT r.network FROM receipts	1
+chain/rail/store.ts	prepare	(variable)	3
+chain/rail/store.ts	run	DELETE FROM quota_events WHERE class = ? AND at <= ?	1
+chain/rail/store.ts	run	INSERT INTO approvals (approval_id, proposal_id, job_id, approval, at)	1
+chain/rail/store.ts	run	INSERT INTO attempts (job_id, purpose, intent_id, sender, target, data	1
+chain/rail/store.ts	run	INSERT INTO clock_events (at, kind, event) VALUES (?,?,?)	1
+chain/rail/store.ts	run	INSERT INTO history (at, kind, title, outcome, tx, trade, job_id) VALU	1
+chain/rail/store.ts	run	INSERT INTO job_steps (job_id, seq, key, label, status, detail, data, 	1
+chain/rail/store.ts	run	INSERT INTO jobs (id, kind, status, request, proposal_id, approval, cr	1
+chain/rail/store.ts	run	INSERT INTO mandates (version, hash, mandate, owner_sig, status, signe	1
+chain/rail/store.ts	run	INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE	1
+chain/rail/store.ts	run	INSERT INTO policies (nonce, policy, message, policy_sig, enforcement,	1
+chain/rail/store.ts	run	INSERT INTO proposals (id, kind, params, terms, terms_hash, summary, a	1
+chain/rail/store.ts	run	INSERT INTO quota_events (class, at) VALUES (?, ?)	1
+chain/rail/store.ts	run	INSERT INTO submissions (key, fingerprint, job_id, created_at) VALUES 	1
+chain/rail/store.ts	run	INSERT INTO ticks (policy_id, at, record, job_id) VALUES (?,?,?,?)	1
+chain/rail/store.ts	run	INSERT INTO workspaces (id, status, spec, request_hash, created_at, up	1
+chain/rail/store.ts	run	INSERT OR IGNORE INTO receipts (tx_hash, job_id, status, block_number,	1
+chain/rail/store.ts	run	INSERT OR IGNORE INTO scheduled_changes (change_id, kind, summary, sta	1
+chain/rail/store.ts	run	UPDATE attempts SET status = ?, tx_hash = COALESCE(?, tx_hash), block_	1
+chain/rail/store.ts	run	UPDATE jobs SET depth = ? WHERE id = ?	1
+chain/rail/store.ts	run	UPDATE jobs SET status = 'running', started_at = COALESCE(started_at, 	1
+chain/rail/store.ts	run	UPDATE jobs SET status = ?, error = ?, guidance = ? WHERE id = ?	1
+chain/rail/store.ts	run	UPDATE jobs SET status = ?, finished_at = ?, error = COALESCE(?, error	1
+chain/rail/store.ts	run	UPDATE jobs SET status = ?, finished_at = ?, result = ?, error = ?, gu	1
+chain/rail/store.ts	run	UPDATE mandates SET status = ?, ended_at = ?, end_tx = ? WHERE status 	1
+chain/rail/store.ts	run	UPDATE mandates SET status = ?, ended_at = ?, end_tx = ? WHERE version	1
+chain/rail/store.ts	run	UPDATE policies SET status = ?, ended_at = ? WHERE status = 'active'	1
+chain/rail/store.ts	run	UPDATE policies SET ticks = ticks + 1 WHERE id = ?	1
+chain/rail/store.ts	run	UPDATE proposals SET status = 'cancelled' WHERE status = 'open' AND ki	1
+chain/rail/store.ts	run	UPDATE proposals SET status = ?, job_id = COALESCE(?, job_id) WHERE id	1
+chain/rail/store.ts	run	UPDATE scheduled_changes SET status = ?, ${} = ?, updated_at = ? WHERE	1
+chain/rail/store.ts	run	UPDATE workspaces SET status = ?, spec = ?, updated_at = ? WHERE id = 	1
+scripts/adversarial-ask.ts	exec	PRAGMA busy_timeout = 8000	1
+scripts/adversarial-ask.ts	prepare	(variable)	3
+scripts/away.ts	prepare	(variable)	1
+scripts/deploy/supervise.ts	exec	PRAGMA wal_checkpoint(TRUNCATE)	1
+scripts/deploy/supervise.ts	prepare	PRAGMA quick_check	1
+scripts/dr-drill.ts	exec	DROP TRIGGER receipts_no_update	1
+scripts/dr-drill.ts	exec	UPDATE receipts SET body_json = '{"amount":1,"tampered":true}' WHERE u	1
+scripts/lib/demo-steps.ts	exec	PRAGMA busy_timeout = 5000	1
+scripts/lib/demo-steps.ts	prepare	INSERT INTO earn_jobs (id, user_id, title, client, state, created_at, 	1
+scripts/lib/demo-steps.ts	prepare	INSERT INTO earn_milestones (id, job_id, user_id, title, amount, state	1
+scripts/load/count-entries.ts	prepare	(variable)	1
+scripts/migration-rehearsal.ts	exec	ATTACH DATABASE 'file:${}?mode=ro' AS other	1
+scripts/migration-rehearsal.ts	prepare	(variable)	1
+scripts/migration-rehearsal.ts	prepare	PRAGMA foreign_key_check	1
+scripts/migration-rehearsal.ts	prepare	PRAGMA integrity_check	1
+scripts/r14-core-shots.ts	exec	PRAGMA busy_timeout = 5000	1
+scripts/r14-core-shots.ts	prepare	DELETE FROM rate_limits WHERE key LIKE 'signup:%'	1
+scripts/r14-rest-shots.ts	exec	PRAGMA busy_timeout = 5000	1
+scripts/r14-rest-shots.ts	prepare	DELETE FROM rate_limits WHERE key LIKE 'signup:%'	1
+scripts/r14-ux-forms-shots.ts	exec	PRAGMA busy_timeout = 5000	1
+scripts/r14-ux-forms-shots.ts	prepare	DELETE FROM rate_limits WHERE key LIKE 'signup:%'	1
+scripts/recovery.ts	prepare	(variable)	1
+scripts/review-password.ts	run	UPDATE users SET pw_hash = ?, failed_logins = 0, locked_until = NULL W	1
+scripts/security.ts	exec	PRAGMA busy_timeout = 8000	1
+scripts/security.ts	prepare	(variable)	2
+server/abroad.ts	run	INSERT INTO xb_payees (id, user_id, name, country, currency, scheme, a	1
+server/ai.ts	run	INSERT INTO ai_calls (id, user_id, ts, provider, model, question, cont	2
+server/ai.ts	run	INSERT INTO proposals (id, user_id, ai_call_id, ts, origin, kind, titl	2
+server/ai.ts	run	UPDATE ai_calls SET ok = 0, error = ? WHERE id = ?	1
+server/ai.ts	run	UPDATE proposals SET analysis_json = ? WHERE id = ?	2
+server/ai.ts	run	UPDATE proposals SET state = 'dismissed' WHERE user_id = ? AND origin 	1
+server/ai.ts	run	UPDATE proposals SET state = 'drafted' WHERE id = ?	1
+server/api.ts	run	UPDATE notices SET read_at = ? WHERE id = ? AND user_id = ?	1
+server/api.ts	run	UPDATE proposals SET state = 'dismissed' WHERE id = ?	1
+server/api.ts	run	UPDATE proposals SET state = 'dismissed' WHERE id = ? AND user_id = ?	1
+server/api.ts	run	UPDATE proposals SET state = 'drafted' WHERE id = ? AND user_id = ?	1
+server/approval-proof.ts	run	INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE	1
+server/approvals.ts	run	UPDATE approvals SET cancelled_at = ? WHERE id = ? AND user_id = ? AND	1
+server/approvals.ts	run	UPDATE approvals SET cancelled_at = ? WHERE user_id = ? AND subject = 	1
+server/ask-kinds.ts	run	INSERT INTO proposals (id, user_id, ai_call_id, ts, origin, kind, titl	1
+server/ask-kinds.ts	run	UPDATE conversation_turns SET clarify_json = ? WHERE id = ?	3
+server/ask-kinds.ts	run	UPDATE proposals SET state = 'drafted', analysis_json = ? WHERE id = ?	1
+server/ask-models.ts	run	INSERT INTO ai_attempts (id, call_id, n, user_id, person_id, session_k	1
+server/ask-models.ts	run	UPDATE ai_attempts SET state = 'settled', ended_at = ?, outcome = ?, h	2
+server/ask-models.ts	run	UPDATE ai_attempts SET state = 'settled', outcome = 'interrupted', cos	1
+server/auth.ts	get	UPDATE users SET failed_logins = failed_logins + 1 WHERE id = ? AND (l	2
+server/auth.ts	run	DELETE FROM email_logins WHERE person_id = ?	1
+server/auth.ts	run	DELETE FROM rate_limits WHERE key = ?	1
+server/auth.ts	run	INSERT INTO email_logins (person_id, email_key, tag, pw_ref, created_a	1
+server/auth.ts	run	INSERT INTO meta (key, value) VALUES ('email_login_salt', ?) ON CONFLI	1
+server/auth.ts	run	INSERT INTO security_events (person_id, ts, kind, detail_json) VALUES 	1
+server/auth.ts	run	UPDATE rate_limits SET count = count - 1 WHERE key = ? AND window_star	1
+server/auth.ts	run	UPDATE sessions SET last_seen_at = ? WHERE id_hash = ?	1
+server/auth.ts	run	UPDATE sessions SET revoked_at = ? WHERE id_hash = ? AND revoked_at IS	2
+server/auth.ts	run	UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND revoked_at IS	1
+server/auth.ts	run	UPDATE users SET failed_logins = 0, locked_until = ? WHERE id = ? AND 	2
+server/auth.ts	run	UPDATE users SET failed_logins = 0, locked_until = NULL WHERE id = ?	2
+server/backup-fixture.ts	run	INSERT INTO ai_calls (id, user_id, ts, provider, model, question, cont	1
+server/backup-fixture.ts	run	INSERT INTO audit (ts, user_id, actor, action, subject, detail_json, i	1
+server/backup-fixture.ts	run	INSERT INTO bills (id, user_id, payee_id, amount, due_at, memo, state,	1
+server/backup-fixture.ts	run	INSERT INTO conversation_turns (id, conversation_id, ts, question, kin	1
+server/backup-fixture.ts	run	INSERT INTO conversations (id, user_id, person_id, title, created_at, 	1
+server/backup-fixture.ts	run	INSERT INTO earn_jobs (id, user_id, title, client, state, created_at) 	1
+server/backup-fixture.ts	run	INSERT INTO memberships (workspace_id, person_id, role, created_at, ad	1
+server/backup-fixture.ts	run	INSERT INTO payees (id, user_id, name, handle, category, created_at, v	1
+server/backup-fixture.ts	run	INSERT INTO recovery_codes (id, person_id, salt, code_hash, created_at	1
+server/backup-fixture.ts	run	INSERT INTO recovery_contacts (id, person_id, contact_id, requested_at	1
+server/backup-fixture.ts	run	INSERT INTO sessions (id_hash, user_id, created_at, last_seen_at, expi	1
+server/backup-fixture.ts	run	INSERT INTO users (id, handle, display_name, pw_hash, created_at) VALU	1
+server/backup-fixture.ts	run	INSERT INTO webauthn_credentials (id, person_id, public_key, x, y, cou	1
+server/backup-guard.ts	prepare	(variable)	1
+server/backup.ts	prepare	(variable)	2
+server/backup.ts	prepare	PRAGMA foreign_key_check	1
+server/backup.ts	prepare	PRAGMA integrity_check	1
+server/bank-mandates.ts	run	INSERT INTO paper_mandates (id, user_id, program_id, reference, state,	1
+server/chain-books.ts	run	INSERT INTO assets (id, kind, name, scale) VALUES (?, ?, ?, ?) ON CONF	1
+server/chain-books.ts	run	INSERT INTO chain_books (user_id, network, rail_workspace) VALUES (?, 	1
+server/chain-books.ts	run	UPDATE chain_books SET cursor_block = ?, cursor_hash = ? WHERE user_id	1
+server/chain-books.ts	run	UPDATE chain_books SET genesis_id = ? WHERE user_id = ? AND network = 	1
+server/chain-books.ts	run	UPDATE chain_books SET lease_until = 0, lease_owner = NULL WHERE user_	1
+server/chain-books.ts	run	UPDATE chain_books SET lease_until = ?, lease_owner = ? WHERE user_id 	1
+server/channel-terms.ts	run	INSERT INTO channel_terms (id, user_id, program_id, channel, instituti	1
+server/clearing.ts	run	INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO NOTHIN	1
+server/cn-hk-desk.ts	run	INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE	2
+server/cn-hk-desk.ts	run	INSERT INTO pv_fills (id, order_id, user_id, instrument_id, side, ts, 	1
+server/cn-hk-desk.ts	run	INSERT INTO pv_orders (id, venue, client_ref, user_id, instrument_id, 	1
+server/cn-hk-desk.ts	run	UPDATE pv_orders SET meta_json = ?, updated_at = ? WHERE id = ?	1
+server/commerce.ts	run	INSERT INTO commerce_purchases (id, user_id, mandate_id, sku, service_	1
+server/commerce.ts	run	UPDATE commerce_purchases SET state = ?, reason = ?, receipt_json = ?,	2
+server/commerce.ts	run	UPDATE commerce_purchases SET state = ?, reason = ?, updated_at = ? WH	1
+server/conversation.ts	run	INSERT INTO conversations (id, user_id, person_id, title, created_at, 	1
+server/core.ts	all	PRAGMA table_info(${})	1
+server/core.ts	exec	(variable)	1
+server/core.ts	exec	ALTER TABLE ${} ADD COLUMN ${} ${}	1
+server/core.ts	exec	ALTER TABLE accounts ADD COLUMN instrument_id TEXT	1
+server/core.ts	exec	ALTER TABLE ai_calls ADD COLUMN conversation_id TEXT	1
+server/core.ts	exec	ALTER TABLE ai_calls ADD COLUMN sent_json TEXT	1
+server/core.ts	exec	ALTER TABLE approvals ADD COLUMN approver_id TEXT	1
+server/core.ts	exec	ALTER TABLE approvals ADD COLUMN created_by TEXT	1
+server/core.ts	exec	ALTER TABLE approvals ADD COLUMN required_signers INTEGER NOT NULL DEF	1
+server/core.ts	exec	ALTER TABLE postings ADD COLUMN instrument_id TEXT	1
+server/core.ts	exec	ALTER TABLE proposals ADD COLUMN conversation_id TEXT	1
+server/core.ts	exec	ALTER TABLE proposals ADD COLUMN superseded_by TEXT	1
+server/core.ts	exec	ALTER TABLE proposals ADD COLUMN supersedes TEXT	1
+server/core.ts	exec	ALTER TABLE proposals ADD COLUMN turn_id TEXT	1
+server/core.ts	exec	ALTER TABLE recovery_codes ADD COLUMN algo TEXT NOT NULL DEFAULT 'sha2	1
+server/core.ts	exec	ALTER TABLE recovery_requests ADD COLUMN contact_code_id TEXT	1
+server/core.ts	exec	ALTER TABLE recovery_requests ADD COLUMN method TEXT NOT NULL DEFAULT 	1
+server/core.ts	exec	ALTER TABLE recovery_requests ADD COLUMN secret_hash TEXT	1
+server/core.ts	exec	ALTER TABLE sessions ADD COLUMN auth_method TEXT NOT NULL DEFAULT 'pas	1
+server/core.ts	exec	ALTER TABLE sessions ADD COLUMN credential_id TEXT	1
+server/core.ts	exec	ALTER TABLE sessions ADD COLUMN stepup_method TEXT	1
+server/core.ts	exec	ALTER TABLE sessions ADD COLUMN workspace_id TEXT	1
+server/core.ts	exec	ALTER TABLE users ADD COLUMN kind TEXT NOT NULL DEFAULT 'person'	1
+server/core.ts	exec	ALTER TABLE users ADD COLUMN policy_json TEXT NOT NULL DEFAULT '{}'	1
+server/core.ts	exec	ALTER TABLE users ADD COLUMN stop_protective INTEGER NOT NULL DEFAULT 	1
+server/core.ts	exec	ALTER TABLE webauthn_credentials ADD COLUMN suspended_at INTEGER	1
+server/core.ts	exec	ALTER TABLE webauthn_credentials ADD COLUMN suspended_by TEXT	1
+server/core.ts	exec	BEGIN IMMEDIATE	1
+server/core.ts	exec	COMMIT	1
+server/core.ts	exec	DROP TABLE passkeys	1
+server/core.ts	exec	DROP TRIGGER IF EXISTS postings_no_update	1
+server/core.ts	exec	PRAGMA busy_timeout = 8000; PRAGMA journal_mode = WAL; PRAGMA synchron	1
+server/core.ts	exec	RELEASE ${}	1
+server/core.ts	exec	ROLLBACK	1
+server/core.ts	exec	ROLLBACK TO ${}; RELEASE ${}	1
+server/core.ts	exec	SAVEPOINT ${}	1
+server/core.ts	exec	UPDATE users SET stop_protective = 1 WHERE stop_at IS NOT NULL	1
+server/core.ts	prepare	(variable)	1
+server/core.ts	run	INSERT INTO audit (ts, user_id, actor, action, subject, detail_json, i	1
+server/core.ts	run	INSERT INTO chain_books (user_id, network, backfill) VALUES (?, 'eip15	1
+server/core.ts	run	INSERT INTO events (ts, user_id, type, payload_json) VALUES (?, ?, ?, 	1
+server/core.ts	run	INSERT INTO memberships (workspace_id, person_id, role, created_at, ad	1
+server/core.ts	run	INSERT INTO security_events (person_id, ts, kind, detail_json) VALUES 	1
+server/core.ts	run	UPDATE accounts SET instrument_id = ? WHERE asset_id = ?	1
+server/core.ts	run	UPDATE postings SET instrument_id = ? WHERE asset_id = ?	1
+server/core.ts	run	UPDATE pv_orders SET funds_at = created_at WHERE ${} AND funds_at IS N	1
+server/core.ts	run	UPDATE pv_orders SET state = 'funded' WHERE ${} AND state = 'accepted'	1
+server/core.ts	run	UPDATE recovery_codes SET code_hash = ?, algo = 'scrypt-sha256' WHERE 	1
+server/core.ts	run	UPDATE recovery_requests SET cancelled_at = ?, cancelled_by = 'closed 	1
+server/core.ts	run	UPDATE users SET authority_hold_at = MAX(COALESCE(authority_hold_at, 0	1
+server/core.ts	run	UPDATE webauthn_credentials SET authority = 'signin', authority_reason	1
+server/db-exact.ts	prepare	(variable)	1
+server/db-kit.ts	exec	(variable)	1
+server/db-kit.ts	exec	CREATE ROLE ${} LOGIN PASSWORD '${}' NOSUPERUSER NOCREATEDB NOCREATERO	1
+server/delivery.ts	run	INSERT INTO outbound_messages (id, person_id, channel, to_address, pur	1
+server/delivery.ts	run	UPDATE outbound_messages SET body = COALESCE(body_redacted, body), red	1
+server/delivery.ts	run	UPDATE outbound_messages SET status = 'failed', error = 'Interrupted w	1
+server/delivery.ts	run	UPDATE outbound_messages SET status = 'failed', error = 'Not sent: its	1
+server/delivery.ts	run	UPDATE outbound_messages SET status = 'failed', error = ?, adapter = ?	1
+server/delivery.ts	run	UPDATE outbound_messages SET status = 'queued', error = ? WHERE id = ?	1
+server/delivery.ts	run	UPDATE outbound_messages SET status = 'sending' WHERE id = ? AND statu	1
+server/delivery.ts	run	UPDATE outbound_messages SET status = 'sent', sent_at = ?, provider_re	1
+server/deployment.ts	run	INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE	1
+server/directory.ts	run	INSERT INTO directory_listings (id, user_id, kind, title, detail, prob	1
+server/dispute-pause.ts	run	INSERT INTO dispute_pauses (id, user_id, dispute_id, action_id, scope,	1
+server/earn-chain.ts	run	INSERT INTO earn_jobs (id, user_id, title, client, state, created_at, 	1
+server/earn-chain.ts	run	INSERT INTO earn_milestones (id, job_id, user_id, title, amount, state	1
+server/earn-chain.ts	run	INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE	1
+server/earn-chain.ts	run	UPDATE earn_milestones SET state = ?, updated_at = ?, evidence_hash = 	1
+server/engine-fixture.ts	run	INSERT INTO users (id, handle, display_name, pw_hash, created_at) VALU	1
+server/engine.ts	exec	BEGIN EXCLUSIVE	1
+server/engine.ts	exec	PRAGMA busy_timeout = 0	1
+server/engine.ts	run	DELETE FROM events WHERE ts < ?	1
+server/engine.ts	run	DELETE FROM rate_limits WHERE window_start < ?	1
+server/engine.ts	run	INSERT INTO downtime (service, from_ts, to_ts, missed_runs, note) VALU	1
+server/engine.ts	run	INSERT INTO heartbeats (service, pid, started_at, beat_at, detail_json	1
+server/engine.ts	run	UPDATE heartbeats SET beat_at = ?, detail_json = ? WHERE service = 'en	1
+server/engine.ts	run	UPDATE notices SET title = ?, body = ?, read_at = NULL WHERE id = ?	1
+server/escrow.ts	run	INSERT INTO earn_disputes (id, milestone_id, user_id, raised_by, again	1
+server/escrow.ts	run	INSERT INTO earn_steps (milestone_id, user_id, ts, actor, step, person	1
+server/escrow.ts	run	UPDATE earn_disputes SET state = 'decided', outcome = ?, earner_paise 	1
+server/escrow.ts	run	UPDATE earn_jobs SET state = 'complete' WHERE id = ?	1
+server/escrow.ts	run	UPDATE earn_milestones SET state = ?, due_at = ?, updated_at = ?, evid	1
+server/execute.ts	run	INSERT INTO actions (id, user_id, run_id, program_id, origin, kind, ve	1
+server/execute.ts	run	INSERT INTO notices (id, user_id, ts, level, kind, title, body, subjec	2
+server/execute.ts	run	UPDATE actions SET error = ?, updated_at = ? WHERE id = ?	1
+server/execute.ts	run	UPDATE actions SET recon_state = 'not_applicable' WHERE id = ?	2
+server/execute.ts	run	UPDATE actions SET state = ?, params_json = ?, policy_json = ?, result	1
+server/execute.ts	run	UPDATE notices SET resolved_at = ? WHERE user_id = ? AND level != 'act	1
+server/execute.ts	run	UPDATE notices SET resolved_at = ? WHERE user_id = ? AND resolved_at I	1
+server/fx-goals.ts	run	INSERT INTO fx_goals (id, user_id, name, currency, target_text, by_dat	1
+server/fx-goals.ts	run	UPDATE fx_goals SET removed_at = ? WHERE user_id = ? AND id = ? AND re	1
+server/fx.ts	run	INSERT INTO fx_fills (id, user_id, quote_id, approval_id, entry_id, pu	1
+server/google.ts	run	DELETE FROM oauth_states WHERE expires_at < ?	1
+server/google.ts	run	INSERT INTO oauth_states (state_hash, purpose, person_id, session_hash	1
+server/google.ts	run	UPDATE oauth_states SET used_at = ?, nonce = '', verifier = '' WHERE s	1
+server/household.ts	run	UPDATE users SET profile_json = ? WHERE id = ?	1
+server/ideas.ts	run	INSERT INTO idea_events (idea_id, user_id, at, kind, says) VALUES (?, 	1
+server/institution-setup.ts	run	INSERT INTO institution_setups (id, user_id, institution, terms_versio	1
+server/institutional.ts	run	INSERT INTO model_offers (id, model_id, offered_by_ws, client_ws, offe	1
+server/institutional.ts	run	UPDATE model_offers SET state = 'accepted', decided_by = ?, decided_at	1
+server/institutional.ts	run	UPDATE model_offers SET state = 'declined', decided_by = ?, decided_at	1
+server/ledger.ts	run	INSERT INTO accounts (id, user_id, code, kind, asset_id, instrument_id	1
+server/ledger.ts	run	INSERT INTO balances (account_id, amount, amount_text) VALUES (?, 0, '	1
+server/ledger.ts	run	INSERT INTO lots (id, user_id, instrument_id, opened_at, qty, remainin	1
+server/ledger.ts	run	INSERT INTO realised (user_id, instrument_id, ts, qty, proceeds, cost,	1
+server/ledger.ts	run	UPDATE holds SET released_at = ? WHERE user_id = ? AND ref = ? AND rel	1
+server/ledger.ts	run	UPDATE lots SET remaining = remaining - ? WHERE id = ?	1
+server/market.ts	run	INSERT INTO clock_checks (ts, reference, offset_ms, uncertainty_ms) VA	1
+server/market.ts	run	INSERT INTO provider_status (provider, state, since, last_ok, last_err	1
+server/market.ts	run	UPDATE instruments SET meta_json = ? WHERE id = ?	1
+server/migrate-v6.ts	exec	(variable)	1
+server/migrate-v6.ts	exec	ALTER TABLE ${} RENAME TO ${}	1
+server/migrate-v6.ts	exec	DROP TABLE ${}	1
+server/migrate-v6.ts	exec	INSERT INTO ${} (${}, amount_text) SELECT ${}, CAST(amount AS TEXT) FR	1
+server/netting.ts	run	INSERT INTO netting_claims (id, creditor_ws, debtor_ws, amount, memo, 	1
+server/netting.ts	run	UPDATE netting_claims SET state = 'withdrawn' WHERE id = ?	1
+server/netting.ts	run	UPDATE netting_claims SET state = ?, agreed_by = ?, agreed_at = ? WHER	1
+server/netting.ts	run	UPDATE netting_participants SET agreed_by = ?, agreed_at = ? WHERE cyc	1
+server/netting.ts	run	UPDATE netting_participants SET approval_id = ? WHERE cycle_id = ? AND	1
+server/notify.ts	all	(variable)	1
+server/notify.ts	run	INSERT INTO notice_delivery (notice_id, user_id, urgency, surface_at) 	1
+server/notify.ts	run	INSERT INTO notify_prefs (user_id, quiet_from, quiet_to, digest_at, es	1
+server/notify.ts	run	UPDATE notice_delivery SET surface_at = ? WHERE notice_id = ?	1
+server/owner.ts	run	UPDATE bills SET state = 'cancelled' WHERE id = ? AND user_id = ? AND 	1
+server/passkeys.ts	run	DELETE FROM meta WHERE LOWER(key) LIKE LOWER('pending-codes:%') AND su	1
+server/passkeys.ts	run	DELETE FROM meta WHERE key = ?	1
+server/passkeys.ts	run	DELETE FROM webauthn_challenges WHERE expires_at < ?	1
+server/passkeys.ts	run	INSERT INTO meta (key, value) VALUES (?, ?)	1
+server/passkeys.ts	run	INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE	1
+server/passkeys.ts	run	INSERT INTO recovery_codes (id, person_id, salt, code_hash, created_at	1
+server/passkeys.ts	run	INSERT INTO security_events (person_id, ts, kind, detail_json) VALUES 	2
+server/passkeys.ts	run	INSERT INTO sessions (id_hash, user_id, created_at, last_seen_at, expi	1
+server/passkeys.ts	run	INSERT INTO webauthn_challenges (id, person_id, purpose, challenge, co	1
+server/passkeys.ts	run	INSERT INTO webauthn_credentials (id, person_id, public_key, x, y, cou	1
+server/passkeys.ts	run	UPDATE contact_codes SET replaced_at = ? WHERE link_id = ? AND used_at	1
+server/passkeys.ts	run	UPDATE contact_points SET removed_at = ?, removed_reason = ? WHERE id 	1
+server/passkeys.ts	run	UPDATE one_time_tokens SET replaced_at = ? WHERE person_id = ? AND pur	1
+server/passkeys.ts	run	UPDATE one_time_tokens SET replaced_at = ? WHERE subject = ? AND used_	1
+server/passkeys.ts	run	UPDATE recovery_codes SET replaced_at = ? WHERE person_id = ? AND used	1
+server/passkeys.ts	run	UPDATE recovery_codes SET used_at = ? WHERE id = ? AND person_id = ? A	1
+server/passkeys.ts	run	UPDATE recovery_contacts SET removed_at = ?, removed_by = ? WHERE id =	1
+server/passkeys.ts	run	UPDATE recovery_requests SET completed_at = ?, credential_id = ? WHERE	1
+server/passkeys.ts	run	UPDATE scheduled_changes SET cancelled_at = ?, cancelled_by = 'no-long	1
+server/passkeys.ts	run	UPDATE sessions SET revoked_at = ? WHERE id_hash IN (SELECT s.id_hash 	1
+server/passkeys.ts	run	UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND auth_method =	1
+server/passkeys.ts	run	UPDATE sessions SET revoked_at = ? WHERE user_id = ? AND substr(id_has	1
+server/passkeys.ts	run	UPDATE users SET authority_hold_at = ? WHERE id = ?	1
+server/passkeys.ts	run	UPDATE webauthn_challenges SET used_at = ? WHERE id = ? AND used_at IS	1
+server/passkeys.ts	run	UPDATE webauthn_credentials SET counter = ?, last_used_at = ? WHERE id	1
+server/prepared.ts	run	INSERT INTO prepared (kind, subject, workspace_id, person_id, method, 	1
+server/programs.ts	run	INSERT INTO program_events (program_id, user_id, ts, kind, actor, deta	1
+server/programs.ts	run	UPDATE approvals SET cancelled_at = ? WHERE user_id = ? AND purpose = 	1
+server/programs.ts	run	UPDATE notices SET resolved_at = ? WHERE user_id = ? AND resolved_at I	1
+server/programs.ts	run	UPDATE runs SET state = 'cancelled', reason = ?, finished_at = ? WHERE	1
+server/rail-signers.ts	run	DELETE FROM meta WHERE key = ?	1
+server/rail-signers.ts	run	INSERT INTO meta (key, value) VALUES (?, ?)	2
+server/rail.ts	run	DELETE FROM meta WHERE key = ?	1
+server/rail.ts	run	INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT (key) DO UPDAT	1
+server/rail.ts	run	INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE	3
+server/rail.ts	run	UPDATE approvals SET consumed_at = COALESCE(consumed_at, ?) WHERE id =	1
+server/rail.ts	run	UPDATE meta SET value = ? WHERE key = ?	1
+server/recon.ts	run	DELETE FROM recon_runs WHERE user_id = ? AND id NOT IN (SELECT id FROM	1
+server/recon.ts	run	INSERT INTO recon_runs (id, user_id, ts, ok, checked_json, breaks_json	1
+server/recon.ts	run	UPDATE actions SET state = 'working', receipt_id = NULL, recon_state =	1
+server/recon.ts	run	UPDATE notices SET resolved_at = ? WHERE user_id = ? AND resolved_at I	1
+server/records.ts	get	(variable)	1
+server/records.ts	run	DELETE FROM access_log WHERE person_id = ? AND ts < ?	1
+server/records.ts	run	INSERT INTO access_log (person_id, ts, kind, detail_sealed) VALUES (?,	1
+server/records.ts	run	INSERT INTO person_keys (person_id, key, created_at) VALUES (?, ?, ?)	1
+server/records.ts	run	UPDATE person_keys SET key = NULL, destroyed_at = ? WHERE person_id = 	1
+server/records.ts	run	UPDATE person_keys SET key = zeroblob(32) WHERE person_id = ? AND key 	1
+server/recovery.ts	get	UPDATE one_time_tokens SET attempts = attempts + 1 WHERE id = ? AND us	1
+server/recovery.ts	run	INSERT INTO contact_points (id, person_id, kind, address, address_key,	1
+server/recovery.ts	run	INSERT INTO one_time_tokens (id, person_id, purpose, subject, token_ha	1
+server/recovery.ts	run	UPDATE contact_points SET removed_at = ?, removed_reason = 'asked agai	1
+server/recovery.ts	run	UPDATE contact_points SET removed_at = ?, removed_reason = 'replaced' 	1
+server/recovery.ts	run	UPDATE contact_points SET verified_at = ?, usable_from = ? WHERE id = 	1
+server/recovery.ts	run	UPDATE one_time_tokens SET replaced_at = ? WHERE id = ? AND replaced_a	1
+server/recovery.ts	run	UPDATE one_time_tokens SET replaced_at = ? WHERE person_id = ? AND pur	2
+server/recovery.ts	run	UPDATE one_time_tokens SET used_at = ? WHERE id = ? AND used_at IS NUL	1
+server/recovery.ts	run	UPDATE rate_limits SET count = count - 1 WHERE key = ? AND count > 0	2
+server/register-checker.ts	exec	PRAGMA query_only = ON	1
+server/registry.ts	run	INSERT INTO terms (id, kind, name, value_json, source, source_url, as_	1
+server/revocation.ts	run	INSERT INTO revocation_channels (revocation_id, channel, state, asked_	1
+server/revocation.ts	run	UPDATE paper_mandates SET state = 'revoked', revoked_at = ? WHERE id =	1
+server/revocation.ts	run	UPDATE revocation_channels SET reference = ?, detail = ? WHERE channel	1
+server/revocation.ts	run	UPDATE revocation_channels SET state = 'acknowledged', answered_at = ?	2
+server/revocation.ts	run	UPDATE revocation_channels SET state = 'needs-you', detail = ? WHERE c	1
+server/revocation.ts	run	UPDATE revocation_channels SET state = 'sent', reference = ?, detail =	1
+server/runner.ts	run	INSERT INTO runs (id, user_id, program_id, version, occurrence, state,	1
+server/runner.ts	run	UPDATE programs SET memo_json = ? WHERE id = ?	1
+server/runner.ts	run	UPDATE programs SET next_due_at = ?, updated_at = ? WHERE id = ?	1
+server/runner.ts	run	UPDATE programs SET state = 'completed', next_due_at = NULL, updated_a	1
+server/runner.ts	run	UPDATE runs SET decision_json = ? WHERE id = ?	1
+server/runner.ts	run	UPDATE runs SET state = 'awaiting_approval', deadline_at = ? WHERE id 	1
+server/runner.ts	run	UPDATE runs SET state = 'objection_window', deadline_at = ? WHERE id =	1
+server/schema-fixture.ts	exec	(variable)	2
+server/schema-fixture.ts	exec	ALTER TABLE ${} DROP COLUMN ${}	4
+server/schema-fixture.ts	exec	ALTER TABLE ${} RENAME TO ${}_v6	1
+server/schema-fixture.ts	exec	BEGIN IMMEDIATE	6
+server/schema-fixture.ts	exec	COMMIT	6
+server/schema-fixture.ts	exec	DROP INDEX IF EXISTS ${}	3
+server/schema-fixture.ts	exec	DROP TABLE ${}_v6	1
+server/schema-fixture.ts	exec	DROP TABLE IF EXISTS ${}	5
+server/schema-fixture.ts	exec	DROP TRIGGER IF EXISTS ${}	1
+server/schema-fixture.ts	exec	INSERT INTO ${} (${}) SELECT ${} FROM ${}_v6	1
+server/schema-fixture.ts	exec	PRAGMA foreign_keys = ON	1
+server/schema-fixture.ts	exec	ROLLBACK	6
+server/schema-fixture.ts	exec	UPDATE meta SET value = '10' WHERE key = 'schema_version'	1
+server/schema-fixture.ts	exec	UPDATE meta SET value = '5' WHERE key = 'schema_version'	1
+server/schema-fixture.ts	exec	UPDATE meta SET value = '6' WHERE key = 'schema_version'	1
+server/schema-fixture.ts	exec	UPDATE meta SET value = '7' WHERE key = 'schema_version'	1
+server/schema-fixture.ts	exec	UPDATE meta SET value = '8' WHERE key = 'schema_version'	1
+server/schema-fixture.ts	exec	UPDATE meta SET value = '9' WHERE key = 'schema_version'	1
+server/sealed.ts	prepare	PRAGMA quick_check	1
+server/sealed.ts	prepare	VACUUM INTO ?	1
+server/securities.ts	run	INSERT INTO daily_values (instrument_id, value_date, value, recv_ts, s	1
+server/spending-fixture.ts	run	INSERT INTO actions (id, user_id, origin, kind, venue, economic_id, st	1
+server/spending-fixture.ts	run	INSERT INTO bills (id, user_id, payee_id, amount, due_at, memo, state,	1
+server/spending-fixture.ts	run	INSERT INTO payees (id, user_id, name, handle, category, created_at) V	1
+server/spending-history.ts	run	DELETE FROM spending_history WHERE user_id = ? AND source = ?	1
+server/spending-history.ts	run	INSERT INTO spending_history (id, user_id, at, kind, amount_text, curr	1
+server/synthetic.ts	run	INSERT INTO daily_values (instrument_id, value_date, value, recv_ts, s	1
+server/test-passkey.ts	run	INSERT INTO memberships (workspace_id, person_id, role, created_at, ad	1
+server/test-passkey.ts	run	INSERT INTO users (id, handle, display_name, pw_hash, created_at, kind	1
+server/test-passkey.ts	run	UPDATE approval_signatures SET credential_id = ?, evidence_json = ? WH	1
+server/test-passkey.ts	run	UPDATE approvals SET document = ?, doc_hash = ? WHERE id = ? AND user_	1
+server/test-passkey.ts	run	UPDATE approvals SET evidence_json = ? WHERE id = ?	1
+server/testkit.ts	run	INSERT INTO daily_values (instrument_id, value_date, value, recv_ts, s	1
+server/testkit.ts	run	INSERT INTO users (id, handle, display_name, pw_hash, created_at) VALU	1
+server/us-prices.ts	run	DELETE FROM quotes WHERE provider = ? AND instrument_id NOT IN (${})	1
+server/us-prices.ts	run	INSERT INTO meta (key, value) VALUES (?, ?) ON CONFLICT(key) DO UPDATE	1
+server/venues.ts	run	INSERT INTO pv_fills (id, order_id, user_id, instrument_id, side, ts, 	1
+server/venues.ts	run	INSERT INTO pv_orders (id, venue, client_ref, user_id, instrument_id, 	1
+server/venues.ts	run	INSERT INTO pv_payments (id, client_ref, user_id, rail, payee_handle, 	1
+server/venues.ts	run	INSERT INTO snapshots (id, ts, instrument_id, kind, body_json) VALUES 	1
+server/venues.ts	run	UPDATE pv_fills SET cash_done = 1 WHERE cash_done = 0 AND cash_at IS N	1
+server/venues.ts	run	UPDATE pv_orders SET filled_qty = filled_qty + ?, filled_amount = fill	1
+server/venues.ts	run	UPDATE pv_orders SET meta_json = ? WHERE id = ?	5
+server/venues.ts	run	UPDATE pv_orders SET state = 'funded', funds_at = ?, updated_at = ?, m	1
+server/venues.ts	run	UPDATE pv_orders SET state = ?, reject_reason = ?, updated_at = ? WHER	2
+server/venues.ts	run	UPDATE pv_orders SET state = ?, reject_reason = ?, updated_at = ?, met	1
+server/venues.ts	run	UPDATE pv_payments SET state = 'reversed', reason = ?, updated_at = ?,	1
+server/venues.ts	run	UPDATE pv_payments SET state = ?, reason = ?, updated_at = ?, resolve_	1
+server/watchlist.ts	run	DELETE FROM watchlist_items WHERE user_id = ? AND instrument_id = ?	1
+server/watchlist.ts	run	INSERT INTO watchlist_items (user_id, instrument_id, added_at, added_r	1
+server/workspaces.ts	run	INSERT INTO security_events (person_id, ts, kind, detail_json) VALUES 	1
+server/workspaces.ts	run	UPDATE scheduled_changes SET cancelled_at = ?, cancelled_by = 'narrowe	1
+server/workspaces.ts	run	UPDATE sessions SET workspace_id = ? WHERE id_hash = ? AND user_id = ?	1

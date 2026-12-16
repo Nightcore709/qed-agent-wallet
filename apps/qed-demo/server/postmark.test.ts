@@ -265,3 +265,26 @@ describe('the queue: queued by deliver, sent by dispatchQueued', () => {
     expect(redact(`request failed X-Postmark-Server-Token: ${TOKEN}`)).not.toContain(TOKEN)
   })
 })
+
+describe('R17 round 3: 408, 409 and 425 are never resent by the mail queue (an e-mail twice is worse than a failed one)', () => {
+  for (const status of [408, 409, 425]) {
+    it(`HTTP ${status}: the adapter's error is final (no retry) and says the message may have been sent; the queue marks it failed and sends nothing more`, async () => {
+      pm.failNext.push({ status, errorCode: 0 })
+      const e = await why(postmarkAdapter(cfgOf({ baseUrl: pm.url, standIn: true })).send(msg()))
+      expect(e).toMatchObject({ retry: false, maybeSent: true })
+      // through the queue: one request, and the message is failed, not queued for another try
+      const db = openDb(':memory:')
+      configureDelivery({ delivery: 'postmark', linkOrigin: 'http://localhost:5174' })
+      db.run("INSERT INTO users (id, handle, display_name, pw_hash, created_at) VALUES ('p1', 'p1', 'P', 'x', 1)")
+      deliver(db, { channel: 'email', to: 'asha@example.in', personId: 'p1', purpose: 'verify-email', subject: 's', body: 'b' }, 1000)
+      pm.requests.length = 0; pm.failNext.push({ status, errorCode: 0 })
+      await dispatchQueued(db, postmarkAdapter(cfgOf({ baseUrl: pm.url, standIn: true })), 1000)
+      await dispatchQueued(db, postmarkAdapter(cfgOf({ baseUrl: pm.url, standIn: true })), 1000 + RETRY_EVERY_MS * 3)
+      expect(pm.requests).toHaveLength(1)
+      expect(db.get<{ status: string }>('SELECT status FROM outbound_messages')!.status).toBe('failed')
+    })
+  }
+  it('429 and 5xx are still retried by the queue, as before', async () => {
+    for (const status of [429, 500, 503]) { pm.failNext.push({ status, errorCode: 0 }); expect(await why(postmarkAdapter(cfgOf({ baseUrl: pm.url, standIn: true })).send(msg()))).toMatchObject({ retry: true }) }
+  })
+})

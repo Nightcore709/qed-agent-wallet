@@ -11,6 +11,7 @@ import { expect, test } from '../support/test.ts'
 import { addAuthenticator } from '../support/passkey.ts'
 import { addPayeeOnSpend } from '../support/payee.ts'
 import { extraPort, startExtraStack } from '../support/stack.ts'
+import { fillHousehold } from '../support/household.ts' // R17 G-SETUP: every set-up field, typed
 
 const PORT = Number(process.env.QED_FRESH_ACCOUNT_PORT ?? extraPort(108))
 let s: Awaited<ReturnType<typeof startExtraStack>>
@@ -33,7 +34,7 @@ test('a fresh account on an untouched stack opens, pays, reports a problem and r
   await page.getByLabel('Name to sign with').fill(`Owner ${handle}`)
   await page.getByRole('button', { name: 'Create account with a passkey' }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
-  await page.getByRole('button', { name: 'Open the household' }).click()
+  await fillHousehold(page); await page.getByRole('button', { name: 'Open the household' }).click()
   await expect(page.getByRole('button', { name: 'Open the household' })).toHaveCount(0)
   const [me] = s.query<{ id: string }>('SELECT id FROM users WHERE handle = ?', handle)
   expect(s.query('SELECT COUNT(*) n FROM users')).toEqual([{ n: 1 }])

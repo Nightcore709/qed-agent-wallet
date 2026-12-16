@@ -3,7 +3,9 @@
 .tx { display: grid; gap: var(--s5); min-width: 0; }
 .tx-years { display: grid; gap: var(--s2); }
 .tx-note { font-size: var(--t-small); color: var(--ink-2); line-height: 1.5; max-width: 88ch; }
-.tx-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: var(--s4); }
+.tx-tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: var(--s4); container-type: inline-size; }
+/* R17: where two fit to a line (a tablet), the third figure takes its line whole */
+@container (min-width: 476px) and (max-width: 721px) { .tx-tiles > :last-child:nth-child(odd) { grid-column: 1 / -1; } }
 .tx-tile { padding: var(--s5); border-radius: var(--r-md); background: var(--sheet); box-shadow: var(--lift-1); min-width: 0; }
 .tx-tile .k { font-size: var(--t-small); color: var(--ink-2); }
 .tx-tile .v { font-size: var(--t-h2); font-weight: 650; font-variant-numeric: tabular-nums; margin-top: 2px; overflow-wrap: anywhere; }
@@ -13,8 +15,16 @@
 .tx-sec h3 { font-size: var(--t-h3); margin-top: var(--s2); }
 .tx-scroll, .yd-scroll { overflow-x: auto; max-width: 100%; }
 .tx-scroll:focus-visible, .yd-scroll:focus-visible { outline: 2px solid var(--focus, currentColor); outline-offset: 2px; }
+/* R17 J-FEAT: on paper (src/ui/print.tsx), the year chosen is said in words under its buttons, so the buttons are left out; a
+   table is printed whole rather than scrolled sideways */
+@media print {
+  .tx-years .seg { display: none !important; }
+  .tx-scroll { overflow: visible !important; }
+}
 .tx-table, .yd-table { min-width: 560px; width: 100%; }
 .tx-table th[scope="row"], .yd-table th[scope="row"] { text-align: left; font-weight: 600; }
+/* a row header is not the header bar: the bar's pill ends (components.css .ledger th:first-child) must not reach it */
+.tx-table tbody th[scope="row"], .yd-table tbody th[scope="row"] { border-radius: 0; background: none; }
 .tx-sub { display: block; font-weight: 400; font-size: var(--t-small); color: var(--ink-3); }
 .tx-list, .yd-list { display: grid; gap: var(--s2); padding-left: 1.2em; font-size: var(--t-small); color: var(--ink-2); line-height: 1.5; max-width: 96ch; }
 .tx-list b, .yd-list b { color: var(--ink); font-weight: 600; }
@@ -23,6 +33,9 @@
 .yd { display: grid; gap: var(--s5); min-width: 0; scroll-margin-top: calc(var(--bar-top, 0px) + var(--s4)); }
 .yd-head h2 { font-size: var(--t-h2); }
 .yd-head p, .yd-note { font-size: var(--t-small); color: var(--ink-2); line-height: 1.5; max-width: 88ch; }
+/* R15: a sign-in's device is named as a person names it; what was recorded (the browser's own string, the address) opens under it. The summary is a 24 px target (WCAG 2.5.8) */
+.yd-raw > summary { min-height: 24px; line-height: 24px; cursor: pointer; }
+.yd-raw > .code { display: block; margin-top: 2px; max-width: 44ch; font-size: var(--t-small); color: var(--ink-3); overflow-wrap: anywhere; white-space: normal; }
 .yd-block { display: grid; gap: var(--s3); justify-items: start; min-width: 0; }
 .yd-block h3 { font-size: var(--t-h3); }
 .yd-block .field { width: min(100%, 360px); }
@@ -46,3 +59,32 @@
 @media (max-width: 479px) {
   .yd-list > *, .yd-src { min-width: 0; overflow-wrap: anywhere; }
 }
+
+/* R15 round 3 (UX-B): what was seen on the screens at 768 and 320 */
+.yd-head { display: grid; gap: var(--s2); }
+.yd-page .yd-head h1 { font-size: var(--t-h1); font-weight: 650; letter-spacing: var(--track-h); line-height: 1.1; }
+.pb-order { margin-block: var(--s3) var(--s4); padding-inline: var(--s6); max-width: 92ch; }
+@media (max-width: 759px) { .pb-order { padding-inline: var(--s4); } }
+.yd-page { display: grid; gap: var(--s5); }
+
+/* R16: a part of a record or of Activity behind its heading, closed until asked for (Fold, Activity.tsx). */
+.ac-fold { padding: 0; }
+.ac-fold > summary { display: flex; align-items: center; gap: var(--s3); min-height: 56px; padding: var(--s3) var(--s5); list-style: none; cursor: pointer; border-radius: inherit; }
+.ac-fold > summary::-webkit-details-marker { display: none; }
+.ac-fold > summary h2 { font-size: var(--t-h3); font-weight: 640; letter-spacing: -.014em; }
+.ac-fold > summary .ac-fold-hint { margin-left: auto; font-size: var(--t-small); color: var(--ink-3); text-align: right; }
+.ac-fold > summary > svg { flex: none; width: 18px; height: 18px; color: var(--ink-3); transition: rotate .18s ease; }
+.ac-fold > summary h2 + svg { margin-left: auto; }
+.ac-fold[open] > summary > svg { rotate: 180deg; }
+.ac-fold > summary:focus-visible { outline: 2px solid var(--focus, var(--brand)); outline-offset: -2px; }
+.ac-fold > summary:hover h2 { color: var(--brand); }
+.ac-fold-body { display: grid; gap: var(--s4); padding: 0 var(--s5) var(--s5); min-width: 0; }
+.ac-fold.ac-refs > summary { margin-bottom: 0; }
+.ac-fold + .ac-fold { margin-top: calc(var(--s3) - var(--s6)); }
+@media (max-width: 759px) {
+  .ac-fold > summary { padding-inline: var(--s4); flex-wrap: wrap; row-gap: 0; }
+  .ac-fold > summary .ac-fold-hint { order: 3; flex-basis: 100%; margin-left: 0; text-align: left; padding-bottom: var(--s2); }
+  .ac-fold > summary h2 { flex: 1; }
+  .ac-fold-body { padding-inline: var(--s4); }
+}
+@media (prefers-reduced-motion: reduce) { .ac-fold > summary > svg { transition: none; } }

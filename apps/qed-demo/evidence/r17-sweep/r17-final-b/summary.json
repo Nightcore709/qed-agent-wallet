@@ -1,0 +1,26 @@
+{
+ "run": "r17-final-b",
+ "captures": 3856,
+ "screenshots": 3856,
+ "findings": 72,
+ "byRule": {
+  "no-next-step": 12,
+  "empty-collection": 8,
+  "empty-box": 44,
+  "hollow": 8
+ },
+ "byCurrency": {
+  "HKD": 18,
+  "CNH": 18,
+  "AED": 18,
+  "SGD": 18
+ },
+ "byRoute": {
+  "/pay": 16,
+  "/workspace": 8,
+  "/passbook": 44,
+  "/instructions": 4
+ },
+ "consolePages": 80,
+ "overflowCaptures": 0
+}

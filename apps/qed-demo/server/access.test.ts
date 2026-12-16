@@ -168,7 +168,7 @@ describe('signing in with an email address and a password', () => {
     db.run(`UPDATE sessions SET stepup_at = ?, stepup_method = 'passkey', stepup_credential_id = ? WHERE user_id = ?`, T0 + 7000, cred.id, r.personId)
     // a way back in without the password (removePassword asks for one): an active recovery contact with a passkey, and saved codes
     db.run(`INSERT INTO users (id, handle, display_name, pw_hash, created_at, kind) VALUES ('usr_c', 'contact', 'Contact', '!', ?, 'person')`, T0)
-    db.run(`INSERT INTO webauthn_credentials (id, person_id, public_key, x, y, name, created_at, authority) VALUES ('cred_c', 'usr_c', x'00', '00', '00', 'Passkey', ?, 'full')`, T0)
+    db.run(`INSERT INTO webauthn_credentials (id, person_id, public_key, x, y, name, created_at, authority) VALUES ('cred_c', 'usr_c', ?, '00', '00', 'Passkey', ?, 'full')`, new Uint8Array([0]), T0)
     db.run(`INSERT INTO recovery_contacts (id, person_id, contact_id, requested_at, effective_at, accepted_at) VALUES ('rcl_1', ?, 'usr_c', ?, ?, ?)`, r.personId, T0, T0, T0)
     // (the first device brought its saved codes, F1)
     expect(cred.recoveryCodes).toHaveLength(10)

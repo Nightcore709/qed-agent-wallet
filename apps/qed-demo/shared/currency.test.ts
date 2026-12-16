@@ -9,9 +9,10 @@ import { CURRENCY_NAMES, PAPER_CURRENCIES, TEST_TOKEN_DECIMALS, addMoney, codeOf
 
 describe('the paper bank\'s currencies', () => {
   it('holds rupees and at least seven others, each with its minor unit from ISO 4217 List One', () => {
-    expect(PAPER_CURRENCIES).toEqual(['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD', 'JPY', 'BHD'])
+    expect(PAPER_CURRENCIES).toEqual(['INR', 'USD', 'EUR', 'GBP', 'AED', 'SGD', 'JPY', 'BHD', 'CNY', 'CNH', 'HKD'])
     const listOne = new Map(iso4217Entries().map((e) => [e.code, e.minorUnit]))
-    for (const c of PAPER_CURRENCIES) expect(minorUnit(c)).toBe(listOne.get(c))
+    for (const c of PAPER_CURRENCIES.filter((x) => x !== 'CNH')) expect(minorUnit(c)).toBe(listOne.get(c))
+    expect(listOne.has('CNH')).toBe(false) // CNH is not an ISO 4217 code: its places are CNY's, by reference (see currencies-cn-hk.test.ts)
     expect([minorUnit('INR'), minorUnit('USD'), minorUnit('JPY'), minorUnit('BHD')]).toEqual([2, 2, 0, 3])
     expect(ISO4217_LIST_ONE.published).toBe('2026-09-17')
     for (const c of PAPER_CURRENCIES) expect(CURRENCY_NAMES[c].length).toBeGreaterThan(3)
@@ -48,7 +49,8 @@ describe('the paper bank\'s currencies', () => {
   it('writes each currency at its own precision: rupees with the sign, others with their code', () => {
     expect(moneyText(money('INR', 12345678n))).toBe('₹1,23,456.78')
     expect(moneyText(money('USD', 123456n))).toBe('USD 1,234.56')
-    expect(moneyText(money('JPY', 123456n))).toBe('JPY 1,23,456')
+    expect(moneyText(money('JPY', 123456n))).toBe('JPY 123,456') // R17 G-FX (W-10): the lakh grouping is the rupee's alone
+    expect(moneyText(money('USD', 25_000_000n))).toBe('USD 250,000.00')
     expect(moneyText(money('BHD', 1234n))).toBe('BHD 1.234')
     expect(moneyText(money('USD', -5n))).toBe('−USD 0.05')
     expect(plainMoney(money('BHD', 1234n))).toBe('1.234')

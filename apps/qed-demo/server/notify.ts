@@ -6,21 +6,24 @@
  *    payment reversed, a ledger that disagrees with the venue, a protective instruction not watching). Action: it needs
  *    an answer (a run to approve or object to, a bill over a cap, an unpaid instalment, a disputed milestone, a refused
  *    standing policy). Warning and info: everything else, by the notice's own level.
- *  - Quiet hours. In the owner's quiet hours (Indian time, a window that may cross midnight) warnings wait until the
- *    window ends. Critical and action notices are never held: an approval held overnight could lapse.
+ *  - Quiet hours. In the owner's quiet hours (on the household's own clock, its home zone; a window that may cross
+ *    midnight) warnings wait until the window ends. Critical and action notices are never held: an approval held overnight could lapse.
  *  - Grouping and deduplication. Notices that say the same thing are already one row with a count (views.ts
  *    `noticesView`, the dedupe key in `notice`); nothing here sends a second copy.
  *  - Acknowledgement. A critical or action notice is acknowledged explicitly; reading it is not acknowledging it.
  *  - Escalation. A critical or action notice unacknowledged for the owner's delay (30 minutes unless set) is raised
  *    again as a critical notice of its own, so it stands first; it is escalated once.
- *  - Digest. Info notices are gathered into one digest a day at the owner's chosen time, grouped by kind with counts.
+ *  - Digest. Info notices are gathered into one digest a day at the owner's chosen time on the household's clock,
+ *    grouped by kind with counts.
  *
  * In this build every notice is shown inside QED only: nothing leaves this computer. Email, text messages or phone
  * notifications would need a provider and the owner's approval. A notice does not stop or undo anything; the pause
  * control and the limits the owner signs do.
  */
-import { AppError, type Db, ist, istInstant, newId } from './core.ts'
+import { AppError, type Db, newId } from './core.ts'
 import { notice } from './execute.ts'
+import { householdZone } from './household.ts'
+import { DEFAULT_ZONE, zonedInstant, zonedParts } from '../shared/zone.ts'
 
 export type Urgency = 'critical' | 'action' | 'warning' | 'info'
 const CRITICAL = new Set(['vault-signer-added', 'vault-recovery', 'recon-break', 'payment-reversed', 'not-watching', 'escalation', 'security-change'])
@@ -65,35 +68,40 @@ export function setPrefs(db: Db, userId: string, input: Partial<Record<keyof Pre
   db.run(`INSERT INTO notify_prefs (user_id, quiet_from, quiet_to, digest_at, escalate_min, updated_at) VALUES (?, ?, ?, ?, ?, ?)
           ON CONFLICT(user_id) DO UPDATE SET quiet_from = excluded.quiet_from, quiet_to = excluded.quiet_to, digest_at = excluded.digest_at, escalate_min = excluded.escalate_min, updated_at = excluded.updated_at`,
   userId, p.quietFrom, p.quietTo, p.digestAt, p.escalateMin, now)
-  // Warnings held under the old quiet hours are planned again under the new ones.
+  // Warnings held under the old quiet hours are planned again under the new ones, on the household's clock (R17 D-03).
+  const zone = householdZone(db, userId)
   for (const r of db.all<{ notice_id: string; ts: number; urgency: Urgency }>(`SELECT d.notice_id, n.ts, d.urgency FROM notice_delivery d JOIN notices n ON n.id = d.notice_id WHERE d.user_id = ? AND d.surface_at > ? AND d.digest_id IS NULL`, userId, now)) {
-    db.run('UPDATE notice_delivery SET surface_at = ? WHERE notice_id = ?', Math.max(now, surfaceAt(r.urgency, Math.max(r.ts, now), p)), r.notice_id)
+    db.run('UPDATE notice_delivery SET surface_at = ? WHERE notice_id = ?', Math.max(now, surfaceAt(r.urgency, Math.max(r.ts, now), p, zone)), r.notice_id)
   }
   return p
 }
 
-/** Whether an instant falls in the quiet hours (Indian time; the window may cross midnight). */
-export function inQuiet(ms: number, p: Prefs): boolean {
+/** Whether an instant falls in the quiet hours on the household's clock, `zone` (the window may cross midnight; R17 D-03). */
+export function inQuiet(ms: number, p: Prefs, zone: string = DEFAULT_ZONE): boolean {
   if (!p.quietFrom || !p.quietTo || p.quietFrom === p.quietTo) return false
-  const m = ist(ms).minutes, a = minutesOf(p.quietFrom), b = minutesOf(p.quietTo)
+  const m = zonedParts(ms, zone).minutes, a = minutesOf(p.quietFrom), b = minutesOf(p.quietTo)
   return a < b ? m >= a && m < b : m >= a || m < b
 }
 
-/** The first instant at or after `ms` whose Indian clock reads `hm`. */
-export function nextAt(ms: number, hm: string): number {
-  const today = istInstant(ist(ms).date, hm)
+/**
+ * The first instant at or after `ms` whose clock in `zone` reads `hm` (R17 D-03: the household's clock). The next day is the
+ * next calendar date, not 24 hours on: the day a zone leaves summer time has 25 hours.
+ */
+export function nextAt(ms: number, hm: string, zone: string = DEFAULT_ZONE): number {
+  const d = zonedParts(ms, zone)
+  const today = zonedInstant(d.date, hm, zone)
   if (today >= ms) return today
-  return istInstant(ist(ms + 86_400_000).date, hm)
+  return zonedInstant(new Date(Date.UTC(d.y, d.m - 1, d.d + 1)).toISOString().slice(0, 10), hm, zone)
 }
 
 /**
  * When a notice raised at `ts` is surfaced as new: critical and action at once; a warning at once, or when the quiet
  * hours end if it was raised inside them; info with the next digest.
  */
-export function surfaceAt(u: Urgency, ts: number, p: Prefs): number {
+export function surfaceAt(u: Urgency, ts: number, p: Prefs, zone: string = DEFAULT_ZONE): number {
   if (u === 'critical' || u === 'action') return ts
-  if (u === 'info') return nextAt(ts, p.digestAt)
-  return inQuiet(ts, p) ? nextAt(ts, p.quietTo!) : ts
+  if (u === 'info') return nextAt(ts, p.digestAt, zone)
+  return inQuiet(ts, p, zone) ? nextAt(ts, p.quietTo!, zone) : ts
 }
 
 /**
@@ -103,12 +111,14 @@ export function surfaceAt(u: Urgency, ts: number, p: Prefs): number {
 export function notifyTick(db: Db, now: number): { planned: number; escalated: number; digests: number } {
   const prefs = new Map<string, Prefs>()
   const prefsOf = (u: string): Prefs => { let p = prefs.get(u); if (!p) { p = getPrefs(db, u); prefs.set(u, p) } return p }
+  const zones = new Map<string, string>() // each household's own clock (R17 D-03)
+  const zoneOf = (u: string): string => { let z = zones.get(u); if (!z) { z = householdZone(db, u); zones.set(u, z) } return z }
   let planned = 0, escalated = 0, digests = 0
   for (const n of db.all<{ id: string; user_id: string; ts: number; kind: string; level: string }>(
     `SELECT n.id, n.user_id, n.ts, n.kind, n.level FROM notices n LEFT JOIN notice_delivery d ON d.notice_id = n.id
      WHERE d.notice_id IS NULL AND n.resolved_at IS NULL ORDER BY n.ts LIMIT 500`)) {
     const u = urgencyOf(n.kind, n.level)
-    db.run('INSERT OR IGNORE INTO notice_delivery (notice_id, user_id, urgency, surface_at) VALUES (?, ?, ?, ?)', n.id, n.user_id, u, surfaceAt(u, n.ts, prefsOf(n.user_id)))
+    db.run('INSERT INTO notice_delivery (notice_id, user_id, urgency, surface_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING', n.id, n.user_id, u, surfaceAt(u, n.ts, prefsOf(n.user_id), zoneOf(n.user_id)))
     planned++
   }
   for (const d of db.all<{ notice_id: string; user_id: string; surface_at: number; title: string; kind: string }>(
@@ -178,7 +188,7 @@ export function acknowledge(db: Db, userId: string, noticeId: string, now: numbe
   db.tx(() => {
     // not planned by the engine yet: planned now as the engine would have, delivered when it surfaced, not when it was
     // acknowledged (R13: the delivered and acknowledged states keep their own times)
-    if (!d) db.run('INSERT OR IGNORE INTO notice_delivery (notice_id, user_id, urgency, surface_at) VALUES (?, ?, ?, ?)', noticeId, userId, u, surfaceAt(u, db.get<{ ts: number }>('SELECT ts FROM notices WHERE id = ?', noticeId)?.ts ?? now, getPrefs(db, userId)))
+    if (!d) db.run('INSERT INTO notice_delivery (notice_id, user_id, urgency, surface_at) VALUES (?, ?, ?, ?) ON CONFLICT DO NOTHING', noticeId, userId, u, surfaceAt(u, db.get<{ ts: number }>('SELECT ts FROM notices WHERE id = ?', noticeId)?.ts ?? now, getPrefs(db, userId), householdZone(db, userId)))
     db.run('UPDATE notice_delivery SET acked_at = COALESCE(acked_at, ?) WHERE notice_id = ?', now, noticeId)
     db.run('UPDATE notices SET read_at = COALESCE(read_at, ?) WHERE id = ?', now, noticeId)
     // An escalation is settled by acknowledging the notice it was about, and the other way round.
@@ -198,20 +208,20 @@ export function notifyView(db: Db, userId: string, now: number): Record<string, 
   return {
     prefs: getPrefs(db, userId),
     delivery: 'Nothing leaves this computer in this build. Email, text messages or phone notifications would need a provider and your approval.',
-    unacknowledged: [...rows(`SELECT n.id, n.ts, n.kind, n.title, n.body, d.urgency, d.escalated_at AS escalatedAt FROM notice_delivery d JOIN notices n ON n.id = d.notice_id
+    unacknowledged: [...rows(`SELECT n.id, n.ts, n.kind, n.title, n.body, d.urgency, d.escalated_at AS "escalatedAt" FROM notice_delivery d JOIN notices n ON n.id = d.notice_id
       WHERE d.user_id = ? AND d.urgency IN ('critical', 'action') AND d.acked_at IS NULL AND n.resolved_at IS NULL`, userId),
       // an urgent notice the engine has not planned yet waits for an acknowledgement too (it surfaces at once)
       ...unplanned(db, userId).filter((n) => n.urgency === 'critical' || n.urgency === 'action').map((n) => ({ id: n.id, ts: n.ts, kind: n.kind, title: n.title, body: db.get<{ body: string }>('SELECT body FROM notices WHERE id = ?', n.id)?.body ?? '', urgency: n.urgency, escalatedAt: null }))]
       .sort((a, b) => (a.urgency === b.urgency ? Number(b.ts) - Number(a.ts) : a.urgency === 'critical' ? -1 : 1)).slice(0, 50),
     // What the person acknowledged in the last seven days, and when: the other half of "what waits for you".
-    acknowledged: rows(`SELECT n.id, n.ts, n.kind, n.title, d.urgency, d.acked_at AS ackedAt FROM notice_delivery d JOIN notices n ON n.id = d.notice_id
-      WHERE d.user_id = ? AND d.acked_at IS NOT NULL AND d.acked_at > ? ORDER BY d.acked_at DESC LIMIT 10`, userId, now - 7 * 86_400_000),
-    held: [...rows(`SELECT n.id, n.ts, n.kind, n.title, d.urgency, d.surface_at AS surfaceAt FROM notice_delivery d JOIN notices n ON n.id = d.notice_id
+    acknowledged: rows(`SELECT n.id, n.ts, n.kind, n.title, d.urgency, d.acked_at AS "ackedAt" FROM notice_delivery d JOIN notices n ON n.id = d.notice_id
+      WHERE d.user_id = ? AND d.acked_at IS NOT NULL AND d.acked_at > ? ORDER BY d.acked_at DESC NULLS LAST LIMIT 10`, userId, now - 7 * 86_400_000),
+    held: [...rows(`SELECT n.id, n.ts, n.kind, n.title, d.urgency, d.surface_at AS "surfaceAt" FROM notice_delivery d JOIN notices n ON n.id = d.notice_id
       WHERE d.user_id = ? AND d.surface_at > ? AND n.resolved_at IS NULL ORDER BY d.surface_at LIMIT 50`, userId, now),
       // and those the engine has not planned yet that it would hold
       ...unplanned(db, userId).filter((n) => n.surfaceAt > now).map((n) => ({ id: n.id, ts: n.ts, kind: n.kind, title: n.title, urgency: n.urgency, surfaceAt: n.surfaceAt }))]
       .sort((a, b) => Number(a.surfaceAt) - Number(b.surfaceAt)).slice(0, 50),
-    digests: rows('SELECT id, at, from_ts AS fromTs, body_json AS body FROM digests WHERE user_id = ? ORDER BY at DESC LIMIT 3', userId).map((d) => ({ ...d, body: JSON.parse(String(d.body)) as unknown })),
+    digests: rows('SELECT id, at, from_ts AS "fromTs", body_json AS body FROM digests WHERE user_id = ? ORDER BY at DESC LIMIT 3', userId).map((d) => ({ ...d, body: JSON.parse(String(d.body)) as unknown })),
   }
 }
 
@@ -220,9 +230,9 @@ export function notifyView(db: Db, userId: string, now: number): Record<string, 
  * would surface, worked out as the engine would. Read only; nothing is written.
  */
 function unplanned(db: Db, userId: string): { id: string; ts: number; kind: string; title: string; urgency: Urgency; surfaceAt: number }[] {
-  const p = getPrefs(db, userId)
+  const p = getPrefs(db, userId), zone = householdZone(db, userId) // the household's clock, as the engine plans (R17 D-03)
   return db.all<{ id: string; ts: number; kind: string; level: string; title: string }>(`SELECT n.id, n.ts, n.kind, n.level, n.title FROM notices n LEFT JOIN notice_delivery d ON d.notice_id = n.id WHERE n.user_id = ? AND d.notice_id IS NULL AND n.resolved_at IS NULL`, userId)
-    .map((n) => { const u = urgencyOf(n.kind, n.level); return { id: n.id, ts: n.ts, kind: n.kind, title: n.title, urgency: u, surfaceAt: surfaceAt(u, n.ts, p) } })
+    .map((n) => { const u = urgencyOf(n.kind, n.level); return { id: n.id, ts: n.ts, kind: n.kind, title: n.title, urgency: u, surfaceAt: surfaceAt(u, n.ts, p, zone) } })
 }
 
 /**

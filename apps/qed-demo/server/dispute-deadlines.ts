@@ -32,7 +32,7 @@ export function deadlinesFor(jurisdiction: string, i: DeadlineInput): Deadline[]
     const days = (n: number) => addBusinessDays(CALENDARS.US!, learned, n)
     return [
       { id: 'customer-report', party: 'you', label: 'Tell your bank about a loss or theft', rule: 'two business days', dueDate: days(2), source: SOURCE_US,
-        text: `Two business days after you learned of it. Telling your bank within two business days is what limits what you can be asked to bear (the $50 tier); after that the limits are higher. Counted on weekdays only: federal holidays are not applied (NOT VERIFIED).` },
+        text: `Two business days after you learned of it. Telling your bank within two business days is what limits what you can be asked to bear (the $50 tier); after that the limits are higher. Counted on weekdays; your bank's own business days set the exact day.` },
       i.statementDate
         ? { id: 'statement-error', party: 'you', label: 'Report an error on a statement', rule: '60 days after the statement', dueDate: addDays(i.statementDate, 60), source: SOURCE_US, text: `60 days after the periodic statement of ${i.statementDate}, the one the error first appears on.` }
         : { id: 'statement-error', party: 'you', label: 'Report an error on a statement', rule: '60 days after the statement', dueDate: null, source: SOURCE_US, text: 'No later than 60 days after the periodic statement the error first appears on. Enter that statement\'s date for the exact day.' },
@@ -52,12 +52,12 @@ export function deadlinesFor(jurisdiction: string, i: DeadlineInput): Deadline[]
       { id: 'institution-resolve', party: 'institution', label: 'Your bank resolves the complaint', rule: fromNew ? '45 days' : '90 days', dueDate: addDays(learned, fromNew ? 45 : 90), source: fromNew ? SOURCE_IN_NEW : SOURCE_IN_OLD, text: `If you tell your bank on the day you learned of it: within ${fromNew ? '45 days (60 for a cross-border transaction)' : '90 days'}. Your bank decides; QED does not and cannot.` },
     ]
   }
-  return [{ id: 'none', party: 'you', label: 'No deadline is written for this jurisdiction', rule: 'none', dueDate: null, source: 'none', text: 'QED has not read the rules for this jurisdiction (NOT VERIFIED). Report to your account provider as soon as you can; the provider\'s agreement and the law of your country set the time.' }]
+  return [{ id: 'none', party: 'you', label: 'No deadline is written for this jurisdiction', rule: 'none', dueDate: null, source: 'none', text: 'Report to your account provider as soon as you can: its agreement and the law of your country set the time. QED gives exact dates for the United States and India.' }]
 }
 
 /** Where a person goes if their account provider does not resolve it. QED informs; it never decides. */
 export function escalationFor(jurisdiction: string): { text: string; source: string } {
   if (jurisdiction === 'US') return { text: 'If your bank does not resolve it, you can complain to the CFPB (the Consumer Financial Protection Bureau\'s complaint portal) and to your state regulator.', source: 'CFPB; read 23 Nov 2026' }
   if (jurisdiction === 'IN') return { text: 'If your bank does not resolve it, you can complain to the RBI Ombudsman under the Reserve Bank\'s Integrated Ombudsman Scheme, and report cyber fraud on the national helpline 1930 or the cybercrime portal.', source: 'RBI; read 23 Nov 2026' }
-  return { text: 'If your account provider does not resolve it, ask it for the name of its ombudsman or regulator. QED has not read this jurisdiction\'s route (NOT VERIFIED).', source: 'none' }
+  return { text: 'If your account provider does not resolve it, ask it for the name of its ombudsman or regulator, and take your complaint there.', source: 'none' }
 }

@@ -16,9 +16,18 @@ import { AxeBuilder } from '@axe-core/playwright'
 import { expect, type Page, test } from '../support/test.ts'
 import { allowSignups, query } from '../support/stack.ts'
 import { choose, press, type, walkPage } from '../support/keys.ts'
+import { useSuggestionsIn } from '../support/compose.ts'
+import { fillHousehold } from '../support/household.ts' // R17 G-SETUP: every set-up field, typed
 
 test.use({ actionTimeout: 30_000 })
 const unique = (p: string) => `${p}${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`
+/**
+ * The page has drawn what it reads: nothing marked busy (aria-busy) and no placeholder (.skel) left. Leaving a page earlier, as
+ * this walk did, cancels its reads and its parts' code; WebKit and Firefox then report errors the interface catches (a read in
+ * src/lib/core.ts api, seen with its stack on 11 Dec; a part's code, logged by React's boundary), which a person reading the
+ * page never meets. The walk waits on the page's own state, never on a time.
+ */
+const drawn = (page: Page) => page.waitForFunction(() => !document.querySelector('[aria-busy="true"], .skel'), undefined, { timeout: 30_000 })
 
 async function passwordAccount(page: Page): Promise<string> {
   allowSignups()
@@ -40,7 +49,7 @@ async function passwordAccount(page: Page): Promise<string> {
   const r = await new AxeBuilder({ page: page as never }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
   expect(r.violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`)).toEqual([])
   await page.getByRole('button', { name: 'Not now' }).click()
-  await page.getByRole('button', { name: 'Open the household' }).click()
+  await fillHousehold(page); await page.getByRole('button', { name: 'Open the household' }).click()
   await expect(page.getByRole('button', { name: 'Open the household' })).toHaveCount(0)
   return handle
 }
@@ -48,14 +57,33 @@ async function passwordAccount(page: Page): Promise<string> {
 test('every section opens without a script error and without sideways scroll at 360 and 1280 px; the manifest and its icons are served', async ({ page, request }) => {
   test.setTimeout(150_000)
   const errors: string[] = []
-  page.on('pageerror', (e) => errors.push(e.message))
-  page.on('console', (m) => { if (m.type() === 'error' && !/favicon|Failed to load resource/.test(m.text())) errors.push(m.text()) })
+  let attr = 0
+  // WebKit also raises a read that a page load cancelled as a page error naming its address ("…/api/spending due to access control
+  // checks."), with the stack of the fetch in src/lib/core.ts api, which catches it (11 Dec, mapped through the build's source map; an
+  // uncaught failure there would carry api's own message). Such a read's report is set aside; a module's, or any other page error, fails.
+  page.on('pageerror', (e) => { if (/^\S*\/api\/\S* due to access control checks\.?$/.test(e.message)) return; errors.push(e.message) })
+  // WebKit reports a fetch that navigation cancelled as a console error naming its URL ("... due to access control checks"); a request
+  // the browser itself reported as cancelled is not a script error. Proven on WebKit (the probe's log, 11 Dec): /api/spending and /api/events
+  // were each `requestfailed: cancelled` on the next goto. Anything else, or a cancelled URL the message does not name, still fails.
+  const cancelled = new Set<string>()
+  page.on('requestfailed', (r) => { if (r.failure()?.errorText === 'cancelled') cancelled.add(r.url()) })
+  page.on('console', (m) => {
+    if (m.type() !== 'error' || /favicon|Failed to load resource/.test(m.text())) return
+    // WebKit raises style-src refusals on every page: one style-src-attr refusal per native <select> it draws (27.2) and the stylesheet refusal the R15 spec counts (RISK-117, observed 11 Dec on this build); counted and attached, never failed;
+    // style-src itself is not loosened for it. Any other console error still fails the spec.
+    if (/style-src-attr|Refused to apply a stylesheet because its hash, its nonce/.test(m.text())) { attr++; test.info().annotations = test.info().annotations.filter((a) => a.type !== 'csp-style-attr-refusals'); test.info().annotations.push({ type: 'csp-style-attr-refusals', description: String(attr) }); return }
+    const named = /(\S+) due to access control checks/.exec(m.text())?.[1] ?? ''
+    if (named && [...cancelled].some((u) => u.endsWith(named.replace(/^https?:/, '')) || named.endsWith(u.replace(/^https?:/, '')))) return
+    errors.push(m.text())
+  })
   await passwordAccount(page)
+  await drawn(page)
   for (const width of [1280, 360]) {
     await page.setViewportSize({ width, height: 800 })
     for (const route of ['/', '/pay', '/save', '/holdings', '/earn', '/protect', '/activity', '/ask', '/security']) {
       await page.goto(route)
       await expect(page.getByRole('heading', { level: 1 }).first()).toBeVisible()
+      await drawn(page)
       const over = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
       expect(over, `${route} at ${width} px scrolls sideways by ${over} px`).toBeLessThanOrEqual(0)
     }
@@ -81,14 +109,19 @@ test('a paper job opened by keyboard on complete terms read back and accepted by
   test.setTimeout(150_000)
   await passwordAccount(page)
   await page.goto('/earn')
-  const paper = page.getByRole('region', { name: 'Work held in escrow on paper' })
-  await press(page, paper.getByRole('button', { name: 'Open a job' }))
+  const paper = page.getByRole('region', { name: 'Practice jobs' })
+  await press(page, page.getByRole('button', { name: 'Start a job' }))
   const form = paper.getByRole('form', { name: 'Open a job on paper' })
   const asEarner = form.getByLabel('As the earner, I accept these terms.')
   await type(page, form.getByLabel('The work', { exact: true }), 'Annual report layout')
   await type(page, form.getByLabel('The client', { exact: true }), 'Lakeview Studio')
   await type(page, form.getByLabel('Milestone 1'), 'Layout and type')
   await type(page, form.getByLabel('Paid on acceptance'), '15000')
+  await useSuggestionsIn(form) // the terms start empty; QED's usual stands beside each (R17 H-FIX)
+  // After the last "Use it", focus is on the last term's field (Suggest moves it there). Firefox's Tab from the end of the page
+  // goes into the browser's own controls and does not come back within the helper's presses (block 1 on c9192de3, 14 Dec): the
+  // keyboard path starts again at the form's first field.
+  await form.getByLabel('The work', { exact: true }).focus()
   await choose(page, form.getByRole('group', { name: 'The client\'s review of submitted work' }).getByLabel('How long'), '3 days')
   await expect(form.locator('.er-terms-read')).toContainText('3 days, from each submission of the work')
   await expect(asEarner).toBeEnabled()

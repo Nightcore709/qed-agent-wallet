@@ -1,0 +1,52 @@
+{
+  "base": "http://127.0.0.1:13010",
+  "origin": "http://qed.localhost:13010",
+  "startedAt": "2026-11-28T21:16:53.300Z",
+  "steps": [
+    {
+      "name": "ready",
+      "atMs": 26,
+      "status": 200,
+      "ready": true,
+      "checks": {
+        "database": true,
+        "schema": true,
+        "engine": true,
+        "approval-origins": true,
+        "accepting": true,
+        "wallet": true
+      }
+    },
+    {
+      "name": "live",
+      "atMs": 31,
+      "status": 200
+    },
+    {
+      "name": "signed in with the saved passkey",
+      "atMs": 101,
+      "userId": "usr_1m8j06r5bnggnt9phmp"
+    },
+    {
+      "name": "bought with the passkey",
+      "atMs": 1031,
+      "instrument": "coindcx:BTCINR",
+      "actionId": "act_1m8j099bfvm5cw2t24s",
+      "state": "done"
+    }
+  ],
+  "ok": true,
+  "buy": {
+    "instrument": "coindcx:BTCINR",
+    "actionId": "act_1m8j099bfvm5cw2t24s",
+    "state": "done"
+  },
+  "readiness": {
+    "status": 200,
+    "homeContext": {
+      "total": 0,
+      "sites": []
+    }
+  },
+  "finishedAt": "2026-11-28T21:16:54.443Z"
+}

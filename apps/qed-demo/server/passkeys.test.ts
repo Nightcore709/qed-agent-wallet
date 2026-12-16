@@ -134,7 +134,7 @@ async function contactCode(db: ReturnType<typeof openDb>, ravi: Awaited<ReturnTy
   return issueContactCode(db, sessionFor(db, rs.token, now)!, linkId, now)
 }
 const requests = (db: ReturnType<typeof openDb>) => db.get<{ n: number }>('SELECT COUNT(*) n FROM recovery_requests')?.n
-const eventsOf = (db: ReturnType<typeof openDb>, handle: string) => db.all<{ kind: string }>('SELECT e.kind FROM security_events e JOIN users u ON u.id = e.person_id WHERE u.handle = ? ORDER BY e.id', handle).map((e) => e.kind)
+const eventsOf = (db: ReturnType<typeof openDb>, handle: string) => db.all<{ kind: string }>('SELECT e.kind FROM security_events e JOIN users u ON u.id = e.person_id WHERE LOWER(u.handle) = LOWER(?) ORDER BY e.id', handle).map((e) => e.kind)
 
 describe('passkeys: recovery at AAL2 needs two codes from different methods (NIST SP 800-63B-4 §4.2.2.2)', () => {
   it('a saved code alone starts nothing; a saved code with a code from an active contact starts a delayed recovery that the owner can cancel', async () => {
@@ -153,7 +153,7 @@ describe('passkeys: recovery at AAL2 needs two codes from different methods (NIS
     for (const x of [wrongSecond, nobody]) expect(Object.keys(x)).toEqual(Object.keys(alone))
     expect(requests(db)).toBe(0)
     // nothing was used up by the failed attempts
-    expect(db.get<{ n: number }>(`SELECT COUNT(*) n FROM recovery_codes c JOIN users u ON u.id = c.person_id WHERE u.handle = 'asha' AND c.used_at IS NULL AND c.replaced_at IS NULL`)?.n).toBe(10)
+    expect(db.get<{ n: number }>(`SELECT COUNT(*) n FROM recovery_codes c JOIN users u ON u.id = c.person_id WHERE LOWER(u.handle) = LOWER('asha') AND c.used_at IS NULL AND c.replaced_at IS NULL`)?.n).toBe(10)
     // both codes, written any way round in case and dashes: a recovery starts, and both codes are spent
     const r = await startRecovery(db, { handle: 'asha', code: saved[0]!.toLowerCase().replace(/-/g, ''), contactCode: issued.toLowerCase() }, META.ip, t)
     expect(r.availableAt).toBe(t + RECOVERY_DELAY_MS)
@@ -227,7 +227,7 @@ describe('passkeys: recovery at AAL2 needs two codes from different methods (NIS
     expect(effectiveAt).toBe(T0 + PROTECTION_DELAY_MS)
     const view = (at: number) => securityView(db, sessionFor(db, asha.session.token, Math.min(at, T0 + 1))!, at) as { contacts: { active: boolean }[]; secondMethod: { contacts: number; password: boolean } }
     expect(view(T0)).toMatchObject({ contacts: [{ active: false }], secondMethod: { contacts: 0, password: false } })
-    const ravi = db.get<{ id: string }>(`SELECT id FROM users WHERE handle = 'ravi'`)!
+    const ravi = db.get<{ id: string }>(`SELECT id FROM users WHERE LOWER(handle) = LOWER('ravi')`)!
     expect(db.get('SELECT accepted_at FROM recovery_contacts WHERE id = ? AND contact_id = ?', linkId, ravi.id)).toEqual({ accepted_at: null })
     expect(view(effectiveAt + 1).secondMethod.contacts).toBe(0) // not accepted yet
   })

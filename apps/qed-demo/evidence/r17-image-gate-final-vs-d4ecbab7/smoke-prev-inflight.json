@@ -1,0 +1,88 @@
+{
+  "base": "http://127.0.0.1:13010",
+  "origin": "http://qed.localhost:13010",
+  "startedAt": "2026-12-14T00:24:15.609Z",
+  "steps": [
+    {
+      "name": "ready",
+      "atMs": 11,
+      "status": 200,
+      "ready": true,
+      "checks": {
+        "database": true,
+        "schema": true,
+        "engine": true,
+        "approval-origins": true,
+        "accepting": true,
+        "wallet": true
+      }
+    },
+    {
+      "name": "live",
+      "atMs": 15,
+      "status": 200
+    },
+    {
+      "name": "signed up with a passkey",
+      "atMs": 336,
+      "handle": "ownermxmj5ki1",
+      "userId": "usr_1m9ryz4gasttd1xjr7h",
+      "cookie": "qed_session",
+      "recoveryCodes": 10,
+      "rpId": "qed.localhost"
+    },
+    {
+      "name": "paper household opened",
+      "atMs": 341
+    },
+    {
+      "name": "payee added",
+      "atMs": 351,
+      "payeeId": "pye_1m9ryz4tqh735chfmx3",
+      "nameCheck": "no_match"
+    },
+    {
+      "name": "payment approved with the passkey",
+      "atMs": 370,
+      "approvalId": "apr_1m9ryz4tvmwv9xbdf9k",
+      "amountPaise": 123400,
+      "method": "passkey",
+      "complete": true
+    },
+    {
+      "name": "payment submitted to the engine",
+      "atMs": 373,
+      "actionId": "act_1m9ryz4vd5g03cr5ex0",
+      "state": "planned"
+    },
+    {
+      "name": "payment as the engine left it",
+      "atMs": 1406,
+      "state": "working",
+      "economicId": "man_1m9ryz4tvzkqk4ecwx1",
+      "receipt": null,
+      "rail": "pending"
+    },
+    {
+      "name": "receipts",
+      "atMs": 1411,
+      "count": 0,
+      "chain": {
+        "ok": true,
+        "count": 0,
+        "brokenAt": null,
+        "head": "2b39a321b421b850aa2194e6c3b96bdc3b643d8f8cac0e6d51b4cdb1a3a0fa6a"
+      }
+    }
+  ],
+  "actionId": "act_1m9ryz4vd5g03cr5ex0",
+  "ok": true,
+  "readiness": {
+    "status": 200,
+    "homeContext": {
+      "total": 0,
+      "sites": []
+    }
+  },
+  "finishedAt": "2026-12-14T00:24:17.049Z"
+}

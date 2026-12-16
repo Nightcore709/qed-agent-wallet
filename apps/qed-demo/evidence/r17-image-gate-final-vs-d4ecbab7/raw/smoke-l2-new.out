@@ -1,0 +1,4 @@
+     8 ms  ready  {"status":200,"ready":true,"checks":{"database":true,"schema":true,"engine":true,"approval-origins":true,"outbox":true,"accepting":true,"wallet":true}}
+    11 ms  live  {"status":200}
+    53 ms  signed in with the saved passkey  {"userId":"usr_1m9rynhrvp58bffce8e"}
+  1009 ms  bought with the passkey  {"instrument":"coindcx:BTCINR","actionId":"act_1m9rypfqjw74ejkqhhd","state":"done"}

@@ -7,6 +7,7 @@
 import { expect, type Page, test } from '../support/test.ts'
 import { addAuthenticator } from '../support/passkey.ts'
 import { query } from '../support/stack.ts'
+import { fillHousehold } from '../support/household.ts' // R17 G-SETUP: every set-up field, typed
 
 const unique = (p: string) => `${p}${Date.now().toString(36)}${Math.floor(Math.random() * 1e4)}`
 
@@ -20,7 +21,7 @@ async function createAccount(page: Page, handle: string): Promise<void> {
   await page.getByRole('button', { name: 'Continue' }).click()
 }
 async function openHousehold(page: Page): Promise<void> {
-  await page.getByRole('button', { name: 'Open the household' }).click()
+  await fillHousehold(page); await page.getByRole('button', { name: 'Open the household' }).click()
   await expect(page.getByRole('button', { name: 'Open the household' })).toHaveCount(0)
   await expect(page.getByRole('navigation', { name: 'Sections' }).first()).toBeVisible()
 }

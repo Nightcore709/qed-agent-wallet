@@ -16,6 +16,7 @@
  * the same places, in its own words.
  */
 import { homeMoneyExact } from '../shared/home-money.ts'
+import { tryReadApprovalDocument } from './document-versions.ts'
 import { type Db, ist } from './core.ts'
 import { securityEvent } from './passkeys.ts'
 import { actor, members } from './workspaces.ts'
@@ -40,7 +41,7 @@ function acting(): { personId: string; authMethod: string; session: string } | n
 export function recordPrepared(db: Db, kind: PreparedKind, subject: string, workspaceId: string, now: number): void {
   const a = acting()
   if (!a) return
-  db.run('INSERT OR IGNORE INTO prepared (kind, subject, workspace_id, person_id, method, session, at) VALUES (?, ?, ?, ?, ?, ?, ?)', kind, subject, workspaceId, a.personId, a.authMethod, a.session, now)
+  db.run('INSERT INTO prepared (kind, subject, workspace_id, person_id, method, session, at) VALUES (?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING', kind, subject, workspaceId, a.personId, a.authMethod, a.session, now)
 }
 
 const rowOf = (db: Db, kind: PreparedKind, subject: string): Row | undefined => db.get<Row>('SELECT person_id, method, at FROM prepared WHERE kind = ? AND subject = ?', kind, subject)
@@ -85,11 +86,11 @@ export function passwordWork(db: Db, workspaceId: string, what: { request?: bool
 }
 
 /** The sentences a stored approval document carries (none for one that carries none, or one from before them). */
-export function preparedIn(document: string): string[] {
-  try {
-    const p = (JSON.parse(document) as { prepared?: unknown }).prepared
-    return Array.isArray(p) ? p.filter((x): x is string => typeof x === 'string') : []
-  } catch { return [] }
+export function preparedIn(a: { purpose: string; document: string }): string[] {
+  const r = tryReadApprovalDocument<{ prepared?: unknown }>(a) // R17 DOCV: nothing is read from a document this build cannot read
+  if ('problem' in r) return []
+  const p = r.doc.prepared
+  return Array.isArray(p) ? p.filter((x): x is string => typeof x === 'string') : []
 }
 
 /**

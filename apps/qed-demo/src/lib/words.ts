@@ -1,15 +1,16 @@
 /**
  * Small words and figures shared by several screens, kept outside any one screen so a screen that needs them does not
- * download another screen with them (R11 perf: Spend took these from Protect, and Protect brought the on-chain wallet).
+ * download another screen with them (R11 perf: Spend took these from Protect, and Protect brought the blockchain wallet).
  * screens/Protect.tsx keeps its own exports of the same names for its other callers.
  *
  * R12 perf (the phone profile, RISK-086): Safeguards took `statusLine` from Instructions and `sessionDevice` from
- * Security, and those two brought Protect, the on-chain wallet and Security with them, so Save, Grow and the Statement
+ * Security, and those two brought Protect, the blockchain wallet and Security with them, so Save, Grow and the Statement
  * (which take their reserve parts from Safeguards) downloaded about 87 KB of compressed script they never ran before
  * their first figure. Both now live here, and Instructions, Protect and Security re-export them for their callers.
  */
 import { stateWord } from '../ui/kit.tsx'
-import { fmt } from './core.ts'
+import { fmt, zoneDay, zoneShortDay } from './core.ts'
+import { zoneTimeWords } from '../ui/zone-choice.ts'
 import type { ProgramSummary } from './types.ts'
 
 /** Each price and value source as a person names it, and what QED takes from it (Grow and Safeguards list them). */
@@ -18,7 +19,7 @@ export const SOURCE: Record<string, [string, string]> = {
   binance: ['Binance public market stream', 'The second, independent price for digital assets, in US dollars'],
   coinbase: ['Coinbase Exchange public feed', 'A further reference price for bitcoin, in US dollars'],
   amfi: ['AMFI daily NAV file', 'The NAV that every fund order executes at'],
-  frankfurter: ['ECB rates, through Frankfurter', 'Dollar and euro reference rates, once each working day'],
+  frankfurter: ['ECB rates, through Frankfurter', 'Dollar, euro, pound and yen reference rates, once each working day'],
   nyfed: ['Federal Reserve Bank of New York', 'SOFR and EFFR reference rates, once each working day'],
   'synthetic-markets': ['Synthetic prices for shares, ETFs, bills and bonds', 'Generated on this QED installation from a stated starting value: a recorded fund NAV for an ETF, a round number for the rest. Not market data, and never live'],
   synthetic: ['Synthetic values (presentation mode)', 'Every price, order book, NAV, rate and history, generated on this QED installation; no market data provider is used'],
@@ -60,15 +61,14 @@ export function sessionDevice(ua: string | null): string {
 
 /** How a standing instruction runs, in words. */
 export const MODE_WORD: Record<string, string> = { auto: 'On its own', approve: 'Asks you each time', notify: 'Tells you first, then acts' }
-const istDay = (ms: number): string => new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(ms)
-/** "Today", "Tomorrow", "Yesterday" or "Tue 24 Nov": a near date as a person says it. */
+/** "Today", "Tomorrow", "Yesterday" or "Tue 24 Nov": a near date as a person says it, in the household's days (R17 D-c). */
 export function nearDay(ms: number, now: number): string {
-  if (istDay(ms) === istDay(now)) return 'Today'
-  if (istDay(ms) === istDay(now + 86_400_000)) return 'Tomorrow'
-  if (istDay(ms) === istDay(now - 86_400_000)) return 'Yesterday'
-  return new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'Asia/Kolkata' }).format(ms)
+  if (zoneDay(ms) === zoneDay(now)) return 'Today'
+  if (zoneDay(ms) === zoneDay(now + 86_400_000)) return 'Tomorrow'
+  if (zoneDay(ms) === zoneDay(now - 86_400_000)) return 'Yesterday'
+  return zoneShortDay(ms)
 }
-/** A clock time in India. */
+/** A clock time in the household's zone. */
 export const clock = (ms: number): string => fmt.time(ms)
 /** What a standing instruction may still move this month: the policy check's own count against its signed limit. */
 export function monthLeft(p: ProgramSummary): { left: number; of: number } | null {
@@ -77,7 +77,7 @@ export function monthLeft(p: ProgramSummary): { left: number; of: number } | nul
 }
 /**
  * Token atoms as paise, for the one formatter of sums (test rupees have at least two decimals). Here rather than with the
- * on-chain wallet's inline parts (WalletInline.tsx, which re-exports it) so that Protect, which reads its figures, need not
+ * blockchain wallet's inline parts (WalletInline.tsx, which re-exports it) so that Protect, which reads its figures, need not
  * download the wallet's page before its first draw (R12 perf, the phone profile).
  */
 export const atomsToPaise = (raw: string, decimals: number): number => (decimals >= 2 ? Number(BigInt(raw) / 10n ** BigInt(decimals - 2)) : Number(raw) * 10 ** (2 - decimals))
@@ -86,7 +86,7 @@ export const atomsToPaise = (raw: string, decimals: number): number => (decimals
 
 /** A time in words for a sentence: "14:07" today, "14:07 tomorrow", or "14:07 on 26 Nov". */
 export function atTime(ms: number, now: number): string {
-  const day = (t: number) => new Date(t + 19_800_000).toISOString().slice(0, 10)
+  const day = zoneDay // R17 D-c: the household's days
   if (day(ms) === day(now)) return fmt.time(ms)
   if (day(ms) === day(now + 86_400_000)) return `${fmt.time(ms)} tomorrow`
   return `${fmt.time(ms)} on ${fmt.day(ms)}`
@@ -138,10 +138,13 @@ const PROFILE_LABEL: Record<string, string> = {
   newPayeeHoldAbove: 'New payees: payments wait above', newPayeeHoldHours: 'New payees: the wait',
   income: 'Salary, each month', incomeDay: 'Salary arrives on day', spending: 'Everyday spending, each month',
   personalLoanEmi: 'Personal loan instalment', homeLoanEmi: 'Home loan instalment', emiDay: 'Instalments leave on day',
+  timeZone: 'Home time zone', // R17 G-SETUP: a change of it waits out the protection delay (server/loosening.ts)
 }
 const MONEY_KEYS = new Set(['line', 'newPayeeHoldAbove', 'income', 'spending', 'personalLoanEmi', 'homeLoanEmi'])
 /** One figure or protection's value in words. */
-export function profileValue(key: string, v: number): string {
+export function profileValue(key: string, value: number | string): string {
+  if (key === 'timeZone') return zoneTimeWords(String(value))
+  const v = Number(value)
   if (MONEY_KEYS.has(key)) return fmt.money(v)
   if (key === 'lateDays') return v === 0 ? 'not at all' : `${v} day${v === 1 ? '' : 's'}`
   if (key === 'lostSalaries') return ['none', 'one', 'two', 'three'][v] ?? String(v)
@@ -149,7 +152,13 @@ export function profileValue(key: string, v: number): string {
   return String(v)
 }
 /** A waiting change, key by key: "Your floor: ₹5,00,000 becomes ₹3,00,000", in Safeguards' order. */
-export function profileChangeLines(c: { after: Record<string, number>; before: Record<string, number> }, keys?: readonly string[]): string[] {
+export function profileChangeLines(c: { after: Record<string, number | string>; before: Record<string, number | string> }, keys?: readonly string[]): string[] {
   return Object.keys(PROFILE_LABEL).filter((k) => c.after[k] !== undefined && (!keys || keys.includes(k)))
     .map((k) => `${PROFILE_LABEL[k]}: ${c.before[k] !== undefined ? `${profileValue(k, c.before[k]!)} becomes ` : ''}${profileValue(k, c.after[k]!)}`)
 }
+
+/**
+ * A rail as a person reads it: the rupee rails by their own names (UPI, IMPS, NEFT, RTGS); the one simulated bank transfer of a
+ * household outside the rupee, stored as `transfer`, as "bank transfer" (R15: Activity and the record read "by TRANSFER").
+ */
+export const railName = (rail: string): string => (rail === 'transfer' ? 'bank transfer' : rail.toUpperCase())

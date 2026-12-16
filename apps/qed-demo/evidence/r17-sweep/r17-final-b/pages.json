@@ -1,0 +1,443 @@
+{
+ "run": "r17-final-b",
+ "at": "2026-12-13T22:34:29.325Z",
+ "count": 71,
+ "note": "tabs are pages: a tab is clicked at visit time; the list is what the INR seeded household at 1440 px reaches by the router seeds and a link crawl",
+ "pages": [
+  {
+   "id": "/",
+   "route": "/",
+   "reachedBy": "router: Home",
+   "kind": "route"
+  },
+  {
+   "id": "/accounts",
+   "route": "/accounts",
+   "reachedBy": "router: My accounts",
+   "kind": "route"
+  },
+  {
+   "id": "/pay",
+   "route": "/pay",
+   "reachedBy": "router: Spend",
+   "kind": "route"
+  },
+  {
+   "id": "/pay/repeat/new",
+   "route": "/pay/repeat/new",
+   "reachedBy": "router: Spend, repeat a payment (composer)",
+   "kind": "route"
+  },
+  {
+   "id": "/save",
+   "route": "/save",
+   "reachedBy": "router: Save",
+   "kind": "route"
+  },
+  {
+   "id": "/save/auto/new?kind=sweep",
+   "route": "/save/auto/new?kind=sweep",
+   "reachedBy": "router: Save, automatic saving (composer)",
+   "kind": "route"
+  },
+  {
+   "id": "/holdings?tab=portfolio",
+   "route": "/holdings?tab=portfolio",
+   "reachedBy": "router: Grow, Portfolio tab",
+   "kind": "route"
+  },
+  {
+   "id": "/holdings?tab=trade",
+   "route": "/holdings?tab=trade",
+   "reachedBy": "router: Grow, Trade tab",
+   "kind": "route"
+  },
+  {
+   "id": "/holdings?tab=research",
+   "route": "/holdings?tab=research",
+   "reachedBy": "router: Grow, Research tab",
+   "kind": "route"
+  },
+  {
+   "id": "/holdings?tab=automate",
+   "route": "/holdings?tab=automate",
+   "reachedBy": "router: Grow, Invest regularly tab",
+   "kind": "route"
+  },
+  {
+   "id": "/holdings/regular/new",
+   "route": "/holdings/regular/new",
+   "reachedBy": "router: Grow, invest regularly (composer)",
+   "kind": "route"
+  },
+  {
+   "id": "/holdings/lab",
+   "route": "/holdings/lab",
+   "reachedBy": "router: Portfolio lab",
+   "kind": "route"
+  },
+  {
+   "id": "/holdings/lab/stress",
+   "route": "/holdings/lab/stress",
+   "reachedBy": "router: Portfolio lab, stress",
+   "kind": "route"
+  },
+  {
+   "id": "/holdings/idea",
+   "route": "/holdings/idea",
+   "reachedBy": "router: Test an idea",
+   "kind": "route"
+  },
+  {
+   "id": "/earn",
+   "route": "/earn",
+   "reachedBy": "router: Earn",
+   "kind": "route"
+  },
+  {
+   "id": "/earn::tab:Find work",
+   "route": "/earn",
+   "reachedBy": "tab \"Find work\" on /earn",
+   "kind": "tab"
+  },
+  {
+   "id": "/earn::tab:Your listings",
+   "route": "/earn",
+   "reachedBy": "tab \"Your listings\" on /earn",
+   "kind": "tab"
+  },
+  {
+   "id": "/earn::tab:Money in",
+   "route": "/earn",
+   "reachedBy": "tab \"Money in\" on /earn",
+   "kind": "tab"
+  },
+  {
+   "id": "/earn/bounties",
+   "route": "/earn/bounties",
+   "reachedBy": "router: Refutation bounties",
+   "kind": "route"
+  },
+  {
+   "id": "/protect",
+   "route": "/protect",
+   "reachedBy": "router: Protect",
+   "kind": "route"
+  },
+  {
+   "id": "/instructions",
+   "route": "/instructions",
+   "reachedBy": "router: Your rules",
+   "kind": "route"
+  },
+  {
+   "id": "/instructions/new",
+   "route": "/instructions/new",
+   "reachedBy": "router: Write a new instruction (composer chooser)",
+   "kind": "route"
+  },
+  {
+   "id": "/safeguards",
+   "route": "/safeguards",
+   "reachedBy": "router: Safeguards",
+   "kind": "route"
+  },
+  {
+   "id": "/security",
+   "route": "/security",
+   "reachedBy": "router: Security and recovery",
+   "kind": "route"
+  },
+  {
+   "id": "/your-data",
+   "route": "/your-data",
+   "reachedBy": "router: Your data",
+   "kind": "route"
+  },
+  {
+   "id": "/vault",
+   "route": "/vault",
+   "reachedBy": "router: On-chain wallet",
+   "kind": "route"
+  },
+  {
+   "id": "/notifications",
+   "route": "/notifications",
+   "reachedBy": "router: Notifications",
+   "kind": "route"
+  },
+  {
+   "id": "/activity",
+   "route": "/activity",
+   "reachedBy": "router: Activity",
+   "kind": "route"
+  },
+  {
+   "id": "/passbook",
+   "route": "/passbook",
+   "reachedBy": "router: Statement (passbook)",
+   "kind": "route"
+  },
+  {
+   "id": "/tax",
+   "route": "/tax",
+   "reachedBy": "router: Tax",
+   "kind": "route"
+  },
+  {
+   "id": "/evidence",
+   "route": "/evidence",
+   "reachedBy": "router: Evidence",
+   "kind": "route"
+  },
+  {
+   "id": "/judge",
+   "route": "/judge",
+   "reachedBy": "router: Judge",
+   "kind": "route"
+  },
+  {
+   "id": "/ask",
+   "route": "/ask",
+   "reachedBy": "router: Ask",
+   "kind": "route"
+  },
+  {
+   "id": "/business",
+   "route": "/business",
+   "reachedBy": "router: Business and advanced",
+   "kind": "route"
+  },
+  {
+   "id": "/business/services",
+   "route": "/business/services",
+   "reachedBy": "router: Business services (commerce)",
+   "kind": "route"
+  },
+  {
+   "id": "/workspace",
+   "route": "/workspace",
+   "reachedBy": "router: Workspace",
+   "kind": "route"
+  },
+  {
+   "id": "/workspace/desk",
+   "route": "/workspace/desk",
+   "reachedBy": "router: Desk",
+   "kind": "route"
+  },
+  {
+   "id": "/settle",
+   "route": "/settle",
+   "reachedBy": "router: Settle up",
+   "kind": "route"
+  },
+  {
+   "id": "/more",
+   "route": "/more",
+   "reachedBy": "router: More",
+   "kind": "route"
+  },
+  {
+   "id": "/about",
+   "route": "/about",
+   "reachedBy": "router: About",
+   "kind": "route"
+  },
+  {
+   "id": "/readiness",
+   "route": "/readiness",
+   "reachedBy": "router: Readiness",
+   "kind": "route"
+  },
+  {
+   "id": "/holdings",
+   "route": "/holdings",
+   "reachedBy": "link on /",
+   "kind": "route"
+  },
+  {
+   "id": "/save/auto/new",
+   "route": "/save/auto/new",
+   "reachedBy": "link on /",
+   "kind": "route"
+  },
+  {
+   "id": "/instructions/:id",
+   "route": "/instructions/prg_1m9rrjk59whm37gjy9v",
+   "reachedBy": "link on /",
+   "kind": "route",
+   "pattern": "/instructions/:id"
+  },
+  {
+   "id": "/record/:id",
+   "route": "/record/act_1m9rrjk56rs1xf8pjt8",
+   "reachedBy": "link on /",
+   "kind": "route",
+   "pattern": "/record/:id"
+  },
+  {
+   "id": "/pay/repeat/:id",
+   "route": "/pay/repeat/prg_1m9rrjk3tah2sfs39gt",
+   "reachedBy": "link on /pay",
+   "kind": "route",
+   "pattern": "/pay/repeat/:id"
+  },
+  {
+   "id": "/save/auto/new?kind=goal",
+   "route": "/save/auto/new?kind=goal",
+   "reachedBy": "link on /save",
+   "kind": "route"
+  },
+  {
+   "id": "/save/auto/:id/amend",
+   "route": "/save/auto/prg_1m9rrjk1kha5taw7b9s/amend",
+   "reachedBy": "link on /save",
+   "kind": "route",
+   "pattern": "/save/auto/:id/amend"
+  },
+  {
+   "id": "/save/auto/:id",
+   "route": "/save/auto/prg_1m9rrjk30019w6nr42m",
+   "reachedBy": "link on /save",
+   "kind": "route",
+   "pattern": "/save/auto/:id"
+  },
+  {
+   "id": "/activity?kind=order",
+   "route": "/activity?kind=order",
+   "reachedBy": "link on /holdings?tab=trade",
+   "kind": "route"
+  },
+  {
+   "id": "/holdings/regular/:id",
+   "route": "/holdings/regular/prg_1m9rrjk59whm37gjy9v",
+   "reachedBy": "link on /holdings?tab=automate",
+   "kind": "route",
+   "pattern": "/holdings/regular/:id"
+  },
+  {
+   "id": "/holdings/regular/new?kind=swp",
+   "route": "/holdings/regular/new?kind=swp",
+   "reachedBy": "link on /holdings?tab=automate",
+   "kind": "route"
+  },
+  {
+   "id": "/holdings/regular/new?kind=rebalance",
+   "route": "/holdings/regular/new?kind=rebalance",
+   "reachedBy": "link on /holdings?tab=automate",
+   "kind": "route"
+  },
+  {
+   "id": "/instructions/new?kind=exit",
+   "route": "/instructions/new?kind=exit",
+   "reachedBy": "link on /holdings?tab=automate",
+   "kind": "route"
+  },
+  {
+   "id": "/instructions/new?kind=split",
+   "route": "/instructions/new?kind=split",
+   "reachedBy": "link on /earn",
+   "kind": "route"
+  },
+  {
+   "id": "/pay/repeat/new?kind=bills",
+   "route": "/pay/repeat/new?kind=bills",
+   "reachedBy": "link on /instructions/new",
+   "kind": "route"
+  },
+  {
+   "id": "/save/auto/new?kind=paydown",
+   "route": "/save/auto/new?kind=paydown",
+   "reachedBy": "link on /instructions/new",
+   "kind": "route"
+  },
+  {
+   "id": "/holdings/regular/new?kind=invest",
+   "route": "/holdings/regular/new?kind=invest",
+   "reachedBy": "link on /instructions/new",
+   "kind": "route"
+  },
+  {
+   "id": "/instructions/new?kind=floor",
+   "route": "/instructions/new?kind=floor",
+   "reachedBy": "link on /instructions/new",
+   "kind": "route"
+  },
+  {
+   "id": "/help",
+   "route": "/help",
+   "reachedBy": "link on /safeguards",
+   "kind": "route"
+  },
+  {
+   "id": "/receipts/:id",
+   "route": "/receipts/rcp_1m9rrjkz0b0kk2h8k1m",
+   "reachedBy": "link on /passbook",
+   "kind": "route",
+   "pattern": "/receipts/:id"
+  },
+  {
+   "id": "/accounts/cards",
+   "route": "/accounts/cards",
+   "reachedBy": "link on /more",
+   "kind": "route"
+  },
+  {
+   "id": "/vault/records",
+   "route": "/vault/records",
+   "reachedBy": "link on /readiness",
+   "kind": "route"
+  },
+  {
+   "id": "/holdings/regular/:id/amend",
+   "route": "/holdings/regular/prg_1m9rrjk59whm37gjy9v/amend",
+   "reachedBy": "link on /instructions/prg_1m9rrjk59whm37gjy9v",
+   "kind": "route",
+   "pattern": "/holdings/regular/:id/amend"
+  },
+  {
+   "id": "/pay/repeat/:id/amend",
+   "route": "/pay/repeat/prg_1m9rrjk3tah2sfs39gt/amend",
+   "reachedBy": "link on /pay/repeat/prg_1m9rrjk3tah2sfs39gt",
+   "kind": "route",
+   "pattern": "/pay/repeat/:id/amend"
+  },
+  {
+   "id": "signedout:/",
+   "route": "/",
+   "reachedBy": "signed out: sign-in and sign-up",
+   "kind": "signed-out"
+  },
+  {
+   "id": "signedout:/reset-password",
+   "route": "/reset-password",
+   "reachedBy": "access page",
+   "kind": "signed-out"
+  },
+  {
+   "id": "signedout:/recover",
+   "route": "/recover",
+   "reachedBy": "access page",
+   "kind": "signed-out"
+  },
+  {
+   "id": "signedout:/verify-email",
+   "route": "/verify-email",
+   "reachedBy": "access page",
+   "kind": "signed-out"
+  },
+  {
+   "id": "signedout:/about",
+   "route": "/about",
+   "reachedBy": "about, signed out",
+   "kind": "signed-out"
+  },
+  {
+   "id": "signedout:/nothing-here",
+   "route": "/nothing-here",
+   "reachedBy": "unknown address",
+   "kind": "signed-out"
+  }
+ ]
+}

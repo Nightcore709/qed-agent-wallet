@@ -5,9 +5,11 @@
  * "Clear" redesign of 22 Nov 2026 the control is the status button, labelled with QED's state, not "Stop everything".)
  */
 import { expect, type Page, test } from '../support/test.ts'
+import { fillSchedule, useQedSuggestions } from '../support/compose.ts'
 import { addAuthenticator } from '../support/passkey.ts'
 import { query } from '../support/stack.ts'
 import { AxeBuilder } from '@axe-core/playwright'
+import { fillHousehold } from '../support/household.ts' // R17 G-SETUP: every set-up field, typed
 
 async function accessible(page: Page, selector: string): Promise<void> {
   const r = await new AxeBuilder({ page: page as never }).include(selector).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze()
@@ -24,7 +26,7 @@ async function newOwner(page: Page): Promise<string> {
   await page.getByLabel('Name to sign with').fill(`Owner ${handle}`)
   await page.getByRole('button', { name: 'Create account with a passkey' }).click()
   await page.getByRole('button', { name: 'Continue' }).click()
-  await page.getByRole('button', { name: 'Open the household' }).click()
+  await fillHousehold(page); await page.getByRole('button', { name: 'Open the household' }).click()
   await expect(page.getByRole('button', { name: 'Open the household' })).toHaveCount(0)
   return handle
 }
@@ -39,9 +41,9 @@ test('a plain pause holds protective selling too; keeping it is a choice the she
   const sheet = page.getByRole('dialog', { name: 'Pause QED' })
   await expect(sheet.getByText(/No instruction starts a new run, protective selling included/)).toBeVisible()
   // what else the sheet promises: the wallet's standing conversions stop; what was sent cannot be recalled; what the owner signs still works
-  await expect(sheet.getByText(/Your on-chain wallet's standing conversions stop too/)).toBeVisible()
+  await expect(sheet.getByText(/Your blockchain wallet's standing conversions stop too/)).toBeVisible()
   await expect(sheet.getByText(/A payment or order already sent to a bank rail, a venue or the chain/)).toBeVisible()
-  await expect(sheet.getByText(/Anything you sign yourself: a payment, an order, a conversion on the on-chain wallet/)).toBeVisible()
+  await expect(sheet.getByText(/Anything you sign yourself: a payment, an order, a conversion on the blockchain wallet/)).toBeVisible()
   await expect(sheet.getByRole('radio', { name: /Everything QED does on its own/ })).toBeChecked()
   await sheet.getByRole('button', { name: 'Pause everything now' }).click()
   await expect(sheet).toBeHidden()
@@ -77,8 +79,8 @@ test('in an emergency one sheet does it: it names what will not happen and what 
   const synced = await addAuthenticator(phone)
   await synced.load(await key.credentials())
   await phone.goto('/')
-  await phone.getByRole('button', { name: 'Sign in with your fingerprint, Face ID or device PIN' }).click()
-  await expect(phone.getByRole('button', { name: 'Sign in with your fingerprint, Face ID or device PIN' })).toHaveCount(0, { timeout: 20_000 })
+  await phone.getByRole('button', { name: 'Sign in with your fingerprint, face or device PIN' }).click()
+  await expect(phone.getByRole('button', { name: 'Sign in with your fingerprint, face or device PIN' })).toHaveCount(0, { timeout: 20_000 })
   const person = query<{ id: string }>('SELECT id FROM users WHERE handle = ?', handle)[0]!.id
   const open = () => query<{ n: number }>('SELECT COUNT(*) n FROM sessions WHERE user_id = ? AND revoked_at IS NULL', person)[0]!.n
   expect(open()).toBe(2)
@@ -103,18 +105,63 @@ test('in an emergency one sheet does it: it names what will not happen and what 
   expect(open()).toBe(1)
   expect(query('SELECT 1 FROM security_events WHERE person_id = ? AND kind = ?', person, 'sessions-ended-others')).toHaveLength(1)
   await phone.reload()
-  await expect(phone.getByRole('button', { name: 'Sign in with your fingerprint, Face ID or device PIN' })).toBeVisible({ timeout: 20_000 })
+  await expect(phone.getByRole('button', { name: 'Sign in with your fingerprint, face or device PIN' })).toBeVisible({ timeout: 20_000 })
   // the paused sheet says what was done (until this page is reloaded)
   await laptop.getByRole('button', { name: 'QED paused' }).click()
   const paused = laptop.getByRole('dialog', { name: 'Resume QED' })
   await expect(paused.getByText('When you paused, 1 other session was signed out.')).toBeVisible()
   await paused.getByRole('button', { name: 'Keep it paused' }).click()
 
-  // Home: QED may move nothing while it is paused
+  // Home: QED may move nothing while it is paused. (R15 final replaced the tile of what QED may move with the money bar, whose
+  // text alternative says it, and the lines under the heading and in "How QED protects you" say it is paused.)
   await laptop.goto('/')
-  const reach = laptop.locator('.tile.qed')
-  await expect(reach.locator('.v')).toHaveText('₹0')
-  await expect(reach.getByText(/^Nothing while QED is paused/)).toBeVisible()
+  await expect(laptop.getByRole('heading', { level: 1 })).toContainText('Here is your money')
+  await expect(laptop.locator('main').getByText(/QED is paused: it does nothing on its own until you resume it\./)).toBeVisible()
+  await expect(laptop.getByRole('region', { name: 'Free to use' }).getByRole('img', { name: /QED may move none of it/ })).toBeVisible()
+  const qed = laptop.getByRole('list', { name: 'How QED protects you' }).getByRole('listitem').filter({ hasText: /^QED/ })
+  await expect(qed).toContainText('Starts nothing on its own until you resume it')
+  await expect(qed).toContainText('Paused')
+})
+
+test('paused while an instruction is signed and in force, Home\'s money bar says QED may move none of it while it is paused and what it may move once resumed, never "until you sign an instruction"', async ({ page }) => {
+  // R17 FIX-UI-A (SPECS-S2 fault 4): the bar's text alternative is a statement of authority that screen-reader users hear (src/screens/Home.tsx PositionBar)
+  await addAuthenticator(page)
+  const handle = await newOwner(page)
+  const person = query<{ id: string }>('SELECT id FROM users WHERE handle = ?', handle)[0]!.id
+  // a saving instruction, signed and in force (Save, "Park idle cash", as r15-save-instruction signs it)
+  await page.goto('/save/auto/new?kind=sweep')
+  // R17 G-FORMS: nothing is chosen for the person: the fund, the figures, the time and the limits are filled in here
+  await page.getByLabel('Park spare cash in').selectOption('amfi:118701')
+  await page.getByLabel('Always keep in the bank').fill('35000')
+  await page.getByLabel('Only move when at least this much is spare').fill('5000')
+  await fillSchedule(page, { type: 'daily', at: '12:45' })
+  await page.getByRole('radio', { name: /Ask me each time/ }).check()
+  await useQedSuggestions(page)
+  await page.getByRole('button', { name: 'Review and sign' }).click()
+  await page.getByRole('button', { name: 'Sign and put in force with your passkey' }).click()
+  await page.waitForURL(/\/save\/auto\/prg_[a-z0-9]+$/)
+  expect(query('SELECT COUNT(*) n FROM programs WHERE user_id = ? AND state = ?', person, 'active')[0]).toEqual({ n: 1 })
+  // running: the most it may move in 30 days, from the free part
+  await page.goto('/')
+  const bar = page.getByRole('region', { name: 'Free to use' }).getByRole('img', { name: /QED may/ })
+  await expect(bar).toHaveAccessibleName(/ QED may move at most ₹[\d,]+ in 30 days, from the free part only\.$/)
+  const most = /at most (₹[\d,]+) in 30 days/.exec((await bar.getAttribute('aria-label'))!)![1]!
+  const esc = (t: string): string => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  // paused: none of it while paused, and what it may move once resumed
+  await page.getByRole('button', { name: 'QED active' }).click()
+  const sheet = page.getByRole('dialog', { name: 'Pause QED' })
+  await sheet.getByRole('button', { name: 'Pause everything now' }).click()
+  await expect(sheet).toBeHidden()
+  await expect(page.getByRole('button', { name: 'QED paused' })).toBeVisible()
+  await page.goto('/')
+  await expect(page.locator('main').getByText(/QED is paused: it does nothing on its own until you resume it\./)).toBeVisible()
+  await expect(bar).toHaveAccessibleName(new RegExp(` QED may move none of it while it is paused; once you resume it, at most ${esc(most)} in 30 days, from the free part only\\.$`))
+  expect(await bar.getAttribute('aria-label')).not.toMatch(/sign an instruction/)
+  // resumed: as before the pause
+  await page.getByRole('button', { name: 'QED paused' }).click()
+  await page.getByRole('dialog', { name: 'Resume QED' }).getByRole('button', { name: /^Resume/ }).click()
+  await expect(page.getByRole('button', { name: 'QED active' })).toBeVisible()
+  await expect(bar).toHaveAccessibleName(new RegExp(` QED may move at most ${esc(most)} in 30 days, from the free part only\\.$`))
 })
 
 test('a lost or stolen device: on the signed-out page a saved recovery code pauses QED, all but protective selling, opening no session; the owner\'s device then shows it paused', async ({ browser }) => {
@@ -132,7 +179,7 @@ test('a lost or stolen device: on the signed-out page a saved recovery code paus
   await expect(owner.getByRole('list', { name: 'Recovery codes' }).locator('li').first()).toBeVisible()
   const codes = await owner.getByRole('list', { name: 'Recovery codes' }).locator('li').allInnerTexts()
   await owner.getByRole('button', { name: 'Continue' }).click()
-  await owner.getByRole('button', { name: 'Open the household' }).click()
+  await fillHousehold(owner); await owner.getByRole('button', { name: 'Open the household' }).click()
   await expect(owner.getByRole('button', { name: 'QED active' })).toBeVisible()
   const person = query<{ id: string }>('SELECT id FROM users WHERE handle = ?', handle)[0]!.id
   const sessions = () => query<{ n: number }>('SELECT COUNT(*) n FROM sessions WHERE user_id = ?', person)[0]!.n

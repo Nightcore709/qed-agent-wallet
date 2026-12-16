@@ -6,7 +6,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { CHAIN } from "./helpers.ts";
 import { ROUTES } from "../rail/http.ts";
@@ -22,7 +22,10 @@ test("every route is documented in README.md with its method and path", () => {
   assert.deepEqual(ROUTES.filter((r) => !r.auth).map((r) => r.path), ["/health"], "only /health is open");
 });
 
-test("PARITY.md: 86 rows, the Counts section is computed from them, every Verified row names a test and every named test exists", async () => {
+// R17 H-PUBFIX2 (the lead, option a): the parity register and its counter are the team's working records; the published
+// tree leaves both out, so there this check is skipped with its reason. Wherever PARITY.md is present it runs in full.
+const PARITY_ABSENT = existsSync(join(CHAIN, "PARITY.md")) ? false : "PARITY.md is kept in the team's workspace; the published tree leaves it and its counter out";
+test("PARITY.md: 86 rows, the Counts section is computed from them, every Verified row names a test and every named test exists", { skip: PARITY_ABSENT }, async () => {
   const counter = "../scripts/parity-counts.mjs";
   const { readParity, STATUS_WORDS } = await import(counter);
   const p = readParity(CHAIN);

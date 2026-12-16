@@ -15,10 +15,12 @@
 .jg-label { font-size: var(--t-small); font-weight: 620; color: var(--ink-2); letter-spacing: var(--track-label); margin-bottom: var(--s3); }
 
 /* ------------------------------------------------------------------------------------------------ who decides, and the kinds */
-.jg-top { display: grid; gap: var(--s5); grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: start; }
+.jg-top { display: grid; gap: var(--s5); grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: stretch; } /* R17: the two cards share their height */
 .jg-who { display: flex; flex-direction: column; gap: var(--s3); }
 .jg-who > p { color: var(--ink-2); line-height: 1.5; }
 .jg-who-word .stamp { height: 32px; font-size: var(--t-body); padding: 0 var(--s4); }
+/* R17: on a phone its words take two lines, and the mark grows to hold them (in a 32 px mark they ran onto its edge) */
+@media (max-width: 479px) { .jg-who-word .stamp { height: auto; min-height: 32px; padding-block: 5px; border-radius: var(--r-md); line-height: 1.25; white-space: normal; } }
 .jg-who-list { display: grid; gap: var(--s2); padding: var(--s3) 0 0; margin: 0; list-style: none; border-top: 1px solid var(--rule); color: var(--ink-2); }
 .jg-who-list li { padding-left: var(--s4); position: relative; line-height: 1.45; }
 .jg-who-list li::before { content: ""; position: absolute; left: 0; top: .55em; width: 6px; height: 6px; border-radius: var(--r-pill); background: var(--qed); }
@@ -62,7 +64,7 @@
 
 .jg-card { display: flex; flex-direction: column; gap: var(--s4); }
 .jg-card-head { display: grid; gap: var(--s2); }
-.jg-step { font-size: var(--t-small); color: var(--ink-3); font-weight: 560; }
+.jg-step { font-size: var(--t-small); color: var(--ink-2); font-weight: 560; } /* R17: the second ink (the third measured 4.46 to 1 on the card's lighter corner at 375 px, dark) */
 .jg-card-head h2 { font-size: var(--t-h2); font-weight: 650; letter-spacing: var(--track-h); line-height: 1.2; }
 .jg-tags { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s2); }
 .jg-finding { font-size: var(--t-lead); line-height: 1.55; color: var(--ink); max-width: 76ch; }
@@ -89,6 +91,11 @@
 .jg-expert { border-top: 1px solid var(--rule); padding-top: var(--s3); }
 .jg-expert > summary { cursor: pointer; font-size: var(--t-small); font-weight: 600; color: var(--ink-2); min-height: 24px; display: inline-flex; align-items: center; }
 .jg-expert[open] > summary { margin-bottom: var(--s3); }
+.jg-expert > summary::before { content: ''; flex: none; width: .5em; height: .5em; margin-right: var(--s2); border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .15s ease; }
+.jg-expert[open] > summary::before { transform: rotate(45deg); }
+.jg-expert > summary:hover { color: var(--brand); }
+.jg-expert > summary:focus-visible { outline: 2px solid var(--brand); outline-offset: 3px; border-radius: var(--r-sm, 4px); }
+@media (prefers-reduced-motion: reduce) { .jg-expert > summary::before { transition: none; } }
 .jg-expert .kv { grid-template-columns: minmax(120px, max-content) minmax(0, 1fr); }
 .jg-fact { display: contents; }
 
@@ -96,6 +103,12 @@
 .jg-branches { display: grid; gap: var(--s4); }
 .jg-br-head h2 { font-size: var(--t-h1); font-weight: 650; letter-spacing: var(--track-h); line-height: 1.15; }
 .jg-br-head p { color: var(--ink-2); margin-top: var(--s2); }
+/* R17 I-JUDGE: the judge's three-minute tour, at the top of the page: its head as the sections' heads, then the More page's rows
+   (shell.css .more-list), each numbered in order */
+.jg-tour { display: grid; gap: var(--s4); }
+.jg-tour-head h1, .jg-tour-head h2 { font-size: var(--t-h1); font-weight: 650; letter-spacing: var(--track-h); line-height: 1.15; }
+.jg-tour-head p { color: var(--ink-2); margin-top: var(--s2); max-width: 70ch; line-height: 1.5; }
+.jg-tour-list .glyph { font-weight: 650; font-variant-numeric: tabular-nums; color: var(--ink); }
 /* two branches a row, sharing the row's height by design (DESIGN.md M4: no empty half beside a short neighbour) */
 .jg-br-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--s4); align-items: stretch; }
 .jg-br { display: flex; flex-direction: column; gap: var(--s3); }
@@ -128,6 +141,8 @@
 .jg-hist p { line-height: 1.55; color: var(--ink-2); }
 .jg-hist-runs { margin: var(--s-2, 0.5rem) 0; padding-left: 1.2rem; display: grid; gap: 0.4rem; color: var(--ink-2); line-height: 1.5; }
 .jg-hist-runs b, .jg-hist p b { color: var(--ink); }
+/* R17: each link in the list is a 24 px target (WCAG 2.5.8): they were 19 px tall, one directly under another on a phone */
+.jg-hist-runs a { display: inline-block; padding-block: 3px; }
 .jg-hist code { overflow-wrap: anywhere; }
 
 /* ------------------------------------------------------------------------------------------------ narrower screens */
@@ -145,7 +160,7 @@
   .jg-node svg { width: 16px; height: 16px; }
   .jg-card { padding: var(--s4); gap: var(--s3); }
   .jg-finding { font-size: var(--t-body); }
-  .jg-br-head h2 { font-size: var(--t-h2); }
+  .jg-br-head h2, .jg-tour-head h1, .jg-tour-head h2 { font-size: var(--t-h2); }
   .jg-expert .kv { grid-template-columns: minmax(0, 1fr); gap: var(--s1); }
   .jg-expert .kv dd { margin-bottom: var(--s2); }
 }
@@ -165,3 +180,43 @@ html[data-fx="plain"] .jg-st.is-current .jg-node::after { display: none; }
 .jg-scroll { overflow-x: auto; max-width: 100%; }
 .jg-orig td { vertical-align: top; }
 .jg-orig code { overflow-wrap: anywhere; }
+
+/* ------------------------------------------------------------------------------------------------ the recorded demonstration (R15) */
+.jg-public-top { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: var(--s3); max-width: 1120px; margin: 0 auto; padding: var(--s5) var(--s5) 0; }
+.jg-public { max-width: 1120px; margin: 0 auto; padding: var(--s5); }
+.jg-demo-wrap { display: flex; flex-direction: column; gap: var(--s5); min-width: 0; }
+.jg-demo { display: flex; flex-direction: column; gap: var(--s4); }
+.jg-demo h1, .jg-demo h2 { font-size: var(--t-h2); line-height: 1.2; }
+.jg-demo-scene { color: var(--ink-2); line-height: 1.5; }
+.jg-demo-scene strong { color: var(--ink); }
+.jg-demo-lead { font-size: var(--t-lead); line-height: 1.5; max-width: 62ch; }
+.jg-figures { display: grid; gap: var(--s3); grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 0; }
+.jg-figure { display: grid; gap: var(--s1); align-content: start; margin: 0; }
+.jg-figure dt { font-size: var(--t-small); color: var(--ink-2); line-height: 1.35; }
+.jg-figure dd { margin: 0; font-size: var(--t-fig-s); font-weight: 650; font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.jg-figure.is-key { border-color: var(--qed-line); background: var(--qed-bg); }
+.jg-tag-layer { border-style: solid; border-color: var(--edge); }
+.jg-case { display: grid; gap: var(--s2); justify-items: start; }
+.jg-ok { color: var(--ink); }
+.jg-demo-step .jg-finding { font-size: var(--t-body); line-height: 1.5; }
+.jg-demo-chain-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s4); grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.jg-demo-chain-step { display: grid; gap: var(--s2); align-content: start; padding: var(--s4); border: 1px solid var(--rule); border-radius: var(--r-md); }
+.jg-demo-chain-step h4 { font-size: var(--t-body); }
+.jg-apart { display: flex; flex-direction: column; gap: var(--s5); padding-top: var(--s5); border-top: 1px solid var(--rule); }
+.jg-signin { display: flex; justify-content: center; padding: var(--s4) 0 var(--s7); }
+.welcome-demo { margin-top: var(--s4); }
+@media (max-width: 900px) { .jg-figures, .jg-demo-chain-list { grid-template-columns: repeat(2, minmax(0, 1fr)); } .jg-demo-chain-list > :last-child:nth-child(odd) { grid-column: 1 / -1; } }
+@media (max-width: 520px) { .jg-figures, .jg-demo-chain-list { grid-template-columns: minmax(0, 1fr); } .jg-public, .jg-public-top { padding-inline: var(--s3); } }
+/* R17 J-NAV: on a phone the header's two ways in (the example, then signing in) stand one under the other at the full width, under
+   the mark; they were staggered (the example's button pushed to the right on a row of its own, "Sign in" on the next at the left) */
+@media (max-width: 520px) { .jg-public-top > [data-example="try"], .jg-public-top > .btn { flex: 1 0 100%; margin-left: 0; } .jg-public-top > .btn { justify-content: center; } }
+.jg-ok svg, .jg-void svg { display: inline; width: 1em; height: 1em; vertical-align: -2px; }
+.jg-two { display: grid; gap: var(--s3); }
+.jg-two-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--s3); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.jg-two-list .tile { display: grid; gap: var(--s1); align-content: start; }
+.jg-two-fig strong { margin-right: var(--s2); }
+@media (max-width: 700px) { .jg-two-list { grid-template-columns: minmax(0, 1fr); } }
+.jg-sum { font-size: var(--t-body); font-variant-numeric: tabular-nums; font-weight: 600; overflow-wrap: anywhere; }
+.jg-figure dd.jg-figure-sub { font-size: var(--t-small); font-weight: 400; color: var(--ink-2); line-height: 1.35; }
+.jg-demo { gap: var(--s3); }
+.jg-answer { font-size: var(--t-body); font-weight: 600; line-height: 1.5; }

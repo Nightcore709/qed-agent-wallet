@@ -31,7 +31,7 @@ const RUNS = Number(process.env.QED_RUNS ?? 3)
 const SCREENS: Record<string, { figure: string; control: { css?: string; text?: string } }> = {
   '/': { figure: '.hm-hero', control: { text: 'Pay someone' } },
   '/pay': { figure: '.pay-from button', control: { css: '.pay-amount input' } },
-  '/save': { figure: '.sv-hero', control: { text: 'Park idle cash' } },
+  '/save': { figure: '.sv-hero', control: { text: 'Move spare cash to a fund' } },
   '/holdings': { figure: '.gr-hero', control: { text: 'Buy or sell' } },
   '/protect': { figure: '.pr-hero', control: { text: 'New instruction' } },
   '/activity': { figure: '.ac-sum .ac-lead-v, .ac-table tbody tr', control: { css: '.ac-search input' } },

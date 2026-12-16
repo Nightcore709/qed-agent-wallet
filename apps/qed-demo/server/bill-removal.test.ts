@@ -82,7 +82,10 @@ describe('removing a bill the reserve counts', () => {
 
   it('a bill the reserve does not count is removed at once, without a passkey, as before', () => {
     const k = makeKit()
-    const far = bill(k, payee(k, 'net@upi'), 500_000, istInstant('2027-02-20', '10:00'))
+    // R17 (P7): due 20 May 2027, past the 150 days both the reserve and the floor's second figure look at. Until R17 this bill was due
+    // 20 Feb 2027: the reserve does not count that one either, but the floor now does, so removing it needs the passkey and the delay
+    // (floor-reserve-claims.r17-floor.test.ts, D5)
+    const far = bill(k, payee(k, 'net@upi'), 500_000, istInstant('2027-05-20', '10:00'))
     expect(billLowersReserve(k.db, USER, T0, far)).toBeNull()
     expect(requestBillRemoval(k.db, by(false), far, T0, remove(k, far))).toEqual({ removed: true })
     expect(state(k, far)).toBe('cancelled')

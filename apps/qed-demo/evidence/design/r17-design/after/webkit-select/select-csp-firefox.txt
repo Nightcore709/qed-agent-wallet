@@ -1,0 +1,11 @@
+firefox | select made by script, not attached | console errors 0 | reports 0
+firefox | select made by script, attached | console errors 0 | reports 0
+firefox | select with an option, attached | console errors 0 | reports 0
+firefox | select made in another document (createHTMLDocument) | console errors 0 | reports 0
+firefox | input made by script, attached | console errors 0 | reports 0
+firefox | textarea made by script, attached | console errors 0 | reports 0
+firefox | details made by script, attached | console errors 0 | reports 0
+firefox | input type=date, attached | console errors 0 | reports 0
+firefox | nothing (control) | console errors 0 | reports 0
+firefox | select parsed from the page | reports 0
+firefox version 157.0

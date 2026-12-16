@@ -13,7 +13,7 @@
  *  - It never claims physical erasure. SQLite may leave earlier bytes in free pages and the write-ahead log, and every copy
  *    of the database made before (a backup, a migration copy) keeps what it held, key included, until its data key is
  *    destroyed (server/sealed-expiry.ts: SEALED_WINDOW_DAYS plus KEY_ROTATION_DAYS, run by the operator).
- *  - It is refused while the person's on-chain wallet holds funds or has a job in flight (moneyInFlight).
+ *  - It is refused while the person's blockchain wallet holds funds or has a job in flight (moneyInFlight).
  *
  * The purge (purgeCandidates, runPurge): after a person's retention period (erasures.retain_until) the financial records
  * kept for them can be removed, but only in a run an approver named by QED_PURGE_APPROVERS approves with a fresh passkey,
@@ -24,16 +24,21 @@
  * TABLES lists every table of the schema. server/records.test.ts reads the live schema and fails when a table is missing
  * from it, so that a new table that names a person cannot be left out of the export or the deletion without a decision.
  */
+import { PRODUCTION_WAIT_SEC } from './production-waits.ts'
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
 import { AppError, audit, type Db, j, newId, parse } from './core.ts'
 import { verifyLedger } from './ledger.ts'
 import { verifyChain } from './receipts.ts'
+import { legalHoldReason, purgeOperatorRecords } from './risk/retention.ts' // R17 RISK hook (RR-7.6)
 import { KEY_ROTATION_DAYS, SEALED_WINDOW_DAYS } from './sealed-expiry.ts'
+import { PSEUDONYMISED_TABLES, pseudonymiseRegister } from './movements.ts'
+import { PgDb } from './pg-db.ts'
+import { readSchemaSql, tableModel } from './pg-schema.ts'
 
 const DAY = 86_400_000
 const seconds = (name: string, fallback: number): number => { const v = Number(process.env[name]); return Number.isFinite(v) && v > 0 ? v * 1000 : fallback }
 /** How long a deletion request waits, and can be cancelled. Seven days; a test installation may set QED_DELETION_DELAY_SEC. */
-export const DELETION_DELAY_MS = seconds('QED_DELETION_DELAY_SEC', 7 * DAY)
+export const DELETION_DELAY_MS = seconds('QED_DELETION_DELAY_SEC', PRODUCTION_WAIT_SEC.deletion * 1000)
 /** The access log is kept and shown for a year; rows older than this are removed when a new one is written. */
 export const ACCESS_LOG_SHOWN_MS = 365 * DAY
 const ACCESS_LOG_KEPT_MS = 400 * DAY
@@ -129,8 +134,8 @@ export function accessLog(db: Db, personId: string, now: number): AccessEntry[] 
 
 type OnDelete = 'delete' | 'scrub' | 'keep'
 interface Rule {
-  /** 'person': rows that name the person; 'shared': market data, terms and service state, about nobody; 'secret': never exported. */
-  scope: 'person' | 'shared' | 'secret'
+  /** 'person': rows that name the person; 'shared': market data, terms and service state, about nobody; 'secret': never exported. 'operator' (R17 RISK): a record QED keeps ABOUT a household for its operators and its duties to a partner or regulator (a case, a hold, a monitoring outcome): never exported, never named in the export, the deletion schedule or any household-facing text, because naming it would tell the household it exists (no tipping off). Kept five years, never purged while a hold stands (server/risk/retention.ts). */
+  scope: 'person' | 'shared' | 'secret' | 'operator'
   /** SQL naming the person's rows; every ? is bound to the person's id. */
   where?: string
   /** Columns left out of the export: secrets (hashes, keys, challenges) that are not the person's data to carry away. */
@@ -171,6 +176,16 @@ export const TABLES: Record<string, Rule> = {
   oauth_states: { scope: 'person', where: 'person_id = ?', withhold: ['state_hash', 'nonce', 'verifier', 'binding_hash', 'session_hash'], onDelete: 'delete' },
   one_time_tokens: { scope: 'person', where: 'person_id = ?', withhold: ['token_hash', 'code_salt', 'code_hash'], onDelete: 'delete' },
   outbound_messages: { scope: 'person', where: 'person_id = ?', onDelete: 'delete' },
+  // R17 ADAPTERS (ADR-3): the calls QED asked an outside provider to make, and the hints a provider sent back. A record of a call is kept for the financial period.
+  outbox: { scope: 'person', where: OWN_WS, onDelete: 'keep', keep: FIN('The record of a call to an outside provider: append-only in what was asked and approved') },
+  outbox_log: { scope: 'person', where: via('outbox_id', 'outbox'), onDelete: 'keep', keep: FIN('The append-only log of every move of an outbox row') },
+  party_records: { scope: 'person', where: OWN_WS, withhold: ['sealed'], onDelete: 'delete', note: 'The people and accounts a call names: sealed, and deleted with the person; an outbox row keeps only the reference' },
+  authority_executions: { scope: 'shared', note: 'Each execution of a standing authority, once: ids and amounts, no person' },
+  operator_credentials: { scope: 'person', where: 'person_id = ?', withhold: ['public_key'], onDelete: 'keep', keep: LOG('Who could resolve an operator row, and the key their assertion was checked against: kept as evidence of each resolution') },
+  outbox_resolutions: { scope: 'person', where: via('outbox_id', 'outbox'), onDelete: 'keep', keep: FIN('Who resolved an operator row, why, and on what evidence: four eyes') },
+  provider_fetches: { scope: 'shared', note: 'How many paid provider calls were made for a connection on a day (banking\'s fetch meter): counts under a provider and connection id, no person, no amounts' },
+  authority_meter: { scope: 'shared', note: 'What each standing authority has used in each period: counts and amounts, no person' },
+  webhook_events: { scope: 'person', where: OWN_WS, onDelete: 'keep', keep: LOG('What a provider told QED about an object of the household\'s (allow-listed fields only)') },
   scheduled_changes: { scope: 'person', where: 'person_id = ? OR workspace_id = ?', onDelete: 'delete' },
   security_events: { scope: 'person', where: 'person_id = ?', onDelete: 'keep', keep: LOG('A log of changes to who can act: kept a year at least') },
   memberships: { scope: 'person', where: 'person_id = ?', onDelete: 'delete' },
@@ -184,11 +199,20 @@ export const TABLES: Record<string, Rule> = {
   lots: { scope: 'person', where: OWN_WS, onDelete: 'keep', keep: FIN('Tax lots') },
   realised: { scope: 'person', where: OWN_WS, onDelete: 'keep', keep: FIN('Realised gains and losses') },
   receipts: { scope: 'person', where: OWN_WS, onDelete: 'keep', keep: FIN('The hash-chained receipts of what was done') },
-  chain_books: { scope: 'person', where: OWN_WS, onDelete: 'keep', keep: FIN('Where the on-chain wallet\'s books have been read to') },
-  chain_movements: { scope: 'person', where: OWN_WS, onDelete: 'keep', keep: FIN('The on-chain wallet\'s movements as entered in the books') },
+  chain_books: { scope: 'person', where: OWN_WS, onDelete: 'keep', keep: FIN('Where the blockchain wallet\'s books have been read to') },
+  chain_movements: { scope: 'person', where: OWN_WS, onDelete: 'keep', keep: FIN('The blockchain wallet\'s movements as entered in the books') },
   chain_recon: { scope: 'person', where: OWN_WS, onDelete: 'keep', keep: FIN('Append-only reconciliation with the wallet service') },
   chain_closings: { scope: 'person', where: OWN_WS, onDelete: 'keep', keep: FIN('The owner-approved closing of a replaced chain\'s books: append-only') },
   recon_runs: { scope: 'person', where: OWN_WS, onDelete: 'keep', keep: FIN('Reconciliation results') },
+  // R17 ENGINE: where the engine's sweeps last left a household (a change count, two counts seen and two times); nothing of the person's own
+  engine_households: { scope: 'person', where: OWN_WS, onDelete: 'delete' },
+  // R17 LEDGER lane (ADR-2): the movement register and its life, append-only; the cut-over, the house books' progress and outside statements concern the installation
+  // The purge pseudonymises the register's rows instead of removing them (server/movements.ts pseudonymiseRegister): every other
+  // household's ordering numbers and the house books are verified through them (the review of the ledger's stage 1, item 3).
+  movements: { scope: 'person', where: OWN_WS, onDelete: 'keep', keep: FIN('The movement register: each movement that reached outside the household, append-only'), purge: { skip: 'pseudonymised, not removed: the household\'s id becomes a pseudonym and its keys and references are cleared; the amounts, holders and steps stay, because the register\'s installation-wide order and the house books are verified through them' } },
+  movement_events: { scope: 'person', where: via('movement_id', 'movements'), onDelete: 'keep', keep: FIN('Each step of a movement\'s life, append-only'), purge: { skip: 'pseudonymised with the movements: references, entry ids and details cleared; each step\'s ordering number, legs and times stay' } },
+  movement_groups: { scope: 'person', where: via('movement_id', 'movements'), onDelete: 'keep', keep: FIN('Which movements are one transfer between households, append-only'), purge: { skip: 'kept: a group names only movements and a cycle or job, no person' } },
+  register_cutover: { scope: 'shared' }, house_cursor: { scope: 'shared' }, outside_statements: { scope: 'shared' }, outside_statement_lines: { scope: 'shared' }, recon_matches: { scope: 'shared' }, recon_breaks: { scope: 'shared' }, recon_break_events: { scope: 'shared' },
   // money moved and decided
   payees: { scope: 'person', where: OWN_WS, onDelete: 'scrub', scrub: { name: `'[erased]'`, handle: `'[erased-' || id || ']'`, registered_name: 'NULL', name_check: 'NULL' }, note: 'The payee row stays for the payments that point to it; its name and address are overwritten' },
   bills: { scope: 'person', where: OWN_WS, onDelete: 'scrub', scrub: { memo: `'[erased]'` } },
@@ -241,12 +265,24 @@ export const TABLES: Record<string, Rule> = {
   erasures: { scope: 'person', where: 'person_id = ?', onDelete: 'keep', keep: FIN('The record that the person was erased, and when') },
   purge_runs: { scope: 'person', where: 'person_id = ?', onDelete: 'keep', keep: FIN('The closing summary of records purged after their retention period: append-only, the proof of what was removed') },
   person_keys: { scope: 'secret', note: 'The person\'s key itself: never exported, destroyed on deletion' },
+  // R17 RISK (server/risk, server/cases). Operator records have a scope of their own ON PURPOSE: a 'person' or 'secret' table is named in the person's own export
+  // (`notIncluded`) and in the deletion schedule they are shown, and naming a case, a hold's reason or a monitoring outcome there would tell them it exists (no tipping off;
+  // server/cases/no-tipping-off.test.ts). They name the household by its opaque id only, are kept five years (server/risk/retention.ts), and are never purged while a hold stands.
+  risk_assessments: { scope: 'operator', note: 'operator record: what the monitoring rules saw (never shown to a household)' }, cases: { scope: 'operator', note: 'operator record (never shown to a household)' }, case_evidence: { scope: 'operator' },
+  debit_holds: { scope: 'operator', note: 'operator record: the household is told one fixed sentence, never the reason' }, legal_holds: { scope: 'operator' }, breach_register: { scope: 'operator' }, risk_clock_events: { scope: 'operator' },
+  risk_devices: { scope: 'person', where: 'person_id = ?', onDelete: 'delete', note: 'The browsers the person signed in from, as a hash of the user-agent and the passkey id' },
+  risk_not_me: { scope: 'person', where: OWN_WS, onDelete: 'keep', keep: FIN('The person\'s own report that a payment was not theirs') },
+  channel_consents: { scope: 'person', where: 'person_id = ?', onDelete: 'keep', keep: FIN('The consent to be messaged on a channel, with the words shown and its withdrawal: proof, kept (server/risk/channel-consent.ts)') },
+  esign_consents: { scope: 'person', where: 'person_id = ?', onDelete: 'keep', keep: FIN('The agreement to receive account papers on screen (US E-SIGN), with its proof') },
+  consents: { scope: 'person', where: 'person_id = ?', onDelete: 'keep', keep: FIN('What the person consented to, and withdrew, with the notice version: kept with the books (the schedule for it is open: server/risk/retention.ts)') },
   // about nobody
   // Grow's ideas (R13): the idea's words are the person's own and are erased; the investigation and decision stay with the books
   ideas: { scope: 'person', where: OWN_WS, onDelete: 'scrub', scrub: { text: `'[erased]'`, title: `'[erased]'`, reason: 'NULL' } },
   idea_events: { scope: 'person', where: OWN_WS, onDelete: 'keep', keep: FIN('The steps of an idea that led to an order or an instruction') },
   // Spend (R13): a person's review of a recurring payment is theirs; mandates and revocations are financial records
   subscription_reviews: { scope: 'person', where: OWN_WS, onDelete: 'delete' },
+  // Spending (R15): dated history from outside QED's execution (practice or imported); the owner's to remove, and never a financial record of QED's own
+  spending_history: { scope: 'person', where: OWN_WS, onDelete: 'delete' },
   // agent commerce (R13): what the person signed QED may buy, and each purchase with its receipt
   commerce_mandates: { scope: 'person', where: OWN_WS, onDelete: 'keep', keep: FIN('What the person signed QED may buy, append-only') },
   commerce_purchases: { scope: 'person', where: OWN_WS, onDelete: 'keep', keep: FIN('Each purchase QED made or refused, with the quotes compared and the receipt') },
@@ -263,6 +299,12 @@ export const TABLES: Record<string, Rule> = {
   rfqs: { scope: 'person', where: OWN_WS.replace('user_id', 'workspace_id'), onDelete: 'keep', keep: FIN('Each request for quotes and every answer'), purge: { skip: "the dealers' answers are other parties' records" } },
   model_portfolios: { scope: 'person', where: 'owner_ws = ?', onDelete: 'keep', keep: FIN('Each version of a model offered to clients, append-only'), purge: { skip: "clients' offers point to each version" } },
   model_offers: { scope: 'person', where: 'offered_by_ws = ? OR client_ws = ?', onDelete: 'keep', keep: FIN('Each offer of a model and what its client decided'), purge: { skip: "the other workspace holds the same offer" } },
+  // R17 OPS: the operator console (server/ops/). An operator's own records: identity checks (a fingerprint, no document), console roles, and
+  // the four-eyes proposals they made or approved. Kept for the log period: the record of who could act and who did. Never keyed by a household.
+  ops_identity: { scope: 'person', where: 'person_id = ?', onDelete: 'keep', keep: LOG('An operator\'s identity checks: the provider\'s check, its state and when; no document, name or birth date is kept') },
+  ops_roles: { scope: 'person', where: 'person_id = ?', onDelete: 'keep', keep: LOG('Who held which console role and when, granted and ended by which four-eyes proposal') },
+  ops_recoveries: { scope: 'person', where: 'person_id = ?', withhold: ['secret_hash'], onDelete: 'keep', keep: LOG('A person\'s own request for help to recover their account, and what became of it') },
+  ops_proposals: { scope: 'person', where: 'proposer_id = ? OR approver_id = ?', onDelete: 'keep', keep: LOG('The four-eyes proposals an operator made or approved, with both passkey assertions'), purge: { skip: 'a proposal is the record of two operators\' decision and of what it acted on' } },
   // Incidents (R13, RE6) concern the installation, not a person
   incidents: { scope: 'shared' }, incident_events: { scope: 'shared' },
   meta: { scope: 'shared' }, assets: { scope: 'shared' }, instruments: { scope: 'shared' }, quotes: { scope: 'shared' }, quote_history: { scope: 'shared' }, daily_values: { scope: 'shared' },
@@ -270,7 +312,7 @@ export const TABLES: Record<string, Rule> = {
 }
 
 /** Every table in the database file (SQLite's own excluded). */
-export const liveTables = (db: Db): string[] => db.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name`).map((r) => r.name)
+export const liveTables = (db: Db): string[] => db.all<{ name: string }>(`SELECT name FROM sqlite_master WHERE type = 'table' AND LOWER(name) NOT LIKE LOWER('sqlite_%') ORDER BY name`).map((r) => r.name)
 
 const bindAll = (where: string, id: string): string[] => Array.from({ length: (where.match(/\?/g) ?? []).length }, () => id)
 const jsonSafe = (_k: string, v: unknown): unknown => (typeof v === 'bigint' ? v.toString() : v instanceof Uint8Array ? undefined : v)
@@ -311,7 +353,7 @@ export function exportPerson(db: Db, personId: string, now: number): PersonExpor
   for (const name of liveTables(db)) {
     const rule = TABLES[name]
     if (!rule) throw new Error(`table ${name} is not classified in server/records.ts TABLES`)
-    if (rule.scope === 'shared') continue
+    if (rule.scope === 'shared' || rule.scope === 'operator') continue
     if (rule.scope === 'secret') { notIncluded.push({ table: name, why: rule.note ?? 'a secret' }); continue }
     let rows = db.all<Record<string, unknown>>(`SELECT * FROM ${name} WHERE ${rule.where}`, ...bindAll(rule.where!, personId))
     if (rule.withhold?.length) { notIncluded.push({ table: name, why: `columns ${rule.withhold.join(', ')} are secrets, not data to carry away` }); rows = rows.map((r) => Object.fromEntries(Object.entries(r).filter(([k]) => !rule.withhold!.includes(k)))) }
@@ -321,7 +363,7 @@ export function exportPerson(db: Db, personId: string, now: number): PersonExpor
   const workspaces = exportWorkspaces(db, personId)
   return {
     format: 'qed-export/1', exportedAt: now, personId, tables, workspaces, counts: Object.fromEntries(Object.entries(tables).map(([k, v]) => [k, v.length])), notIncluded,
-    notes: ['Amounts are paise. Business workspaces you belong to are in "workspaces": the records you can read there, with your role. Another person\'s own workspace is not included, and no other member\'s sign-in details are in any workspace.', 'Market data, terms and service state name nobody and are not included.', 'This is a paper build: the balances and trades are simulated.'],
+    notes: ['Amounts are in the smallest unit of the currency the record names: paise for rupees, and for a conversion (fx_fills) the currencies in sell_ccy and buy_ccy (CNY, CNH and HKD each count in hundredths; CNH is a market convention, not an ISO 4217 code, and is never the same money as CNY). Business workspaces you belong to are in "workspaces": the records you can read there, with your role. Another person\'s own workspace is not included, and no other member\'s sign-in details are in any workspace.', 'Market data, terms and service state name nobody and are not included.', 'This is a paper build: the balances and trades are simulated.'], // rupee-ok: a note on units for every currency
   }
 }
 
@@ -339,14 +381,17 @@ export function moneyInFlight(db: Db, personId: string): string[] {
   if (p) out.push(`${p} payment has not settled`)
   const m = n(`SELECT COUNT(*) n FROM earn_milestones WHERE user_id = ? AND state IN ('funded', 'submitted', 'refund-asked', 'disputed')`, personId)
   if (m) out.push(`${m} paid-work milestone holds money that has not been released or returned`)
-  // The on-chain wallet (test tokens on a local chain: valueless, but the books treat them as held): a job in the escrow, an
+  // The blockchain wallet (test tokens on a local chain: valueless, but the books treat them as held): a job in the escrow, an
   // offer waiting to be funded, and any balance in the wallet's three holders. A deletion would leave them with no owner.
   const cj = n(`SELECT COUNT(*) n FROM earn_milestones WHERE user_id = ? AND state IN ('chain-funded', 'chain-offered')`, personId)
   if (cj) out.push(`${cj} on-chain job is in flight (funded in the escrow, or offered and waiting to be funded)`)
   // the wallet's holders, chosen in code here, not by a LIKE pattern: nothing in the server may select accounts by a pattern a chain account matches (server/test-tokens.test.ts)
   const held = db.all<{ code: string; t: string }>(`SELECT a.code code, b.amount_text t FROM balances b JOIN accounts a ON a.id = b.account_id WHERE a.user_id = ? AND substr(a.code, 1, 6) = 'chain:' AND b.amount_text <> '0'`, personId).filter((r) => /^chain:(treasury|reserve|owner):/.test(r.code))
-  if (held.length) out.push(`your on-chain wallet holds test tokens in ${held.length} of its accounts; move them out first`)
-  if (db.get(`SELECT 1 FROM chain_books WHERE user_id = ? AND backfill = 'needed'`, personId) && db.get('SELECT 1 FROM meta WHERE key = ?', `vault.workspace:${personId}`)) out.push('your on-chain wallet\'s history has not been read into your books yet, so what it holds is not known')
+  if (held.length) out.push(`your blockchain wallet holds test tokens in ${held.length} of its accounts; move them out first`)
+  if (db.get(`SELECT 1 FROM chain_books WHERE user_id = ? AND backfill = 'needed'`, personId) && db.get('SELECT 1 FROM meta WHERE key = ?', `vault.workspace:${personId}`)) out.push('your blockchain wallet\'s history has not been read into your books yet, so what it holds is not known')
+  // R17 ADAPTERS (ADR-3): a call to an outside provider that is queued, being made, in doubt or with an operator has not finished
+  const ob = n(`SELECT COUNT(*) n FROM outbox WHERE user_id = ? AND state IN ('pending', 'sending', 'in_doubt', 'operator')`, personId)
+  if (ob) out.push(`${ob} call to an outside provider has not finished`)
   const b = n(`SELECT COUNT(*) n FROM bills WHERE user_id = ? AND state = 'paying'`, personId)
   if (b) out.push(`${b} bill is being paid`)
   const h = n('SELECT COUNT(*) n FROM holds WHERE user_id = ? AND released_at IS NULL', personId)
@@ -486,7 +531,17 @@ function purgePlan(db: Db, personId: string): { tables: PurgeTable[]; left: { ta
   return { tables, left }
 }
 const sha = (x: string): string => createHash('sha256').update(x).digest('hex')
-const rowsDigest = (db: Db, t: PurgeTable, personId: string): string => sha(JSON.stringify(db.all(`SELECT * FROM ${t.table} WHERE ${t.where} ORDER BY rowid`, ...bindAll(t.where, personId)), jsonSafe))
+/**
+ * The column a table's rows are digested in order of: its rowid alias (its INTEGER PRIMARY KEY), when it has one, else rowid. On SQLite
+ * the two are the same column, so the order and the digest are as they were; on PostgreSQL a table with an alias has no rowid column
+ * (R17 PG5: the purge failed there with "column rowid does not exist"), and one without has the rowid the generated schema gives it.
+ */
+let rowidAliases: Map<string, string | null> | null = null
+const rowOrder = (table: string): string => {
+  rowidAliases ??= new Map([...tableModel(readSchemaSql())].map(([name, t]) => [name, t.rowidAlias]))
+  return rowidAliases.get(table) ?? 'rowid'
+}
+const rowsDigest = (db: Db, t: PurgeTable, personId: string): string => sha(JSON.stringify(db.all(`SELECT * FROM ${t.table} WHERE ${t.where} ORDER BY ${rowOrder(t.table)}`, ...bindAll(t.where, personId)), jsonSafe))
 
 export interface PurgeCandidate { personId: string; erasedAt: number; retainUntil: number; rows: number; tables: { table: string; rows: number }[]; left: { table: string; why: string }[]; ledgerOk: boolean; receiptsOk: boolean; previewDigest: string }
 /** Erased people whose retention period has ended and whose records have not been purged: what a run would remove, nothing changed. */
@@ -517,6 +572,7 @@ export function runPurge(db: Db, approverId: string, personId: string, previewDi
   if (!e) throw new AppError(404, 'not_found', 'That person has not been erased.')
   if (e.retain_until > now) throw new AppError(409, 'retention_not_ended', `Their records are kept until ${new Date(e.retain_until).toISOString().slice(0, 10)}.`)
   if (db.get('SELECT 1 FROM purge_runs WHERE person_id = ?', personId)) throw new AppError(409, 'already_purged', 'Their records were purged already.')
+  if (legalHoldReason(db, personId, now) !== null) throw new AppError(409, 'legal_hold', 'Their records are kept: a hold stands, or a case about them is open or was closed less than five years ago. Release the hold or wait; nothing was removed.') // R17 RISK hook (RR-7.6)
   const cand = purgeCandidates(db, now).find((c) => c.personId === personId)
   if (!cand || cand.previewDigest !== previewDigest) throw new AppError(409, 'preview_changed', 'What would be removed is not what you were shown. Look at the preview again.')
   if (!cand.ledgerOk) throw new AppError(409, 'ledger_broken', 'Their ledger does not verify, so it is not purged. Find out why first.')
@@ -524,6 +580,7 @@ export function runPurge(db: Db, approverId: string, personId: string, previewDi
   const plan = purgePlan(db, personId).tables
   const runId = newId('prg', now)
   return db.tx(() => {
+    purgeOperatorRecords(db, personId) // R17 RISK hook (RR-7.6): the operator records of this person go with the purge, after their retention period
     // the closing summary, taken before anything is removed
     const chain = verifyChain(db, personId)
     const closing = db.all<{ code: string; asset: string; amount_text: string }>(`SELECT a.code, a.asset_id asset, b.amount_text FROM balances b JOIN accounts a ON a.id = b.account_id WHERE a.user_id = ? AND b.amount_text <> '0' ORDER BY a.code`, personId)
@@ -531,13 +588,22 @@ export function runPurge(db: Db, approverId: string, personId: string, previewDi
     const perTable = plan.filter((t) => t.rows > 0).map((t) => ({ table: t.table, rows: t.rows, sha256: rowsDigest(db, t, personId) }))
     const digest = sha(j(perTable))
     const removed: Record<string, number> = {}
-    const triggers = db.all<{ name: string; sql: string }>(`SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name IN (${plan.map(() => '?').join(', ')}) AND sql IS NOT NULL`, ...plan.map((t) => t.table))
-    db.exec('PRAGMA defer_foreign_keys = ON')
+    // the triggers of the tables cleared, and of the register's, which is pseudonymised (R17 LEDGER), are lifted in this transaction only
+    const lifted = [...plan.map((t) => t.table), ...PSEUDONYMISED_TABLES]
+    // R17 PG5: on PostgreSQL the catalogue holds no trigger's text and there is no foreign_keys pragma: the same triggers are switched off for
+    // this transaction (DISABLE TRIGGER USER, undone by its rollback) and on again before it commits; the foreign keys stay in force, and
+    // the children are cleared before their parents (below), as they are on SQLite.
+    const pg = db instanceof PgDb
+    const triggers = pg ? [] : db.all<{ name: string; sql: string }>(`SELECT name, sql FROM sqlite_master WHERE type = 'trigger' AND tbl_name IN (${lifted.map(() => '?').join(', ')}) AND sql IS NOT NULL`, ...lifted)
+    if (pg) for (const t of new Set(lifted)) db.run(`ALTER TABLE ${t} DISABLE TRIGGER USER`)
+    else db.exec('PRAGMA defer_foreign_keys = ON')
     for (const t of triggers) db.exec(`DROP TRIGGER ${t.name}`)
     // children first: a table found through a parent's rows (postings through entries) is cleared before the parent is
     for (const t of [...plan].sort((a, b) => Number(/SELECT/.test(b.where)) - Number(/SELECT/.test(a.where)))) if (t.rows > 0) removed[t.table] = db.run(`DELETE FROM ${t.table} WHERE ${t.where}`, ...bindAll(t.where, personId)).changes
+    const register = pseudonymiseRegister(db, personId, `purged:${runId}`)
     for (const t of triggers) db.exec(t.sql)
-    const summary = { person: personId, erasedAt: e.erased_at, retainUntil: e.retain_until, ledger, receipts: { count: chain.count, head: chain.head }, tables: perTable, left: purgePlan(db, personId).left, note: 'Rows were removed from this database. Copies of it made earlier keep what they held until their keys are destroyed (server/sealed-expiry.ts); QED does not claim physical erasure.' }
+    if (pg) for (const t of new Set(lifted)) db.run(`ALTER TABLE ${t} ENABLE TRIGGER USER`)
+    const summary = { person: personId, erasedAt: e.erased_at, retainUntil: e.retain_until, ledger, receipts: { count: chain.count, head: chain.head }, tables: perTable, left: purgePlan(db, personId).left, register, note: 'Rows were removed from this database. Copies of it made earlier keep what they held until their keys are destroyed (server/sealed-expiry.ts); QED does not claim physical erasure.' }
     db.run('INSERT INTO purge_runs (id, person_id, approved_by, approved_at, approval_method, retain_until, summary_json, digest) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', runId, personId, approverId, now, 'passkey', e.retain_until, j(summary), digest)
     audit(db, now, approverId, 'owner', 'records.purged', personId, { runId, digest, removed })
     return { personId, runId, removed, digest }

@@ -1,0 +1,1257 @@
+{
+ "at": "2026-11-28T09:29:56.043Z",
+ "listed": [
+  6665,
+  6666,
+  6667,
+  6668,
+  6669,
+  6697,
+  3659,
+  4045,
+  1719,
+  1720,
+  1723,
+  5060,
+  5061,
+  2049,
+  6000,
+  1,
+  7,
+  9,
+  11,
+  13,
+  15,
+  17,
+  19,
+  37,
+  42,
+  43,
+  77,
+  79,
+  87,
+  95,
+  101,
+  102,
+  103,
+  104,
+  109,
+  113,
+  115,
+  117,
+  119,
+  179,
+  427,
+  512,
+  513,
+  514,
+  515,
+  526,
+  530,
+  531,
+  532,
+  540,
+  556,
+  563,
+  601
+ ],
+ "control": [
+  4190,
+  6679
+ ],
+ "ordinaryControl": 51597,
+ "lateCountAfterMs": 6000,
+ "engines": {
+  "chrome": {
+   "version": "158.0.8127.89",
+   "rows": [
+    {
+     "port": 6665,
+     "listener": "in-use",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "held by another process: not judged"
+    },
+    {
+     "port": 6666,
+     "listener": "in-use",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "held by another process: not judged"
+    },
+    {
+     "port": 6667,
+     "listener": "in-use",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "held by another process: not judged"
+    },
+    {
+     "port": 6668,
+     "listener": "in-use",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "held by another process: not judged"
+    },
+    {
+     "port": 6669,
+     "listener": "in-use",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "held by another process: not judged"
+    },
+    {
+     "port": 6697,
+     "listener": "in-use",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "held by another process: not judged"
+    },
+    {
+     "port": 3659,
+     "listener": "in-use",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "held by another process: not judged"
+    },
+    {
+     "port": 4045,
+     "listener": "listening",
+     "arrived": 0,
+     "websocketOpened": false,
+     "verdict": "refused"
+    },
+    {
+     "port": 1719,
+     "listener": "listening",
+     "arrived": 0,
+     "websocketOpened": false,
+     "verdict": "refused"
+    },
+    {
+     "port": 1720,
+     "listener": "listening",
+     "arrived": 0,
+     "websocketOpened": false,
+     "verdict": "refused"
+    },
+    {
+     "port": 1723,
+     "listener": "listening",
+     "arrived": 0,
+     "websocketOpened": false,
+     "verdict": "refused"
+    },
+    {
+     "port": 5060,
+     "listener": "listening",
+     "arrived": 0,
+     "websocketOpened": false,
+     "verdict": "refused"
+    },
+    {
+     "port": 5061,
+     "listener": "listening",
+     "arrived": 0,
+     "websocketOpened": false,
+     "verdict": "refused"
+    },
+    {
+     "port": 2049,
+     "listener": "listening",
+     "arrived": 0,
+     "websocketOpened": false,
+     "verdict": "refused"
+    },
+    {
+     "port": 6000,
+     "listener": "listening",
+     "arrived": 0,
+     "websocketOpened": false,
+     "verdict": "refused"
+    },
+    {
+     "port": 1,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 7,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 9,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 11,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 13,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 15,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 17,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 19,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 37,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 42,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 43,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 77,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 79,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 87,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 95,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 101,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 102,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 103,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 104,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 109,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 113,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 115,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 117,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 119,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 179,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 427,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 512,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 513,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 514,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 515,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 526,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 530,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 531,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 532,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 540,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 556,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 563,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 601,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 4190,
+     "listener": "listening",
+     "arrived": 4,
+     "websocketOpened": true,
+     "verdict": "REACHED"
+    },
+    {
+     "port": 6679,
+     "listener": "listening",
+     "arrived": 4,
+     "websocketOpened": true,
+     "verdict": "REACHED"
+    }
+   ],
+   "controlSeen": true,
+   "ordinary": {
+    "port": 51597,
+    "reachedBefore": true,
+    "reachedAfter": true
+   },
+   "arrivedLate": []
+  },
+  "firefox": {
+   "version": "157.0",
+   "rows": [
+    {
+     "port": 6665,
+     "listener": "in-use",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "held by another process: not judged"
+    },
+    {
+     "port": 6666,
+     "listener": "in-use",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "held by another process: not judged"
+    },
+    {
+     "port": 6667,
+     "listener": "in-use",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "held by another process: not judged"
+    },
+    {
+     "port": 6668,
+     "listener": "in-use",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "held by another process: not judged"
+    },
+    {
+     "port": 6669,
+     "listener": "in-use",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "held by another process: not judged"
+    },
+    {
+     "port": 6697,
+     "listener": "in-use",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "held by another process: not judged"
+    },
+    {
+     "port": 3659,
+     "listener": "in-use",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "held by another process: not judged"
+    },
+    {
+     "port": 4045,
+     "listener": "listening",
+     "arrived": 0,
+     "websocketOpened": false,
+     "verdict": "refused"
+    },
+    {
+     "port": 1719,
+     "listener": "listening",
+     "arrived": 0,
+     "websocketOpened": false,
+     "verdict": "refused"
+    },
+    {
+     "port": 1720,
+     "listener": "listening",
+     "arrived": 0,
+     "websocketOpened": false,
+     "verdict": "refused"
+    },
+    {
+     "port": 1723,
+     "listener": "listening",
+     "arrived": 0,
+     "websocketOpened": false,
+     "verdict": "refused"
+    },
+    {
+     "port": 5060,
+     "listener": "listening",
+     "arrived": 0,
+     "websocketOpened": false,
+     "verdict": "refused"
+    },
+    {
+     "port": 5061,
+     "listener": "listening",
+     "arrived": 0,
+     "websocketOpened": false,
+     "verdict": "refused"
+    },
+    {
+     "port": 2049,
+     "listener": "listening",
+     "arrived": 0,
+     "websocketOpened": false,
+     "verdict": "refused"
+    },
+    {
+     "port": 6000,
+     "listener": "listening",
+     "arrived": 0,
+     "websocketOpened": false,
+     "verdict": "refused"
+    },
+    {
+     "port": 1,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 7,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 9,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 11,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 13,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 15,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 17,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 19,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 37,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 42,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 43,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 77,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 79,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 87,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 95,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 101,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 102,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 103,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 104,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 109,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 113,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 115,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 117,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 119,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 179,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 427,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 512,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 513,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 514,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 515,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 526,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 530,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 531,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 532,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 540,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 556,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 563,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 601,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 4190,
+     "listener": "listening",
+     "arrived": 0,
+     "websocketOpened": false,
+     "verdict": "refused"
+    },
+    {
+     "port": 6679,
+     "listener": "listening",
+     "arrived": 0,
+     "websocketOpened": false,
+     "verdict": "refused"
+    }
+   ],
+   "controlSeen": null,
+   "ordinary": {
+    "port": 51597,
+    "reachedBefore": true,
+    "reachedAfter": true
+   },
+   "arrivedLate": []
+  },
+  "webkit": {
+   "version": "27.2",
+   "rows": [
+    {
+     "port": 6665,
+     "listener": "in-use",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "held by another process: not judged"
+    },
+    {
+     "port": 6666,
+     "listener": "in-use",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "held by another process: not judged"
+    },
+    {
+     "port": 6667,
+     "listener": "in-use",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "held by another process: not judged"
+    },
+    {
+     "port": 6668,
+     "listener": "in-use",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "held by another process: not judged"
+    },
+    {
+     "port": 6669,
+     "listener": "in-use",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "held by another process: not judged"
+    },
+    {
+     "port": 6697,
+     "listener": "in-use",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "held by another process: not judged"
+    },
+    {
+     "port": 3659,
+     "listener": "in-use",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "held by another process: not judged"
+    },
+    {
+     "port": 4045,
+     "listener": "listening",
+     "arrived": 0,
+     "websocketOpened": false,
+     "verdict": "refused"
+    },
+    {
+     "port": 1719,
+     "listener": "listening",
+     "arrived": 0,
+     "websocketOpened": false,
+     "verdict": "refused"
+    },
+    {
+     "port": 1720,
+     "listener": "listening",
+     "arrived": 0,
+     "websocketOpened": false,
+     "verdict": "refused"
+    },
+    {
+     "port": 1723,
+     "listener": "listening",
+     "arrived": 0,
+     "websocketOpened": false,
+     "verdict": "refused"
+    },
+    {
+     "port": 5060,
+     "listener": "listening",
+     "arrived": 0,
+     "websocketOpened": false,
+     "verdict": "refused"
+    },
+    {
+     "port": 5061,
+     "listener": "listening",
+     "arrived": 0,
+     "websocketOpened": false,
+     "verdict": "refused"
+    },
+    {
+     "port": 2049,
+     "listener": "listening",
+     "arrived": 0,
+     "websocketOpened": false,
+     "verdict": "refused"
+    },
+    {
+     "port": 6000,
+     "listener": "listening",
+     "arrived": 0,
+     "websocketOpened": false,
+     "verdict": "refused"
+    },
+    {
+     "port": 1,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 7,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 9,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 11,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 13,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 15,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 17,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 19,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 37,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 42,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 43,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 77,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 79,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 87,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 95,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 101,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 102,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 103,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 104,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 109,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 113,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 115,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 117,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 119,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 179,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 427,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 512,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 513,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 514,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 515,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 526,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 530,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 531,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 532,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 540,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 556,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 563,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 601,
+     "listener": "cannot-bind",
+     "arrived": null,
+     "websocketOpened": false,
+     "verdict": "not checked here"
+    },
+    {
+     "port": 4190,
+     "listener": "listening",
+     "arrived": 0,
+     "websocketOpened": false,
+     "verdict": "refused"
+    },
+    {
+     "port": 6679,
+     "listener": "listening",
+     "arrived": 0,
+     "websocketOpened": false,
+     "verdict": "refused"
+    }
+   ],
+   "controlSeen": null,
+   "ordinary": {
+    "port": 51597,
+    "reachedBefore": true,
+    "reachedAfter": true
+   },
+   "arrivedLate": []
+  }
+ }
+}

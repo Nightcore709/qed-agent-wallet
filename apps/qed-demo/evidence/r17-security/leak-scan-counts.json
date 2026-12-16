@@ -1,0 +1,98 @@
+{
+ "B": {
+  "findings": 25,
+  "files": 4,
+  "commits": [
+   "2a8f7fcc",
+   "4c3aaf3e"
+  ]
+ },
+ "A": {
+  "findings": 660,
+  "files": 111,
+  "commits": [
+   "046e00e9",
+   "0ce701c7",
+   "218c0b70",
+   "34c42558",
+   "3bf24a0a",
+   "4dc8299a",
+   "5d96d81c",
+   "60fa7bc4",
+   "71bb9996",
+   "8188cb8c",
+   "8b495718",
+   "8c255e5e",
+   "8e580a2c",
+   "94def839",
+   "b2688716",
+   "b377db72",
+   "c5b1ea51",
+   "caa8e5e4",
+   "d029c79b",
+   "d1e3858e",
+   "dd7260f9",
+   "e3b79c70",
+   "ebb4b0b7",
+   "ed450dce",
+   "f1108c83"
+  ]
+ },
+ "G": {
+  "findings": 6,
+  "files": 1,
+  "commits": [
+   "e3f997a9"
+  ]
+ },
+ "D": {
+  "findings": 21,
+  "files": 21,
+  "commits": [
+   "046e00e9",
+   "5d96d81c",
+   "b2688716",
+   "c5b1ea51",
+   "d029c79b"
+  ]
+ },
+ "E": {
+  "findings": 22,
+  "files": 20,
+  "commits": [
+   "046e00e9",
+   "47021b35",
+   "4dc8299a",
+   "5d96d81c",
+   "60fa7bc4",
+   "8c255e5e",
+   "8d38038b",
+   "94def839",
+   "97eae284",
+   "a6c19225",
+   "c3aba8b9",
+   "d029c79b"
+  ]
+ },
+ "F": {
+  "findings": 2,
+  "files": 2,
+  "commits": [
+   "10e9499d"
+  ]
+ },
+ "H": {
+  "findings": 1,
+  "files": 1,
+  "commits": [
+   "acc40a17"
+  ]
+ },
+ "C": {
+  "findings": 10,
+  "files": 1,
+  "commits": [
+   "8c255e5e"
+  ]
+ }
+}

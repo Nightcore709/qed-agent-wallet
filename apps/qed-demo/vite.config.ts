@@ -1,6 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vitest/config'
+import { stampServiceWorker } from './scripts/lib/stamp-sw.ts'
 
 // The development server serves every file under this folder by its path. data/ holds the running service's state
 // (the database and its copies, the rail token, the review account's sign-in, fixture sessions), so it is refused,
@@ -21,7 +22,8 @@ const CSP_NONCE_PLACEHOLDER = 'qedcspnonce0'
 
 export default defineConfig({
   base: '/',
-  plugins: [react()],
+  // R17 platform: one service-worker cache per release (the placeholder in public/sw.js becomes a hash of the built files)
+  plugins: [react(), { name: 'qed-stamp-sw', apply: 'build', closeBundle: { order: 'post', handler() { stampServiceWorker(fileURLToPath(new URL('./dist', import.meta.url))) } } }],
   html: { cspNonce: CSP_NONCE_PLACEHOLDER },
   build: { target: 'es2022', sourcemap: 'hidden' },
   // In development the interface is served by Vite and talks to the API service on its own port.
@@ -35,6 +37,13 @@ export default defineConfig({
     // The route tests hash passwords with scrypt (slow on purpose) and drive chain stand-ins. With several worktrees
     // running suites at once (load average near 20, RISK-078) they overran the 5 s default and passed when run alone.
     // A test that truly hangs still fails, at 20 s.
-    testTimeout: 20_000,
+    // R17 PG5: on PostgreSQL (QED_DB_ENGINE=postgres, the evidence run) every openDb clones a database, about 0.4 s against
+    // SQLite's 5 ms, so a property that makes a kit in each of its 300 runs needs two minutes. A statement there cannot hang:
+    // PgDb's own limits end a statement at 9 s and a transaction at 10 s (server/db-limits.ts).
+    testTimeout: process.env.QED_DB_ENGINE === 'postgres' ? 120_000 : 20_000,
+    hookTimeout: process.env.QED_DB_ENGINE === 'postgres' ? 60_000 : 10_000,
+    // R17: every test sees plenty of free space (the real machine's must not decide a test that is not about the disk)
+    // R17 PG5: on a PostgreSQL test server a test's databases are dropped when it ends (nothing without one)
+    setupFiles: ['server/test-space-default.ts', 'server/pg-test-cleanup.ts'],
   },
 })

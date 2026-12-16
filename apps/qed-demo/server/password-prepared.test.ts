@@ -29,6 +29,8 @@ import { makeKit } from './testkit.ts'
 import { actor } from './workspaces.ts'
 import { applyDueChanges, PROTECTION_DELAY_MS } from './passkeys.ts'
 import { approve, authenticatorFor, signIn, stepUp } from '../scripts/lib/passkey-client.ts'
+import { approveWithPasskey } from './test-passkey.ts'
+import { exampleSetup } from './household.ts' // R17 G-SETUP: set-up takes every field
 
 type J = Record<string, any>
 // A port of its own for each run: suites in other worktrees run the same files at the same time (a fixed port let one run's
@@ -79,7 +81,7 @@ describe('work prepared in a password session', () => {
   it('a payee, a payment, a bill and an instruction draft prepared in a password session say so in what the passkey signs; the same work prepared with a passkey reads as before', async () => {
     const { userId, key, pk, pw } = await account('prep-a', 'Prepared Person')
     expect([(await pk.ok('GET', '/api/session')).authMethod, (await pw.ok('GET', '/api/session')).authMethod]).toEqual(['passkey', 'password'])
-    await pk.ok('POST', '/api/household', { opening: { bank: 90_000_000 }, profile: { income: 18_000_000 } })
+    await pk.ok('POST', '/api/household', exampleSetup('INR', { opening: { bank: 90_000_000 }, profile: { income: 18_000_000 } }))
 
     // A payee from each kind of session: each records the session's method and the time, for the person who acted.
     const look = await pw.ok('POST', '/api/payees', { name: 'Look Alike', handle: 'look.alike@upi', category: 'other', nameCheckAccepted: 'unknown' })
@@ -138,7 +140,7 @@ describe('work prepared in a password session', () => {
 
   it('the record comes from the session, never from the request, and is never changed or removed', async () => {
     const { pk, pw } = await account('prep-b', 'Careful Person')
-    await pk.ok('POST', '/api/household', { opening: { bank: 90_000_000 } })
+    await pk.ok('POST', '/api/household', exampleSetup('INR', { opening: { bank: 90_000_000 } }))
     // Whatever a request says about itself is ignored.
     const y = await pw.ok('POST', '/api/payees', { name: 'Claims Passkey', handle: 'claims.passkey@upi', category: 'other', authMethod: 'passkey', method: 'passkey', prepared: [], nameCheckAccepted: 'unknown' })
     expect(row('payee', String(y.id))!.method).toBe('password')
@@ -152,7 +154,7 @@ describe('work prepared in a password session', () => {
     expect(row('payee', String(y.id))!.method).toBe('password')
   }, 30_000)
 
-  it('a request to the on-chain wallet prepared in a password session says so in its document; one prepared with a passkey does not', async () => {
+  it('a request to the blockchain wallet prepared in a password session says so in its document; one prepared with a passkey does not', async () => {
     const { key, pk, pw } = await account('prep-c', 'Wallet Person')
     await stepUp(pk.ok, key)
     await pk.ok('POST', '/api/vault/setup', { origin: `http://localhost:${PORT}` })
@@ -174,7 +176,7 @@ describe('work prepared in a password session', () => {
     await boss.pk.ok('POST', '/api/workspace/members', { handle: 'prep-clerk', role: 'admin' })
     // giving a member authority waits out the protection delay (Q-048): applied here as its end would apply it
     applyDueChanges(api.ctx.db, Date.now() + PROTECTION_DELAY_MS + 1000)
-    await boss.pk.ok('POST', '/api/household', { opening: { bank: 90_000_000 } })
+    await boss.pk.ok('POST', '/api/household', exampleSetup('INR', { opening: { bank: 90_000_000 } }))
     await clerk.pw.ok('POST', `/api/workspaces/${String(ws.id)}/switch`)
     const y = await clerk.pw.ok('POST', '/api/payees', { name: 'Supplier', handle: 'supplier@upi', category: 'other', nameCheckAccepted: 'unknown' })
     const r = row('payee', String(y.id))!
@@ -200,7 +202,7 @@ describe('a run the engine planned', () => {
     const draftLine = `This draft was saved in a password session at ${atIst(draftAt)}, not with a passkey.`
     const req = as('passkey', () => requestProgramApproval(k.ctx, k.userId, d.programId))
     expect((JSON.parse(req.draft.document) as J).prepared).toEqual([draftLine])
-    confirmApproval(k.db, k.userId, req.approvalId, { method: 'passkey', docHash: sha256hex(req.draft.document) }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, req.approvalId, k.clock.now())
     activateProgram(k.ctx, k.userId, d.programId, req.approvalId)
     // A bill added in a password session falls due; the instruction asks each time.
     const billAt = k.clock.now()
@@ -214,7 +216,7 @@ describe('a run the engine planned', () => {
     expect((JSON.parse(ask.document) as J).prepared).toEqual([billLine])
     // and the signed document names, for the action, who is paid, how much, in what, by which route and what follows
     expect((JSON.parse(ask.document) as J).lines).toEqual([{ to: expect.stringMatching(/^City Power \(power@upi\)$/), amount: inrExact(245_000).replace('.00', ''), asset: 'Indian rupees, from your bank account', route: expect.stringMatching(/on the paper bank$/), once: 'It leaves your bank on paper when the run is sent; a payment that has gone is not recalled.' }])
-    confirmApproval(k.db, k.userId, ask.approvalId, { method: 'passkey', docHash: ask.docHash }, k.clock.now())
+    approveWithPasskey(k.db, k.userId, ask.approvalId, k.clock.now())
     for (let t = 0; t < 60_000; t += 5000) { k.clock.advance(5000); await cycle() }
     expect(k.db.get<{ state: string }>('SELECT state FROM runs WHERE id = ?', run.id)!.state).toBe('done')
     // The run's evidence keeps both: the instruction's signed document and the run's own signature.

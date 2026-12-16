@@ -21,6 +21,7 @@ import { sha256hex } from './receipts.ts'
 import { runTick, schedulerTick, triggerTick } from './runner.ts'
 import { makeKit, type Kit, settle } from './testkit.ts'
 import type { OrderParams, PaymentParams } from './types.ts'
+import { approveWithPasskey } from './test-passkey.ts'
 
 const BTC = 'coindcx:BTCINR'
 const state = (k: Kit, id: string): string => getAction(k.db, id)!.state
@@ -91,7 +92,7 @@ describe('the money that leaves for an order is never more than the size its lim
 function instruction(k: Kit, kind: string, params: Record<string, unknown>, authority: Record<string, unknown>): string {
   const d = saveDraft(k.ctx, k.userId, { kind, params, authority: { expiresAt: k.clock.now() + 10 * DAY, runMode: 'auto', ...authority } })
   const req = requestProgramApproval(k.ctx, k.userId, d.programId, ['schedule-over-limit'])
-  confirmApproval(k.db, k.userId, req.approvalId, { method: 'passkey', docHash: sha256hex(req.draft.document) }, k.clock.now())
+  approveWithPasskey(k.db, k.userId, req.approvalId, k.clock.now())
   activateProgram(k.ctx, k.userId, d.programId, req.approvalId)
   return d.programId
 }
@@ -167,8 +168,9 @@ describe('a run\'s limit binds its actions together', () => {
   it('a purchase partly filled counts at what it moved, and what it did not move is free for the run\'s next action', async () => {
     const k = makeKit()
     k.btc(6_500_000)
-    // a thin book: ₹10,000 buys only part of what is asked for inside the slippage bound
-    k.book(BTC, [['6499500.00', '1']], [['6500500.00', '0.0007']])
+    // a thin book: ₹10,000 buys only part of what is asked for inside the slippage bound (1%). The book is deeper beyond the bound, as a
+    // real one is: since R15-FA-26 a purchase the whole book cannot fill is refused at the sheet, so the part fill here comes from the bound
+    k.book(BTC, [['6499500.00', '1']], [['6500500.00', '0.0007'], ['6600000.00', '1']])
     const programId = instruction(k, 'invest', { instrumentId: BTC, amount: 1_000_000, schedule: { type: 'monthly', day: 5, at: '10:00' } }, { maxPerRun: 1_000_000, maxPerMonth: 5_000_000 })
     const runId = 'run_partial'
     k.db.run(`INSERT INTO runs (id, program_id, user_id, version, occurrence, due_at, state, trigger_json, decision_json, created_at) VALUES (?, ?, ?, 1, 1, ?, 'executing', '{}', '{}', ?)`, runId, programId, k.userId, k.clock.now(), k.clock.now())
@@ -197,7 +199,7 @@ describe('a day\'s and a month\'s limit bind runs together the same way', () => 
       const id = instruction(k, 'invest', { instrumentId: 'amfi:120716', amount: 600_000, schedule: { type: 'every', minutes: 5 } }, { maxPerRun: 600_000, maxPerMonth: 1_000_000, maxPerDay: 1_000_000 })
       // two runs executing at once (as after the engine caught up), each with a ₹6,000 purchase
       const acts = [1, 2].map((n) => {
-        k.db.run(`INSERT INTO runs (id, program_id, user_id, version, occurrence, due_at, state, trigger_json, decision_json, created_at) VALUES (?, ?, ?, 1, ?, ?, 'executing', '{}', '{}', ?)`, `run_${n}`, id, k.userId, n, k.clock.now(), k.clock.now())
+        k.db.run(`INSERT INTO runs (id, program_id, user_id, version, occurrence, due_at, state, trigger_json, decision_json, created_at) VALUES (?, ?, ?, 1, ?, ?, 'executing', '{}', '{}', ?)`, `run_${n}`, id, k.userId, String(n), k.clock.now(), k.clock.now())
         return createAction(k.ctx, { userId: k.userId, runId: `run_${n}`, programId: id, origin: 'program', kind: 'order', venue: 'paper-mf', economicId: `${id}#${n}#0`, params: { instrumentId: 'amfi:120716', side: 'buy', type: 'nav', amount: '600000', purpose: 'invest' } satisfies OrderParams }).id
       })
       for (const a of order === 'in turn' ? acts : [...acts].reverse()) await stepAction(k.ctx, a)

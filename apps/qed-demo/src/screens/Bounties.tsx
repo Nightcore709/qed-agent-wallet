@@ -19,8 +19,8 @@
 import { ArrowRight, Check, Clock, FlaskConical, History, Minus, RefreshCw, X } from 'lucide-react'
 import { type RefObject, useEffect, useRef, useState } from 'react'
 import type { Job } from '../../chain/types.ts'
-import { api, ApiError, fmt, useData, useNow } from '../lib/core.ts'
-import { Btn, Crumb, Field, Link, Loading, Note, Problem, Stamp, useAction } from '../ui/kit.tsx'
+import { api, ApiError, fmt, useData, useNow, zoneDay } from '../lib/core.ts'
+import { Btn, Crumb, Field, Link, Loading, Note, Problem, Stamp, useAction, useStickySide } from '../ui/kit.tsx'
 
 // ------------------------------------------------------------------------------------------------ the API's shapes
 
@@ -44,9 +44,9 @@ interface Ctx { now: number; auto: boolean; recipients: Recipients | null }
 
 // ------------------------------------------------------------------------------------------------ words and figures
 
-const IST = 19_800_000
-const sameDay = (a: number, b: number): boolean => Math.floor((a + IST) / 86_400_000) === Math.floor((b + IST) / 86_400_000)
-/** A time in India time, to the second (the bounties' periods are seconds on a test chain); the day only when it is not today. */
+// R17 D-c: the household's days and zone
+const sameDay = (a: number, b: number): boolean => zoneDay(a) === zoneDay(b)
+/** A time in the household's zone, to the second (the bounties' periods are seconds on a test chain); the day only when it is not today. */
 export const clock = (ms: number, now: number): string => (sameDay(ms, now) ? fmt.time(ms, true) : `${fmt.day(ms)}, ${fmt.time(ms, true)}`)
 const sec = (s: number | null | undefined, now: number): string => (s ? clock(s * 1000, now) : '')
 /** A recorded time, as the record has it: in UTC. */
@@ -65,9 +65,9 @@ export function tusd(raw: string | null | undefined): string {
   const frac = digits.slice(-6).replace(/0+$/, '').padEnd(2, '0')
   return `${neg ? '−' : ''}${int}.${frac} tUSD`
 }
-/** The vault service's words as a person reads them: its times in India time, its addresses and hashes shortened. */
+/** The vault service's words as a person reads them: its times in the household's zone, named; its addresses and hashes shortened. */
 export const say = (text: string): string => text
-  .replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/g, (t) => { const ms = Date.parse(t); return `${fmt.day(ms)}, ${fmt.time(ms, true)} IST` })
+  .replace(/\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z/g, (t) => { const ms = Date.parse(t); return `${fmt.day(ms)}, ${fmt.timeZone(ms, true)}` })
   .replace(/\b0x([0-9a-fA-F]{4})[0-9a-fA-F]{56}([0-9a-fA-F]{4})\b/g, '0x$1…$2')
   .replace(/\b0x([0-9a-fA-F]{4})[0-9a-fA-F]{32}([0-9a-fA-F]{4})\b/g, '0x$1…$2')
 const same = (a: string | null | undefined, b: string | null | undefined): boolean => !!a && !!b && a.toLowerCase() === b.toLowerCase()
@@ -168,8 +168,8 @@ export function failureOf(e: { status: number; code: string; message: string }):
   switch (e.code) {
     case 'claim_rejected': return { title: 'Refused by QED\'s checks: the judge rejects this claim', say: e.message, next: 'Nothing was recorded or sent. A claim the judge rejects can never be paid: check a different claim.' }
     case 'bounty_not_open': return { title: 'Refused by QED\'s checks: this bounty is not open', say: e.message, next: 'Nothing was recorded or sent, and this claim earns nothing: only the commitment made first is paid. Choose a bounty that is open.' }
-    case 'vault_not_set_up': return { title: 'Your household has no on-chain wallet yet', say: e.message, next: 'A claim is made by a key of its vault service and the pool is paid into the wallet.', to: { href: '/vault', label: 'Set up your on-chain wallet' } }
-    case 'unknown_workspace': return { title: 'The vault service no longer knows this wallet', say: 'Its data was replaced since the wallet was set up.', next: 'Set the wallet up again; the old wallet\'s claims stay with the old data.', to: { href: '/vault', label: 'Set up your on-chain wallet again' } }
+    case 'vault_not_set_up': return { title: 'Your household has no blockchain wallet yet', say: e.message, next: 'A claim is made by a key of its vault service and the pool is paid into the wallet.', to: { href: '/vault', label: 'Set up your blockchain wallet' } }
+    case 'unknown_workspace': return { title: 'The vault service no longer knows this wallet', say: 'Its data was replaced since the wallet was set up.', next: 'Set the wallet up again; the old wallet\'s claims stay with the old data.', to: { href: '/vault', label: 'Set up your blockchain wallet again' } }
     case 'not_permitted': return { title: 'Your role cannot do this', say: e.message, next: 'Ask the workspace\'s owner or an operator to claim it.' }
     case 'rail_off': case 'rail_unavailable': case 'rail_misconfigured': case 'bounties_unavailable': return { title: 'The wallet service is not answering', say: e.message, next: 'Nothing was sent. Start the vault service, then try again.' }
     case 'rail_starting': return { title: 'The wallet service is starting', say: e.message, next: 'Nothing was sent. Try again in a moment.' }
@@ -189,8 +189,8 @@ export function unavailableWords(l: { code?: string; reason?: string | null }): 
   const stands = 'The bounties\' statements and the Sepolia record on this page do not depend on it.'
   const reason = l.reason ?? ''
   switch (l.code) {
-    case 'vault_not_set_up': return { title: 'Set up your on-chain wallet to claim', say: reason, next: `Set it up, then come back here to make a claim. ${stands}`, to: { href: '/vault', label: 'Set up your on-chain wallet' }, retry: false }
-    case 'unknown_workspace': return { title: 'The vault service no longer knows this wallet', say: 'Its data was replaced since the wallet was set up.', next: 'Set the wallet up again to claim.', to: { href: '/vault', label: 'Set up your on-chain wallet again' }, retry: false }
+    case 'vault_not_set_up': return { title: 'Set up your blockchain wallet to claim', say: reason, next: `Set it up, then come back here to make a claim. ${stands}`, to: { href: '/vault', label: 'Set up your blockchain wallet' }, retry: false }
+    case 'unknown_workspace': return { title: 'The vault service no longer knows this wallet', say: 'Its data was replaced since the wallet was set up.', next: 'Set the wallet up again to claim.', to: { href: '/vault', label: 'Set up your blockchain wallet again' }, retry: false }
     case 'bounties_off': return { title: 'The bounty board is turned off on this vault service', say: reason || 'It was started with its bounty board turned off.', next: stands, retry: false }
     case 'bounties_unavailable': return { title: 'The bounty board is not on this chain', say: reason || 'The vault service could not set it up.', next: `${stands} Its records say why.`, retry: true }
     case 'rail_starting': return { title: 'The wallet service is starting', say: reason, next: `${stands} Try again in a moment.`, retry: true }
@@ -458,8 +458,10 @@ function MakeClaim({ v, x, pick, setPick, onChange, field }: { v: View; x: Ctx; 
 /** The bounties on this QED installation's board, each with its phase; a contest that is over can be settled by anyone. */
 function Board({ v, x, onPick, onChange }: { v: View; x: Ctx; onPick: (id: string) => void; onChange: () => void }) {
   const l = v.local
+  // R17 (layout rule L2): beside the longer claim form, the board stays in view instead of ending 330 px above it at 1440
+  const side = useStickySide<HTMLElement>()
   return (
-    <section className="panel bt-board" aria-labelledby="bt-board-h">
+    <section ref={side} className="panel bt-board sticky-side" aria-labelledby="bt-board-h">
       <div className="panel-head">
         <h2 id="bt-board-h">On this QED installation's chain</h2>
         <Btn tone="quiet" small onClick={onChange}><RefreshCw aria-hidden="true" />Read the chain again</Btn>

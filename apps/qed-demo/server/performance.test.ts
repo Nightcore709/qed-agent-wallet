@@ -203,8 +203,8 @@ describe('the annual rate: money-weighted, an XIRR on the dated cash flows', () 
 })
 
 describe('a holding\'s story from the ledger: what it was bought at, why it changed, its annual rate', () => {
-  const fundOrder = (k: Kit, eid: string, params: Partial<OrderParams>) => createAction(k.ctx, { userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-mf', economicId: eid, params: { instrumentId: 'amfi:120716', type: 'nav', purpose: 'manual', ...params } as OrderParams, approvalId: k.approveOwner(`action:${eid}`) })
-  const coinOrder = (k: Kit, eid: string, params: Partial<OrderParams>) => createAction(k.ctx, { userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-crypto', economicId: eid, params: { instrumentId: 'coindcx:BTCINR', type: 'market', purpose: 'manual', maxSlippageBps: 100, ...params } as OrderParams, approvalId: k.approveOwner(`action:${eid}`) })
+  const fundOrder = (k: Kit, eid: string, params: Partial<OrderParams>) => k.ownerAction({ userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-mf', economicId: eid, params: { instrumentId: 'amfi:120716', type: 'nav', purpose: 'manual', ...params } as OrderParams })
+  const coinOrder = (k: Kit, eid: string, params: Partial<OrderParams>) => k.ownerAction({ userId: k.userId, origin: 'owner', kind: 'order', venue: 'paper-crypto', economicId: eid, params: { instrumentId: 'coindcx:BTCINR', type: 'market', purpose: 'manual', maxSlippageBps: 100, ...params } as OrderParams })
   const storyOf = (k: Kit, id: string) => {
     const h = holdings(k.db, k.market, k.userId, k.clock.now()).find((x) => x.instrumentId === id)!
     return { h, s: holdingStory(k.db, k.userId, k.inst(id), BigInt(h.qtyAtomsText), h.price, k.clock.now()) }

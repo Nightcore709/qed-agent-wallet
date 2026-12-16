@@ -1,0 +1,212 @@
+{
+ "at": "2026-12-10T03:18:24.207Z",
+ "schema": "11",
+ "users": [
+  {
+   "id": "usr_1m9eyhw1dvjmgakrabz",
+   "handle": "ownermxgz4dfu",
+   "kind": "person"
+  },
+  {
+   "id": "usr_1m9eyj40p8wywjdg4nf",
+   "handle": "ownermxgz4jqq",
+   "kind": "person"
+  },
+  {
+   "id": "usr_1m9eyj618m2h2gx8b6p",
+   "handle": "ownermxgz4lc3",
+   "kind": "person"
+  },
+  {
+   "id": "usr_1m9eyt8q87atfwk4r3t",
+   "handle": "ownermxgza9pg",
+   "kind": "person"
+  },
+  {
+   "id": "usr_1m9ez8y69kgc6y12evd",
+   "handle": "ownermxgzkknx",
+   "kind": "person"
+  }
+ ],
+ "actions": [
+  {
+   "id": "act_1m9eyhx2t9ykb9ff0v3",
+   "user_id": "usr_1m9eyhw1dvjmgakrabz",
+   "state": "done"
+  },
+  {
+   "id": "act_1m9eyj56cze9seyh46j",
+   "user_id": "usr_1m9eyj40p8wywjdg4nf",
+   "state": "done"
+  },
+  {
+   "id": "act_1m9eyt9kcg0fshc3dv3",
+   "user_id": "usr_1m9eyt8q87atfwk4r3t",
+   "state": "done"
+  },
+  {
+   "id": "act_1m9eytd4sg90ex3qgvb",
+   "user_id": "usr_1m9eyt8q87atfwk4r3t",
+   "state": "done"
+  },
+  {
+   "id": "act_1m9ez8yx6mcyqvtvcyc",
+   "user_id": "usr_1m9ez8y69kgc6y12evd",
+   "state": "done"
+  }
+ ],
+ "receipts": 5,
+ "credentials": 5,
+ "quotesByProvider": {
+  "coindcx": 9,
+  "synthetic": 25,
+  "synthetic-markets": 41
+ },
+ "dailyBySource": {
+  "synthetic": 2574,
+  "synthetic-markets": 3309
+ },
+ "providerStatus": [
+  {
+   "provider": "amfi",
+   "state": "idle",
+   "messages": 2,
+   "last_ok": 1796872124760,
+   "last_error_at": null
+  },
+  {
+   "provider": "binance",
+   "state": "idle",
+   "messages": 17520,
+   "last_ok": 1796872157697,
+   "last_error_at": null
+  },
+  {
+   "provider": "coinbase",
+   "state": "idle",
+   "messages": 867,
+   "last_ok": 1796872157709,
+   "last_error_at": null
+  },
+  {
+   "provider": "coindcx",
+   "state": "idle",
+   "messages": 378,
+   "last_ok": 1796872637177,
+   "last_error_at": null
+  },
+  {
+   "provider": "frankfurter",
+   "state": "idle",
+   "messages": 560,
+   "last_ok": 1796872124168,
+   "last_error_at": null
+  },
+  {
+   "provider": "nyfed",
+   "state": "idle",
+   "messages": 60,
+   "last_ok": 1796872124677,
+   "last_error_at": null
+  },
+  {
+   "provider": "synthetic",
+   "state": "idle",
+   "messages": 48,
+   "last_ok": 1796872637045,
+   "last_error_at": null
+  },
+  {
+   "provider": "synthetic-markets",
+   "state": "idle",
+   "messages": 69,
+   "last_ok": 1796872637056,
+   "last_error_at": null
+  }
+ ],
+ "holdings": [
+  {
+   "user_id": "usr_1m9eyt8q87atfwk4r3t",
+   "id": "coindcx:BTCINR",
+   "provider": "coindcx"
+  }
+ ],
+ "standIns": {
+  "coindcx": 0
+ },
+ "chainBooks": [
+  {
+   "user_id": "usr_1m9eyhw1dvjmgakrabz",
+   "rail_workspace": "qed-33c2c2ea76623d111e9316f7"
+  },
+  {
+   "user_id": "usr_1m9ez8y69kgc6y12evd",
+   "rail_workspace": "qed-27fce422135c293c8542bf4e"
+  }
+ ],
+ "boundary": {
+  "public": true,
+  "denied": [
+   "amfi",
+   "binance",
+   "bis",
+   "cbb-recorded",
+   "coinbase",
+   "coindcx",
+   "fbil-recorded",
+   "fed-h10",
+   "fed-h15",
+   "finnhub",
+   "frankfurter",
+   "french-data-library",
+   "hkma-recorded",
+   "mfapi-history",
+   "nyfed"
+  ],
+  "stored": {
+   "total": 99,
+   "rows": [
+    {
+     "table": "quotes",
+     "provider": "coindcx",
+     "rows": 9
+    },
+    {
+     "table": "quote_history",
+     "provider": "coindcx",
+     "rows": 90
+    }
+   ]
+  },
+  "heldDenied": {
+   "households": 1,
+   "instruments": [
+    {
+     "id": "coindcx:BTCINR",
+     "name": "Bitcoin in rupees",
+     "provider": "coindcx"
+    }
+   ],
+   "mixed": []
+  }
+ },
+ "migrationCopies": [
+  "mc-20261210T030947Z-4ac56b.manifest.json"
+ ],
+ "backups": [
+  "bk-20261210T031218Z-8e5a9f.manifest.json"
+ ],
+ "secrets": {
+  "master.key": {
+   "plaintext": false,
+   "sealed": true
+  },
+  "cosigner.key": {
+   "plaintext": false,
+   "sealed": true
+  }
+ },
+ "wallet": {},
+ "walletError": "fetch failed",
+ "chainError": "connect ECONNREFUSED 127.0.0.1:6665"
+}

@@ -1,0 +1,34 @@
+{
+ "run": "r17-pre-final",
+ "captures": 7672,
+ "screenshots": 7672,
+ "findings": 255,
+ "byRule": {
+  "no-next-step": 24,
+  "empty-collection": 16,
+  "empty-box": 168,
+  "hollow": 47
+ },
+ "byCurrency": {
+  "INR": 35,
+  "USD": 30,
+  "GBP": 30,
+  "EUR": 32,
+  "HKD": 32,
+  "CNH": 32,
+  "AED": 32,
+  "SGD": 32
+ },
+ "byRoute": {
+  "/pay": 31,
+  "/workspace": 16,
+  "/passbook": 90,
+  "/judge": 32,
+  "/instructions/:id": 37,
+  "/save/auto/:id": 37,
+  "/holdings/regular/:id": 4,
+  "/instructions": 8
+ },
+ "consolePages": 145,
+ "overflowCaptures": 0
+}

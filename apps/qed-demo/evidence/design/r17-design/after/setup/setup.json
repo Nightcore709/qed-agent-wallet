@@ -1,0 +1,134 @@
+[
+ {
+  "label": "paper-INR",
+  "width": 1440,
+  "theme": "dark",
+  "file": "evidence/design/r17-design/after/setup/setup-paper-INR-1440-dark.png",
+  "heading": "Open your paper household",
+  "chip": "Paper money",
+  "empty": null,
+  "otherMoney": null,
+  "fields": [
+   "Home currency",
+   "In your bank account",
+   "In a fixed deposit",
+   "On your credit card",
+   "On a personal loan",
+   "On a home loan",
+   "Salary, each month",
+   "Everyday spending, each month",
+   "Personal loan instalment",
+   "Home loan instalment",
+   "Worst case must stay above",
+   "Start with about three months of example spending, so Spend can compare this month with last. They are labelled as examples wherever they appear."
+  ],
+  "sideways": 0
+ },
+ {
+  "label": "paper-INR",
+  "width": 375,
+  "theme": "light",
+  "file": "evidence/design/r17-design/after/setup/setup-paper-INR-375-light.png",
+  "heading": "Open your paper household",
+  "chip": "Paper money",
+  "empty": null,
+  "otherMoney": null,
+  "fields": [
+   "Home currency",
+   "In your bank account",
+   "In a fixed deposit",
+   "On your credit card",
+   "On a personal loan",
+   "On a home loan",
+   "Salary, each month",
+   "Everyday spending, each month",
+   "Personal loan instalment",
+   "Home loan instalment",
+   "Worst case must stay above",
+   "Start with about three months of example spending, so Spend can compare this month with last. They are labelled as examples wherever they appear."
+  ],
+  "sideways": 0
+ },
+ {
+  "label": "paper-USD",
+  "width": 1440,
+  "theme": "dark",
+  "file": "evidence/design/r17-design/after/setup/setup-paper-USD-1440-dark.png",
+  "heading": "Open your paper household",
+  "chip": "Paper money",
+  "empty": null,
+  "otherMoney": "Money you hold in any other currency does not count toward your floor.",
+  "fields": [
+   "Home currency",
+   "In your bank account",
+   "In a fixed deposit",
+   "On your credit card",
+   "On a personal loan",
+   "On a home loan",
+   "Salary, each month",
+   "Everyday spending, each month",
+   "Personal loan instalment",
+   "Home loan instalment",
+   "Worst case must stay above",
+   "Start with about three months of example spending, so Spend can compare this month with last. They are labelled as examples wherever they appear."
+  ],
+  "sideways": 0
+ },
+ {
+  "label": "paper-USD",
+  "width": 375,
+  "theme": "light",
+  "file": "evidence/design/r17-design/after/setup/setup-paper-USD-375-light.png",
+  "heading": "Open your paper household",
+  "chip": "Paper money",
+  "empty": null,
+  "otherMoney": "Money you hold in any other currency does not count toward your floor.",
+  "fields": [
+   "Home currency",
+   "In your bank account",
+   "In a fixed deposit",
+   "On your credit card",
+   "On a personal loan",
+   "On a home loan",
+   "Salary, each month",
+   "Everyday spending, each month",
+   "Personal loan instalment",
+   "Home loan instalment",
+   "Worst case must stay above",
+   "Start with about three months of example spending, so Spend can compare this month with last. They are labelled as examples wherever they appear."
+  ],
+  "sideways": 0
+ },
+ {
+  "label": "test-INR",
+  "width": 1440,
+  "theme": "dark",
+  "file": "evidence/design/r17-design/after/setup/setup-test-INR-1440-dark.png",
+  "heading": "Open your household",
+  "chip": "Test money",
+  "empty": "Test money: the household opens empty. Balances, income and instalments are not typed here.",
+  "otherMoney": null,
+  "fields": [
+   "Home currency",
+   "Everyday spending, each month",
+   "Worst case must stay above"
+  ],
+  "sideways": 0
+ },
+ {
+  "label": "test-INR",
+  "width": 375,
+  "theme": "light",
+  "file": "evidence/design/r17-design/after/setup/setup-test-INR-375-light.png",
+  "heading": "Open your household",
+  "chip": "Test money",
+  "empty": "Test money: the household opens empty. Balances, income and instalments are not typed here.",
+  "otherMoney": null,
+  "fields": [
+   "Home currency",
+   "Everyday spending, each month",
+   "Worst case must stay above"
+  ],
+  "sideways": 0
+ }
+]

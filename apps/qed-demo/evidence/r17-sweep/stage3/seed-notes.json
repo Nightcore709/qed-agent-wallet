@@ -1,0 +1,972 @@
+{
+ "INR/new": {
+  "opened": true,
+  "refusal": null,
+  "closed": [],
+  "steps": []
+ },
+ "INR/seeded": {
+  "opened": true,
+  "refusal": null,
+  "closed": [],
+  "steps": [
+   {
+    "name": "payees",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "a payment by hand (rent)",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "two bills",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "a goal, with money set aside",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "a goal that is behind",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "an automatic saving (park idle cash)",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "a bills instruction",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "find an instrument to buy",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "an order (amfi:119110)",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "a regular investment (invest)",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "an earning job (paper escrow)",
+    "ok": true,
+    "message": "done"
+   }
+  ]
+ },
+ "INR/onboarding": {
+  "opened": false,
+  "refusal": null,
+  "closed": [],
+  "steps": []
+ },
+ "USD/new": {
+  "opened": true,
+  "refusal": null,
+  "closed": [
+   "fx",
+   "abroad",
+   "desk",
+   "vault",
+   "earn",
+   "bounties",
+   "chain-books",
+   "commerce",
+   "ideas",
+   "lab",
+   "wallet-proposals",
+   "revocations",
+   "money"
+  ],
+  "steps": []
+ },
+ "USD/seeded": {
+  "opened": true,
+  "refusal": null,
+  "closed": [
+   "fx",
+   "abroad",
+   "desk",
+   "vault",
+   "earn",
+   "bounties",
+   "chain-books",
+   "commerce",
+   "ideas",
+   "lab",
+   "wallet-proposals",
+   "revocations",
+   "money"
+  ],
+  "steps": [
+   {
+    "name": "payees",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "a payment by hand (rent)",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "two bills",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "a goal, with money set aside",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "a goal that is behind",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "an automatic saving (park idle cash)",
+    "ok": false,
+    "status": 409,
+    "message": "POST /api/programs -> 409 {\"error\":{\"code\":\"rupees_only\",\"message\":\"An instruction of the kind \\\"sweep\\\" works in rupees only, and your home currency is US dollar (USD). It is closed to you rather than converted behind your back.\"}}"
+   },
+   {
+    "name": "a bills instruction",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "find an instrument to buy",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "an order (xus:SPY)",
+    "ok": false,
+    "status": 400,
+    "message": "POST /api/actions/preview -> 400 {\"error\":{\"code\":\"invalid\",\"message\":\"At the current price USD 54.00 buys less than one share once its commission is taken from it.\",\"fields\":{\"amount\":\"At the current price USD 54.00 buys less than one share once its commission is taken from it.\"}}}"
+   },
+   {
+    "name": "a regular investment (invest)",
+    "ok": false,
+    "status": 409,
+    "message": "POST /api/programs -> 409 {\"error\":{\"code\":\"rupees_only\",\"message\":\"An instruction of the kind \\\"invest\\\" works in rupees only, and your home currency is US dollar (USD). It is closed to you rather than converted behind your back.\"}}"
+   },
+   {
+    "name": "an earning job (paper escrow)",
+    "ok": false,
+    "status": 409,
+    "message": "POST /api/earn/terms/preview -> 409 {\"error\":{\"code\":\"rupees_only\",\"message\":\"This part of QED works in rupees only, and your home currency is US dollar (USD). It is closed to you rather than converted behind your back.\"}}"
+   }
+  ]
+ },
+ "USD/onboarding": {
+  "opened": false,
+  "refusal": null,
+  "closed": [],
+  "steps": []
+ },
+ "EUR/new": {
+  "opened": true,
+  "refusal": null,
+  "closed": [
+   "fx",
+   "abroad",
+   "desk",
+   "vault",
+   "earn",
+   "bounties",
+   "chain-books",
+   "commerce",
+   "ideas",
+   "lab",
+   "wallet-proposals",
+   "revocations",
+   "money"
+  ],
+  "steps": []
+ },
+ "EUR/seeded": {
+  "opened": true,
+  "refusal": null,
+  "closed": [
+   "fx",
+   "abroad",
+   "desk",
+   "vault",
+   "earn",
+   "bounties",
+   "chain-books",
+   "commerce",
+   "ideas",
+   "lab",
+   "wallet-proposals",
+   "revocations",
+   "money"
+  ],
+  "steps": [
+   {
+    "name": "payees",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "a payment by hand (rent)",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "two bills",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "a goal, with money set aside",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "a goal that is behind",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "an automatic saving (park idle cash)",
+    "ok": false,
+    "status": 409,
+    "message": "POST /api/programs -> 409 {\"error\":{\"code\":\"rupees_only\",\"message\":\"An instruction of the kind \\\"sweep\\\" works in rupees only, and your home currency is Euro (EUR). It is closed to you rather than converted behind your back.\"}}"
+   },
+   {
+    "name": "a bills instruction",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "find an instrument to buy",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "an order (amfi:119110)",
+    "ok": false,
+    "status": 409,
+    "message": "POST /api/actions/preview -> 409 {\"error\":{\"code\":\"rupees_only\",\"message\":\"Buying and selling funds, shares and coins works in rupees only, and your home currency is Euro (EUR). It is closed to you rather than converted behind your back.\"}}"
+   },
+   {
+    "name": "a regular investment (invest)",
+    "ok": false,
+    "status": 409,
+    "message": "POST /api/programs -> 409 {\"error\":{\"code\":\"rupees_only\",\"message\":\"An instruction of the kind \\\"invest\\\" works in rupees only, and your home currency is Euro (EUR). It is closed to you rather than converted behind your back.\"}}"
+   },
+   {
+    "name": "an earning job (paper escrow)",
+    "ok": false,
+    "status": 409,
+    "message": "POST /api/earn/terms/preview -> 409 {\"error\":{\"code\":\"rupees_only\",\"message\":\"This part of QED works in rupees only, and your home currency is Euro (EUR). It is closed to you rather than converted behind your back.\"}}"
+   }
+  ]
+ },
+ "EUR/onboarding": {
+  "opened": false,
+  "refusal": null,
+  "closed": [],
+  "steps": []
+ },
+ "GBP/new": {
+  "opened": true,
+  "refusal": null,
+  "closed": [
+   "fx",
+   "abroad",
+   "desk",
+   "vault",
+   "earn",
+   "bounties",
+   "chain-books",
+   "commerce",
+   "ideas",
+   "lab",
+   "wallet-proposals",
+   "revocations",
+   "money"
+  ],
+  "steps": []
+ },
+ "GBP/seeded": {
+  "opened": true,
+  "refusal": null,
+  "closed": [
+   "fx",
+   "abroad",
+   "desk",
+   "vault",
+   "earn",
+   "bounties",
+   "chain-books",
+   "commerce",
+   "ideas",
+   "lab",
+   "wallet-proposals",
+   "revocations",
+   "money"
+  ],
+  "steps": [
+   {
+    "name": "payees",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "a payment by hand (rent)",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "two bills",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "a goal, with money set aside",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "a goal that is behind",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "an automatic saving (park idle cash)",
+    "ok": false,
+    "status": 409,
+    "message": "POST /api/programs -> 409 {\"error\":{\"code\":\"rupees_only\",\"message\":\"An instruction of the kind \\\"sweep\\\" works in rupees only, and your home currency is Pound sterling (GBP). It is closed to you rather than converted behind your back.\"}}"
+   },
+   {
+    "name": "a bills instruction",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "find an instrument to buy",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "an order (amfi:119110)",
+    "ok": false,
+    "status": 409,
+    "message": "POST /api/actions/preview -> 409 {\"error\":{\"code\":\"rupees_only\",\"message\":\"Buying and selling funds, shares and coins works in rupees only, and your home currency is Pound sterling (GBP). It is closed to you rather than converted behind your back.\"}}"
+   },
+   {
+    "name": "a regular investment (invest)",
+    "ok": false,
+    "status": 409,
+    "message": "POST /api/programs -> 409 {\"error\":{\"code\":\"rupees_only\",\"message\":\"An instruction of the kind \\\"invest\\\" works in rupees only, and your home currency is Pound sterling (GBP). It is closed to you rather than converted behind your back.\"}}"
+   },
+   {
+    "name": "an earning job (paper escrow)",
+    "ok": false,
+    "status": 409,
+    "message": "POST /api/earn/terms/preview -> 409 {\"error\":{\"code\":\"rupees_only\",\"message\":\"This part of QED works in rupees only, and your home currency is Pound sterling (GBP). It is closed to you rather than converted behind your back.\"}}"
+   }
+  ]
+ },
+ "GBP/onboarding": {
+  "opened": false,
+  "refusal": null,
+  "closed": [],
+  "steps": []
+ },
+ "AED/new": {
+  "opened": true,
+  "refusal": null,
+  "closed": [
+   "fx",
+   "abroad",
+   "desk",
+   "vault",
+   "earn",
+   "bounties",
+   "chain-books",
+   "commerce",
+   "ideas",
+   "lab",
+   "wallet-proposals",
+   "revocations",
+   "money"
+  ],
+  "steps": []
+ },
+ "AED/seeded": {
+  "opened": true,
+  "refusal": null,
+  "closed": [
+   "fx",
+   "abroad",
+   "desk",
+   "vault",
+   "earn",
+   "bounties",
+   "chain-books",
+   "commerce",
+   "ideas",
+   "lab",
+   "wallet-proposals",
+   "revocations",
+   "money"
+  ],
+  "steps": [
+   {
+    "name": "payees",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "a payment by hand (rent)",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "two bills",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "a goal, with money set aside",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "a goal that is behind",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "an automatic saving (park idle cash)",
+    "ok": false,
+    "status": 409,
+    "message": "POST /api/programs -> 409 {\"error\":{\"code\":\"rupees_only\",\"message\":\"An instruction of the kind \\\"sweep\\\" works in rupees only, and your home currency is UAE dirham (AED). It is closed to you rather than converted behind your back.\"}}"
+   },
+   {
+    "name": "a bills instruction",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "find an instrument to buy",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "an order (amfi:119110)",
+    "ok": false,
+    "status": 409,
+    "message": "POST /api/actions/preview -> 409 {\"error\":{\"code\":\"rupees_only\",\"message\":\"Buying and selling funds, shares and coins works in rupees only, and your home currency is UAE dirham (AED). It is closed to you rather than converted behind your back.\"}}"
+   },
+   {
+    "name": "a regular investment (invest)",
+    "ok": false,
+    "status": 409,
+    "message": "POST /api/programs -> 409 {\"error\":{\"code\":\"rupees_only\",\"message\":\"An instruction of the kind \\\"invest\\\" works in rupees only, and your home currency is UAE dirham (AED). It is closed to you rather than converted behind your back.\"}}"
+   },
+   {
+    "name": "an earning job (paper escrow)",
+    "ok": false,
+    "status": 409,
+    "message": "POST /api/earn/terms/preview -> 409 {\"error\":{\"code\":\"rupees_only\",\"message\":\"This part of QED works in rupees only, and your home currency is UAE dirham (AED). It is closed to you rather than converted behind your back.\"}}"
+   }
+  ]
+ },
+ "AED/onboarding": {
+  "opened": false,
+  "refusal": null,
+  "closed": [],
+  "steps": []
+ },
+ "SGD/new": {
+  "opened": true,
+  "refusal": null,
+  "closed": [
+   "fx",
+   "abroad",
+   "desk",
+   "vault",
+   "earn",
+   "bounties",
+   "chain-books",
+   "commerce",
+   "ideas",
+   "lab",
+   "wallet-proposals",
+   "revocations",
+   "money"
+  ],
+  "steps": []
+ },
+ "SGD/seeded": {
+  "opened": true,
+  "refusal": null,
+  "closed": [
+   "fx",
+   "abroad",
+   "desk",
+   "vault",
+   "earn",
+   "bounties",
+   "chain-books",
+   "commerce",
+   "ideas",
+   "lab",
+   "wallet-proposals",
+   "revocations",
+   "money"
+  ],
+  "steps": [
+   {
+    "name": "payees",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "a payment by hand (rent)",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "two bills",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "a goal, with money set aside",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "a goal that is behind",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "an automatic saving (park idle cash)",
+    "ok": false,
+    "status": 409,
+    "message": "POST /api/programs -> 409 {\"error\":{\"code\":\"rupees_only\",\"message\":\"An instruction of the kind \\\"sweep\\\" works in rupees only, and your home currency is Singapore dollar (SGD). It is closed to you rather than converted behind your back.\"}}"
+   },
+   {
+    "name": "a bills instruction",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "find an instrument to buy",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "an order (amfi:119110)",
+    "ok": false,
+    "status": 409,
+    "message": "POST /api/actions/preview -> 409 {\"error\":{\"code\":\"rupees_only\",\"message\":\"Buying and selling funds, shares and coins works in rupees only, and your home currency is Singapore dollar (SGD). It is closed to you rather than converted behind your back.\"}}"
+   },
+   {
+    "name": "a regular investment (invest)",
+    "ok": false,
+    "status": 409,
+    "message": "POST /api/programs -> 409 {\"error\":{\"code\":\"rupees_only\",\"message\":\"An instruction of the kind \\\"invest\\\" works in rupees only, and your home currency is Singapore dollar (SGD). It is closed to you rather than converted behind your back.\"}}"
+   },
+   {
+    "name": "an earning job (paper escrow)",
+    "ok": false,
+    "status": 409,
+    "message": "POST /api/earn/terms/preview -> 409 {\"error\":{\"code\":\"rupees_only\",\"message\":\"This part of QED works in rupees only, and your home currency is Singapore dollar (SGD). It is closed to you rather than converted behind your back.\"}}"
+   }
+  ]
+ },
+ "SGD/onboarding": {
+  "opened": false,
+  "refusal": null,
+  "closed": [],
+  "steps": []
+ },
+ "JPY/new": {
+  "opened": false,
+  "refusal": {
+   "status": 400,
+   "message": "Japanese yen cannot be a home currency yet: its smallest unit is not one hundredth, and the planners count in hundredths. Choose one of INR, USD, EUR, GBP, AED, SGD, CNY, CNH, HKD."
+  },
+  "closed": [],
+  "steps": []
+ },
+ "JPY/seeded": {
+  "opened": false,
+  "refusal": {
+   "status": 400,
+   "message": "Japanese yen cannot be a home currency yet: its smallest unit is not one hundredth, and the planners count in hundredths. Choose one of INR, USD, EUR, GBP, AED, SGD, CNY, CNH, HKD."
+  },
+  "closed": [],
+  "steps": []
+ },
+ "JPY/onboarding": {
+  "opened": false,
+  "refusal": null,
+  "closed": [],
+  "steps": []
+ },
+ "BHD/new": {
+  "opened": false,
+  "refusal": {
+   "status": 400,
+   "message": "Bahraini dinar cannot be a home currency yet: its smallest unit is not one hundredth, and the planners count in hundredths. Choose one of INR, USD, EUR, GBP, AED, SGD, CNY, CNH, HKD."
+  },
+  "closed": [],
+  "steps": []
+ },
+ "BHD/seeded": {
+  "opened": false,
+  "refusal": {
+   "status": 400,
+   "message": "Bahraini dinar cannot be a home currency yet: its smallest unit is not one hundredth, and the planners count in hundredths. Choose one of INR, USD, EUR, GBP, AED, SGD, CNY, CNH, HKD."
+  },
+  "closed": [],
+  "steps": []
+ },
+ "BHD/onboarding": {
+  "opened": false,
+  "refusal": null,
+  "closed": [],
+  "steps": []
+ },
+ "CNY/new": {
+  "opened": true,
+  "refusal": null,
+  "closed": [
+   "fx",
+   "abroad",
+   "desk",
+   "vault",
+   "earn",
+   "bounties",
+   "chain-books",
+   "commerce",
+   "ideas",
+   "lab",
+   "wallet-proposals",
+   "revocations",
+   "money"
+  ],
+  "steps": []
+ },
+ "CNY/seeded": {
+  "opened": true,
+  "refusal": null,
+  "closed": [
+   "fx",
+   "abroad",
+   "desk",
+   "vault",
+   "earn",
+   "bounties",
+   "chain-books",
+   "commerce",
+   "ideas",
+   "lab",
+   "wallet-proposals",
+   "revocations",
+   "money"
+  ],
+  "steps": [
+   {
+    "name": "payees",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "a payment by hand (rent)",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "two bills",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "a goal, with money set aside",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "a goal that is behind",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "an automatic saving (park idle cash)",
+    "ok": false,
+    "status": 409,
+    "message": "POST /api/programs -> 409 {\"error\":{\"code\":\"rupees_only\",\"message\":\"An instruction of the kind \\\"sweep\\\" works in rupees only, and your home currency is Chinese renminbi, onshore (CNY). It is closed to you rather than converted behind your back.\"}}"
+   },
+   {
+    "name": "a bills instruction",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "find an instrument to buy",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "an order (amfi:119110)",
+    "ok": false,
+    "status": 409,
+    "message": "POST /api/actions/preview -> 409 {\"error\":{\"code\":\"rupees_only\",\"message\":\"Buying and selling funds, shares and coins works in rupees only, and your home currency is Chinese renminbi, onshore (CNY). It is closed to you rather than converted behind your back.\"}}"
+   },
+   {
+    "name": "a regular investment (invest)",
+    "ok": false,
+    "status": 409,
+    "message": "POST /api/programs -> 409 {\"error\":{\"code\":\"rupees_only\",\"message\":\"An instruction of the kind \\\"invest\\\" works in rupees only, and your home currency is Chinese renminbi, onshore (CNY). It is closed to you rather than converted behind your back.\"}}"
+   },
+   {
+    "name": "an earning job (paper escrow)",
+    "ok": false,
+    "status": 409,
+    "message": "POST /api/earn/terms/preview -> 409 {\"error\":{\"code\":\"rupees_only\",\"message\":\"This part of QED works in rupees only, and your home currency is Chinese renminbi, onshore (CNY). It is closed to you rather than converted behind your back.\"}}"
+   }
+  ]
+ },
+ "CNY/onboarding": {
+  "opened": false,
+  "refusal": null,
+  "closed": [],
+  "steps": []
+ },
+ "CNH/new": {
+  "opened": true,
+  "refusal": null,
+  "closed": [
+   "fx",
+   "abroad",
+   "desk",
+   "vault",
+   "earn",
+   "bounties",
+   "chain-books",
+   "commerce",
+   "ideas",
+   "lab",
+   "wallet-proposals",
+   "revocations",
+   "money"
+  ],
+  "steps": []
+ },
+ "CNH/seeded": {
+  "opened": true,
+  "refusal": null,
+  "closed": [
+   "fx",
+   "abroad",
+   "desk",
+   "vault",
+   "earn",
+   "bounties",
+   "chain-books",
+   "commerce",
+   "ideas",
+   "lab",
+   "wallet-proposals",
+   "revocations",
+   "money"
+  ],
+  "steps": [
+   {
+    "name": "payees",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "a payment by hand (rent)",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "two bills",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "a goal, with money set aside",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "a goal that is behind",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "an automatic saving (park idle cash)",
+    "ok": false,
+    "status": 409,
+    "message": "POST /api/programs -> 409 {\"error\":{\"code\":\"rupees_only\",\"message\":\"An instruction of the kind \\\"sweep\\\" works in rupees only, and your home currency is Chinese renminbi, offshore (CNH). It is closed to you rather than converted behind your back.\"}}"
+   },
+   {
+    "name": "a bills instruction",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "find an instrument to buy",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "an order (amfi:119110)",
+    "ok": false,
+    "status": 409,
+    "message": "POST /api/actions/preview -> 409 {\"error\":{\"code\":\"rupees_only\",\"message\":\"Buying and selling funds, shares and coins works in rupees only, and your home currency is Chinese renminbi, offshore (CNH). It is closed to you rather than converted behind your back.\"}}"
+   },
+   {
+    "name": "a regular investment (invest)",
+    "ok": false,
+    "status": 409,
+    "message": "POST /api/programs -> 409 {\"error\":{\"code\":\"rupees_only\",\"message\":\"An instruction of the kind \\\"invest\\\" works in rupees only, and your home currency is Chinese renminbi, offshore (CNH). It is closed to you rather than converted behind your back.\"}}"
+   },
+   {
+    "name": "an earning job (paper escrow)",
+    "ok": false,
+    "status": 409,
+    "message": "POST /api/earn/terms/preview -> 409 {\"error\":{\"code\":\"rupees_only\",\"message\":\"This part of QED works in rupees only, and your home currency is Chinese renminbi, offshore (CNH). It is closed to you rather than converted behind your back.\"}}"
+   }
+  ]
+ },
+ "CNH/onboarding": {
+  "opened": false,
+  "refusal": null,
+  "closed": [],
+  "steps": []
+ },
+ "HKD/new": {
+  "opened": true,
+  "refusal": null,
+  "closed": [
+   "fx",
+   "abroad",
+   "desk",
+   "vault",
+   "earn",
+   "bounties",
+   "chain-books",
+   "commerce",
+   "ideas",
+   "lab",
+   "wallet-proposals",
+   "revocations",
+   "money"
+  ],
+  "steps": []
+ },
+ "HKD/seeded": {
+  "opened": true,
+  "refusal": null,
+  "closed": [
+   "fx",
+   "abroad",
+   "desk",
+   "vault",
+   "earn",
+   "bounties",
+   "chain-books",
+   "commerce",
+   "ideas",
+   "lab",
+   "wallet-proposals",
+   "revocations",
+   "money"
+  ],
+  "steps": [
+   {
+    "name": "payees",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "a payment by hand (rent)",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "two bills",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "a goal, with money set aside",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "a goal that is behind",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "an automatic saving (park idle cash)",
+    "ok": false,
+    "status": 409,
+    "message": "POST /api/programs -> 409 {\"error\":{\"code\":\"rupees_only\",\"message\":\"An instruction of the kind \\\"sweep\\\" works in rupees only, and your home currency is Hong Kong dollar (HKD). It is closed to you rather than converted behind your back.\"}}"
+   },
+   {
+    "name": "a bills instruction",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "find an instrument to buy",
+    "ok": true,
+    "message": "done"
+   },
+   {
+    "name": "an order (amfi:119110)",
+    "ok": false,
+    "status": 409,
+    "message": "POST /api/actions/preview -> 409 {\"error\":{\"code\":\"rupees_only\",\"message\":\"Buying and selling funds, shares and coins works in rupees only, and your home currency is Hong Kong dollar (HKD). It is closed to you rather than converted behind your back.\"}}"
+   },
+   {
+    "name": "a regular investment (invest)",
+    "ok": false,
+    "status": 409,
+    "message": "POST /api/programs -> 409 {\"error\":{\"code\":\"rupees_only\",\"message\":\"An instruction of the kind \\\"invest\\\" works in rupees only, and your home currency is Hong Kong dollar (HKD). It is closed to you rather than converted behind your back.\"}}"
+   },
+   {
+    "name": "an earning job (paper escrow)",
+    "ok": false,
+    "status": 409,
+    "message": "POST /api/earn/terms/preview -> 409 {\"error\":{\"code\":\"rupees_only\",\"message\":\"This part of QED works in rupees only, and your home currency is Hong Kong dollar (HKD). It is closed to you rather than converted behind your back.\"}}"
+   }
+  ]
+ },
+ "HKD/onboarding": {
+  "opened": false,
+  "refusal": null,
+  "closed": [],
+  "steps": []
+ }
+}

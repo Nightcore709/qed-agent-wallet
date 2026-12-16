@@ -62,7 +62,7 @@ export function remainingCapacity(t: ChannelTerms, usedThisMonth: number): numbe
 /** Record a channel's terms for an instruction, after checking them against the signed instruction. Idempotent for the same instruction and channel. */
 export function recordChannelTerms(db: Db, userId: string, programId: string, institution: string, t: ChannelTerms, s: Signed, reference: string | null, now: number): ChannelTerms {
   assertNoWider(t, s)
-  db.run('INSERT OR IGNORE INTO channel_terms (id, user_id, program_id, channel, institution, reference, terms_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)', newId('cht', now), userId, programId, t.channel, institution, reference, JSON.stringify(t), now)
+  db.run('INSERT INTO channel_terms (id, user_id, program_id, channel, institution, reference, terms_json, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?) ON CONFLICT DO NOTHING', newId('cht', now), userId, programId, t.channel, institution, reference, JSON.stringify(t), now)
   return t
 }
 export function channelTermsOf(db: Db, userId: string, programId: string): (ChannelTerms & { institution: string; reference: string | null; endedAt: number | null })[] {

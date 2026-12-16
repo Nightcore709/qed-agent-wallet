@@ -16,6 +16,7 @@ import { clientIp, startApi } from './api.ts'
 import { loadConfig } from './core.ts'
 import { relyingParty } from './passkeys.ts'
 import { SoftAuthenticator } from './softauthn.ts'
+import { exampleSetup } from './household.ts' // R17 G-SETUP: set-up takes every field
 
 describe('without production settings the local build is unchanged', () => {
   it('hosts, origins, cookie, HSTS, TLS, proxies and the relying party are as before', () => {
@@ -215,12 +216,12 @@ describe('the API under a public origin (TLS ended in front of it)', () => {
   it('needs the session\'s CSRF token on every change: missing or wrong is refused and changes nothing; its own is accepted', async () => {
     const f = await signUp('bhavna', new SoftAuthenticator({ origin: ORIGIN }))
     const cookie = pair(f), csrf = String(f.json.csrf)
-    const missing = await call('POST', '/api/household', { cookie, body: {} })
-    const wrong = await call('POST', '/api/household', { cookie, csrf: `${csrf}x`, body: {} })
+    const missing = await call('POST', '/api/household', { cookie, body: exampleSetup() })
+    const wrong = await call('POST', '/api/household', { cookie, csrf: `${csrf}x`, body: exampleSetup() })
     expect([missing.status, wrong.status]).toEqual([403, 403])
     expect([missing.json.error.code, wrong.json.error.code]).toEqual(['csrf', 'csrf'])
     expect((await call('GET', '/api/session', { cookie })).json.setup).toBe(false)
-    expect((await call('POST', '/api/household', { cookie, csrf, body: {} })).status).toBe(200)
+    expect((await call('POST', '/api/household', { cookie, csrf, body: exampleSetup() })).status).toBe(200)
     expect((await call('GET', '/api/session', { cookie })).json.setup).toBe(true)
   })
 
