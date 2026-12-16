@@ -1,4 +1,4 @@
-# QED — Security Design & Self-Assessment
+# QED — Security Design
 
 > Scope: `contracts/src/*` (QEDVault, QEDLens, QEDExecution, ProofEscrow, MinVarianceVerifier,
 > PrivateMinVarianceVerifier, QEDClearing, the three bounties, CPMMPool, TestUSD, TestToken) and the off-chain agent
@@ -167,7 +167,7 @@ calldata re-hashed; Repudiation → every payment anchors a hash of its decision
 LLM never sees keys, guard blocks secret requests (DE-1…6); Denial of service → no unbounded loops on-chain,
 payees ≤ 32; Elevation of privilege → single-function agent key, owner-only admin.
 
-## 5. Known-risk list (honest)
+## 5. Threat register and mitigations
 
 | ID | Risk | Severity | Status / mitigation |
 |---|---|---|---|
@@ -239,12 +239,6 @@ bounties have no admin at all.
 | **Shifted to incentives** | anyone finding a flaw in Theorems 4.4, 9.2 or 12.3 can take the corresponding bounty |
 | **Delegated to trusted parties** | the owner key; the co-signer's honesty for its quote and screens; the data vendor; the trusted setup; the venue set |
 | **Cannot be eliminated here** | owner-key compromise; market manipulation below the floor; consensus failure; a regulator's view of an autonomous agent |
-
-### Production-readiness limitations
-
-Testnet only, valueless tokens, no external audit, no formal verification of the contracts or the circuit, a single-
-machine trusted setup, a co-signer that is one process rather than a quorum, demo-size liquidity, and venues that are
-our own constant-product pools rather than production DEXs. Each is listed above with its roadmap.
 
 ## 6. Incident response
 

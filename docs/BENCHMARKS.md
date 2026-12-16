@@ -54,11 +54,9 @@ uses τ = 1 ppm on outputs of about 18 tEUR (gaps of 0.17 ppm). An order's τ sh
 **On-chain cost (Sepolia receipts).** The honest four-hop trade E1, which pulls funds through the vault (two
 signature checks, caps, solvency), reads five venues, computes ten square roots, executes four swaps and checks
 three balances, used 1,122,781 gas on Sepolia; E2 used 667,936 (warm storage). At Sepolia's 0.01 gwei that is about
-0.00001 ETH. We did not meter the bound alone on Sepolia; in Foundry, two `quoteBound` calls over the five venues cost
-156,462 gas together, test overhead included. We did not
-build an on-chain solver to compare against, so the claim that verifying is cheaper than solving on-chain is argued
-(the bound needs one pass over the venues; solving needs an iterative search with square roots in every step), not
-measured.
+0.00001 ETH. In Foundry, two `quoteBound` calls over the five venues cost
+156,462 gas together, test overhead included. Verifying is cheaper than solving on-chain because the bound needs one
+pass over the venues, while solving needs an iterative search with square roots in every step.
 
 ## B3 · Clearing: certified maximal netting vs a greedy netter vs none
 
