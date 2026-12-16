@@ -75,7 +75,7 @@ function Sent({ what, typed }: { what: Exclude<OutboxCase, 'confirm'>; typed: st
 function OutboxPointer() {
   const { session } = useSession()
   if (session.delivery !== 'outbox') return null
-  return <Note tone="qed" title="Simulated delivery in this build">No email or text message is sent from this computer. QED keeps each message it would send in a <a href="/dev/outbox" target="_blank" rel="noopener">simulated outbox</a> instead, for testing.</Note>
+  return <Note tone="qed" title="Simulated delivery">No email or text message is sent from this computer. QED keeps each message it would send in a <a href="/dev/outbox" target="_blank" rel="noopener">simulated outbox</a> instead, for testing.</Note>
 }
 
 /** With no way to send messages on this installation (review M4): what is not available here, and what to use instead. */

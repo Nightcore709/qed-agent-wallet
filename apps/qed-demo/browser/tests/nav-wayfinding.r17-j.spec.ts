@@ -76,7 +76,7 @@ test('every page names itself in the browser title, signed out and in the exampl
     ['/safeguards', 'Safeguards – QED'], ['/notifications', 'Notifications – QED'], ['/tax', 'Tax statement – QED'], ['/evidence', 'Proof – QED'],
     ['/judge', 'How QED decides – QED'], ['/ask', 'Ask QED – QED'], ['/more', 'More – QED'], ['/accounts', 'My accounts – QED'],
     ['/business', 'Business and advanced – QED'], ['/workspace', 'Members and signing – QED'], ['/workspace/desk', 'Institutional desk – QED'],
-    ['/business/services', 'Services QED can buy – QED'], ['/help', 'Help – QED'], ['/about', 'About this version – QED'],
+    ['/business/services', 'Services QED can buy – QED'], ['/help', 'Help – QED'], ['/about', 'About QED – QED'],
     ['/readiness', 'The path to real money – QED'],
   ] as const) {
     await page.goto(path)

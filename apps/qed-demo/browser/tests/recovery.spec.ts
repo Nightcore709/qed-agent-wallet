@@ -186,7 +186,7 @@ test('forgot password: a link from the outbox sets a new password, ends every se
   await page.getByRole('button', { name: 'Email me a reset link' }).click()
   await expect(page.getByText('Kept in the simulated outbox, not sent')).toBeVisible()
   await expect(page.getByText(/on its way/)).toHaveCount(0)
-  await expect(page.getByText('Simulated delivery in this build')).toBeVisible()
+  await expect(page.getByText('Simulated delivery', { exact: true })).toBeVisible()
   await shots(page, 'forgot-sent')
   const link = await fromOutbox(page, email, 'Reset your QED password', 'forgot-outbox')
   expect(link).toMatch(/^http:\/\/localhost:\d+\/reset-password#token=[A-Za-z0-9_-]{43}$/)

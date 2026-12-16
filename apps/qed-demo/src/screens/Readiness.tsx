@@ -32,7 +32,7 @@ export function ReadinessScreen() {
   const r = useData<View>('/api/readiness')
   const board = useMasonry()
   const modeWords = useMoneyWords()
-  const head = <header className="page-head"><div><Crumb to="/about">About this version</Crumb><h1>The path to real money</h1><p>What QED does today, and the steps that open real money.</p></div></header>
+  const head = <header className="page-head"><div><Crumb to="/about">About QED</Crumb><h1>The path to real money</h1><p>What QED does today, and the steps that open real money.</p></div></header>
   if (!r.data) return <div className="pr pr-rd">{head}{r.error ? <Problem error={r.error} /> : <div className="page-wait"><Loading what="Reading" /></div>}</div>
   const v = r.data
   return (
@@ -59,7 +59,7 @@ export function ReadinessScreen() {
         </section>
 
         <section data-col={2} className="panel pr-rd-part" aria-labelledby="rd-build">
-          <div className="pr-rd-head"><h2 id="rd-build">This build</h2></div>
+          <div className="pr-rd-head"><h2 id="rd-build">Provenance</h2></div>
           <dl className="pr-rd-kv">
             <div><dt>Built from</dt><dd>An approved release. Its contracts and engines are copied unchanged and checked against that release's manifest when the vault service starts.</dd></div>
             <div><dt>The release's own record</dt><dd>Its transactions on the public test network, kept as historical evidence under <Link to="/evidence">Proof</Link>.</dd></div>
