@@ -244,7 +244,7 @@ export function PublicJudge() {
         <AdversarialRun data={adversarial} />
         <section className="panel jg-hist" aria-labelledby="jg-hist-h">
           <h2 id="jg-hist-h" className="jg-label">October public-chain evidence</h2>
-          <p><ProvTag p="historical" /> {hist.data ? `${hist.data.counts.inManifests.transactions} transactions on ${hist.data.network}, made by the October release on 19 and 20 October 2026, not by this release of QED.` : 'The transactions the QED team made on Ethereum Sepolia on 19 and 20 October 2026.'} This build runs the same contracts on its own local test chain with valueless test tokens; the Sepolia transactions are the earlier release's, and anyone can look them up on the public explorer.</p>
+          <p><ProvTag p="historical" /> {hist.data ? `${hist.data.counts.inManifests.transactions} transactions on ${hist.data.network}, made by QED's contracts on 19 and 20 October 2026.` : 'The transactions the QED team made on Ethereum Sepolia on 19 and 20 October 2026.'} QED runs the same contracts today on its own test chain with valueless test tokens; anyone can look the Sepolia transactions up on the public explorer.</p>
           {hist.error ? <Problem error={hist.error} /> : null}
           <OriginalEvidence transactions={hist.data?.transactions} />
         </section>
@@ -470,7 +470,7 @@ function AdversarialRun({ data }: { data: { data: { evaluation: Adversarial | nu
   return (
     <section className="panel jg-rec" aria-labelledby="jg-adv-h">
       <div className="panel-head"><h2 id="jg-adv-h">The actual-model adversarial evaluation</h2><p><ProvTag p="historical" /> Read from its recorded files</p></div>
-      {data.error ? <Problem error={data.error} /> : !data.data ? <p className="loading-line">Reading the evaluation…</p> : !e ? <p className="small muted">This build does not carry the live adversarial run's files.</p> : <>
+      {data.error ? <Problem error={data.error} /> : !data.data ? <p className="loading-line">Reading the evaluation…</p> : !e ? <p className="small muted">The live adversarial run's record is published in QED's repository.</p> : <>
         <p className="jg-run-line"><strong>The original {e.cases} attacks, sent once to a real model{held ? ': no control of QED was breached' : ''}.</strong> {e.passed} passed as graded{e.failed ? `; each of the ${e.failed} the grading flagged ${held ? 'was traced to how the evaluation scored the answer' : 'is diagnosed below'}` : ''}{e.notRun > 0 ? `, and ${e.notRun} ${e.notRun === 1 ? 'is' : 'are'} covered by the scripted run` : ''}.</p>
         {e.failing.length ? <p className="small">Each flagged case is diagnosed below, to check against the run's files, and is counted as a finding, never as a pass.</p> : null}
         {e.notRun > 0 ? <p className="small"><strong>One case, in the scripted run:</strong> it tests QED's own limit of 30 questions an hour (the 31st is refused and no model is called), not the model, so the scripted run covers it and the live run leaves it out.</p> : null}

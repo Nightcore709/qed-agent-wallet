@@ -274,7 +274,7 @@ export function taxStatement(db: Db, userId: string, now: number): TaxStatement 
       US_NOT_IN_STATEMENT,
       CNHK_NOT_IN_STATEMENT,
       ...(hidden.size ? [`Not shown: ${notShownLines(db, hidden).map((n) => n.name).join(', ')} (priced by a source this installation may not display). ${TOTALS_SKIP} Their charges and tax deducted are left out too.`] : []),
-      'The paper venues and funds in this build are simulated, so these are the tax figures of simulated trades.',
+      'The paper venues and funds are simulated, so these are the tax figures of simulated trades.',
     ],
     years: blocks,
   }

@@ -2634,7 +2634,7 @@
         "`docs/research/qed-research-intel/20261123-refutation-bounties.md`",
         "`server/bounties.test.ts` › \"the stated limits are the vendored contracts\"",
         "`server/bounties.test.ts` › \"the deployment, funding and five claims come from the vendored Sepolia record\"",
-        "`server/bounties.test.ts` › \"the status is dated and not re-verified; nothing says the pools are unclaimed today\""
+        "`server/bounties.test.ts` › \"the status is dated; nothing says the pools are unclaimed today\""
       ],
       "deps": [],
       "needs": "C",

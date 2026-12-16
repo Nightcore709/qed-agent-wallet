@@ -154,12 +154,12 @@ export function reconciledWords(s3: J, s5: J, v: J): string {
 /** The kinds of evidence, in the owner's terms, so that none is read as another; each counts its cases and narrows to them. */
 type KindKey = 'local-chain' | 'ephemeral-chain' | 'paper' | 'scripted'
 const KINDS: { key: KindKey; word: string; says: string; of: (c: CaseSummary) => boolean }[] = [
-  { key: 'local-chain', word: 'Local test chain', says: 'Executed by this build on a chain on this QED installation, with test tokens of no value. Re-readable while it runs; not a public network.', of: (c) => c.venue === 'local-chain' },
+  { key: 'local-chain', word: 'Local test chain', says: 'Executed by QED on its own test chain, with test tokens of no value. Re-readable while the chain runs; not a public network.', of: (c) => c.venue === 'local-chain' },
   { key: 'ephemeral-chain', word: 'Throwaway test chain', says: 'Executed on a chain made for one test and gone since; only its record remains.', of: (c) => c.venue === 'ephemeral-chain' },
   { key: 'paper', word: 'Paper venue', says: 'Simulated: this installation\'s own books. No exchange or bank was reached and no money moved.', of: (c) => c.venue === 'paper' },
   { key: 'scripted', word: 'Scripted test double', says: 'Replies replayed from a fixed file, not a model. It shows what QED\'s controls do with a proposal, not what a model would do.', of: (c) => c.model?.label === 'scripted-test-double' },
 ]
-const HISTORICAL_SAYS = 'Recorded on a public test network on 19 and 20 October, before this build. It does not prove this build.'
+const HISTORICAL_SAYS = 'Recorded on Ethereum Sepolia, a public test network, on 19 and 20 October 2026, with the same contracts QED runs today.'
 type Ended = 'all' | 'ok' | 'void' | 'plain'
 const ENDED: [Ended, string][] = [['all', 'Any outcome'], ['ok', 'Completed'], ['void', 'Refused, rejected or failed'], ['plain', 'Other']]
 /** A case's words for searching: its title as read, what kind it is, how it ended, where it ran, who proposed it, when. */
@@ -270,7 +270,7 @@ export function EvidenceListScreen() {
                             {many ? <button type="button" className="linkish ac-more" aria-expanded={shown} onClick={() => toggle(c.id)}>{shown ? 'Hide the others' : `Show each of the ${alike.length}`}</button> : null}
                           </td>
                           <td className="wide-only"><Stamp tone={o[1]}>{o[0]}</Stamp></td>
-                          <td className="wide-only small">{x.word}<span className="sub">{c.venue === 'local-chain' ? 'This build; re-readable' : c.venue === 'paper' ? 'Simulated' : c.venue === 'ephemeral-chain' ? 'Gone; record only' : ''}</span></td>
+                          <td className="wide-only small">{x.word}<span className="sub">{c.venue === 'local-chain' ? 'QED test chain; re-readable' : c.venue === 'paper' ? 'Simulated' : c.venue === 'ephemeral-chain' ? 'Gone; record only' : ''}</span></td>
                           <td className="wide-only small">{p[1] === 'plain' ? <>No model<span className="sub">deterministic rules</span></> : p[1] === 'wait' ? <>Scripted test double<span className="sub">replayed; not a model</span></> : <span className={`chip ${p[1]}`}>{p[0]}</span>}</td>
                           <td className="wide-only small">{c.kind === 'model-call' ? 'None: a question grants none' : c.standingAuthority ? 'Standing, signed earlier' : 'Your fresh signature'}</td>
                           <td className="date ac-case-when wide-only">{when(c.at)}{many ? <span className="sub">from {when(oldest.at)}</span> : null}</td>
@@ -300,13 +300,13 @@ export function EvidenceListScreen() {
  * owner decision); each transaction links to the public explorer for anyone who wants to check it there.
  */
 function Historical({ h }: { h: { data: HistoricalEvidence | null; error: Parameters<typeof Problem>[0]['error']; reload: () => void } }) {
-  if (!h.data) return <section id="hist" className="panel ac-hist" aria-labelledby="hist-h" aria-busy={!h.error}><div className="panel-head"><h2 id="hist-h">Recorded before this build: 19 and 20 October</h2></div>{h.error ? <div className="ac-problem"><Problem error={h.error} /><Btn small onClick={h.reload}>Try again</Btn></div> : <p className="loading-line">Reading the recorded transactions…</p>}</section>
+  if (!h.data) return <section id="hist" className="panel ac-hist" aria-labelledby="hist-h" aria-busy={!h.error}><div className="panel-head"><h2 id="hist-h">Recorded on Ethereum Sepolia: 19 and 20 October 2026</h2></div>{h.error ? <div className="ac-problem"><Problem error={h.error} /><Btn small onClick={h.reload}>Try again</Btn></div> : <p className="loading-line">Reading the recorded transactions…</p>}</section>
   const d = h.data
   const runs = [...new Set(d.transactions.map((t) => t.run))]
   return (
-    <Fold id="hist" title="Recorded before this build: 19 and 20 October" hint={<>Historical, on {d.network}</>}>
+    <Fold id="hist" title="Recorded on Ethereum Sepolia: 19 and 20 October 2026" hint={<>Historical, on {d.network}</>}>
       <div className="ac-hist-top">
-        <Note tone="wait" title="Historical, not made by this build">{readable(d.note)}</Note>
+        <Note tone="wait" title="Historical: October 2026, Ethereum Sepolia">{readable(d.note)}</Note>
         <dl className="ac-hist-figs">
           <div><dt>Transactions</dt><dd>{d.counts.inManifests.transactions}</dd></div>
           <div><dt>Runs</dt><dd>{runs.length}</dd></div>

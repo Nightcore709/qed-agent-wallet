@@ -12,7 +12,7 @@ export function AboutScreen() {
   const modeWords = useMoneyWords() // R17 (ADR-1): the money mode's words, from the session; none in live
   return (
     <div className="more">
-      <header className="page-head"><div><h1>About this version</h1><p>{modeWords ? `QED here runs on ${modeWords.toLowerCase()}, on a test chain.` : 'QED here runs on a test chain.'}</p></div></header>
+      <header className="page-head"><div><h1>About QED</h1><p>{modeWords ? `QED here runs on ${modeWords.toLowerCase()}, on a test chain.` : 'QED here runs on a test chain.'}</p></div></header>
       <ul className="about-lines">
         {modeWords ? <li><strong>No real money moves.</strong> The bank account is {modeWords.toLowerCase()} and the wallet holds test tokens of no value.</li> : null}
         <li><strong>Prices may be generated.</strong> {session.presentation ? 'Here they are generated on this installation, and each is labelled as such.' : 'Where a price is generated on this installation, it is labelled as such, with its source and time.'}</li>

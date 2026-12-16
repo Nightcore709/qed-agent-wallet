@@ -26,7 +26,7 @@ const NAMED: Record<string, string> = {
   '/accounts': 'My accounts', '/accounts/cards': 'Cards',
   '/business': 'Business and advanced', '/workspace': 'Members and signing', '/workspace/desk': 'Institutional desk',
   '/business/services': 'Services QED can buy', '/settle': 'Settle up',
-  '/help': 'Help', '/about': 'About this version', '/readiness': 'The path to real money',
+  '/help': 'Help', '/about': 'About QED', '/readiness': 'The path to real money',
 }
 
 /** The title fixed by the address alone, or null where the page's heading names it. */

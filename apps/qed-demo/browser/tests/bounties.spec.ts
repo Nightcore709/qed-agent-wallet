@@ -129,7 +129,7 @@ test('a household without a wallet: Earn links to the bounties; the statements e
   }
   // the record from Sepolia, apart: labelled historical and not re-verified, with its five claims and their errors
   const past = page.getByRole('region', { name: 'Recorded on Sepolia, 19 October 2026' })
-  await expect(past.getByText('Historical; not re-verified')).toBeVisible()
+  await expect(past.getByText('Historical: 19 Oct 2026')).toBeVisible()
   for (const o of api.originals) {
     const card = past.getByRole('article', { name: `${o.name} on Sepolia` })
     await expect(card.getByText(o.status, { exact: true })).toBeVisible()
@@ -166,7 +166,7 @@ test('a finder checks, commits, reveals and settles a valid claim and its reserv
   await expect(ruling).toBeVisible({ timeout: 20_000 })
   await expect(ruling.getByText(/^The theorem holds for this claim: the certified netting cancels 169(\.00)? tUSD and the challenger 162(\.00)? tUSD, which is not more\. Nothing would be paid\.$/)).toBeVisible()
   await expect(ruling.getByText('TheoremHolds(169000000, 162000000)')).toBeVisible()
-  await expect(ruling.getByText(/^Reproduced on this QED installation: the judge here gives exactly the answer recorded on Sepolia for claim BM1 on 19 Oct 2026, 22:4\d:\d\d UTC \(historical, not re-verified\)\.$/)).toBeVisible()
+  await expect(ruling.getByText(/^Reproduced here: QED's judge gives exactly the answer recorded on Sepolia for claim BM1 on 19 Oct 2026, 22:4\d:\d\d UTC\.$/)).toBeVisible()
   await asked.getByRole('button', { name: 'Commit the claim' }).click()
   const rejected = asked.getByRole('alert').filter({ hasText: 'Refused by QED\'s checks: the judge rejects this claim' })
   await expect(rejected).toBeVisible({ timeout: 20_000 })

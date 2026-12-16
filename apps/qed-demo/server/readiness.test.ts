@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { isOpen, parseRisks, personReadiness, readiness, severityOf } from './readiness.ts'
+const HAS_RISK_RECORD = existsSync(join(import.meta.dirname, '..', 'register', 'risk-words.json')) && existsSync(join(import.meta.dirname, '..', 'register', 'risk-operations.json'))
 
 const HEAD = ['| ID | Risk | Sev | Status | Control | Source |', '|---|---|---|---|---|---|']
 
@@ -65,7 +66,9 @@ describe('readiness: what this build is, and why it is not ready for real money 
     expect(isOpen('Fixed in part')).toBe(true)
   })
 
-  it('never shows an entry about the team\'s credentials, keys, incidents, deployment, billing or logistics: it counts it, and shows the rest in plain words by area with the register id one step down', () => {
+  // The words and the operations list are the team's engineering record (register/risk-words.json, register/risk-operations.json),
+  // which the published copy does not carry (tooling/scripts/release.sh): there this skips.
+  it.skipIf(!HAS_RISK_RECORD)('never shows an entry about the team\'s credentials, keys, incidents, deployment, billing or logistics: it counts it, and shows the rest in plain words by area with the register id one step down', () => {
     const md = [...HEAD,
       '| RISK-001 | Pre-23 Oct Anthropic API key not revoked after 21 Oct Railway incident (security + billing exposure) | High | Accepted by owner 23 Oct | Owner to revoke in provider console (Q-017). Agents must never handle keys | VERIFICATION_MATRIX.md |',
       '| RISK-002 | Public GitHub source ≠ live release | Medium | Open | Owner decision Q-002 | Claude R2 |',
